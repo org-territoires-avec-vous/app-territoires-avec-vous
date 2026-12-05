@@ -53,13 +53,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Rôles tav_migrator et tav_app (deux fois : idempotent)
+      - name: Rôles tav_migrator et tav_app (deux fois, idempotent)
         run: |
           for i in 1 2; do
             psql -h localhost -U postgres -d tav -v ON_ERROR_STOP=1 \
               -v mdp_migrator=ci -v mdp_app=ci -f scripts/ci-roles.sql
           done
-      - name: Migrations (deux fois : la seconde n’applique rien)
+      - name: Migrations (deux fois, la seconde n’applique rien)
         run: |
           npm run migrate
           npm run migrate | tee sortie.txt
@@ -91,4 +91,4 @@ jobs:
         # clé fabriquée à l’exécution (jamais écrite dans le dépôt).
         run: bash scripts/gitleaks-autocontrole.sh "$RUNNER_TEMP/gitleaks"
       - name: Historique complet du dépôt
-        run: "$RUNNER_TEMP/gitleaks" git --no-banner --redact --verbose .
+        run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact --verbose .'
