@@ -26,5 +26,5 @@
 8. **Contenus propres à MAT** (conseil municipal, carte 3D, « Le saviez-vous ? », jeu, atelier fichiers) : perdus à la bascule, ou repris comme modules optionnels avant ?
 9. **Écart d’audit** : l’admin de MAT utilise un mot de passe partagé, pas GitHub, et MEL appelle encore Claude Haiku pour le PDF REMI. Confirmez-vous l’abandon de cette lecture REMI ou son remplacement par Mistral ?
 10. **Liste des alertes conventionnelles** (BF-06) : qui la fixe et quand ?
-11. **Communes pilotes** : quelles 2 communes avec Mézières, et leurs domaines ?
+11. **Communes pilotes** : ✅ Mézières-lez-Cléry, Meung-sur-Loire (grande commune, site existant) et Rozières-en-Beauce (la plus petite, sans site : la PWA y tient lieu de site principal, BF-40 à anticiper). Reste à choisir leurs adresses (BT-10).
 12. **Second développeur** : identifié ?
