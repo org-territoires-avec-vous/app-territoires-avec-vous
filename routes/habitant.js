@@ -3,13 +3,18 @@
 // publié pour elle (son fil, et les publications du territoire qui la ciblent).
 import { Router } from 'express';
 import { withContext } from '../db/contexte.js';
+import { creerLimite } from '../lib/limite.js';
+import { prefixeCommune, demanderEnvoi, RefusFichier } from '../lib/fichiers.js';
+import { creerSignalement, lireSignalement, suivre } from '../lib/signalements.js';
 
 const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos,
   p.source_ical IS NOT NULL AS importe`;
 const B64URL = /^[A-Za-z0-9_-]{1,200}={0,2}$/;
 
-export function routesHabitant(obtenirPool, { stockage = null, clePush = null } = {}) {
+export function routesHabitant(obtenirPool, { stockage = null, clePush = null, envoyerMail = null, limiteSignalements = { max: 10, fenetreMs: 3600_000 } } = {}) {
   const router = Router();
+  const limite = creerLimite(limiteSignalements);
+  const trop = (req) => !limite(`${req.ip}|${req.adresse?.commune_id}`);
   const avecCommune = (fn) => async (req, res, next) => {
     const a = req.adresse;
     if (!a?.commune_id) return res.status(404).json({ erreur: 'adresse inconnue' });
@@ -97,6 +102,43 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null } 
     if (typeof endpoint !== 'string') return { statut: 400, corps: { erreur: 'endpoint attendu' } };
     const { rows: [r] } = await q.query('SELECT app.retirer_abonnement($1) AS ok', [endpoint]);
     return r.ok ? { statut: 200, corps: { ma_commune: false, mon_territoire: false } } : { statut: 404, corps: { erreur: 'introuvable' } };
+  }));
+
+  // Signalements (T14) : sans compte, dans le contexte de cette commune.
+  router.get('/api/signalements/categories', avecCommune(async (q) => ({
+    categories: (await q.query('SELECT id, libelle FROM signalement_categorie ORDER BY ordre')).rows,
+  })));
+
+  router.post('/api/signalements/photo', avecCommune(async (q, req, a) => {
+    if (!stockage) return { statut: 503, corps: { erreur: 'stockage des fichiers non configuré' } };
+    if (trop(req)) return { statut: 429, corps: { erreur: 'trop d’envois, réessayez plus tard' } };
+    try {
+      return { statut: 200, corps: demanderEnvoi(stockage, await prefixeCommune(q, a.commune_id), { usage: 'signalement', type: req.body?.type, taille: req.body?.taille }) };
+    } catch (e) {
+      if (e instanceof RefusFichier) return { statut: e.statut, corps: { erreur: e.message } };
+      throw e;
+    }
+  }));
+
+  router.post('/api/signalements', async (req, res, next) => {
+    const a = req.adresse;
+    if (!a?.commune_id) return res.status(404).json({ erreur: 'adresse inconnue' });
+    try {
+      const l = lireSignalement(req.body ?? {});
+      if (l.erreur) return res.status(400).json({ erreur: l.erreur });
+      if (trop(req)) return res.status(429).json({ erreur: 'trop de signalements, réessayez plus tard' });
+      const r = await creerSignalement(obtenirPool(), a, l.donnees, { stockage, envoyerMail });
+      res.status(r.statut).set('Cache-Control', 'no-store').json(r.corps);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Suivi par jeton (dans le corps, jamais dans l’adresse) : vaut sur l’adresse
+  // de la commune du signalement, et nulle part ailleurs.
+  router.post('/api/signalements/suivi', avecCommune(async (q, req) => {
+    const s = await suivre(q, req.body?.jeton);
+    return s ? { statut: 200, corps: s } : { statut: 404, corps: { erreur: 'suivi introuvable' } };
   }));
 
   return router;

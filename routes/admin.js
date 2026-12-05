@@ -10,6 +10,7 @@ import { importerEpci } from '../lib/referentiel.js';
 import { SIREN } from '../lib/geo.js';
 import { ROUTES_TERRITOIRE } from './territoire.js';
 import { ROUTES_PUBLICATIONS } from './publications.js';
+import { ROUTES_SIGNALEMENTS } from './signalements.js';
 import { grille, lireGrille, remplacerGrille } from '../lib/accueil.js';
 import { journaliser } from '../lib/intervention.js';
 import { presenterFiche, validerChamps, CHAMPS } from '../lib/preremplissage.js';
@@ -32,9 +33,18 @@ export const ROUTES_ADMIN = [
     roles: ['admin_commune', 'admin_territoire'],
     traiter: async (q, req) => {
       const { rows: [s] } = await q.query(
-        `SELECT id, commune_id, categorie_id, description, statut, cree_le FROM signalement WHERE id = $1`,
+        `SELECT s.id, s.commune_id, s.categorie_id, c.libelle AS categorie, s.description, s.statut, s.cree_le, s.clos_le,
+                s.photo_media, s.latitude, s.longitude, s.contact, s.push_abonnement IS NOT NULL AS notifiable
+           FROM signalement s JOIN signalement_categorie c ON c.id = s.categorie_id WHERE s.id = $1`,
         [req.params.id],
       );
+      // Historique complet pour la mairie (notes internes comprises : elles ne sortent pas d’ici).
+      if (s) {
+        s.evenements = (await q.query(
+          `SELECT statut, reponse, note_interne, auteur_id, le FROM signalement_evenement WHERE signalement_id = $1 ORDER BY le`,
+          [s.id],
+        )).rows;
+      }
       // Lecture d’un espace communal par l’admin du territoire : journalisée (BF-03).
       if (s && req.admin.role === 'admin_territoire') {
         await journaliser(q, req.admin, s.commune_id, { action: 'signalement.lire', cible: s.id, intervention: true });
@@ -212,6 +222,7 @@ export const ROUTES_ADMIN = [
     }),
   },
   ...ROUTES_PUBLICATIONS,
+  ...ROUTES_SIGNALEMENTS,
   ...ROUTES_TERRITOIRE,
 ];
 

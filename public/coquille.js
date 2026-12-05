@@ -115,5 +115,80 @@ async function notifications() {
   zone.hidden = false;
 }
 
+// Signalements (T14) : sans compte. Le jeton de suivi reste sur l’appareil.
+const CLE_SUIVI = 'tav_signalements';
+const jetons = () => { try { return JSON.parse(localStorage.getItem(CLE_SUIVI) ?? '[]'); } catch { return []; } };
+const champ = (id, libelle, controle) => el('p', {}, el('label', { for: id, texte: libelle }), controle);
+
+async function envoyerPhotoSignalement(fichier) {
+  const { compresser } = await import('./compression.js');
+  const blob = await compresser(fichier);
+  const d = await json('api/signalements/photo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: blob.type, taille: blob.size }) });
+  const put = await fetch(d.url, { method: 'PUT', headers: d.en_tetes, body: blob });
+  if (!put.ok) throw new Error('photo refusée');
+  return d.cle;
+}
+
+async function suivi(zone) {
+  const liste = jetons();
+  if (!liste.length) return;
+  const items = await Promise.all(liste.map(async (j) => {
+    try {
+      const s = await json('api/signalements/suivi', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jeton: j.jeton }) });
+      return el('li', {}, el('strong', { texte: `${s.categorie} : ${s.statut_libelle}` }),
+        ...s.reponses.map((r) => el('p', { texte: `Réponse de la mairie (${dateFr(r.le)}) : ${r.texte}` })));
+    } catch { return null; }
+  }));
+  const visibles = items.filter(Boolean);
+  if (visibles.length) zone.append(el('h3', { texte: 'Mes signalements' }), el('ul', {}, ...visibles));
+}
+
+async function signaler() {
+  const zone = $('#signaler');
+  if (!zone) return;
+  const { categories } = await json('api/signalements/categories');
+  if (!categories.length) {
+    zone.replaceChildren(el('h2', { texte: 'Signaler' }), el('p', { texte: 'Les signalements ne sont pas encore ouverts dans cette commune.' }));
+    return;
+  }
+  const select = el('select', { id: 'sig-categorie', name: 'categorie', required: '' }, ...categories.map((c) => el('option', { value: c.id, texte: c.libelle })));
+  const description = el('textarea', { id: 'sig-description', name: 'description', required: '', maxlength: '2000', rows: '4' });
+  const photo = el('input', { id: 'sig-photo', name: 'photo', type: 'file', accept: 'image/*' });
+  const position = el('input', { id: 'sig-position', type: 'checkbox' });
+  const contact = el('input', { id: 'sig-contact', name: 'contact', type: 'text', maxlength: '200', autocomplete: 'email' });
+  const etat = el('p', { role: 'status' });
+  const form = el('form', { novalidate: '' },
+    champ('sig-categorie', 'Catégorie', select),
+    champ('sig-description', 'Description', description),
+    champ('sig-photo', 'Photo (facultative)', photo),
+    el('p', {}, position, el('label', { for: 'sig-position', texte: ' Joindre ma position' })),
+    champ('sig-contact', 'Contact (facultatif : e-mail ou téléphone, si la mairie doit vous joindre)', contact),
+    el('button', { type: 'submit', texte: 'Envoyer le signalement' }), etat);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!description.value.trim()) { etat.textContent = 'Décrivez le problème avant d’envoyer.'; description.focus(); return; }
+    etat.textContent = 'Envoi en cours…';
+    try {
+      const corps = { categorie: select.value, description: description.value };
+      if (contact.value.trim()) corps.contact = contact.value.trim();
+      if (photo.files[0]) corps.photo_cle = await envoyerPhotoSignalement(photo.files[0]);
+      if (position.checked && navigator.geolocation) {
+        const p = await new Promise((ok, ko) => navigator.geolocation.getCurrentPosition(ok, ko, { timeout: 10_000 }));
+        corps.latitude = p.coords.latitude; corps.longitude = p.coords.longitude;
+      }
+      const sub = await (await enregistrement)?.pushManager?.getSubscription();
+      if (sub) corps.endpoint = sub.endpoint;
+      const r = await json('api/signalements', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps) });
+      localStorage.setItem(CLE_SUIVI, JSON.stringify([...jetons(), { jeton: r.jeton, le: new Date().toISOString() }]));
+      form.reset();
+      etat.textContent = 'Signalement envoyé. Merci : la mairie en est informée.';
+    } catch {
+      etat.textContent = 'Envoi impossible pour le moment. Réessayez plus tard.';
+    }
+  });
+  zone.replaceChildren(el('h2', { texte: 'Signaler un problème' }), form);
+  await suivi(zone);
+}
+
 // Une panne d’une partie n’empêche pas les autres (chacune attrape la sienne).
-for (const f of [bandeau, actualites, notifications]) f().catch(() => {});
+for (const f of [bandeau, actualites, signaler, notifications]) f().catch(() => {});
