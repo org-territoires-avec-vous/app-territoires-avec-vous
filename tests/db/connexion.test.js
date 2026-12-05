@@ -1,0 +1,191 @@
+// Connexion des admins par lien e-mail (T07, décision 0006).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { request } from 'node:http';
+import { randomInt } from 'node:crypto';
+import pg from 'pg';
+import { urlBase } from './aide.js';
+import { enSuperAdmin, uid } from './aide-seed.js';
+import { construireApp } from '../../app.js';
+import { creerPool } from '../../db/contexte.js';
+
+const url = urlBase('DATABASE_URL');
+const urlProprietaire = urlBase('DATABASE_MIGRATOR_URL');
+const opts = { skip: url && urlProprietaire ? false : 'DATABASE_URL ou DATABASE_MIGRATOR_URL absente' };
+
+const T = uid(7001); const A = uid(7011); const B = uid(7012);
+const HOTE = 'connexion.essai.invalid';
+const AUTRE_HOTE = 'autre.essai.invalid';
+// Adresses e-mail propres à ce passage : la limitation de débit compte sur une heure.
+const run = `${Date.now()}${randomInt(1e6)}`;
+const ADMIN = { id: uid(7021), email: `admin-a-${run}@essai.invalid` };
+const INACTIF = { id: uid(7022), email: `inactif-${run}@essai.invalid` };
+// Un second admin : chaque adresse n’a droit qu’à 5 demandes par heure.
+const ADMIN2 = { id: uid(7023), email: `admin-a2-${run}@essai.invalid` };
+// Une IP fictive par passage (X-Forwarded-For, proxy de confiance = boucle locale).
+const ip = () => `198.51.100.${randomInt(1, 255)}`;
+
+const mails = [];
+let pool; let serveur; let port;
+
+before(async () => {
+  if (opts.skip) return;
+  await enSuperAdmin(url, async (c) => {
+    await c.query('DELETE FROM domaine WHERE territoire_id = $1', [T]);
+    await c.query('DELETE FROM role_attribution WHERE territoire_id = $1', [T]);
+    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000701', 'Connexion', true) ON CONFLICT (id) DO NOTHING`, [T]);
+    await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut) VALUES
+                     ($1, $3, '99701', 'Connexion A', 'connexion-a', true, 'active'),
+                     ($2, $3, '99702', 'Connexion B', 'connexion-b', true, 'active') ON CONFLICT (id) DO NOTHING`, [A, B, T]);
+    await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES
+                     ($1, '/commune-a/', $3, $4, 'provisoire'), ($1, '/commune-b/', $3, $5, 'provisoire'),
+                     ($2, '/', $3, $4, 'propre')`, [HOTE, AUTRE_HOTE, T, A, B]);
+    await c.query('DELETE FROM utilisateur WHERE id = ANY($1)', [[ADMIN.id, INACTIF.id, ADMIN2.id]]);
+    await c.query(`INSERT INTO utilisateur (id, email, nom, actif) VALUES ($1, $2, 'Admin A', true), ($3, $4, 'Inactif', false),
+                     ($5, $6, 'Admin A2', true)`, [ADMIN.id, ADMIN.email, INACTIF.id, INACTIF.email, ADMIN2.id, ADMIN2.email]);
+    await c.query(`INSERT INTO role_attribution (utilisateur_id, role, territoire_id, commune_id) VALUES
+                     ($1, 'admin_commune', $4, $5), ($2, 'admin_commune', $4, $5), ($3, 'admin_commune', $4, $5)`,
+    [ADMIN.id, INACTIF.id, ADMIN2.id, T, A]);
+  });
+  pool = creerPool(url);
+  serveur = construireApp({ pool, envoyerMail: async (m) => { mails.push(m); } }).listen(0);
+  port = serveur.address().port;
+});
+
+after(async () => {
+  if (opts.skip) return;
+  serveur?.closeAllConnections();
+  serveur?.close();
+  await pool?.fermer();
+  await enSuperAdmin(url, async (c) => {
+    await c.query('DELETE FROM domaine WHERE territoire_id = $1', [T]);
+    await c.query('DELETE FROM role_attribution WHERE territoire_id = $1', [T]);
+  });
+});
+
+function http({ hote = HOTE, chemin, methode = 'GET', corps = null, cookie = null, xff = ip() }) {
+  return new Promise((resolve, reject) => {
+    const headers = { host: hote, 'x-forwarded-for': xff };
+    if (corps !== null) headers['content-type'] = 'application/x-www-form-urlencoded';
+    if (cookie) headers.cookie = cookie;
+    const req = request({ host: '127.0.0.1', port, path: chemin, method: methode, headers }, (res) => {
+      const m = [];
+      res.on('data', (x) => m.push(x));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, corps: Buffer.concat(m).toString('utf8') }));
+    });
+    req.on('error', reject);
+    req.end(corps === null ? undefined : new URLSearchParams(corps).toString());
+  });
+}
+
+const demander = (email, opts2 = {}) => http({ chemin: '/commune-a/connexion/demande', methode: 'POST', corps: { email }, ...opts2 });
+const consommer = (jeton, chemin = '/commune-a/connexion/lien', hote = HOTE) => http({ hote, chemin, methode: 'POST', corps: { jeton } });
+const attendreMail = async (n) => { for (let i = 0; i < 50 && mails.length < n; i++) await new Promise((r) => setTimeout(r, 20)); };
+
+async function nouveauLien(qui = ADMIN) {
+  const avant = mails.length;
+  const r = await demander(qui.email);
+  assert.equal(r.status, 202);
+  await attendreMail(avant + 1);
+  const m = mails[avant];
+  assert.ok(m, 'mail envoyé');
+  const lien = /(https?:\/\/\S+)/.exec(m.texte)[1];
+  return { m, lien, jeton: new URL(lien).searchParams.get('jeton') };
+}
+
+async function avecProprietaire(fn) {
+  const c = new pg.Client({ connectionString: urlProprietaire });
+  await c.connect();
+  try { return await fn(c); } finally { await c.end(); }
+}
+
+test('réponse identique pour un e-mail connu ou inconnu ; un seul mail, vers le connu', opts, async () => {
+  const avant = mails.length;
+  const connu = await demander(ADMIN.email);
+  const inconnu = await demander(`personne-${run}@essai.invalid`);
+  const inactif = await demander(INACTIF.email);
+  const malForme = await demander('pas-un-email');
+  for (const r of [inconnu, inactif, malForme]) {
+    assert.equal(r.status, connu.status);
+    assert.equal(r.corps, connu.corps);
+  }
+  assert.equal(connu.status, 202);
+  await attendreMail(avant + 1);
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(mails.length, avant + 1);
+  assert.equal(mails[avant].a, ADMIN.email);
+  assert.match(mails[avant].texte, new RegExp(`http://${HOTE.replaceAll('.', '\\.')}/commune-a/connexion/lien\\?jeton=[A-Za-z0-9_-]{43}`));
+});
+
+test('le lien ne vaut que sur son adresse : autre commune de l’adresse partagée, autre hôte', opts, async () => {
+  const { jeton } = await nouveauLien();
+  assert.equal((await consommer(jeton, '/commune-b/connexion/lien')).status, 400);
+  assert.equal((await consommer(jeton, '/connexion/lien', AUTRE_HOTE)).status, 400);
+  // Toujours utilisable sur sa propre adresse : les essais ailleurs ne l’ont pas consommé.
+  assert.equal((await consommer(jeton)).status, 303);
+});
+
+test('le lien est à usage unique ; un GET ne le consomme pas', opts, async () => {
+  const { jeton, lien } = await nouveauLien();
+  const g = await http({ chemin: new URL(lien).pathname + new URL(lien).search });
+  assert.equal(g.status, 200);
+  assert.match(g.corps, /method="post"/);
+  assert.equal((await consommer(jeton)).status, 303);
+  assert.equal((await consommer(jeton)).status, 400);
+});
+
+test('le lien expire à 15 minutes', opts, async () => {
+  const { jeton } = await nouveauLien();
+  const duree = await avecProprietaire((c) => c.query(
+    `SELECT extract(epoch FROM expire_le - now())::int AS s FROM lien_connexion WHERE utilise_le IS NULL
+      AND utilisateur_id = $1 ORDER BY expire_le DESC LIMIT 1`, [ADMIN.id]).then((r) => r.rows[0].s));
+  assert.ok(duree > 14 * 60 && duree <= 15 * 60, `durée ${duree} s`);
+  await avecProprietaire((c) => c.query(`UPDATE lien_connexion SET expire_le = now() - interval '1 second' WHERE utilisateur_id = $1 AND utilise_le IS NULL`, [ADMIN.id]));
+  assert.equal((await consommer(jeton)).status, 400);
+});
+
+test('cookie HttpOnly, Secure, SameSite=Lax, limité à l’adresse ; la déconnexion révoque la session', opts, async () => {
+  const { jeton } = await nouveauLien();
+  const r = await consommer(jeton);
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.location, '/commune-a/admin');
+  const sc = r.headers['set-cookie'][0];
+  for (const attr of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/commune-a/']) assert.ok(sc.includes(attr), `${attr} dans ${sc}`);
+  const cookie = sc.split(';')[0];
+
+  const journal = (chemin = '/commune-a/api/admin/journal', hote = HOTE) => http({ hote, chemin, cookie }).then((x) => x.status);
+  assert.equal(await journal(), 200);
+  assert.equal((await http({ chemin: '/commune-a/admin', cookie })).status, 200);
+  // La session de A ne vaut ni sur B (même hôte), ni sur un autre hôte.
+  assert.equal(await journal('/commune-b/api/admin/journal'), 401);
+  assert.equal(await journal('/api/admin/journal', AUTRE_HOTE), 401);
+
+  const fin = await http({ chemin: '/commune-a/connexion/fin', methode: 'POST', cookie });
+  assert.equal(fin.status, 303);
+  assert.match(fin.headers['set-cookie'][0], /Max-Age=0/);
+  assert.equal(await journal(), 401, 'session révoquée en base, pas seulement le cookie effacé');
+});
+
+test('utilisateur désactivé : sa session ne vaut plus', opts, async () => {
+  const { jeton } = await nouveauLien(ADMIN2);
+  const cookie = (await consommer(jeton)).headers['set-cookie'][0].split(';')[0];
+  assert.equal((await http({ chemin: '/commune-a/api/admin/journal', cookie })).status, 200);
+  await enSuperAdmin(url, (c) => c.query('UPDATE utilisateur SET actif = false WHERE id = $1', [ADMIN2.id]));
+  assert.equal((await http({ chemin: '/commune-a/api/admin/journal', cookie })).status, 401);
+});
+
+test('au-delà de 5 demandes par heure pour une adresse e-mail : 429, connue ou non', opts, async () => {
+  for (const email of [`limite-${run}@essai.invalid`, `limite-connue-${run}@essai.invalid`]) {
+    const statuts = [];
+    for (let i = 0; i < 6; i++) statuts.push((await demander(email)).status);
+    assert.deepEqual(statuts, [202, 202, 202, 202, 202, 429], email);
+  }
+});
+
+test('limitation par IP : une même IP ne balaie pas les adresses', opts, async () => {
+  const xff = `192.0.2.${randomInt(1, 255)}`;
+  const statuts = [];
+  for (let i = 0; i < 31; i++) statuts.push((await demander(`balayage-${run}-${i}@essai.invalid`, { xff })).status);
+  assert.equal(statuts.filter((s) => s === 202).length, 30);
+  assert.equal(statuts.at(-1), 429);
+});

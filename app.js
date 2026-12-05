@@ -1,40 +1,56 @@
 // Construit l’application Express, sans écouter : testable (pattern MAT, ADR-0006 backend).
 //
-// Dépendances injectées :
+// Dépendances injectées (remplacées en test) :
 //   • pool : connexions du rôle tav_app (créé à la première requête sinon) ;
-//   • authentifier(req) → { utilisateur_id, role, territoire_id, commune_id } | null.
-//     Par défaut personne n’est admin ; la session par lien e-mail arrive avec T07.
-//   • recupererEpci(siren) : référentiel geo.api.gouv.fr (remplacé en test).
+//   • authentifier(req) → { utilisateur_id, role, territoire_id, commune_id } | null :
+//     par défaut, la session par lien e-mail (lib/session.js) ;
+//   • envoyerMail({ a, sujet, texte }) : SMTP (lib/mail.js) ;
+//   • recupererEpci(siren) : référentiel geo.api.gouv.fr ;
+//   • hotePlateforme : adresse de la console du super-admin (PLATFORM_ADMIN_HOST).
 import express from 'express';
 import { creerPool } from './db/contexte.js';
 import { identifier } from './lib/acces.js';
-import { routesAdmin } from './routes/admin.js';
-import { routesCommune } from './routes/commune.js';
-import { routeTls } from './routes/tls.js';
+import { resoudreAdresse } from './lib/adresse.js';
+import { authentifierSession } from './lib/session.js';
+import { creerEnvoyeur } from './lib/mail.js';
 import { creerResolveur } from './lib/resolution.js';
 import { recupererEpci as recupererEpciGeo } from './lib/geo.js';
+import { routesAdmin } from './routes/admin.js';
+import { routesCommune, introuvable } from './routes/commune.js';
+import { routesConnexion } from './routes/connexion.js';
+import { routeTls } from './routes/tls.js';
 
-export function construireApp({ pool = null, authentifier = async () => null, recupererEpci = recupererEpciGeo } = {}) {
+export function construireApp({
+  pool = null,
+  authentifier = null,
+  envoyerMail = creerEnvoyeur(),
+  recupererEpci = recupererEpciGeo,
+  hotePlateforme = process.env.PLATFORM_ADMIN_HOST || null,
+  limitesConnexion,
+} = {}) {
   const app = express();
   app.disable('x-powered-by');
+  // Derrière le proxy TLS local (Caddy) : protocole et IP du client lus dans ses en-têtes.
+  app.set('trust proxy', 'loopback');
   let poolCourant = pool;
   const obtenirPool = () => (poolCourant ??= creerPool());
   const resoudre = creerResolveur(obtenirPool);
   app.locals.resoudre = resoudre;
 
-  // Sonde de santé : ne touche à aucune donnée communale.
+  // Hors adresse : sonde de santé et proxy TLS.
   app.get('/sante', (_req, res) => {
     res.json({ ok: true });
   });
-
   app.get('/tls/autorise', routeTls(obtenirPool));
 
-  app.use('/api/admin', identifier(authentifier));
+  // Tout le reste : l’adresse (plateforme ou commune), retirée du chemin.
+  app.use(resoudreAdresse(resoudre, { hotePlateforme }));
+  app.use(identifier(authentifier ?? authentifierSession(obtenirPool)));
   app.use(express.json({ limit: '100kb' }));
+  app.use(routesConnexion(obtenirPool, { envoyerMail, ...(limitesConnexion && { limites: limitesConnexion }) }));
   app.use(routesAdmin(obtenirPool, { recupererEpci }));
-
-  // Tout le reste : la commune de l’adresse (coquille, manifest, service worker).
-  app.use(routesCommune(obtenirPool, resoudre));
+  app.use(routesCommune(obtenirPool));
+  app.use((_req, res) => introuvable(res));
 
   // Erreur : jamais de détail technique vers le client.
   app.use((err, _req, res, _next) => {

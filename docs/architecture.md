@@ -87,7 +87,7 @@ Stockage objet compatible S3. Clés `t/{siren}/c/{insee}/{type}/{uuid}.{ext}`. E
 ## 7. Authentification
 
 - Habitant : aucun compte. Suivi d’un signalement par jeton individuel (pattern MAT `notify:token`).
-- Admins : lien envoyé par e-mail, valable 15 min, à usage unique, stocké haché. Session en cookie `HttpOnly; Secure; SameSite=Lax`, 30 jours glissants, révocable.
+- Admins : lien envoyé par e-mail, valable 15 min, à usage unique, **sur l’adresse où il a été demandé** (hôte + chemin, décision 0019), stocké haché ; ouvert par un GET qui ne consomme rien, validé par un POST. Session en cookie `HttpOnly; Secure; SameSite=Lax; Path=<adresse>`, 30 jours glissants, révocable.
 - Rôles : `admin_commune`, `admin_territoire`, `super_admin`, attribués par portée. Toute action d’un admin du territoire dans un espace communal est écrite dans `journal_admin`.
 
 ## 8. MEL

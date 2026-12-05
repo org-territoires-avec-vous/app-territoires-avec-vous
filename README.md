@@ -78,6 +78,14 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Données officielles (INSEE, nom, codes postaux, population, coordonnées, département, territoire) **verrouillées** par un déclencheur (migration 0004) : seuls l’import (`systeme`) et le super-admin les modifient ; l’admin du territoire change le statut, pas le reste.
 - Tests sans réseau : réponses enregistrées pour un EPCI fictif (`tests/fixtures/geo-epci.js`) ; l’appel réel est vérifié en recette.
 
+### Connexion des admins (T07, décisions 0006 et 0019)
+
+- Toute requête (hors `/sante`, `/tls`) est rattachée à une **adresse** (`lib/adresse.js`) : hôte + chemin de la commune, ou `PLATFORM_ADMIN_HOST`. Le chemin est retiré de `req.url` : `/commune-a/api/admin/journal` atteint la route `/api/admin/journal` dans le contexte de la commune A.
+- `GET /connexion` → `POST /connexion/demande` : réponse **identique** que l’adresse e-mail soit connue ou non (et envoi sans attente) ; 429 au-delà de 5 demandes par heure et par adresse e-mail, ou 30 par IP (empreintes dans `limite_connexion`, purgées à l’heure).
+- `GET /connexion/lien?jeton=…` affiche un bouton ; `POST /connexion/lien` consomme le lien : 15 minutes, usage unique, **sur son adresse seulement**. Session : cookie `tav_session` `HttpOnly; Secure; SameSite=Lax; Path=<adresse>`, 30 jours glissants ; `POST /connexion/fin` la révoque en base.
+- Le rôle dépend de l’adresse (`app.role_sur_adresse`) : admin de la commune, sinon du territoire ; super-admin sur l’adresse de la plateforme seulement. Utilisateur désactivé ⇒ plus aucune session.
+- Liens, sessions et demandes ne sont accessibles à `tav_app` que par des fonctions `SECURITY DEFINER` (migration 0005). E-mails : `SMTP_URL`, `MAIL_FROM` (`lib/mail.js`) ; en test, `envoyerMail` est remplacé.
+
 ### Contrôle d’apostrophe
 
 `scripts/check-apostrophe.js` refuse l’apostrophe droite (et `&#39;`, `&apos;`) dans les libellés :

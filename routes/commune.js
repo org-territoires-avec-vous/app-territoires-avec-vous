@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withContext } from '../db/contexte.js';
-import { STATUTS_SERVIS } from '../lib/resolution.js';
+import { Router } from 'express';
 
 const RACINE = join(import.meta.dirname, '..');
 const COQUILLE = readFileSync(join(RACINE, 'gabarits', 'coquille.html'), 'utf8');
@@ -25,15 +25,15 @@ export function introuvable(res) {
   res.status(404).type('text/plain; charset=utf-8').send(MESSAGES.erreur.adresse_inconnue);
 }
 
-async function lireCommune(pool, r) {
-  return withContext(pool, { role: 'public', territoire: r.territoire_id, commune: r.commune_id }, async (q) => {
+async function lireCommune(pool, a) {
+  return withContext(pool, { role: 'public', territoire: a.territoire_id, commune: a.commune_id }, async (q) => {
     const { rows } = await q.query(
       `SELECT c.nom, i.nom_app, i.nom_court, p.jetons
          FROM commune c
          LEFT JOIN commune_identite i ON i.commune_id = c.id
          LEFT JOIN palette_couleur p ON p.code = i.palette
         WHERE c.id = $1`,
-      [r.commune_id],
+      [a.commune_id],
     );
     return rows[0] ?? null;
   });
@@ -75,40 +75,30 @@ export function coquille(c, base) {
     .replace('{{meta_couleur}}', id.couleur ? `<meta name="theme-color" content="${id.couleur}">` : '');
 }
 
-// Monte la résolution pour toute requête GET restante (après /sante, /tls, /api).
-export function routesCommune(obtenirPool, resoudre) {
-  return async (req, res, next) => {
-    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+// Routes de la commune, relatives à son adresse (lib/adresse.js a retiré le chemin).
+export function routesCommune(obtenirPool) {
+  const router = Router();
+  router.get(['/', '/manifest.webmanifest'], async (req, res, next) => {
     try {
-      const hote = req.hostname?.toLowerCase();
-      if (!hote) return introuvable(res);
-      const r = await resoudre(hote, req.path);
-      if (!r || !r.commune_id || !STATUTS_SERVIS.has(r.statut)) {
-        // « /commune-a » sans barre finale : rediriger vers l’adresse de la commune.
-        if (!req.path.endsWith('/')) {
-          const r2 = await resoudre(hote, `${req.path}/`);
-          if (r2?.chemin === `${req.path}/` && r2.commune_id && STATUTS_SERVIS.has(r2.statut)) return res.redirect(301, r2.chemin);
-        }
-        return introuvable(res);
-      }
-      const base = r.chemin;
-      const reste = req.path.slice(base.length);
-      const statique = STATIQUES[reste];
-      if (statique) {
-        res.type(statique.type);
-        if (reste === 'sw.js') res.set('Cache-Control', 'no-cache');
-        return res.send(statique.corps);
-      }
-      if (reste !== '' && reste !== 'manifest.webmanifest') return introuvable(res);
-
-      const c = await lireCommune(obtenirPool(), r);
+      const a = req.adresse;
+      if (!a?.commune_id) return introuvable(res);
+      const c = await lireCommune(obtenirPool(), a);
       if (!c) return introuvable(res);
-      if (reste === 'manifest.webmanifest') {
-        return res.type('application/manifest+json').send(JSON.stringify(manifest(c, base)));
+      if (req.path === '/manifest.webmanifest') {
+        return res.type('application/manifest+json').send(JSON.stringify(manifest(c, a.base)));
       }
-      res.type('text/html; charset=utf-8').send(coquille(c, base));
+      res.type('text/html; charset=utf-8').send(coquille(c, a.base));
     } catch (e) {
       next(e);
     }
-  };
+  });
+  for (const [nom, f] of Object.entries(STATIQUES)) {
+    router.get(`/${nom}`, (req, res) => {
+      if (!req.adresse?.commune_id) return introuvable(res);
+      res.type(f.type);
+      if (nom === 'sw.js') res.set('Cache-Control', 'no-cache');
+      res.send(f.corps);
+    });
+  }
+  return router;
 }

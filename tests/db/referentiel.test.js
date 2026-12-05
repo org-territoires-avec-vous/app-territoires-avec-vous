@@ -99,6 +99,7 @@ test('API : l’import est réservé au super-admin et passe par le référentie
   };
   const app = construireApp({
     pool,
+    hotePlateforme: '127.0.0.1',
     authentifier: async (req) => roles[req.get('x-essai-role')] ?? null,
     recupererEpci: (siren) => recupererEpci(siren, { fetch: fauxFetch() }),
   });

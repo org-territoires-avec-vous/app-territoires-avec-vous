@@ -14,6 +14,7 @@ export const EXEMPTEES = new Map([
   ['utilisateur', 'comptes admin, rattachés aux communes par role_attribution'],
   ['lien_connexion', 'jetons hachés, accès par app.consommer_lien() seulement'],
   ['session', 'sessions hachées, accès par fonction seulement'],
+  ['limite_connexion', 'empreintes des demandes de lien (limitation de débit), accès par fonction seulement'],
   ['tache_execution', 'journal des tâches planifiées, sans donnée communale'],
   ['referentiel_cache', 'réponses des API publiques (geo.api, Annuaire…)'],
 ]);

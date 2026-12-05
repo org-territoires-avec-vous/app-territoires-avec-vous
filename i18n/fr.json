@@ -2,5 +2,21 @@
   "erreur": {
     "adresse_inconnue": "Cette adresse n’est rattachée à aucune commune.",
     "indisponible": "Information indisponible pour l’instant."
+  },
+  "connexion": {
+    "titre": "Connexion des administrateurs",
+    "email_libelle": "Votre adresse e-mail",
+    "demander": "Recevoir un lien de connexion",
+    "envoye": "Si cette adresse est celle d’un administrateur de cet espace, un lien de connexion vient de lui être envoyé. Il est valable 15 minutes, une seule fois.",
+    "limite": "Trop de demandes de connexion. Réessayez dans une heure.",
+    "confirmer_titre": "Confirmer la connexion",
+    "confirmer": "Me connecter",
+    "lien_invalide": "Ce lien de connexion n’est plus valable : il a déjà servi, il a expiré, ou il a été demandé sur une autre adresse. Demandez-en un nouveau.",
+    "nouveau_lien": "Demander un nouveau lien",
+    "mail_sujet": "Votre lien de connexion",
+    "mail_texte": "Bonjour,\n\nPour vous connecter à l’espace d’administration, ouvrez ce lien dans les 15 minutes :\n\n{lien}\n\nIl ne sert qu’une fois. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.",
+    "console_titre": "Console d’administration",
+    "console_texte": "Vous êtes connecté.",
+    "deconnexion": "Se déconnecter"
   }
 }
