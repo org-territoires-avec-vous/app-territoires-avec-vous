@@ -9,7 +9,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Le besoin, le périmètre, les phases | `docs/expression-de-besoin.md` |
 | Ce qu’on reprend de MAT, et d’où | `docs/audit-mat.md` |
 | Conteneurs, flux, environnements, CI | `docs/architecture.md` |
-| Tables, RLS, fonctions d’entrée | `docs/schema.sql` puis `docs/decisions/0003-…` |
+| Tables, RLS, fonctions d’entrée | `db/migrations/` (référence), `docs/schema.sql` (conception), puis `docs/decisions/0003-…` et `0018-…` (FK composites, politique des fonctions d’entrée) |
 | Un choix structurant (pourquoi X) | `docs/decisions/` — une fiche par décision |
 | Le plan de la phase 1 | `docs/tickets-phase1.md` |
 | Ce qui n’est pas tranché | `docs/risques-et-questions.md` |

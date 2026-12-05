@@ -25,6 +25,14 @@ Migrations SQL numérotées dans `db/migrations/` (`0001_mot_cle.sql`), appliqu�
 
 Rôles de développement : `psql -d tav -v mdp_migrator=… -v mdp_app=… -f scripts/ci-roles.sql`. Tests contre la base : `DATABASE_MIGRATOR_URL=… DATABASE_URL=… npm run test:db` (sautés sans ces variables ; `EXIGER_BASE=1` les rend obligatoires, comme en CI).
 
+### Schéma (T03)
+
+`db/migrations/0002_schema.sql` met en œuvre `docs/schema.sql` avec les écarts de la décision 0018. Le rôle `tav_app` doit exister avant la migration (droits accordés à la fin). Contrôles (`tests/db/schema.test.js`, rôle `tav_app`) :
+
+- `tav_app` : ni `BYPASSRLS`, ni superutilisateur, ni propriétaire d’une table ou d’une fonction, membre d’aucun rôle ; ne crée rien dans `public` ; aucun accès direct à `lien_connexion`/`session` ; journal en ajout seul ;
+- toute FK vers une donnée communale est composite (`tests/db/cloisonnement/fk.js`, détecteur auto-vérifié) ;
+- `app.resoudre_domaine` répond sans contexte ; `app.suivi_signalement` ne vaut que sur sa commune.
+
 ### Tests de cloisonnement (`tests/db/cloisonnement.test.js`, T02)
 
 Ils tournent avec le rôle **`tav_app`** (`DATABASE_URL`), jamais avec le propriétaire, dans une transaction annulée à la fin : rien ne reste en base.
