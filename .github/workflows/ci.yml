@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  controles-et-tests:
+    name: Contrôles et tests (sans service externe)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Apostrophe typographique et .env.example
+        run: npm run check
+      - name: Tests (npm test)
+        run: npm test
+
+  base:
+    name: PostgreSQL 16 et migrations
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: tav
+          POSTGRES_USER: postgres
+          # Conteneur jetable de CI : aucune donnée, aucun secret.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_MIGRATOR_URL: postgres://tav_migrator@localhost:5432/tav
+      EXIGER_BASE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Rôles tav_migrator et tav_app (deux fois : idempotent)
+        run: |
+          for i in 1 2; do
+            psql -h localhost -U postgres -d tav -v ON_ERROR_STOP=1 \
+              -v mdp_migrator=ci -v mdp_app=ci -f scripts/ci-roles.sql
+          done
+      - name: Migrations (deux fois : la seconde n’applique rien)
+        run: |
+          npm run migrate
+          npm run migrate | tee sortie.txt
+          grep -q '^0 migration(s) appliquée(s)\.$' sortie.txt
+      - name: Tests contre la base
+        run: npm run test:db
+
+  secrets:
+    name: Aucun secret (gitleaks)
+    runs-on: ubuntu-latest
+    env:
+      # Binaire officiel épinglé et vérifié : l’action gitleaks exige une licence
+      # pour un compte d’organisation (décision 0017).
+      GITLEAKS_VERSION: 8.28.0
+      GITLEAKS_SHA256: a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Installer gitleaks
+        run: |
+          curl -sSfL -o gitleaks.tgz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar xzf gitleaks.tgz -C "$RUNNER_TEMP" gitleaks
+          rm gitleaks.tgz
+      - name: Auto-contrôle — une clé est bien détectée
+        # Un détecteur qui ne détecte rien verdit : on vérifie qu’il rougit sur une
+        # clé fabriquée à l’exécution (jamais écrite dans le dépôt).
+        run: bash scripts/gitleaks-autocontrole.sh "$RUNNER_TEMP/gitleaks"
+      - name: Historique complet du dépôt
+        run: "$RUNNER_TEMP/gitleaks" git --no-banner --redact --verbose .

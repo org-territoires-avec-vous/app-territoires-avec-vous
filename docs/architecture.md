@@ -105,7 +105,9 @@ Stockage objet compatible S3. Clés `t/{siren}/c/{insee}/{type}/{uuid}.{ext}`. E
 | `develop` | Recette : Render, région Francfort, offre gratuite (décision 0016), **données fictives uniquement** | Automatique si la CI est verte |
 | `main` | Production : hébergeur français, à choisir (question ouverte) | Manuel, après recette, bloqué si un test échoue |
 
-Pipeline GitHub Actions : lint et contrôles (apostrophe, aucune requête hors `withContext`, aucun secret) → **tests de cloisonnement** → tests d’API par rôle → tests unitaires → E2E Playwright sur deux communes fictives (réseau externe coupé) → audit d’accessibilité → build de l’image → déploiement.
+Socle en place (T01) : contrôles d’apostrophe et de `.env.example`, tests sans service, PostgreSQL 16 et migrations, gitleaks (décision 0017) ; détail dans `README.md`.
+
+Pipeline GitHub Actions cible : lint et contrôles (apostrophe, aucune requête hors `withContext`, aucun secret) → **tests de cloisonnement** → tests d’API par rôle → tests unitaires → E2E Playwright sur deux communes fictives (réseau externe coupé) → audit d’accessibilité → build de l’image → déploiement.
 Sauvegardes : quotidiennes (service managé + `pg_dump` vers un second compartiment), restauration testée chaque trimestre en recette.
 
 ## 10. Reprise de Mézières
