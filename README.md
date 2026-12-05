@@ -121,6 +121,13 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Notifications (`lib/push.js`, Web Push VAPID : `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) : canal commune ⇒ abonnés « Ma commune » de cette commune seule ; canal territoire ⇒ abonnés « Mon territoire » des communes ciblées. 404/410 ⇒ `echec_le`, jamais de suppression ; un réabonnement remet l’abonnement en service.
 - Tâches (`lib/taches.js`, lancées par `server.js`) : publication des programmées chaque minute (atomique, `app.publier_programmees`), import des agendas iCal chaque heure (`lib/ical.js`, `lib/agenda.js`). Un événement importé n’est modifiable que par l’import (déclencheur en base) ; une source en panne ne retire rien.
 
+### Accueil et pages obligatoires (T12, décision 0023)
+
+- Grille d’accueil 3 × 3 rendue par le serveur dans la coquille (`lib/accueil.js`, `lib/pages.js`) : par défaut les 9 modules du référentiel (migration 0010), identiques dans toutes les communes ; sinon les tuiles visibles de la commune.
+- `GET`/`PUT /api/admin/accueil` (mairie) : `{tuiles: [{module, visible} | {libelle, url, visible}]}`, dans l’ordre voulu ; modules connus et sans doublon, tuile externe en `https://`, 18 au plus, au moins une visible. L’habitant voit le changement au rechargement.
+- Pages obligatoires à l’adresse de chaque commune : `plan-du-site`, `mentions-legales`, `donnees-personnelles`, `accessibilite`, liées par le pied de page de toutes les pages. Textes dans `i18n/fr.json` ; coordonnées lues dans la fiche commune, hébergeur dans `HEBERGEUR_NOM` / `HEBERGEUR_ADRESSE` ; absent = « indisponible ».
+- `tests/e2e/accueil.test.js` : axe-core sans violation, texte ≥ 16 px et cibles ≥ 44 px, à 375 et 1280 px.
+
 ### Contrôle d’apostrophe
 
 `scripts/check-apostrophe.js` refuse l’apostrophe droite (et `&#39;`, `&apos;`) dans les libellés :

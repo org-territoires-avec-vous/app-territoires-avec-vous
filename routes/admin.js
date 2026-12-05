@@ -10,6 +10,7 @@ import { importerEpci } from '../lib/referentiel.js';
 import { SIREN } from '../lib/geo.js';
 import { ROUTES_TERRITOIRE } from './territoire.js';
 import { ROUTES_PUBLICATIONS } from './publications.js';
+import { grille, lireGrille, remplacerGrille } from '../lib/accueil.js';
 import { journaliser } from '../lib/intervention.js';
 import { presenterFiche, validerChamps, CHAMPS } from '../lib/preremplissage.js';
 import { prefixeCommune, demanderEnvoi, verifierEnvoi, RefusFichier } from '../lib/fichiers.js';
@@ -186,6 +187,29 @@ export const ROUTES_ADMIN = [
         return { statut: 200, corps: { nom_app: nomApp, nom_court: nomCourt, palette: b.palette, logo_media: medias[0], photo_media: medias[1] } };
       });
     },
+  },
+  {
+    // Grille d’accueil (T12) : par défaut celle du référentiel, sinon celle de la commune.
+    methode: 'get', chemin: '/api/admin/accueil',
+    roles: ['admin_commune'],
+    traiter: async (q, req) => {
+      const g = await grille(q, req.admin.commune_id);
+      const { rows: modules } = await q.query('SELECT code, libelle, icone FROM module WHERE ancre IS NOT NULL ORDER BY ordre_defaut NULLS LAST, code');
+      return { ...g, modules };
+    },
+  },
+  {
+    // Réordonner, masquer, ajouter : la liste envoyée, dans l’ordre, remplace la grille.
+    methode: 'put', chemin: '/api/admin/accueil',
+    roles: ['admin_commune'],
+    executer: async (req, { pool }) => withContext(pool, contexteAdmin(req.admin), async (q) => {
+      const { rows } = await q.query('SELECT code FROM module WHERE ancre IS NOT NULL');
+      const g = lireGrille(req.body.tuiles, new Set(rows.map((r) => r.code)));
+      if (g.erreur) return { statut: 400, corps: { erreur: g.erreur } };
+      await remplacerGrille(q, req.admin, g.tuiles);
+      await journaliser(q, req.admin, req.admin.commune_id, { action: 'accueil.modifier', detail: { tuiles: g.tuiles.length } });
+      return { statut: 200, corps: await grille(q, req.admin.commune_id) };
+    }),
   },
   ...ROUTES_PUBLICATIONS,
   ...ROUTES_TERRITOIRE,

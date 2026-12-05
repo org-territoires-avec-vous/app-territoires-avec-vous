@@ -1,0 +1,144 @@
+// Accueil 3 × 3 (T12, BF-26, BF-16, BF-45) : grille par défaut identique dans
+// deux communes, la mairie réordonne, masque et ajoute, l’habitant le voit au
+// rechargement ; A ne touche pas la grille de B ; pages obligatoires servies.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { urlBase } from './aide.js';
+import { enSuperAdmin, uid } from './aide-seed.js';
+import { construireApp } from '../../app.js';
+import { creerPool } from '../../db/contexte.js';
+import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
+import { appeler } from './http.js';
+
+const url = urlBase('DATABASE_URL');
+const opts = { skip: url ? false : 'DATABASE_URL absente' };
+
+const T = uid(9801); const A = uid(9811); const B = uid(9812); const U = uid(9841);
+const HOTE = 'accueil.essai.invalid';
+const ADMINS = {
+  A: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: A },
+  B: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: B },
+};
+const DEFAUT = ['Actualités', 'Agenda', 'Signaler', 'MEL', 'Je participe', 'Ma mairie', 'Météo et alertes', 'Déchets', 'Urbanisme'];
+
+let pool; let serveur; let port;
+
+async function nettoyer(c) {
+  await c.query('DELETE FROM tuile WHERE territoire_id = $1', [T]);
+  await c.query('DELETE FROM commune_fiche WHERE territoire_id = $1', [T]);
+  await c.query('DELETE FROM domaine WHERE territoire_id = $1', [T]);
+}
+
+before(async () => {
+  if (opts.skip) return;
+  await enSuperAdmin(url, async (c) => {
+    await nettoyer(c);
+    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000981', 'Territoire Accueil', true) ON CONFLICT (id) DO NOTHING`, [T]);
+    await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut) VALUES
+                     ($1, $3, '99981', 'Accueil A', 'accueil-a', true, 'active'), ($2, $3, '99982', 'Accueil B', 'accueil-b', true, 'active')
+                   ON CONFLICT (id) DO NOTHING`, [A, B, T]);
+    await c.query(`INSERT INTO utilisateur (id, email, nom) VALUES ($1, 'accueil@essai.invalid', 'Admin Accueil') ON CONFLICT (id) DO NOTHING`, [U]);
+    await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES
+                     ($1, '/accueil-a/', $2, $3, 'provisoire'), ($1, '/accueil-b/', $2, $4, 'provisoire')`, [HOTE, T, A, B]);
+    await c.query(`INSERT INTO commune_fiche (commune_id, territoire_id, telephone) VALUES ($1, $2, '02 00 00 00 00')`, [A, T]);
+  });
+  pool = creerPool(url);
+  serveur = construireApp({
+    pool, hotePlateforme: '127.0.0.1',
+    authentifier: async (req) => ADMINS[req.get('x-essai')] ?? null,
+    sourcesFiche: sourcesHorsLigne, envoyerMail: async () => {},
+  }).listen(0);
+  port = serveur.address().port;
+});
+
+after(async () => {
+  if (opts.skip) return;
+  serveur?.closeAllConnections();
+  serveur?.close();
+  await pool?.fermer();
+  await enSuperAdmin(url, nettoyer);
+});
+
+const habitant = async (chemin) => {
+  const r = await appeler(port, { hote: HOTE, chemin });
+  return { status: r.status, text: async () => r.corps };
+};
+const admin = (qui, methode, corps) => fetch(`http://127.0.0.1:${port}/api/admin/accueil`, {
+  method: methode, headers: { 'x-essai': qui, 'content-type': 'application/json' }, ...(corps && { body: JSON.stringify(corps) }),
+});
+const libelles = (html) => [...html.matchAll(/<li><a href="[^"]*"[^>]*>(?:<span class="icone"[^>]*>[^<]*<\/span>)?<span>([^<]*)<\/span>/g)].map((m) => m[1]);
+const grilleDe = async (slug) => {
+  const html = await (await habitant(`/${slug}/`)).text();
+  return libelles(html.match(/<nav class="grille"[\s\S]*?<\/nav>/)[0]);
+};
+
+test('grille par défaut : les mêmes 9 tuiles dans les deux communes', opts, async () => {
+  assert.deepEqual(await grilleDe('accueil-a'), DEFAUT);
+  assert.deepEqual(await grilleDe('accueil-b'), DEFAUT);
+  const r = await (await admin('A', 'GET')).json();
+  assert.equal(r.personnalisee, false);
+  assert.equal(r.tuiles.length, 9);
+});
+
+test('la mairie réordonne, masque et ajoute : l’habitant le voit, l’autre commune non', opts, async () => {
+  const r = await admin('A', 'PUT', { tuiles: [
+    { module: 'mairie' }, { module: 'actualites' }, { module: 'agenda', visible: false },
+    { libelle: 'Bibliothèque', url: 'https://bibliotheque.essai.invalid/' },
+  ] });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await grilleDe('accueil-a'), ['Ma mairie', 'Actualités', 'Bibliothèque']);
+  assert.deepEqual(await grilleDe('accueil-b'), DEFAUT);
+  const html = await (await habitant('/accueil-a/')).text();
+  assert.match(html, /href="https:\/\/bibliotheque\.essai\.invalid\/" rel="noopener" target="_blank"/);
+  // L’admin voit la tuile masquée, l’habitant non.
+  const g = await (await admin('A', 'GET')).json();
+  assert.deepEqual(g.tuiles.map((t) => [t.libelle, t.visible]), [['Ma mairie', true], ['Actualités', true], ['Agenda', false], ['Bibliothèque', true]]);
+  const journal = await enSuperAdmin(url, (c) => c.query(`SELECT count(*)::int AS n FROM journal_admin WHERE commune_id = $1 AND action = 'accueil.modifier'`, [A]).then((x) => x.rows[0].n));
+  assert.ok(journal >= 1);
+});
+
+test('grille refusée : module inconnu, doublon, lien non https, tout masqué', opts, async () => {
+  for (const tuiles of [
+    [{ module: 'inexistant' }],
+    [{ module: 'agenda' }, { module: 'agenda' }],
+    [{ libelle: 'Site', url: 'http://site.essai.invalid/' }],
+    [{ module: 'agenda', visible: false }],
+    [],
+  ]) assert.equal((await admin('B', 'PUT', { tuiles })).status, 400, JSON.stringify(tuiles));
+  assert.deepEqual(await grilleDe('accueil-b'), DEFAUT);
+});
+
+test('A ne voit ni ne modifie la grille de B (la base l’interdit)', opts, async () => {
+  await admin('B', 'PUT', { tuiles: [{ module: 'meteo' }] });
+  const ecrites = await enSuperAdmin(url, (c) => c.query('SELECT commune_id FROM tuile WHERE territoire_id = $1 AND module = $2', [T, 'meteo']).then((x) => x.rows));
+  assert.deepEqual(ecrites.map((x) => x.commune_id), [B]);
+  // A relit sa propre grille, sans la tuile de B.
+  const g = await (await admin('A', 'GET')).json();
+  assert.ok(!g.tuiles.some((t) => t.module === 'meteo'));
+  // Écriture directe sous le contexte de A sur une ligne de B : refusée par la RLS.
+  const { withContext } = await import('../../db/contexte.js');
+  const n = await withContext(pool, { role: 'admin_commune', territoire: T, commune: A, utilisateur: U }, (q) => q.query(`UPDATE tuile SET visible = false WHERE commune_id = $1`, [B]).then((x) => x.rowCount));
+  assert.equal(n, 0);
+  await admin('B', 'PUT', { tuiles: DEFAUT.map((_, i) => ({ module: ['actualites', 'agenda', 'signaler', 'mel', 'participer', 'mairie', 'meteo', 'dechets', 'urbanisme'][i] })) });
+});
+
+test('pages obligatoires : pied de page partout, rien d’inventé', opts, async () => {
+  for (const p of ['', 'plan-du-site', 'mentions-legales', 'donnees-personnelles', 'accessibilite']) {
+    const r = await habitant(`/accueil-a/${p}`);
+    assert.equal(r.status, 200, p);
+    const html = await r.text();
+    for (const lien of ['plan-du-site', 'mentions-legales', 'donnees-personnelles', 'accessibilite']) {
+      assert.match(html, new RegExp(`<footer>[\\s\\S]*href="/accueil-a/${lien}"`), `${p} → ${lien}`);
+    }
+  }
+  const ml = await (await habitant('/accueil-a/mentions-legales')).text();
+  assert.match(ml, /02 00 00 00 00/);
+  assert.match(ml, /<dt>Adresse<\/dt><dd>Information indisponible pour l’instant\.<\/dd>/, 'adresse absente = indisponible');
+  assert.match(ml, /Territoire Accueil/);
+  const plan = await (await habitant('/accueil-a/plan-du-site')).text();
+  assert.match(plan, /Ma mairie/);
+  assert.doesNotMatch(plan, />Agenda</, 'une tuile masquée ne figure pas au plan');
+  const a11y = await (await habitant('/accueil-a/accessibilite')).text();
+  assert.match(a11y, /non conforme/);
+  assert.equal((await habitant('/accueil-inconnue/accessibilite')).status, 404);
+});
