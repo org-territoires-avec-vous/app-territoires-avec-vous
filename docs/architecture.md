@@ -70,6 +70,8 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 | `SESSION_SECRET`, `LINK_SIGNING_SECRET` | Sessions, liens signés |
 | `PLATFORM_ADMIN_HOST` | Domaine de la console plateforme |
 | `APP_ENV` | `recette` ou `production` |
+| `ANNUAIRE_API_URL`, `GPU_API_URL` | Facultatives : autre adresse de l’Annuaire de l’administration ou du Géoportail de l’Urbanisme (vide = adresse officielle) |
+| `RNE_API_URL` | Répertoire national des élus, gabarit avec `{insee}` ; vide = source « non configurée », nommée dans la console |
 
 ## 5. Données
 

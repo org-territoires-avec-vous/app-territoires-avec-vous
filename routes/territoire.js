@@ -9,11 +9,23 @@ import { join } from 'node:path';
 import { withContext } from '../db/contexte.js';
 import { intervenir } from '../lib/intervention.js';
 import { UUID } from '../lib/acces.js';
+import { interroger, ecrireFiche, presenterFiche } from '../lib/preremplissage.js';
 
 const I = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'i18n', 'fr.json'), 'utf8')).invitation;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,253}\.[^\s@]+$/;
 const texte = (v, max) => (typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null);
 const contexteTerritoire = (a) => ({ role: 'admin_territoire', territoire: a.territoire_id, utilisateur: a.utilisateur_id });
+
+const ACTIVABLE = ['importee', 'suspendue'];
+
+// La commune, si elle est du territoire de l’admin (sinon null ⇒ 404).
+function lireCommune(pool, admin, id) {
+  return withContext(pool, contexteTerritoire(admin), (q) => q.query(
+    'SELECT id, territoire_id, code_insee, nom, statut, latitude, longitude, departement FROM commune WHERE id = $1', [id],
+  ).then((r) => r.rows[0] ?? null));
+}
+// Pour le journal : l’état de chaque source, sans le détail des données.
+const resume = ({ rapport }) => ({ sources: rapport.map((s) => ({ source: s.source, etat: s.etat })) });
 
 export const ROUTES_TERRITOIRE = [
   {
@@ -27,13 +39,46 @@ export const ROUTES_TERRITOIRE = [
     // et devient consultable ; elle passe « active » au terme de l’arrivée (T20).
     methode: 'post', chemin: '/api/admin/territoire/communes/:id/activer', ressource: 'commune',
     roles: ['admin_territoire'],
-    executer: async (req, { pool }) => {
-      const r = await intervenir(pool, req.admin, req.params.id, { action: 'commune.activer' }, async (q, c) => {
-        if (!['importee', 'suspendue'].includes(c.statut)) return { statut: 409, corps: { erreur: `commune déjà ${c.statut}` } };
-        await q.query(`UPDATE commune SET statut = 'en_arrivee' WHERE id = $1`, [c.id]);
-        return { statut: 200, corps: { id: c.id, statut: 'en_arrivee' } };
+    executer: async (req, { pool, sourcesFiche }) => {
+      const c = await lireCommune(pool, req.admin, req.params.id);
+      if (!c) return { statut: 404, corps: { erreur: 'introuvable' } };
+      if (!ACTIVABLE.includes(c.statut)) return { statut: 409, corps: { erreur: `commune déjà ${c.statut}` } };
+      // Sources interrogées hors transaction ; une source en panne n’empêche rien.
+      const resultat = await interroger(sourcesFiche, c);
+      const r = await intervenir(pool, req.admin, c.id, { action: 'commune.activer', detail: resume(resultat) }, async (q, cc) => {
+        if (!ACTIVABLE.includes(cc.statut)) return { statut: 409, corps: { erreur: `commune déjà ${cc.statut}` } };
+        await q.query(`UPDATE commune SET statut = 'en_arrivee' WHERE id = $1`, [cc.id]);
+        const { ecrits, rapport } = await ecrireFiche(q, c, resultat);
+        return { statut: 200, corps: { id: cc.id, statut: 'en_arrivee', prerempli: ecrits, sources: rapport } };
       });
       return r ?? { statut: 404, corps: { erreur: 'introuvable' } };
+    },
+  },
+  {
+    // Relancer le préremplissage (une source était indisponible) : seuls les
+    // champs encore « à vérifier » ou vides sont réécrits.
+    methode: 'post', chemin: '/api/admin/territoire/communes/:id/preremplir', ressource: 'commune',
+    roles: ['admin_territoire'],
+    executer: async (req, { pool, sourcesFiche }) => {
+      const c = await lireCommune(pool, req.admin, req.params.id);
+      if (!c) return { statut: 404, corps: { erreur: 'introuvable' } };
+      const resultat = await interroger(sourcesFiche, c);
+      const r = await intervenir(pool, req.admin, c.id, { action: 'fiche.preremplir', detail: resume(resultat) }, async (q) => {
+        const { ecrits, rapport } = await ecrireFiche(q, c, resultat);
+        return { statut: 200, corps: { prerempli: ecrits, sources: rapport } };
+      });
+      return r ?? { statut: 404, corps: { erreur: 'introuvable' } };
+    },
+  },
+  {
+    // La fiche d’une commune du territoire : chaque champ avec sa source et son état.
+    methode: 'get', chemin: '/api/admin/territoire/communes/:id/fiche', ressource: 'commune',
+    roles: ['admin_territoire'],
+    traiter: async (q, req) => {
+      const { rows: [c] } = await q.query('SELECT id FROM commune WHERE id = $1', [req.params.id]);
+      if (!c) return null;
+      const { rows: [f] } = await q.query('SELECT * FROM commune_fiche WHERE commune_id = $1', [c.id]);
+      return presenterFiche(f ?? { commune_id: c.id, provenance: {}, sources: [] });
     },
   },
   {

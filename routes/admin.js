@@ -10,6 +10,7 @@ import { importerEpci } from '../lib/referentiel.js';
 import { SIREN } from '../lib/geo.js';
 import { ROUTES_TERRITOIRE } from './territoire.js';
 import { journaliser } from '../lib/intervention.js';
+import { presenterFiche, validerChamps, CHAMPS } from '../lib/preremplissage.js';
 
 export const ROUTES_ADMIN = [
   {
@@ -56,6 +57,33 @@ export const ROUTES_ADMIN = [
     roles: ['super_admin'],
     traiter: (q) => q.query('SELECT id, siren, nom, fictif FROM territoire ORDER BY nom')
       .then((r) => ({ lignes: r.rows })),
+  },
+  {
+    // Fiche de sa commune (T10) : chaque champ avec sa source et son état.
+    methode: 'get', chemin: '/api/admin/fiche',
+    roles: ['admin_commune'],
+    traiter: async (q, req) => {
+      const { rows: [f] } = await q.query('SELECT * FROM commune_fiche WHERE commune_id = $1', [req.admin.commune_id]);
+      return presenterFiche(f ?? { commune_id: req.admin.commune_id, provenance: {}, sources: [] });
+    },
+  },
+  {
+    // La mairie valide des champs préremplis : ils ne sont plus « à vérifier »,
+    // et plus jamais écrasés par un préremplissage.
+    methode: 'post', chemin: '/api/admin/fiche/valider',
+    roles: ['admin_commune'],
+    executer: async (req, { pool }) => {
+      const noms = req.body.champs;
+      if (!Array.isArray(noms) || !noms.length || !noms.every((k) => Object.hasOwn(CHAMPS, k))) {
+        return { statut: 400, corps: { erreur: 'champs attendus', permis: Object.keys(CHAMPS) } };
+      }
+      const r = await withContext(pool, contexteAdmin(req.admin), async (q) => {
+        const v = await validerChamps(q, req.admin.commune_id, noms);
+        if (v?.valides.length) await journaliser(q, req.admin, req.admin.commune_id, { action: 'fiche.valider', detail: { champs: v.valides } });
+        return v;
+      });
+      return r ? { statut: 200, corps: r } : { statut: 409, corps: { erreur: 'aucune fiche préremplie' } };
+    },
   },
   ...ROUTES_TERRITOIRE,
 ];
