@@ -1,0 +1,47 @@
+# Instructions pour Claude Code — Territoires Avec Vous
+
+Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier territoire : CC des Terres du Val de Loire (25 communes).
+
+## Aiguillage — lire avant d’agir
+
+| Si la tâche touche à… | LIRE d’abord |
+| --- | --- |
+| Le besoin, le périmètre, les phases | `docs/expression-de-besoin.md` |
+| Ce qu’on reprend de MAT, et d’où | `docs/audit-mat.md` |
+| Conteneurs, flux, environnements, CI | `docs/architecture.md` |
+| Tables, RLS, fonctions d’entrée | `docs/schema.sql` puis `docs/decisions/0003-…` |
+| Un choix structurant (pourquoi X) | `docs/decisions/` — une fiche par décision |
+| Le plan de la phase 1 | `docs/tickets-phase1.md` |
+| Ce qui n’est pas tranché | `docs/risques-et-questions.md` |
+
+Règle d’or : vérifier qu’une fonctionnalité n’existe pas déjà (code, doc, MAT) avant de la construire.
+
+## Règles non négociables
+
+1. **MAT est en lecture seule.** Les dépôts `mairie-mezieres/app-mezieres` et `mairie-mezieres/chatbot-mairie-mezieres` s’auditent, ne se modifient jamais.
+2. **Cloisonnement par la base.** RLS activée **et forcée** sur toute table métier ; le rôle `tav_app` n’a ni `BYPASSRLS` ni la propriété des tables. Toute requête passe par `withContext()`. Toute FK vers une donnée communale est **composite** `(id, commune_id)` : une FK simple ignore la RLS. Une table sans politique fait échouer la CI.
+3. **Aucun code propre à une commune.** Tout ce qui varie (nom, couleurs, tuiles, modules, FAQ, PLU) est en base. Aucun code INSEE ni nom de commune en dur.
+4. **Portabilité.** Node 22 LTS, PostgreSQL standard sans extension, image Docker unique, toute la configuration en variables d’environnement (`.env.example`). Rien de spécifique à un hébergeur.
+5. **Souveraineté.** IA : Mistral uniquement. Hébergement, base, fichiers, e-mails en France ou dans l’UE.
+6. **Aucun secret dans le dépôt**, ni dans un exemple, un test ou un commentaire.
+7. **Libellés** : apostrophe typographique ’ (U+2019), jamais `'`. Contrôlé en CI.
+8. **Accessibilité senior** : texte ≥ 16 px, cibles ≥ 44 px, contraste AA (palette fermée, décision 0011), RGAA. Mesurer sur le rendu, pas sur la déclaration CSS.
+9. **Tests de cloisonnement d’abord** : toute nouvelle table ou route arrive avec son test « A ne voit ni ne modifie B ».
+10. **Ne rien inventer** : une donnée absente s’affiche « indisponible », jamais une valeur par défaut (leçon MAT).
+
+## Leçons héritées de MAT (à ne pas réapprendre)
+
+- Une lecture qui ne distingue pas « absent » de « panne », suivie d’une réécriture, détruit la donnée (ADR-0017 backend).
+- Un abonnement push en 404/410 se met à nul, il ne se supprime pas ; le re-raccordement passe avant tout garde-fou (ADR-0034).
+- Un nombre de jours se compte en dates de calendrier, pas en durée (ADR-0031).
+- Pas d’assertion « regard en arrière » dans les regex servies : Safari < 16.4 rejette tout le fichier (ADR-0055).
+- Les tests E2E coupent le réseau externe : la CI n’est pas un habitant (ADR-0048).
+- Un `try/catch` synchrone ne protège pas un appel `async` (ADR-0032).
+
+## Édition de fichiers
+
+Utiliser l’outil `Edit`. Après toute édition par script : `ls -la` et `git diff --stat --cached` avant de commiter ; une variation de taille sans rapport = STOP (incident MAT du 1ᵉʳ août 2026).
+
+## Documentation
+
+Toute évolution met à jour la doc concernée dans la même PR ; toute décision structurante ajoute une fiche dans `docs/decisions/` (modèle `0000-modele.md`) et une ligne au tableau ci-dessus si besoin.
