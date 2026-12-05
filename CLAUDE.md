@@ -22,6 +22,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Actualités, agenda iCal, notifications push, tâches planifiées | `docs/decisions/0022-…` puis `README.md` (T13) |
 | Accueil 3 × 3, tuiles, pied de page et pages obligatoires (plan du site, mentions, RGPD, accessibilité) | `docs/decisions/0023-…` puis `README.md` (T12) |
 | Signalements : formulaire sans compte, jeton de suivi, e-mail aux destinataires, note interne jamais envoyée | `docs/decisions/0014-…` puis `README.md` (T14) |
+| Météo, vigilance, crues, risques, restrictions d’eau (sources, cache, « indisponible ») | `docs/decisions/0024-…` puis `README.md` (T15) |
 
 Règle d’or : vérifier qu’une fonctionnalité n’existe pas déjà (code, doc, MAT) avant de la construire.
 

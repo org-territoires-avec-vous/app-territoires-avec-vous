@@ -6,13 +6,15 @@ import { withContext } from '../db/contexte.js';
 import { creerLimite } from '../lib/limite.js';
 import { prefixeCommune, demanderEnvoi, RefusFichier } from '../lib/fichiers.js';
 import { creerSignalement, lireSignalement, suivre } from '../lib/signalements.js';
+import { creerEnvironnement } from '../lib/environnement.js';
 
 const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos,
   p.source_ical IS NOT NULL AS importe`;
 const B64URL = /^[A-Za-z0-9_-]{1,200}={0,2}$/;
 
-export function routesHabitant(obtenirPool, { stockage = null, clePush = null, envoyerMail = null, limiteSignalements = { max: 10, fenetreMs: 3600_000 } } = {}) {
+export function routesHabitant(obtenirPool, { stockage = null, clePush = null, envoyerMail = null, limiteSignalements = { max: 10, fenetreMs: 3600_000 }, sourcesEnvironnement = null } = {}) {
   const router = Router();
+  const environnement = sourcesEnvironnement ? creerEnvironnement(sourcesEnvironnement) : null;
   const limite = creerLimite(limiteSignalements);
   const trop = (req) => !limite(`${req.ip}|${req.adresse?.commune_id}`);
   const avecCommune = (fn) => async (req, res, next) => {
@@ -102,6 +104,15 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     if (typeof endpoint !== 'string') return { statut: 400, corps: { erreur: 'endpoint attendu' } };
     const { rows: [r] } = await q.query('SELECT app.retirer_abonnement($1) AS ok', [endpoint]);
     return r.ok ? { statut: 200, corps: { ma_commune: false, mon_territoire: false } } : { statut: 404, corps: { erreur: 'introuvable' } };
+  }));
+
+  // Météo, vigilance, crues, risques, eau (T15) : chaque source a son état
+  // (ok, indisponible, non configurée) ; jamais de valeur par défaut.
+  router.get('/api/environnement', avecCommune(async (q, _req, a) => {
+    if (!environnement) return { statut: 503, corps: { erreur: 'sources non configurées' } };
+    const { rows: [c] } = await q.query('SELECT id, code_insee, departement, latitude::float8 AS latitude, longitude::float8 AS longitude FROM commune WHERE id = $1', [a.commune_id]);
+    if (!c) return { statut: 404, corps: { erreur: 'adresse inconnue' } };
+    return environnement(c);
   }));
 
   // Signalements (T14) : sans compte, dans le contexte de cette commune.

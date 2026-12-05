@@ -10,6 +10,7 @@ import { enSuperAdmin, uid } from '../db/aide-seed.js';
 import { construireApp } from '../../app.js';
 import { creerPool } from '../../db/contexte.js';
 import { couperReseauExterne } from './reseau.js';
+import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core');
 const url = urlBase('DATABASE_URL');
@@ -35,7 +36,7 @@ before(async () => {
     await c.query(`INSERT INTO signalement_categorie (id, territoire_id, commune_id, libelle, destinataires, ordre) VALUES ($1, $2, $3, 'Voirie', '{voirie@essai.invalid}', 1)`, [CAT, T, A]);
   });
   pool = creerPool(url);
-  serveur = construireApp({ pool, envoyerMail: async (m) => { mails.push(m); } }).listen(0);
+  serveur = construireApp({ sourcesEnvironnement: sourcesEnvHorsLigne, pool, envoyerMail: async (m) => { mails.push(m); } }).listen(0);
   base = `http://localhost:${serveur.address().port}`;
   navigateur = await chromium.launch();
 });

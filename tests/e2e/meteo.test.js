@@ -1,0 +1,73 @@
+// E2E (T15) : bloc « Météo et alertes » de l’accueil. Une source en panne
+// s’affiche « indisponible » ; plusieurs zones VigiEau ⇒ lien vers vigieau.gouv.fr.
+// axe-core sans violation. Chromium réel, réseau externe coupé, sources simulées.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { chromium } from 'playwright';
+import { urlBase } from '../db/aide.js';
+import { enSuperAdmin, uid } from '../db/aide-seed.js';
+import { construireApp } from '../../app.js';
+import { creerPool } from '../../db/contexte.js';
+import { couperReseauExterne } from './reseau.js';
+import { sourcesFictives } from '../fixtures/environnement.js';
+
+const AXE = createRequire(import.meta.url).resolve('axe-core');
+const url = urlBase('DATABASE_URL');
+const opts = { skip: url ? false : 'DATABASE_URL absente' };
+const T = uid(5501); const A = uid(5511);
+const sources = sourcesFictives({ 99551: {
+  meteo: new Error('panne'),
+  eau: () => ({ niveau: null, libelle: null, plusieurs_zones: true, lien: 'https://vigieau.gouv.fr' }),
+} });
+
+let pool; let serveur; let navigateur; let base;
+async function nettoyer(c) {
+  await c.query(`DELETE FROM domaine WHERE hote = 'localhost' AND territoire_id = $1`, [T]);
+}
+
+before(async () => {
+  if (!url) return;
+  await enSuperAdmin(url, async (c) => {
+    await nettoyer(c);
+    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000551', 'Territoire fictif météo', true) ON CONFLICT (id) DO NOTHING`, [T]);
+    await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut, latitude, longitude, departement)
+                   VALUES ($1, $2, '99551', 'Meteo A', 'meteo-a', true, 'active', 47.8, 1.8, '99') ON CONFLICT (id) DO NOTHING`, [A, T]);
+    await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ('localhost', '/meteo-a/', $1, $2, 'provisoire')`, [T, A]);
+  });
+  pool = creerPool(url);
+  serveur = construireApp({ pool, sourcesEnvironnement: sources }).listen(0);
+  base = `http://localhost:${serveur.address().port}`;
+  navigateur = await chromium.launch();
+});
+
+after(async () => {
+  if (!url) return;
+  await navigateur?.close();
+  serveur?.closeAllConnections();
+  serveur?.close();
+  await pool?.fermer();
+  await enSuperAdmin(url, nettoyer);
+});
+
+test('météo en panne « indisponible », vigilance et eau affichées, axe sans violation', opts, async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 375, height: 900 } });
+  await couperReseauExterne(contexte);
+  const page = await contexte.newPage();
+  await page.goto(`${base}/meteo-a/`);
+  const zone = page.locator('#meteo');
+  await zone.getByRole('heading', { name: 'Restrictions d’eau' }).waitFor();
+  const texte = await zone.innerText();
+  assert.match(texte, /Vigilance orange pour le département/);
+  assert.match(texte, /orages : orange/);
+  assert.match(texte, /Vigilance crues : jaune/);
+  assert.match(texte, /Météo\n+Information indisponible pour l’instant\./);
+  assert.doesNotMatch(texte, /0 °C/, 'aucune température inventée');
+  assert.match(texte, /Inondation/);
+  assert.equal(await zone.getByRole('link', { name: /vigieau\.gouv\.fr/ }).getAttribute('href'), 'https://vigieau.gouv.fr');
+
+  await page.addScriptTag({ path: AXE });
+  const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
+  assert.deepEqual(violations.map((v) => v.id), []);
+  await contexte.close();
+});
