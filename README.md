@@ -150,6 +150,14 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Habitant : `GET api/urbanisme?latitude=&longitude=` (point facultatif, la mairie par défaut) → zone du Géoportail (`ok`, `hors_commune`, `aucune`, `indisponible`), document officiel, contact de la mairie, règles de la zone si saisies ; commune au RNU ⇒ `sans_plu: true`. Section `#urbanisme` de l’accueil.
 - Super-admin : `POST /api/admin/plateforme/plu` `{commune_id, zone, regles: [{titre, texte}], document_url, approuve_le}`. Personne d’autre n’écrit dans `plu_regle` (RLS).
 
+### MEL (T18, décisions 0008 et 0027)
+
+- Habitant : `POST api/mel` `{question}` → `{reponse, origine, a_verifier}` ; `origine` : `faq`, `arbre`, `cache`, `ia`, `aucune` ou `refus` (injection). `GET api/mel/arbre`. Section `#mel` de l’accueil, avec l’avertissement « aucune donnée personnelle ».
+- Mairie (`admin_commune`) : `GET /api/admin/mel/questions` (sans réponse, IA à vérifier, arbre, puis le reste), `POST /api/admin/mel/questions/:id/valider`, `…/corriger` `{reponse, question?}` (crée l’entrée de FAQ de la commune), `…/supprimer` (efface le texte de l’habitant), `GET /api/admin/mel/faq`, `GET`/`PUT /api/admin/mel/arbre` `{arbre: {noeuds: [{titre, reponse | enfants}]}}`.
+- Super-admin : `GET /api/admin/plateforme/mel/consommation` (coût par mois, budget).
+- Mistral : `MISTRAL_API_KEY`, `MISTRAL_MODEL`, `MISTRAL_BUDGET_MENSUEL_EUR`, `MISTRAL_PRIX_ENTREE_EUR`, `MISTRAL_PRIX_SORTIE_EUR` ; un seul manquant ⇒ pas d’IA. Tests sans réseau : IA simulée (`tests/db/mel.test.js`).
+- Tâche horaire : purge des questions de plus de 30 jours ; à partir de 7 h (Paris), mail de correction des questions de la veille aux admins de la commune.
+
 ### Contrôle d’apostrophe
 
 `scripts/check-apostrophe.js` refuse l’apostrophe droite (et `&#39;`, `&apos;`) dans les libellés :
