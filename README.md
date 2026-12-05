@@ -23,7 +23,18 @@ Migrations SQL numérotées dans `db/migrations/` (`0001_mot_cle.sql`), appliqu�
 - rejouable : une migration déjà appliquée est sautée ;
 - une migration appliquée puis modifiée est **refusée** : on ajoute une migration, on ne réécrit pas l’histoire.
 
-Rôles de développement : `psql -d tav -v mdp_migrator=… -v mdp_app=… -f scripts/ci-roles.sql`. Tests contre la base : `DATABASE_MIGRATOR_URL=… npm run test:db` (sautés sans cette variable ; `EXIGER_BASE=1` les rend obligatoires, comme en CI).
+Rôles de développement : `psql -d tav -v mdp_migrator=… -v mdp_app=… -f scripts/ci-roles.sql`. Tests contre la base : `DATABASE_MIGRATOR_URL=… DATABASE_URL=… npm run test:db` (sautés sans ces variables ; `EXIGER_BASE=1` les rend obligatoires, comme en CI).
+
+### Tests de cloisonnement (`tests/db/cloisonnement.test.js`, T02)
+
+Ils tournent avec le rôle **`tav_app`** (`DATABASE_URL`), jamais avec le propriétaire, dans une transaction annulée à la fin : rien ne reste en base.
+
+- Jeu de données (`tests/db/cloisonnement/jeu.js`) : 2 territoires, 3 communes fictives (A et B dans T1, C dans T2), une ligne par table métier et par commune (par territoire pour les données du territoire), chargé en contexte `super_admin`.
+- Pour chaque table et chaque contexte (`admin_commune`, `admin_territoire`, `public`) : 0 ligne lue, modifiée ou supprimée hors de son périmètre ; tout `INSERT` hors périmètre refusé **par la RLS** (code `42501`, pas une autre contrainte).
+- Sans contexte : 0 ligne dans toute table métier.
+- Catalogue (`tests/db/cloisonnement/rls.js`) : toute table de `public` a la RLS activée, **forcée** et au moins une politique, sauf les référentiels de la plateforme listés dans `EXEMPTEES` — qui ne peuvent porter ni `territoire_id` ni `commune_id`. Le détecteur est lui-même vérifié sur des tables temporaires fautives.
+- Une nouvelle table doit être ajoutée au jeu : sinon la suite échoue.
+- Seule exception de lecture voulue : la liste des communes et les déchetteries du territoire (`lectureTerritoire`, BF-35) — l’écriture reste cloisonnée.
 
 ## Tests
 
