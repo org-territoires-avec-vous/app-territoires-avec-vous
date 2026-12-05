@@ -140,6 +140,11 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Sources (`lib/environnement.js`) : Open-Meteo et VigiEau au point de la mairie, Géorisques par code INSEE, vigilance Météo-France par département (`METEOFRANCE_VIGILANCE_URL`, `METEOFRANCE_API_TOKEN`), crues tirées de cette vigilance. Cache en mémoire par commune.
 - Tests sans réseau : `tests/fixtures/environnement.js` (formats réels), `tests/environnement.test.js`, `tests/db/environnement.test.js`, `tests/e2e/meteo.test.js`. Les autres E2E injectent `sourcesEnvHorsLigne`.
 
+### Déchetteries (T16, décision 0025)
+
+- Comcom (`routes/dechetteries.js`, admin du territoire) : `GET`/`POST /api/admin/territoire/dechetteries`, `PUT …/:id` `{nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver, dechets_acceptes, actif}` (horaires `[{jour 1–7, ouverture, fermeture}]`, bascules `MM-JJ`), `PUT …/:id/fermetures` `{fermetures: [{du, au, motif}]}`.
+- Habitant : `GET api/dechetteries` — sites actifs, le plus proche de la mairie d’abord, avec `etat` (`ouverte`, saison, plages du jour, fermeture exceptionnelle) calculé à l’heure de Paris (`lib/dechetteries.js`). Section `#dechets` de l’accueil.
+
 ### Contrôle d’apostrophe
 
 `scripts/check-apostrophe.js` refuse l’apostrophe droite (et `&#39;`, `&apos;`) dans les libellés :

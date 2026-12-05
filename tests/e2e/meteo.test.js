@@ -1,4 +1,4 @@
-// E2E (T15) : bloc « Météo et alertes » de l’accueil. Une source en panne
+// E2E (T15, T16) : blocs « Météo et alertes » et « Déchetteries » de l’accueil. Une source en panne
 // s’affiche « indisponible » ; plusieurs zones VigiEau ⇒ lien vers vigieau.gouv.fr.
 // axe-core sans violation. Chromium réel, réseau externe coupé, sources simulées.
 import { test, before, after } from 'node:test';
@@ -24,6 +24,7 @@ const sources = sourcesFictives({ 99551: {
 let pool; let serveur; let navigateur; let base;
 async function nettoyer(c) {
   await c.query(`DELETE FROM domaine WHERE hote = 'localhost' AND territoire_id = $1`, [T]);
+  await c.query('DELETE FROM dechetterie WHERE territoire_id = $1', [T]);
 }
 
 before(async () => {
@@ -34,6 +35,10 @@ before(async () => {
     await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut, latitude, longitude, departement)
                    VALUES ($1, $2, '99551', 'Meteo A', 'meteo-a', true, 'active', 47.8, 1.8, '99') ON CONFLICT (id) DO NOTHING`, [A, T]);
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ('localhost', '/meteo-a/', $1, $2, 'provisoire')`, [T, A]);
+    // Déchetteries (T16) : jamais ouvertes (aucune plage) ⇒ « Fermée », quelle que soit l’heure du test.
+    await c.query(`INSERT INTO dechetterie (territoire_id, nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver, dechets_acceptes) VALUES
+                     ($1, 'Site proche', 'Route proche', 47.81, 1.79, '[]', '[]', '04-01', '10-01', '{Végétaux}'),
+                     ($1, 'Site lointain', 'Route lointaine', 48.5, 2.5, '[]', '[]', '04-01', '10-01', '{}')`, [T]);
   });
   pool = creerPool(url);
   serveur = construireApp({ pool, sourcesEnvironnement: sources }).listen(0);
@@ -65,6 +70,13 @@ test('météo en panne « indisponible », vigilance et eau affichées, axe sans
   assert.doesNotMatch(texte, /0 °C/, 'aucune température inventée');
   assert.match(texte, /Inondation/);
   assert.equal(await zone.getByRole('link', { name: /vigieau\.gouv\.fr/ }).getAttribute('href'), 'https://vigieau.gouv.fr');
+
+  const dechets = page.locator('#dechets');
+  await dechets.getByRole('heading', { name: 'Site proche' }).waitFor();
+  const td = await dechets.innerText();
+  assert.match(td, /Site proche\n+Fermée · à [\d,]+ km de la mairie/);
+  assert.ok(td.indexOf('Site proche') < td.indexOf('Site lointain'), 'le plus proche d’abord');
+  assert.match(td, /Déchets acceptés : Végétaux/);
 
   await page.addScriptTag({ path: AXE });
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));

@@ -234,5 +234,32 @@ async function meteo() {
   );
 }
 
+// Déchetteries (T16) : la plus proche de la mairie d’abord, ouverte ou fermée.
+const plagesTexte = (plages) => plages.map((p) => `${p.ouverture.replace(':', ' h ')} – ${p.fermeture.replace(':', ' h ')}`).join(', ');
+function site(d, premier) {
+  const e = d.etat;
+  const statut = e.fermeture ? `Fermée exceptionnellement (${e.fermeture.motif})` : e.ouverte ? 'Ouverte' : 'Fermée';
+  return el('article', { class: 'publication' },
+    el(premier ? 'h3' : 'h4', { texte: d.nom }),
+    el('p', {}, el('strong', { texte: statut }), d.distance_km === null ? '' : ` · à ${String(d.distance_km).replace('.', ',')} km de la mairie`),
+    el('p', { texte: e.aujourdhui.length ? `Aujourd’hui (${e.jour}) : ${plagesTexte(e.aujourdhui)}` : `Aujourd’hui (${e.jour}) : fermée` }),
+    el('p', { texte: d.adresse }),
+    ...(d.dechets_acceptes.length ? [el('p', { texte: `Déchets acceptés : ${d.dechets_acceptes.join(', ')}` })] : []));
+}
+
+async function dechets() {
+  const zone = $('#dechets');
+  if (!zone) return;
+  let r;
+  try { r = await json('api/dechetteries'); } catch {
+    zone.replaceChildren(el('h2', { texte: 'Déchetteries' }), el('p', { texte: INDISPONIBLE }));
+    return;
+  }
+  if (!r.dechetteries.length) { zone.replaceChildren(el('h2', { texte: 'Déchetteries' }), el('p', { texte: 'Aucune déchetterie renseignée par le territoire.' })); return; }
+  const [premier, ...autres] = r.dechetteries;
+  zone.replaceChildren(el('h2', { texte: 'Déchetteries' }), site(premier, true),
+    ...(autres.length ? [el('h3', { texte: 'Autres déchetteries' }), ...autres.map((d) => site(d, false))] : []));
+}
+
 // Une panne d’une partie n’empêche pas les autres (chacune attrape la sienne).
-for (const f of [bandeau, actualites, meteo, signaler, notifications]) f().catch(() => {});
+for (const f of [bandeau, actualites, meteo, dechets, signaler, notifications]) f().catch(() => {});
