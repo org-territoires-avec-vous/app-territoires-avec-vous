@@ -4,9 +4,7 @@
 // propriétaire : la RLS se mesure là où l’application la subit. Le jeu de données
 // est chargé en contexte super_admin dans UNE transaction, annulée à la fin.
 //
-// Tant qu’une table attendue n’existe pas encore (avant T03), ses tests sont
-// marqués « à faire » : ils apparaissent dans le rapport sans faire échouer la
-// suite. Les tables qui existent sont, elles, contrôlées sans exception.
+// Toute table du jeu doit exister (T03) : une table absente fait échouer la suite.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { urlBase, connecter, poserContexte, essai } from './aide.js';
@@ -148,9 +146,9 @@ test('toute table métier du schéma est couverte par le jeu de cloisonnement', 
 // ---------------------------------------------------------------------------
 const chargees = new Set();
 
-test('jeu de données : 2 territoires, 3 communes, une ligne par table et par portée', { skip: sansBase }, async (t) => {
-  const absentes = [...new Set(TABLES.map((d) => d.table))].filter((tb) => !existantes.has(tb));
-  if (absentes.length) t.todo(`tables absentes (attendues de T03) : ${absentes.join(', ')}`);
+test('jeu de données : 2 territoires, 3 communes, une ligne par table et par portée', { skip: sansBase }, async () => {
+  const absentes = [...new Set([...TABLES, ...REFERENTIELS].map((d) => d.table))].filter((tb) => !existantes.has(tb));
+  assert.deepEqual(absentes, [], 'tables du jeu absentes du schéma');
 
   await poserContexte(client, { role: 'super_admin', utilisateur: ADMINS.A });
   for (const r of REFERENTIELS) {
@@ -193,17 +191,13 @@ async function essaiOuEchec(fn, quoi) {
 // 3. Sans contexte, toute table métier renvoie 0 ligne
 // ---------------------------------------------------------------------------
 for (const tb of [...new Set(TABLES_METIER.map((d) => d.table))]) {
-  test(`sans contexte : ${tb} renvoie 0 ligne`, { skip: sansBase, todo: todo(tb) }, async () => {
+  test(`sans contexte : ${tb} renvoie 0 ligne`, { skip: sansBase }, async () => {
     await poserContexte(client, {});
     const { rows } = await client.query(`SELECT count(*)::int AS n FROM ${ident(tb)}`);
     assert.equal(rows[0].n, 0);
   });
 }
 
-function todo(tb) {
-  if (!client) return false;
-  return existantes.has(tb) ? false : 'table absente, attendue de T03';
-}
 
 // ---------------------------------------------------------------------------
 // 4. Matrice : chaque contexte face à chaque portée qui n’est pas la sienne
@@ -211,7 +205,7 @@ function todo(tb) {
 for (const d of TABLES_METIER) {
   const libelle = d.table === 'publication' ? 'publication (canal commune)' : d.table;
   test(`${libelle} : hors de son périmètre, on ne lit, ne modifie, ne supprime ni ne crée rien`,
-    { skip: sansBase, todo: todo(d.table) }, async () => {
+    { skip: sansBase }, async () => {
       assert.ok(chargees.has(d.table), 'jeu de données non chargé pour cette table');
       const echecs = [];
       for (const x of CONTEXTES) {
@@ -241,7 +235,7 @@ for (const d of TABLES_METIER) {
 
           const refus = await essai(client, async () => {
             await poserContexte(client, x.ctx);
-            await inserer(d.table, ligneNeuve(d, k));
+            await inserer(d.table, ligneNeuve(d, k, x.ctx.utilisateur ?? null));
             return null;
           }).catch((e) => e);
           if (refus === null) echecs.push(`${x.nom} CRÉE une ligne dans ${k}`);
@@ -260,7 +254,7 @@ for (const d of TABLES_METIER) {
 for (const d of TABLES_METIER.filter((x) => x.portee === 'commune')) {
   const libelle = d.table === 'publication' ? 'publication (canal commune)' : d.table;
   test(`${libelle} : le super_admin voit les 3 communes (la matrice n’est pas vide)`,
-    { skip: sansBase, todo: todo(d.table) }, async () => {
+    { skip: sansBase }, async () => {
       assert.ok(chargees.has(d.table), 'jeu de données non chargé pour cette table');
       await poserContexte(client, { role: 'super_admin' });
       const ids = Object.values(COMMUNES).map((c) => c.id);
@@ -276,10 +270,11 @@ for (const d of TABLES_METIER.filter((x) => x.portee === 'commune')) {
 if (client) {
   // Les lignes d’une table qui n’est qu’en lecture côté habitant doivent rester
   // lisibles par son admin : vérifié commune par commune, pour les contextes admin.
-  test('chaque admin de commune lit sa propre ligne là où il a un droit de lecture', async (t) => {
-    const aVerifier = TABLES_METIER.filter((d) => d.portee === 'commune' && chargees.has(d.table)
-      && !['push_abonnement', 'anomalie', 'plu_regle'].includes(d.table));
-    if (aVerifier.length === 0) t.todo('aucune table communale encore créée (T03)');
+  test('chaque admin de commune lit sa propre ligne là où il a un droit de lecture', async () => {
+    // push_abonnement : lu par les tâches seules ; anomalie : par le super-admin seul.
+    const aVerifier = TABLES_METIER.filter((d) => d.portee === 'commune'
+      && !['push_abonnement', 'anomalie'].includes(d.table));
+    assert.ok(aVerifier.every((d) => chargees.has(d.table)), 'jeu de données non chargé');
     const manquants = [];
     for (const d of aVerifier) {
       for (const [k, c] of Object.entries(COMMUNES)) {

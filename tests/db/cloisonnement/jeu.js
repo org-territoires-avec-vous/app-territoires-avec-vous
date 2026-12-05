@@ -72,7 +72,7 @@ export const TABLES = [
     ligne: (k) => ({ id: id(200, k), utilisateur_id: ADMINS[k], role: 'admin_commune', territoire_id: t(k), commune_id: c(k) }),
   },
   {
-    table: 'journal_admin', portee: 'commune',
+    table: 'journal_admin', portee: 'commune', auteur: 'utilisateur_id',
     ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), utilisateur_id: ADMINS[k], role: 'admin_commune', action: 'essai.cloisonnement' }),
   },
   {
@@ -156,7 +156,7 @@ export const TABLES = [
     ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), jour: '2026-01-01', cle: 'ouverture', valeur: 1 }),
   },
   {
-    table: 'anomalie', portee: 'commune',
+    table: 'anomalie', portee: 'commune', auteur: 'auteur_id',
     ligne: (k) => ({ id: id(1200, k), territoire_id: t(k), commune_id: c(k), auteur_id: ADMINS[k], type: 'bug', page: '/', description: 'Essai' }),
   },
   {
@@ -194,9 +194,11 @@ export const TABLES_METIER = TABLES.filter((d) => !d.support);
 
 // Une ligne équivalente à celle de k, avec de nouvelles clés : sert à tenter un
 // INSERT dans le périmètre de k depuis un autre contexte. Seul le refus RLS doit
-// l’arrêter, jamais une contrainte d’unicité.
-export function ligneNeuve(d, k) {
+// l’arrêter, jamais une contrainte d’unicité. L’auteur (d.auteur) est celui du
+// contexte : la ligne n’est alors refusée que pour son périmètre.
+export function ligneNeuve(d, k, utilisateur = null) {
   const v = { ...d.ligne(k) };
+  if (d.auteur) v[d.auteur] = utilisateur;
   if ('id' in v && d.table !== 'commune' && d.table !== 'territoire') v.id = uid(9999);
   return v;
 }

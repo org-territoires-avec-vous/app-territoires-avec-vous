@@ -1,5 +1,6 @@
 -- =====================================================================
--- Territoires Avec Vous — schéma PostgreSQL (PROPOSITION, NON EXÉCUTÉE)
+-- Territoires Avec Vous — schéma PostgreSQL (document de conception)
+-- ⚠️ Référence exécutable : db/migrations/ (0002_schema.sql, T03). Écarts : décision 0018.
 -- PostgreSQL ≥ 15 standard, sans extension. Voir docs/decisions/0003.
 --
 -- Principes :
