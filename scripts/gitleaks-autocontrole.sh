@@ -6,7 +6,9 @@ gitleaks="${1:?chemin du binaire gitleaks}"
 d="$(mktemp -d)"
 trap 'rm -rf "$d"' EXIT
 git -C "$d" init -q
-cle="ghp_$(tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 36)"
+# Source finie (head en premier) : `tr < /dev/urandom | head` meurt de SIGPIPE sous pipefail.
+cle="ghp_$(head -c 256 /dev/urandom | base64 -w0 | tr -dc 'A-Za-z0-9' | cut -c1-36)"
+[ "${#cle}" -eq 40 ] || { echo "Clé fabriquée de longueur inattendue : ${#cle}" >&2; exit 1; }
 printf 'GITHUB_TOKEN=%s\n' "$cle" > "$d/config.env"
 git -C "$d" add config.env
 git -C "$d" -c user.name=ci -c user.email=ci@example.invalid commit -qm essai
