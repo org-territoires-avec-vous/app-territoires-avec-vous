@@ -48,10 +48,10 @@ before(async () => {
   await seed.query('BEGIN');
   await seed.query(`SELECT set_config('app.role', 'super_admin', true)`);
   await seed.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000301', 'Acces 1', true), ($2, '999000302', 'Acces 2', true)
-                    ON CONFLICT DO NOTHING`, [T1, T2]);
+                    ON CONFLICT (id) DO NOTHING`, [T1, T2]);
   await seed.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive) VALUES
                       ($1, $4, '99301', 'Acces A', 'acces-a', true), ($2, $4, '99302', 'Acces B', 'acces-b', true),
-                      ($3, $5, '99303', 'Acces C', 'acces-c', true) ON CONFLICT DO NOTHING`, [A, B, C, T1, T2]);
+                      ($3, $5, '99303', 'Acces C', 'acces-c', true) ON CONFLICT (id) DO NOTHING`, [A, B, C, T1, T2]);
   for (const [k, c, t] of [['A', A, T1], ['B', B, T1], ['C', C, T2]]) {
     await seed.query(`INSERT INTO signalement_categorie (id, territoire_id, commune_id, libelle, ordre) VALUES ($1, $2, $3, 'Voirie', 1)`, [CAT[k], t, c]);
     await seed.query(`INSERT INTO signalement (id, territoire_id, commune_id, categorie_id, description) VALUES ($1, $2, $3, $4, 'Essai')`, [SIG[k], t, c, CAT[k]]);

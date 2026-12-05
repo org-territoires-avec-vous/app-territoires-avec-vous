@@ -27,13 +27,13 @@ before(async () => {
   if (!url) return;
   await enSuperAdmin(url, async (c) => {
     await nettoyer(c);
-    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000501', 'E2E', true) ON CONFLICT DO NOTHING`, [T]);
+    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000501', 'E2E', true) ON CONFLICT (id) DO NOTHING`, [T]);
     await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut) VALUES
-                     ($1, $3, '99501', 'Rozières fictive', 'rozieres-fictive', true, 'active'),
-                     ($2, $3, '99502', 'Meung fictive', 'meung-fictive', true, 'active') ON CONFLICT DO NOTHING`, [A, B, T]);
+                     ($1, $3, '99501', 'Rozières E2E', 'rozieres-e2e', true, 'active'),
+                     ($2, $3, '99502', 'Meung E2E', 'meung-e2e', true, 'active') ON CONFLICT (id) DO NOTHING`, [A, B, T]);
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES
-                     ('localhost', '/rozieres-fictive/', $1, $2, 'provisoire'),
-                     ('localhost', '/meung-fictive/', $1, $3, 'provisoire')`, [T, A, B]);
+                     ('localhost', '/rozieres-e2e/', $1, $2, 'provisoire'),
+                     ('localhost', '/meung-e2e/', $1, $3, 'provisoire')`, [T, A, B]);
   });
   pool = creerPool(url);
   serveur = construireApp({ pool }).listen(0);
@@ -44,9 +44,9 @@ before(async () => {
 after(async () => {
   if (!url) return;
   await navigateur?.close();
-  serveur.closeAllConnections();
-  serveur.close();
-  await pool.fermer();
+  serveur?.closeAllConnections();
+  serveur?.close();
+  await pool?.fermer();
   await enSuperAdmin(url, nettoyer);
 });
 
@@ -65,22 +65,22 @@ test('deux communes sur la même adresse : deux applications installables distin
   const contexte = await navigateur.newContext();
   await couperReseauExterne(contexte);
   try {
-    const a = await ouvrir(contexte, '/rozieres-fictive/');
-    const b = await ouvrir(contexte, '/meung-fictive/');
+    const a = await ouvrir(contexte, '/rozieres-e2e/');
+    const b = await ouvrir(contexte, '/meung-e2e/');
 
     for (const x of [a, b]) {
       assert.deepEqual(x.erreursManifest, [], 'manifest sans erreur');
       assert.deepEqual(x.installabilityErrors.map((e) => e.errorId), [], 'installable');
     }
-    assert.equal(a.scope, `${base}/rozieres-fictive/`);
-    assert.equal(b.scope, `${base}/meung-fictive/`);
-    assert.equal(a.manifest.name, 'Rozières fictive Avec Toi');
-    assert.equal(b.manifest.name, 'Meung fictive Avec Toi');
+    assert.equal(a.scope, `${base}/rozieres-e2e/`);
+    assert.equal(b.scope, `${base}/meung-e2e/`);
+    assert.equal(a.manifest.name, 'Rozières E2E Avec Toi');
+    assert.equal(b.manifest.name, 'Meung E2E Avec Toi');
     assert.notEqual(a.manifest.id, b.manifest.id);
 
     // Deux enregistrements, donc deux PushManager et deux jeux d’abonnements.
     const portees = await a.page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope).sort());
-    assert.deepEqual(portees, [`${base}/meung-fictive/`, `${base}/rozieres-fictive/`]);
+    assert.deepEqual(portees, [`${base}/meung-e2e/`, `${base}/rozieres-e2e/`]);
     const distincts = await a.page.evaluate(async () => {
       const [r1, r2] = await navigator.serviceWorker.getRegistrations();
       return r1.pushManager !== r2.pushManager;
