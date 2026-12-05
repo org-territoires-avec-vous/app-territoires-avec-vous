@@ -57,6 +57,7 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 - `withContext(pool, ctx, fn)` (`db/contexte.js`) ouvre une transaction, appelle `set_config(..., true)` puis exécute `fn({ query })`. Le pool est **opaque** hors de ce module ; **aucune requête hors de ce helper** (`scripts/check-sql.js`, en CI).
 - Routes de la console déclarées dans le registre `ROUTES_ADMIN` (`routes/admin.js`) avec leurs rôles : 401 sans session, 403 pour un rôle non autorisé, 404 pour une ressource d’une autre commune (filtrée par la RLS, jamais 403 qui confirmerait son existence). Le registre est parcouru par les tests.
 - Tâches planifiées dans le processus, protégées par `pg_try_advisory_lock` : une seule instance exécute chaque tâche, sans service externe.
+- Arrivée d’une commune (décision 0030) : « importée » → « en arrivée » (activation par le territoire, préremplissage) → « active » (fin du formulaire d’arrivée, étapes obligatoires vérifiées en base).
 - Supervision (décision 0028) : mail quotidien aux super-admins, contrôle toutes les 5 min (erreurs, budget Mistral, taille et disponibilité de la base), alertes une seule fois par clé ; anomalies remontées depuis chaque espace admin.
 - Toute la configuration en variables d’environnement (`.env.example` versionné, sans valeur secrète).
 

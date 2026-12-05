@@ -126,6 +126,7 @@ export function routesConnexion(obtenirPool, { envoyerMail, limites = { email: 5
     if (!req.admin) return res.redirect(303, `${base}connexion`);
     page(res, 200, M.console_titre, `<p>${echapper(M.console_texte)}</p>
 <form method="post" action="${echapper(base)}connexion/fin"><button type="submit">${echapper(M.deconnexion)}</button></form>
+${req.admin.role === 'admin_commune' ? '<section id="arrivee" aria-labelledby="arrivee-titre"></section>' : ''}
 ${formulaireAnomalie(req.admin)}`);
   });
 

@@ -158,6 +158,12 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Mistral : `MISTRAL_API_KEY`, `MISTRAL_MODEL`, `MISTRAL_BUDGET_MENSUEL_EUR`, `MISTRAL_PRIX_ENTREE_EUR`, `MISTRAL_PRIX_SORTIE_EUR` ; un seul manquant ⇒ pas d’IA. Tests sans réseau : IA simulée (`tests/db/mel.test.js`).
 - Tâche horaire : purge des questions de plus de 30 jours ; à partir de 7 h (Paris), mail de correction des questions de la veille aux admins de la commune.
 
+### Formulaire d’arrivée (T20, décision 0030)
+
+- Mairie (`admin_commune`) : `GET /api/admin/arrivee` (étapes, ce qui manque, prochaine étape, calendrier), `POST /api/admin/arrivee/valider` `{etape}` (409 si la condition d’une étape obligatoire manque), `PUT /api/admin/arrivee/lancement` `{date: "AAAA-MM-JJ" | null}`, `GET`/`PUT /api/admin/arrivee/faq` `{entrees: [{question, reponse}]}` (10 au plus), `POST /api/admin/arrivee/terminer` (commune « active »), `GET /api/admin/arrivee/kit` (adresse, QR code SVG, affiche HTML, article).
+- Territoire : `GET /api/admin/territoire/communes/:id/arrivee` (lecture).
+- Étapes obligatoires : identité, adresse, 2 admins, fiche sans champ « à vérifier », catégories de signalement avec destinataires. Console : section « Arrivée de la commune » de `/admin`.
+
 ### Version bureau (T23, décision 0029)
 
 - Au-delà de 1024 px, même coquille : présentation et grille côte à côte, puis les sections en deux colonnes CSS équilibrées par le navigateur.

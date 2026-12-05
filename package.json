@@ -21,6 +21,7 @@
     "express": "^5.3.0",
     "nodemailer": "^10.6.3",
     "pg": "^8.23.1",
+    "qrcode-generator": "^2.0.4",
     "web-push": "^4.0.0"
   },
   "devDependencies": {
