@@ -140,6 +140,14 @@ export const TABLES = [
     ligne: (k) => ({ id: id(900, k), territoire_id: t(k), commune_id: c(k), question: 'Essai ?', reponse: 'Essai.', source: 'saisie' }),
   },
   {
+    table: 'arrivee_etape', portee: 'commune',
+    ligne: (k) => ({ commune_id: c(k), territoire_id: t(k), etape: 'documents' }),
+  },
+  {
+    table: 'commune_arrivee', portee: 'commune',
+    ligne: (k) => ({ commune_id: c(k), territoire_id: t(k), lancement_le: '2027-03-01' }),
+  },
+  {
     table: 'mel_arbre', portee: 'commune',
     ligne: (k) => ({ commune_id: c(k), territoire_id: t(k), arbre: json({ essai: true }) }),
   },
