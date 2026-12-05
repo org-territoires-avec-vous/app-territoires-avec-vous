@@ -12,6 +12,7 @@ import { ROUTES_TERRITOIRE } from './territoire.js';
 import { ROUTES_PUBLICATIONS } from './publications.js';
 import { ROUTES_SIGNALEMENTS } from './signalements.js';
 import { ROUTES_DECHETTERIES } from './dechetteries.js';
+import { ROUTES_MEL } from './mel.js';
 import { lireRegle } from '../lib/urbanisme.js';
 import { grille, lireGrille, remplacerGrille } from '../lib/accueil.js';
 import { journaliser } from '../lib/intervention.js';
@@ -248,6 +249,7 @@ export const ROUTES_ADMIN = [
   ...ROUTES_PUBLICATIONS,
   ...ROUTES_SIGNALEMENTS,
   ...ROUTES_DECHETTERIES,
+  ...ROUTES_MEL,
   ...ROUTES_TERRITOIRE,
 ];
 

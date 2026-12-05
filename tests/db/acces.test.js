@@ -24,6 +24,7 @@ const PUB = { A: uid(3051), B: uid(3052), C: uid(3053) };
 const MEDIA = { A: uid(3061), B: uid(3062), C: uid(3063) };
 // Déchetteries : données du territoire (A et B partagent celle de T1).
 const DECH = { A: uid(3071), B: uid(3071), C: uid(3073) };
+const MELQ = { A: uid(3081), B: uid(3082), C: uid(3083) };
 
 // Admins fictifs : identité injectée (la session réelle arrive avec T07).
 const ADMINS = {
@@ -42,6 +43,7 @@ async function nettoyer(c) {
   await c.query('DELETE FROM signalement WHERE territoire_id = ANY($1)', [[T1, T2]]);
   await c.query('DELETE FROM signalement_categorie WHERE territoire_id = ANY($1)', [[T1, T2]]);
   await c.query('DELETE FROM dechetterie WHERE id = ANY($1)', [Object.values(DECH)]);
+  await c.query('DELETE FROM mel_question WHERE id = ANY($1)', [Object.values(MELQ)]);
   await c.query('COMMIT');
 }
 
@@ -67,6 +69,7 @@ before(async () => {
     await seed.query(`INSERT INTO publication (id, territoire_id, commune_id, canal, type, titre, corps, statut)
                       VALUES ($1, $2, $3, 'commune', 'actualite', 'Essai', 'Essai', 'publiee')`, [PUB[k], t, c]);
     await seed.query(`INSERT INTO signalement (id, territoire_id, commune_id, categorie_id, description) VALUES ($1, $2, $3, $4, 'Essai')`, [SIG[k], t, c, CAT[k]]);
+    await seed.query(`INSERT INTO mel_question (id, territoire_id, commune_id, question, origine) VALUES ($1, $2, $3, 'Essai ?', 'aucune')`, [MELQ[k], t, c]);
   }
   for (const [id, t] of [[DECH.A, T1], [DECH.C, T2]]) {
     await seed.query(`INSERT INTO dechetterie (id, territoire_id, nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver)
@@ -102,7 +105,7 @@ after(async () => {
 
 const appel = (chemin, role, methode = 'get') => fetch(base + chemin, { method: methode.toUpperCase(), headers: role ? { 'x-essai-role': role } : {} });
 // Identifiants des ressources de A, B, C par type (routes « ressource »).
-const RESSOURCES = { signalement: SIG, commune: { A, B, C }, media: MEDIA, publication: PUB, dechetterie: DECH };
+const RESSOURCES = { signalement: SIG, commune: { A, B, C }, media: MEDIA, publication: PUB, dechetterie: DECH, mel_question: MELQ };
 const concret = (r, k = 'A') => r.chemin
   .replace(':id', r.ressource ? RESSOURCES[r.ressource][k] : SIG.A)
   .replace(':siren', '999999999')

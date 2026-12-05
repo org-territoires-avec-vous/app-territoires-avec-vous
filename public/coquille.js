@@ -299,5 +299,41 @@ async function urbanismeAccueil() {
   }
 }
 
+// MEL (T18) : FAQ, arbre de la commune, puis l’IA si la plateforme l’a ouverte.
+// Une réponse générée est signalée comme telle : à vérifier auprès de la mairie.
+function arbreMel(noeuds) {
+  return el('ul', {}, ...noeuds.map((n) => el('li', {}, n.enfants
+    ? el('details', {}, el('summary', { texte: n.titre }), arbreMel(n.enfants))
+    : el('details', {}, el('summary', { texte: n.titre }), el('p', { texte: n.reponse })))));
+}
+
+async function mel() {
+  const zone = $('#mel');
+  if (!zone) return;
+  const question = el('input', { id: 'mel-question', name: 'question', type: 'text', maxlength: '500', autocomplete: 'off' });
+  const reponse = el('div', { role: 'status' });
+  const form = el('form', { novalidate: '' },
+    el('p', { texte: 'Ne saisissez aucune donnée personnelle (nom, adresse, téléphone…) : les questions sont conservées 30 jours pour améliorer les réponses.' }),
+    champ('mel-question', 'Votre question', question),
+    el('button', { type: 'submit', texte: 'Demander à MEL' }), reponse);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (question.value.trim().length < 3) { reponse.replaceChildren(el('p', { texte: 'Écrivez votre question avant de l’envoyer.' })); question.focus(); return; }
+    reponse.replaceChildren(el('p', { texte: 'MEL cherche la réponse…' }));
+    try {
+      const r = await json('api/mel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: question.value.trim() }) });
+      reponse.replaceChildren(el('p', { class: 'mel-reponse', texte: r.reponse }),
+        ...(r.a_verifier ? [el('p', { texte: 'Réponse générée automatiquement : vérifiez-la auprès de la mairie.' })] : []));
+    } catch {
+      reponse.replaceChildren(el('p', { texte: 'MEL ne répond pas pour le moment. Réessayez plus tard ou contactez la mairie.' }));
+    }
+  });
+  zone.replaceChildren(el('h2', { texte: 'Poser une question à MEL' }), form);
+  try {
+    const { arbre } = await json('api/mel/arbre');
+    if (arbre?.noeuds?.length) zone.append(el('h3', { texte: 'Questions fréquentes' }), arbreMel(arbre.noeuds));
+  } catch { /* sans arbre, le formulaire suffit */ }
+}
+
 // Une panne d’une partie n’empêche pas les autres (chacune attrape la sienne).
-for (const f of [bandeau, actualites, meteo, dechets, urbanismeAccueil, signaler, notifications]) f().catch(() => {});
+for (const f of [bandeau, actualites, mel, meteo, dechets, urbanismeAccueil, signaler, notifications]) f().catch(() => {});

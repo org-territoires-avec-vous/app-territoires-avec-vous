@@ -64,7 +64,7 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 | `DATABASE_MIGRATOR_URL` | Rôle propriétaire, migrations seulement |
 | `REDIS_URL` | Facultatif |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Fichiers |
-| `MISTRAL_API_KEY`, `MISTRAL_MODEL`, `MISTRAL_BUDGET_MENSUEL_EUR` | MEL |
+| `MISTRAL_API_KEY`, `MISTRAL_MODEL`, `MISTRAL_BUDGET_MENSUEL_EUR`, `MISTRAL_PRIX_ENTREE_EUR`, `MISTRAL_PRIX_SORTIE_EUR` | MEL (sans l’un d’eux, MEL répond sans IA : FAQ et arbre) |
 | `SMTP_URL`, `MAIL_FROM` | E-mails |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Notifications |
 | `SESSION_SECRET`, `LINK_SIGNING_SECRET` | Sessions, liens signés |
@@ -102,7 +102,7 @@ Stockage objet compatible S3. Clés `t/{siren}/c/{insee}/{type}/{uuid}.{ext}`. E
 3. Arbre de décision de la commune (en base, une seule copie).
 4. Cache des réponses par commune.
 5. Mistral (seul fournisseur ; aucune lecture de PDF externe comme le REMI de MAT, reportée), avec contexte limité à la fiche commune, à la FAQ et aux informations du territoire ; budget mensuel plafonné.
-6. Chaque question est journalisée 30 jours avec son statut (`sans_reponse`, `ia_a_verifier`, `faq`, `arbre`) pour le mail de correction (BF-55). « Corriger » crée l’entrée de FAQ.
+6. Chaque question est journalisée 30 jours avec son origine (`faq`, `arbre`, `cache`, `ia` à vérifier, `aucune`) pour le mail de correction (BF-55). « Corriger » crée l’entrée de FAQ. Détail : décision 0027.
 
 ## 9. Environnements et CI
 

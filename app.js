@@ -25,6 +25,7 @@ import { configS3, creerStockage } from './lib/s3.js';
 import { creerEnvoyeurPush } from './lib/push.js';
 import { routesHabitant } from './routes/habitant.js';
 import { creerSourcesEnvironnement } from './lib/environnement.js';
+import { creerMistral } from './lib/mel.js';
 import { routesAdmin } from './routes/admin.js';
 import { routesCommune, introuvable } from './routes/commune.js';
 import { routesConnexion } from './routes/connexion.js';
@@ -44,6 +45,8 @@ export function construireApp({
   limitesConnexion,
   limiteSignalements,
   sourcesEnvironnement = creerSourcesEnvironnement(),
+  ia = creerMistral(),
+  limiteMel,
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -66,7 +69,7 @@ export function construireApp({
   app.use(express.json({ limit: '100kb' }));
   app.use(routesConnexion(obtenirPool, { envoyerMail, ...(limitesConnexion && { limites: limitesConnexion }) }));
   app.use(routesAdmin(obtenirPool, { recupererEpci, envoyerMail, sourcesFiche, stockage, envoyerPush, fetchAgenda }));
-  app.use(routesHabitant(obtenirPool, { stockage, clePush, envoyerMail, sourcesEnvironnement, sourcesFiche, ...(limiteSignalements && { limiteSignalements }) }));
+  app.use(routesHabitant(obtenirPool, { stockage, clePush, envoyerMail, sourcesEnvironnement, sourcesFiche, ia, ...(limiteSignalements && { limiteSignalements }), ...(limiteMel && { limiteMel }) }));
   app.use(routesCommune(obtenirPool, { stockage }));
   app.use((_req, res) => introuvable(res));
 

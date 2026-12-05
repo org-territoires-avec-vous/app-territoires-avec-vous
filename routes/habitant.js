@@ -10,16 +10,19 @@ import { creerEnvironnement } from '../lib/environnement.js';
 import { etatSite, heureDeParis, ordonner } from '../lib/dechetteries.js';
 import { lireSites } from './dechetteries.js';
 import { urbanisme } from '../lib/urbanisme.js';
+import { creerCache, lireQuestion, repondre } from '../lib/mel.js';
 
 const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos,
   p.source_ical IS NOT NULL AS importe`;
 const B64URL = /^[A-Za-z0-9_-]{1,200}={0,2}$/;
 
-export function routesHabitant(obtenirPool, { stockage = null, clePush = null, envoyerMail = null, limiteSignalements = { max: 10, fenetreMs: 3600_000 }, sourcesEnvironnement = null, sourcesFiche = null } = {}) {
+export function routesHabitant(obtenirPool, { stockage = null, clePush = null, envoyerMail = null, limiteSignalements = { max: 10, fenetreMs: 3600_000 }, sourcesEnvironnement = null, sourcesFiche = null, ia = null, limiteMel = { max: 20, fenetreMs: 3600_000 } } = {}) {
   const router = Router();
   const environnement = sourcesEnvironnement ? creerEnvironnement(sourcesEnvironnement) : null;
   const limite = creerLimite(limiteSignalements);
   const trop = (req) => !limite(`${req.ip}|${req.adresse?.commune_id}`);
+  const limiteQuestions = creerLimite(limiteMel);
+  const cacheMel = creerCache();
   const avecCommune = (fn) => async (req, res, next) => {
     const a = req.adresse;
     if (!a?.commune_id) return res.status(404).json({ erreur: 'adresse inconnue' });
@@ -178,6 +181,25 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     const s = await suivre(q, req.body?.jeton);
     return s ? { statut: 200, corps: s } : { statut: 404, corps: { erreur: 'suivi introuvable' } };
   }));
+
+  // MEL (T18) : FAQ commune → territoire → plateforme → arbre → cache → Mistral.
+  router.get('/api/mel/arbre', avecCommune(async (q, _req, a) => {
+    const { rows: [r] } = await q.query('SELECT arbre FROM mel_arbre WHERE commune_id = $1', [a.commune_id]);
+    return { arbre: r?.arbre ?? null };
+  }));
+
+  router.post('/api/mel', async (req, res, next) => {
+    const a = req.adresse;
+    if (!a?.commune_id) return res.status(404).json({ erreur: 'adresse inconnue' });
+    try {
+      const l = lireQuestion(req.body);
+      if (l.erreur) return res.status(400).json({ erreur: l.erreur });
+      if (!limiteQuestions(`${req.ip}|${a.commune_id}`)) return res.status(429).json({ erreur: 'trop de questions, réessayez plus tard' });
+      res.set('Cache-Control', 'no-store').json(await repondre(obtenirPool(), a, l.question, { ia, cache: cacheMel }));
+    } catch (e) {
+      next(e);
+    }
+  });
 
   return router;
 }
