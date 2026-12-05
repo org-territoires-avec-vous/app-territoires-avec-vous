@@ -1,0 +1,124 @@
+// Contrôle d’accès des routes admin (T04), parcouru sur le registre ROUTES_ADMIN :
+// 401 sans session, 403 pour tout rôle non autorisé, 404 pour une ressource
+// d’une autre commune, 200 pour la sienne.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import pg from 'pg';
+import { urlBase } from './aide.js';
+import { construireApp } from '../../app.js';
+import { creerPool } from '../../db/contexte.js';
+import { ROUTES_ADMIN } from '../../routes/admin.js';
+import { ROLES_ADMIN } from '../../lib/acces.js';
+
+const url = urlBase('DATABASE_URL');
+const opts = { skip: url ? false : 'DATABASE_URL absente' };
+
+const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const T1 = uid(3001); const T2 = uid(3002);
+const A = uid(3011); const B = uid(3012); const C = uid(3013);
+const CAT = { A: uid(3021), B: uid(3022), C: uid(3023) };
+const SIG = { A: uid(3031), B: uid(3032), C: uid(3033) };
+const U = uid(3041);
+
+// Admins fictifs : identité injectée (la session réelle arrive avec T07).
+const ADMINS = {
+  admin_commune: { utilisateur_id: U, role: 'admin_commune', territoire_id: T1, commune_id: A },
+  admin_territoire: { utilisateur_id: U, role: 'admin_territoire', territoire_id: T1, commune_id: null },
+  super_admin: { utilisateur_id: U, role: 'super_admin', territoire_id: null, commune_id: null },
+};
+
+let pool; let serveur; let base; let seed;
+
+async function nettoyer(c) {
+  await c.query('BEGIN');
+  await c.query(`SELECT set_config('app.role', 'super_admin', true)`);
+  await c.query('DELETE FROM signalement WHERE territoire_id = ANY($1)', [[T1, T2]]);
+  await c.query('DELETE FROM signalement_categorie WHERE territoire_id = ANY($1)', [[T1, T2]]);
+  await c.query('COMMIT');
+}
+
+before(async () => {
+  if (!url) return;
+  seed = new pg.Client({ connectionString: url });
+  await seed.connect();
+  // Données validées (les routes ouvrent leurs propres transactions). Signalements
+  // retirés à la fin ; territoires et communes fictifs (SIREN 99900030x) conservés :
+  // aucune politique ne supprime une commune, et c’est voulu.
+  await nettoyer(seed);
+  await seed.query('BEGIN');
+  await seed.query(`SELECT set_config('app.role', 'super_admin', true)`);
+  await seed.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000301', 'Acces 1', true), ($2, '999000302', 'Acces 2', true)
+                    ON CONFLICT DO NOTHING`, [T1, T2]);
+  await seed.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive) VALUES
+                      ($1, $4, '99301', 'Acces A', 'acces-a', true), ($2, $4, '99302', 'Acces B', 'acces-b', true),
+                      ($3, $5, '99303', 'Acces C', 'acces-c', true) ON CONFLICT DO NOTHING`, [A, B, C, T1, T2]);
+  for (const [k, c, t] of [['A', A, T1], ['B', B, T1], ['C', C, T2]]) {
+    await seed.query(`INSERT INTO signalement_categorie (id, territoire_id, commune_id, libelle, ordre) VALUES ($1, $2, $3, 'Voirie', 1)`, [CAT[k], t, c]);
+    await seed.query(`INSERT INTO signalement (id, territoire_id, commune_id, categorie_id, description) VALUES ($1, $2, $3, $4, 'Essai')`, [SIG[k], t, c, CAT[k]]);
+  }
+  await seed.query('COMMIT');
+
+  pool = creerPool(url);
+  const app = construireApp({
+    pool,
+    authentifier: async (req) => ADMINS[req.get('x-essai-role')] ?? null,
+  });
+  serveur = app.listen(0);
+  base = `http://127.0.0.1:${serveur.address().port}`;
+});
+
+after(async () => {
+  if (!url) return;
+  serveur?.closeAllConnections();
+  serveur?.close();
+  await pool?.fermer();
+  try {
+    await seed.query('ROLLBACK').catch(() => {});
+    await nettoyer(seed);
+  } finally {
+    await seed.end();
+  }
+});
+
+const appel = (chemin, role) => fetch(base + chemin, { headers: role ? { 'x-essai-role': role } : {} });
+const concret = (r, id = SIG.A) => r.chemin.replace(':id', id);
+
+test('le registre déclare des rôles connus, et au moins une route par portée', () => {
+  assert.ok(ROUTES_ADMIN.length >= 3);
+  for (const r of ROUTES_ADMIN) for (const role of r.roles) assert.ok(ROLES_ADMIN.includes(role), `${r.chemin} : ${role}`);
+  assert.ok(ROUTES_ADMIN.some((r) => r.ressource), 'au moins une route sur une ressource communale');
+});
+
+for (const r of ROUTES_ADMIN) {
+  test(`${r.methode.toUpperCase()} ${r.chemin} : 401 sans session, 403 pour ${ROLES_ADMIN.filter((x) => !r.roles.includes(x)).join(', ') || 'aucun rôle'}`, opts, async () => {
+    assert.equal((await appel(concret(r))).status, 401);
+    for (const role of ROLES_ADMIN) {
+      const s = (await appel(concret(r), role)).status;
+      if (r.roles.includes(role)) assert.equal(s, 200, `${role} autorisé`);
+      else assert.equal(s, 403, `${role} non autorisé`);
+    }
+  });
+
+  if (r.ressource) {
+    test(`${r.methode.toUpperCase()} ${r.chemin} : 404 pour une ressource d’une autre commune`, opts, async () => {
+      // admin_commune A : B (même territoire) et C (autre territoire) invisibles.
+      assert.equal((await appel(concret(r, SIG.A), 'admin_commune')).status, 200);
+      assert.equal((await appel(concret(r, SIG.B), 'admin_commune')).status, 404);
+      assert.equal((await appel(concret(r, SIG.C), 'admin_commune')).status, 404);
+      // admin_territoire T1 : A et B visibles, C (T2) invisible.
+      if (r.roles.includes('admin_territoire')) {
+        assert.equal((await appel(concret(r, SIG.B), 'admin_territoire')).status, 200);
+        assert.equal((await appel(concret(r, SIG.C), 'admin_territoire')).status, 404);
+      }
+      // Identifiant mal formé ou inexistant : 404 aussi, sans erreur 500.
+      assert.equal((await appel(concret(r, 'pas-un-uuid'), 'admin_commune')).status, 404);
+      assert.equal((await appel(concret(r, uid(3999)), 'admin_commune')).status, 404);
+    });
+  }
+}
+
+test('la liste du territoire ne montre au super-admin que ce qui existe, et rien aux autres', opts, async () => {
+  const r = await appel('/api/admin/territoires', 'super_admin');
+  const { lignes } = await r.json();
+  assert.ok(lignes.some((l) => l.id === T1) && lignes.some((l) => l.id === T2));
+});

@@ -53,7 +53,8 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 - Node 22 LTS, Express 5, `pg` (sans ORM), migrations SQL versionnées.
 - Découpage repris de MAT : `app.js` (construit l’app, testable) / `server.js` (écoute, tâches).
 - Couches : `routes/` (HTTP, validation) → `services/` (métier) → `db/` (requêtes, toujours via `withContext`).
-- `withContext(ctx, fn)` ouvre une transaction, appelle `set_config(..., true)` puis exécute `fn`. **Aucune requête hors de ce helper** (contrôle en CI).
+- `withContext(pool, ctx, fn)` (`db/contexte.js`) ouvre une transaction, appelle `set_config(..., true)` puis exécute `fn({ query })`. Le pool est **opaque** hors de ce module ; **aucune requête hors de ce helper** (`scripts/check-sql.js`, en CI).
+- Routes de la console déclarées dans le registre `ROUTES_ADMIN` (`routes/admin.js`) avec leurs rôles : 401 sans session, 403 pour un rôle non autorisé, 404 pour une ressource d’une autre commune (filtrée par la RLS, jamais 403 qui confirmerait son existence). Le registre est parcouru par les tests.
 - Tâches planifiées dans le processus, protégées par `pg_try_advisory_lock` : une seule instance exécute chaque tâche, sans service externe.
 - Toute la configuration en variables d’environnement (`.env.example` versionné, sans valeur secrète).
 

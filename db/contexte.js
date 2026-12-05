@@ -1,0 +1,75 @@
+// Seul point d’accès à la base de l’application (décision 0003, T04).
+//
+// withContext(ctx, fn) ouvre une transaction, pose le contexte de sécurité par
+// set_config(…, true) — portée TRANSACTION : rien ne survit au COMMIT/ROLLBACK,
+// donc rien ne fuit vers la requête suivante qui reprend la même connexion du
+// pool — puis exécute fn({ query }). fn ne reçoit jamais le client brut.
+//
+// ⛔ Aucune requête SQL hors de ce module (et du lanceur de migrations) :
+// scripts/check-sql.js le vérifie en CI.
+import pg from 'pg';
+
+export const ROLES = new Set(['public', 'admin_commune', 'admin_territoire', 'super_admin', 'systeme']);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Le pool est OPAQUE hors de ce module : pas de pool.query() possible ailleurs,
+// la seule porte vers la base est withContext.
+const INTERNE = Symbol('pool pg');
+
+export function envelopperPool(poolPg) {
+  return Object.freeze({ [INTERNE]: poolPg, fermer: () => poolPg.end() });
+}
+
+export function creerPool(url = process.env.DATABASE_URL, options = {}) {
+  if (!url) throw new Error('DATABASE_URL manquante : connexion du rôle applicatif tav_app.');
+  return envelopperPool(new pg.Pool({ connectionString: url, ...options }));
+}
+
+function uuidOuVide(nom, v) {
+  if (v === undefined || v === null || v === '') return '';
+  if (typeof v !== 'string' || !UUID.test(v)) throw new TypeError(`Contexte : ${nom} n’est pas un UUID`);
+  return v;
+}
+
+// Valide le contexte : un rôle inconnu ou un identifiant mal formé est une erreur
+// de programmation, jamais un « contexte vide » silencieux.
+export function normaliserContexte(ctx) {
+  if (!ctx || !ROLES.has(ctx.role)) throw new TypeError(`Contexte : rôle inconnu (${ctx?.role})`);
+  const c = {
+    role: ctx.role,
+    territoire: uuidOuVide('territoire', ctx.territoire),
+    commune: uuidOuVide('commune', ctx.commune),
+    utilisateur: uuidOuVide('utilisateur', ctx.utilisateur),
+  };
+  if (c.role !== 'super_admin' && !c.territoire) throw new TypeError('Contexte : territoire requis hors super_admin');
+  if ((c.role === 'admin_commune' || c.role === 'public') && !c.commune) throw new TypeError('Contexte : commune requise');
+  return c;
+}
+
+export async function withContext(pool, ctx, fn) {
+  const c = normaliserContexte(ctx);
+  const poolPg = pool?.[INTERNE];
+  if (!poolPg) throw new TypeError('withContext : pool attendu (creerPool)');
+  const client = await poolPg.connect();
+  let casse = false;
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `SELECT set_config('app.role', $1, true), set_config('app.territoire_id', $2, true),
+              set_config('app.commune_id', $3, true), set_config('app.utilisateur_id', $4, true)`,
+      [c.role, c.territoire, c.commune, c.utilisateur],
+    );
+    const resultat = await fn({ query: (sql, params) => client.query(sql, params) });
+    await client.query('COMMIT');
+    return resultat;
+  } catch (e) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      casse = true; // connexion inutilisable : on la détruit au lieu de la rendre au pool
+    }
+    throw e;
+  } finally {
+    client.release(casse);
+  }
+}
