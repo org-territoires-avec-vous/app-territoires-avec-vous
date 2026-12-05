@@ -11,6 +11,7 @@ import { SIREN } from '../lib/geo.js';
 import { ROUTES_TERRITOIRE } from './territoire.js';
 import { ROUTES_PUBLICATIONS } from './publications.js';
 import { ROUTES_SIGNALEMENTS } from './signalements.js';
+import { ROUTES_DECHETTERIES } from './dechetteries.js';
 import { grille, lireGrille, remplacerGrille } from '../lib/accueil.js';
 import { journaliser } from '../lib/intervention.js';
 import { presenterFiche, validerChamps, CHAMPS } from '../lib/preremplissage.js';
@@ -223,6 +224,7 @@ export const ROUTES_ADMIN = [
   },
   ...ROUTES_PUBLICATIONS,
   ...ROUTES_SIGNALEMENTS,
+  ...ROUTES_DECHETTERIES,
   ...ROUTES_TERRITOIRE,
 ];
 

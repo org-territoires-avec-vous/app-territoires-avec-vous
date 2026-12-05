@@ -7,6 +7,8 @@ import { creerLimite } from '../lib/limite.js';
 import { prefixeCommune, demanderEnvoi, RefusFichier } from '../lib/fichiers.js';
 import { creerSignalement, lireSignalement, suivre } from '../lib/signalements.js';
 import { creerEnvironnement } from '../lib/environnement.js';
+import { etatSite, heureDeParis, ordonner } from '../lib/dechetteries.js';
+import { lireSites } from './dechetteries.js';
 
 const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos,
   p.source_ical IS NOT NULL AS importe`;
@@ -113,6 +115,17 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     const { rows: [c] } = await q.query('SELECT id, code_insee, departement, latitude::float8 AS latitude, longitude::float8 AS longitude FROM commune WHERE id = $1', [a.commune_id]);
     if (!c) return { statut: 404, corps: { erreur: 'adresse inconnue' } };
     return environnement(c);
+  }));
+
+  // Déchetteries du territoire (T16) : la plus proche de la mairie d’abord,
+  // « ouverte » ou « fermée » à l’heure de Paris.
+  router.get('/api/dechetteries', avecCommune(async (q, _req, a) => {
+    const { rows: [c] } = await q.query('SELECT latitude::float8 AS latitude, longitude::float8 AS longitude FROM commune WHERE id = $1', [a.commune_id]);
+    const maintenant = new Date();
+    const aujourdhui = heureDeParis(maintenant).date;
+    const sites = (await lireSites(q)).filter((s) => s.actif)
+      .map(({ fermetures, ...s }) => ({ ...s, etat: etatSite(s, fermetures, maintenant), fermetures: fermetures.filter((f) => f.au >= aujourdhui) }));
+    return { calcule_le: maintenant.toISOString(), dechetteries: ordonner(sites, c) };
   }));
 
   // Signalements (T14) : sans compte, dans le contexte de cette commune.
