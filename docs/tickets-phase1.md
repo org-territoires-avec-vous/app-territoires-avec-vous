@@ -1,0 +1,159 @@
+# Tickets de la phase 1 (pilote) — proposition, non créés
+
+Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est vérifiable par un test automatisé ou une recette nommée.
+
+## Lot 0 — Socle et cloisonnement (bloquant)
+
+**T01 Socle du dépôt et CI minimale** (BT-09)
+- `npm ci && npm test` passe sur Node 22 sans service externe.
+- La CI démarre un PostgreSQL 16 en conteneur de service et applique les migrations.
+- Le contrôle « aucun secret » (gitleaks ou équivalent) bloque une PR qui contient une clé.
+- Le contrôle d’apostrophe refuse `'` dans les libellés (fichiers `i18n`/gabarits).
+- `.env.example` liste toutes les variables, sans valeur secrète.
+
+**T02 Tests de cloisonnement, écrits avant le schéma** (BT-02, BT-09) ← T01
+- Jeu de données : 2 territoires, 3 communes fictives, 1 ligne par table métier et par commune.
+- Pour chaque table : un admin de A lit 0 ligne de B et modifie 0 ligne de B (SELECT, UPDATE, DELETE).
+- Un INSERT avec `commune_id` de B dans un contexte A est refusé.
+- Sans contexte, toute table métier renvoie 0 ligne.
+- Une table ajoutée sans politique RLS fait échouer la suite (contrôle sur `pg_class.relrowsecurity`).
+- Les tests tournent avec le rôle `tav_app`, jamais avec le propriétaire.
+
+**T03 Schéma, migrations et rôles** (BT-01, BT-02) ← T02
+- Les migrations rendent T02 vert.
+- `tav_app` n’a ni `BYPASSRLS` ni la propriété d’une table (test).
+- Toute FK vers une donnée communale est composite `(id, commune_id)` (contrôle sur le catalogue).
+- Les migrations s’appliquent deux fois sans erreur (idempotence du lanceur).
+
+**T04 `withContext` et contrôle d’accès des routes** (BT-02) ← T03
+- Aucune requête SQL hors `withContext` (contrôle statique en CI).
+- Le contexte ne fuit pas entre deux requêtes successives d’un même client du pool (test).
+- Tests d’API par rôle : chaque route admin renvoie 403 au rôle non autorisé et 404 pour une ressource d’une autre commune.
+
+## Lot 1 — Plateforme
+
+**T05 Résolution par adresse, coquille et manifest par commune** (BT-10, BF-21) ← T04
+- Un Host ou un chemin inconnu renvoie 404 sans donnée.
+- La commune est reconnue par son domaine propre comme par son chemin (`/rozieres-en-beauce/`) sur une adresse partagée.
+- Le manifest porte le nom, l’icône et la couleur de la commune ; sa portée (`scope`) est celle de l’adresse.
+- Deux communes sur la même adresse partagée s’installent comme deux applications distinctes, avec des abonnements push distincts (E2E).
+- Le proxy TLS ne délivre un certificat qu’aux domaines présents en base (test de l’endpoint `ask`).
+
+**T06 Import du référentiel EPCI** (BF-01, BT-03) ← T03
+- À partir d’un SIREN, les communes sont créées avec INSEE, codes postaux, population et coordonnées (geo.api.gouv.fr, réponse enregistrée en fixture).
+- Un second import ne crée aucun doublon et met à jour les données officielles.
+- Les données officielles ne sont modifiables par aucun rôle admin communal (test d’API).
+
+**T07 Connexion par lien e-mail** (sécurité, décision 0006) ← T04
+- Lien valable 15 min, à usage unique, sur son seul domaine (trois tests).
+- Réponse identique pour un e-mail connu ou inconnu.
+- Au-delà de 5 demandes par heure et par adresse : 429.
+- Cookie de session `HttpOnly`, `Secure`, `SameSite=Lax` ; déconnexion révoque la session.
+
+**T08 Console du territoire** (BF-01, BF-02, BF-03) ← T06, T07
+- L’admin du territoire active une commune et invite 2 admins (e-mails reçus en recette).
+- Il publie dans le canal « Territoire », visible dans toutes les communes ou une sélection.
+- Toute intervention dans un espace communal crée une ligne `journal_admin` avec `intervention = true`.
+- Il ne peut ni publier dans le fil d’une commune, ni imposer une publication sur l’accueil d’une commune, ni créer de super-admin.
+
+## Lot 2 — Espace communal
+
+**T09 Identité de la commune** (BF-20) ← T08, T11
+- Le choix d’une couleur se fait dans la palette fermée ; aucune saisie libre.
+- Chaque couleur de la palette passe AA (texte et grands textes) en clair et en sombre (test CI).
+- Logo, photo et nom apparaissent dans la PWA et le manifest sans redéploiement.
+
+**T10 Fiche commune et préremplissage** (BF-13, BF-30, BF-60) ← T06
+- À l’activation, horaires (Annuaire de l’administration), élus (RNE), coordonnées, zone PLU sont préremplis (fixtures).
+- Chaque donnée préremplie affiche sa source et son état « à vérifier » jusqu’à validation.
+- Une source indisponible n’empêche pas l’activation et est nommée dans la console.
+
+**T11 Fichiers** (BT-05) ← T04
+- Envoi par URL présignée (5 min), clé sous `t/{siren}/c/{insee}/`.
+- Un fichier de plus de la taille maximale ou d’un type refusé est supprimé et refusé.
+- Une photo de signalement n’est lisible que par URL présignée.
+- Compression côté client : une photo de 8 Mo part à moins de 1 Mo (E2E).
+
+**T12 Accueil 3 × 3 et modules** (BF-26, BF-16, BF-45) ← T05, T09
+- Grille par défaut identique dans les deux communes fictives.
+- L’admin réordonne, masque, ajoute une tuile ; l’habitant voit le changement au rechargement.
+- Pied de page : plan du site, mentions légales, RGPD, déclaration d’accessibilité, sur mobile et au-delà de 1024 px.
+- Audit axe sans violation ; texte ≥ 16 px et cibles ≥ 44 px mesurés sur le rendu.
+
+**T23 Version desktop complète** (BF-40, avancée au pilote pour Rozières-en-Beauce) ← T12, T13
+- Au-delà de 1024 px, mise en page dédiée de la même application (pas un second site) : accueil, actualités, agenda, fiche mairie, signalement, pied de page.
+- Parité des écrans du pilote entre mobile et desktop (liste contrôlée en E2E).
+- Contraste, cibles, texte ≥ 16 px et repères mesurés aux deux largeurs.
+- Écart de hauteur entre colonnes plafonné (leçon ADR-0049 de MAT).
+
+**T13 Actualités, agenda, notifications** (BF-10, BF-06) ← T08, T11
+- L’admin publie, programme et archive ; l’habitant ne voit que le publié de sa commune et du territoire ciblé.
+- L’onglet « Terres du Val de Loire » est distinct de « Ma commune » ; le bandeau suit le choix de la mairie.
+- Abonnements séparés « Ma commune » / « Mon territoire » ; une notification de A n’atteint aucun abonné de B.
+- Import iCal en lecture : les événements apparaissent, non modifiables.
+- Un abonnement en 404/410 passe `echec_le` sans être supprimé.
+
+**T14 Signalements** (BF-11, BF-17, BF-54) ← T11, T13
+- L’habitant signale sans compte (catégorie, photo, position, contact facultatif).
+- Les destinataires de la catégorie reçoivent un e-mail à chaque nouveau signalement.
+- Changement de statut ou réponse ⇒ notification à l’habitant ; la note interne n’est jamais envoyée.
+- Le jeton de suivi d’une commune est refusé sur le domaine d’une autre.
+
+## Lot 3 — Données automatiques et MEL
+
+**T15 Météo, alertes, eau** (BF-30, BF-32, BF-34) ← T10
+- Vigilance, crues et risques interrogés par INSEE ou département (fixtures) ; cache par commune.
+- VigiEau au point de la mairie ; plusieurs zones ⇒ mention vers vigieau.gouv.fr.
+- Une source en panne affiche « indisponible », jamais une valeur par défaut.
+
+**T16 Déchetteries** (BF-07) ← T08
+- La comcom gère sites, horaires été/hiver, déchets, fermetures.
+- La tuile affiche d’abord le site le plus proche de la mairie, « ouverte » / « fermée » calculé à l’heure de Paris (tests aux bascules et en fermeture exceptionnelle).
+
+**T17 Urbanisme** (BF-28, BF-33) ← T10
+- Zone issue du Géoportail de l’Urbanisme au point demandé (fixture).
+- Lien vers le document officiel et contact mairie affichés ; commune sans PLU ⇒ message dédié.
+- Seul le super-admin modifie `plu_regle` (test RLS).
+
+**T18 MEL multi-communes** (BF-55, décision 0008) ← T10, T13
+- Ordre FAQ commune → territoire → plateforme → arbre → cache → Mistral (tests sans réseau).
+- Les règles nationales de MAT sont reprises en FAQ plateforme, avec leurs tests.
+- Mail quotidien aux admins seulement s’il y a eu des questions ; « Corriger » crée l’entrée de FAQ, utilisée le lendemain.
+- Budget Mistral atteint ⇒ MEL répond par FAQ et arbre seulement.
+- Questions purgées à 30 jours.
+
+## Lot 4 — Exploitation et arrivée
+
+**T19 Supervision** (BF-50, BF-51, BF-52) ← T18
+- Mail quotidien au super-admin : erreurs, disponibilité, tests, coût Mistral et base face au budget, usage par commune, signalements de plus de 7 jours.
+- Alerte immédiate : service en panne, Mistral à 80 %, base proche de sa limite.
+- Bouton d’anomalie : commune, page et capture jointes.
+
+**T20 Formulaire d’arrivée** (BF-61, BF-62) ← T09, T10, T12, T14
+- Parcours complet en moins d’une heure sur la commune fictive (recette chronométrée).
+- Chaque étape est enregistrée et reprise ; la commune ne passe « active » qu’étapes obligatoires faites.
+- Kit de lancement généré : QR code de l’adresse, affiche, article.
+
+**T21 Environnements, sauvegardes, E2E** (BT-06, BT-08, BT-09) ← T01…T20
+- `develop` déploie la recette (Render, région Francfort, offre gratuite), `main` la production, bloquée si un test échoue.
+- La recette ne contient que des données fictives : un contrôle refuse tout import de données réelles en recette.
+- Le passage d’hébergeur ne demande que des variables d’environnement (procédure écrite, testée par un second déploiement local avec Docker).
+- Parcours E2E sur deux communes fictives, réseau externe coupé.
+- Sauvegarde quotidienne vérifiée ; restauration testée en recette (procédure écrite).
+
+**T22 Bascule de Mézières** ← T21, recette validée, fonctions propres à MAT reprises en modules optionnels
+- Inventaire des fonctions de MAT signé : chacune reprise, ou abandonnée par décision écrite (abandonnés : Facebook, jeu, atelier fichiers).
+- Script de migration des contenus de MAT (actus, FAQ, arbre, catégories), exécuté sur une copie.
+- `mezieres-lez-clery.fr` servi par la plateforme avec les clés VAPID de MAT : un abonnement existant reçoit une notification de test.
+- Plan de retour arrière écrit et répété.
+
+## Dépendances
+
+```
+T01 → T02 → T03 → T04 ─┬→ T05 ─────────────┐
+                       ├→ T07 ─┐           │
+          T03 → T06 ───┼───────┴→ T08 ─┬→ T09 → T12 → T23 → T20 → T21 → T22
+                       ├→ T11 ─────────┤   T13 → T14 ┘
+                       └→ T10 → T15, T17, T18 → T19
+                                  T08 → T16
+```
