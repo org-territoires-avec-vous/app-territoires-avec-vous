@@ -18,7 +18,7 @@
 | Ordre des lancements | Meung-sur-Loire et Rozières-en-Beauce **lancées ensemble** |
 | Règles PLU | En base, saisies par le super-admin (décision 0013) |
 | REMI (transports) | Abandonné pour l’instant : trop de cas différents ; à réétudier plus tard |
-| Second développeur | Pas encore identifié |
+| Second développeur | Arrive **après le projet**, pour la maintenance ; d’ici là, relecture de chaque PR par Claude |
 
 ## Risques
 
@@ -43,4 +43,3 @@
 
 1. **Hébergeur de production** et **fournisseur d’e-mails** : à chiffrer, décision avant T21.
 2. **Domaines** : à trancher en atelier, avant tout lancement auprès des habitants (R4).
-3. **Second développeur** : qui, et à partir de quand ?
