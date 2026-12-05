@@ -29,10 +29,14 @@ export function introuvable(res) {
 async function lireCommune(pool, a) {
   return withContext(pool, { role: 'public', territoire: a.territoire_id, commune: a.commune_id }, async (q) => {
     const { rows } = await q.query(
-      `SELECT c.nom, i.nom_app, i.nom_court, p.jetons
+      `SELECT c.nom, i.nom_app, i.nom_court, p.jetons,
+              l.cle_objet AS logo_cle, l.type_mime AS logo_type, l.texte_alt AS logo_alt,
+              ph.cle_objet AS photo_cle, ph.texte_alt AS photo_alt
          FROM commune c
          LEFT JOIN commune_identite i ON i.commune_id = c.id
          LEFT JOIN palette_couleur p ON p.code = i.palette
+         LEFT JOIN media l ON l.id = i.logo_media
+         LEFT JOIN media ph ON ph.id = i.photo_media
         WHERE c.id = $1`,
       [a.commune_id],
     );
@@ -61,23 +65,46 @@ export function manifest(c, base) {
     start_url: base,
     scope: base,
     display: 'standalone',
-    icons: [{ src: `${base}icone.svg`, sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+    icons: [
+      // Le logo de la commune d’abord, s’il existe ; l’icône de la plateforme reste en repli.
+      ...(c.logo_cle ? [{ src: `${base}logo`, type: c.logo_type, purpose: 'any' }] : []),
+      { src: `${base}icone.svg`, sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+    ],
     ...(id.couleur && { theme_color: id.couleur }),
     ...(id.fond && { background_color: id.fond }),
   };
 }
 
-export function coquille(c, base) {
+// Couleurs de la palette en variables CSS, claires et sombres. Seules des
+// valeurs #rrggbb passent (elles viennent de la palette fermée, jamais d’une saisie).
+function variables(j) {
+  const decl = (x) => ['principale', 'sur_principale', 'texte', 'fond']
+    .filter((k) => COULEUR.test(x?.[k] ?? '')).map((k) => `--${k.replace('_', '-')}: ${x[k]};`).join(' ');
+  if (!j) return '';
+  const clair = decl(j);
+  const sombre = decl(j.sombre);
+  return `<style>:root { ${clair} }${sombre ? ` @media (prefers-color-scheme: dark) { :root { ${sombre} } }` : ''}</style>`;
+}
+
+export function coquille(c, base, { urlPublique = null } = {}) {
   const id = identite(c);
+  const image = (cle, alt, classe) => (cle && urlPublique
+    ? `<img class="${classe}" src="${echapper(urlPublique(cle))}" alt="${echapper(alt ?? '')}">` : '');
   return COQUILLE
     .replaceAll('{{nom_app}}', echapper(id.nom))
+    .replaceAll('{{nom_court}}', echapper(id.nomCourt))
     .replaceAll('{{commune}}', echapper(c.nom))
     .replaceAll('{{base}}', echapper(base))
+    // Le logo accompagne le nom : décoratif (alt vide), sauf texte de remplacement saisi.
+    .replace('{{logo}}', image(c.logo_cle, c.logo_alt, 'logo'))
+    .replace('{{photo}}', image(c.photo_cle, c.photo_alt, 'photo'))
+    .replace('{{variables}}', variables(c.jetons))
     .replace('{{meta_couleur}}', id.couleur ? `<meta name="theme-color" content="${id.couleur}">` : '');
 }
 
 // Routes de la commune, relatives à son adresse (lib/adresse.js a retiré le chemin).
-export function routesCommune(obtenirPool) {
+export function routesCommune(obtenirPool, { stockage = null } = {}) {
+  const urlPublique = stockage ? (cle) => stockage.urlPublique(cle) : null;
   const router = Router();
   router.get(['/', '/manifest.webmanifest'], async (req, res, next) => {
     try {
@@ -88,7 +115,20 @@ export function routesCommune(obtenirPool) {
       if (req.path === '/manifest.webmanifest') {
         return res.type('application/manifest+json').send(JSON.stringify(manifest(c, a.base)));
       }
-      res.type('text/html; charset=utf-8').send(coquille(c, a.base));
+      res.type('text/html; charset=utf-8').send(coquille(c, a.base, { urlPublique }));
+    } catch (e) {
+      next(e);
+    }
+  });
+  // Logo de la commune (icône du manifest) : redirection vers le stockage, lue à
+  // chaque requête — un nouveau logo apparaît sans redéploiement.
+  router.get('/logo', async (req, res, next) => {
+    try {
+      const a = req.adresse;
+      if (!a?.commune_id || !urlPublique) return introuvable(res);
+      const c = await lireCommune(obtenirPool(), a);
+      if (!c?.logo_cle) return introuvable(res);
+      res.set('Cache-Control', 'no-cache').redirect(302, urlPublique(c.logo_cle));
     } catch (e) {
       next(e);
     }
