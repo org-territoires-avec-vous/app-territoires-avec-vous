@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{nom_app}}</title>
+<link rel="manifest" href="{{base}}manifest.webmanifest">
+<link rel="icon" href="{{base}}icone.svg" type="image/svg+xml">
+{{meta_couleur}}
+<style>
+  html { font-size: 100%; }
+  body { margin: 0; font-family: system-ui, sans-serif; font-size: 1rem; line-height: 1.5; color: #1a1a1a; background: #ffffff; }
+  main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem; }
+  h1 { font-size: 1.75rem; margin: 0 0 1rem; }
+</style>
+</head>
+<body>
+<main id="contenu">
+<h1>{{nom_app}}</h1>
+<p>Bienvenue dans l’application de {{commune}}.</p>
+</main>
+<script type="module" src="{{base}}coquille.js"></script>
+</body>
+</html>
