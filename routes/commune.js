@@ -13,6 +13,7 @@ const RACINE = join(import.meta.dirname, '..');
 const COQUILLE = readFileSync(join(RACINE, 'gabarits', 'coquille.html'), 'utf8');
 const STATIQUES = {
   'coquille.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'coquille.js')) },
+  'compression.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'compression.js')) },
   'sw.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'sw.js')) },
   'icone.svg': { type: 'image/svg+xml', corps: readFileSync(join(RACINE, 'public', 'icone.svg')) },
 };

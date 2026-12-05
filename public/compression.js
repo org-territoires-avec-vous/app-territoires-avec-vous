@@ -1,0 +1,48 @@
+// Compression d’une photo dans le navigateur avant l’envoi (BT-05, T11).
+// Une photo de téléphone (8 Mo) part à moins de 1 Mo : redimensionnée (1600 px
+// au plus grand côté), réencodée en WebP (JPEG si le navigateur ne sait pas),
+// qualité puis dimensions réduites jusqu’à passer sous la limite.
+// Le réencodage retire aussi les métadonnées (dont la position GPS).
+
+async function encoder(source, largeur, hauteur, type, qualite) {
+  const toile = document.createElement('canvas');
+  toile.width = largeur;
+  toile.height = hauteur;
+  toile.getContext('2d').drawImage(source, 0, 0, largeur, hauteur);
+  return new Promise((resolve) => { toile.toBlob(resolve, type, qualite); });
+}
+
+export async function compresser(fichier, { maxOctets = 1_000_000, maxCote = 1600 } = {}) {
+  const image = await createImageBitmap(fichier, { imageOrientation: 'from-image' });
+  try {
+    let echelle = Math.min(1, maxCote / Math.max(image.width, image.height));
+    // WebP s’il est produit pour de vrai (un navigateur qui ne sait pas rend du PNG).
+    const essai = await encoder(image, 1, 1, 'image/webp', 0.8);
+    const type = essai?.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+    for (let tour = 0; tour < 8; tour += 1) {
+      const l = Math.max(1, Math.round(image.width * echelle));
+      const h = Math.max(1, Math.round(image.height * echelle));
+      for (const qualite of [0.82, 0.7, 0.55]) {
+        const blob = await encoder(image, l, h, type, qualite);
+        if (blob && blob.size <= maxOctets) return blob;
+      }
+      echelle *= 0.75;
+    }
+    throw new Error('photo impossible à réduire sous la taille maximale');
+  } finally {
+    image.close();
+  }
+}
+
+// Envoi complet depuis la console : demande, envoi direct au stockage, confirmation.
+export async function envoyerPhoto(base, fichier, usage, texteAlt = null) {
+  const blob = await compresser(fichier);
+  const json = (r) => r.json().then((corps) => { if (!r.ok) throw new Error(corps.erreur ?? `HTTP ${r.status}`); return corps; });
+  const poster = (chemin, corps) => fetch(base + chemin, {
+    method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps),
+  }).then(json);
+  const d = await poster('api/admin/fichiers/envoi', { usage, type: blob.type, taille: blob.size });
+  const put = await fetch(d.url, { method: 'PUT', headers: d.en_tetes, body: blob });
+  if (!put.ok) throw new Error(`envoi refusé par le stockage (HTTP ${put.status})`);
+  return poster('api/admin/fichiers/confirmer', { cle: d.cle, texte_alt: texteAlt });
+}
