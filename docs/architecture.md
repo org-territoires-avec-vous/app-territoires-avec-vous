@@ -110,4 +110,4 @@ Sauvegardes : quotidiennes (service managé + `pg_dump` vers un second compartim
 
 ## 10. Reprise de Mézières
 
-Construit en parallèle. Bascule **seulement quand les fonctions propres à MAT** (conseil municipal, carte 3D, « Le saviez-vous ? », jeu, guide d’arrivée, atelier fichiers…) **sont reprises en modules optionnels** ; Meung-sur-Loire et Rozières-en-Beauce partent sans attendre. Facebook n’est pas repris. Bascule après recette : `mezieres-lez-clery.fr` pointe vers la plateforme. Même origine et mêmes clés VAPID ⇒ installations et abonnements conservés. Les contenus sont migrés par script, une seule fois.
+Construit en parallèle. Bascule **seulement quand les fonctions propres à MAT** (conseil municipal, carte 3D, « Le saviez-vous ? », guide d’arrivée…) **sont reprises en modules optionnels** ; Meung-sur-Loire et Rozières-en-Beauce partent sans attendre. Ne sont pas repris : Facebook, le jeu, l’atelier fichiers. Bascule après recette : `mezieres-lez-clery.fr` pointe vers la plateforme. Même origine et mêmes clés VAPID ⇒ installations et abonnements conservés. Les contenus sont migrés par script, une seule fois.

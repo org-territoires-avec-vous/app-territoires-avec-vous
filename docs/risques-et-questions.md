@@ -13,7 +13,8 @@
 | Hébergement de production | En France, choix reporté ; aucun travail perdu grâce à l’image Docker unique |
 | E-mails | SMTP standard ; fournisseur choisi avec l’hébergement (UE en production) |
 | Facebook | **Abandonné** (publication et webhook `#MAT`) |
-| Fonctions propres à MAT | Bascule de Mézières **retardée** jusqu’à leur reprise en modules optionnels |
+| Fonctions propres à MAT | Bascule de Mézières **retardée** jusqu’à leur reprise en modules optionnels ; **jeu et atelier fichiers abandonnés pour l’instant** |
+| Ordre des lancements | Meung-sur-Loire et Rozières-en-Beauce **lancées ensemble** |
 | Règles PLU | En base, saisies par le super-admin (décision 0013) |
 | REMI (transports) | Abandonné pour l’instant : trop de cas différents ; à réétudier plus tard |
 | Second développeur | Pas encore identifié |
@@ -43,5 +44,3 @@
 2. **Hébergeur de production** et **fournisseur d’e-mails** : à chiffrer, décision avant T21.
 3. **Domaines** : à trancher en atelier, avant tout lancement auprès des habitants (R4).
 4. **Second développeur** : qui, et à partir de quand ?
-5. **Ordre des lancements** : Meung-sur-Loire et Rozières-en-Beauce ensemble, ou Rozières d’abord (plus simple, sans site à remplacer) ?
-6. **Fonctions de MAT à reprendre** : faut-il toutes les reprendre avant la bascule, ou en abandonner certaines (jeu, atelier fichiers) ?
