@@ -62,6 +62,8 @@ before(async () => {
   const app = construireApp({
     pool,
     authentifier: async (req) => ADMINS[req.get('x-essai-role')] ?? null,
+    // Aucun appel réseau réel depuis les tests (la CI n’est pas un habitant).
+    recupererEpci: async () => { throw new Error('hors ligne'); },
   });
   serveur = app.listen(0);
   base = `http://127.0.0.1:${serveur.address().port}`;
@@ -80,8 +82,8 @@ after(async () => {
   }
 });
 
-const appel = (chemin, role) => fetch(base + chemin, { headers: role ? { 'x-essai-role': role } : {} });
-const concret = (r, id = SIG.A) => r.chemin.replace(':id', id);
+const appel = (chemin, role, methode = 'get') => fetch(base + chemin, { method: methode.toUpperCase(), headers: role ? { 'x-essai-role': role } : {} });
+const concret = (r, id = SIG.A) => r.chemin.replace(':id', id).replace(':siren', '999999999');
 
 test('le registre déclare des rôles connus, et au moins une route par portée', () => {
   assert.ok(ROUTES_ADMIN.length >= 3);
@@ -91,10 +93,11 @@ test('le registre déclare des rôles connus, et au moins une route par portée'
 
 for (const r of ROUTES_ADMIN) {
   test(`${r.methode.toUpperCase()} ${r.chemin} : 401 sans session, 403 pour ${ROLES_ADMIN.filter((x) => !r.roles.includes(x)).join(', ') || 'aucun rôle'}`, opts, async () => {
-    assert.equal((await appel(concret(r))).status, 401);
+    assert.equal((await appel(concret(r), null, r.methode)).status, 401);
     for (const role of ROLES_ADMIN) {
-      const s = (await appel(concret(r), role)).status;
-      if (r.roles.includes(role)) assert.equal(s, 200, `${role} autorisé`);
+      const s = (await appel(concret(r), role, r.methode)).status;
+      // Autorisé : la route s’exécute (200, ou 502 quand elle dépend d’un référentiel coupé ici).
+      if (r.roles.includes(role)) assert.ok(![401, 403, 404].includes(s), `${role} autorisé (${s})`);
       else assert.equal(s, 403, `${role} non autorisé`);
     }
   });

@@ -6,6 +6,8 @@
 import { Router } from 'express';
 import { withContext } from '../db/contexte.js';
 import { exigerRole, contexteAdmin, UUID } from '../lib/acces.js';
+import { importerEpci } from '../lib/referentiel.js';
+import { SIREN } from '../lib/geo.js';
 
 export const ROUTES_ADMIN = [
   {
@@ -25,6 +27,22 @@ export const ROUTES_ADMIN = [
     ).then((r) => r.rows[0] ?? null),
   },
   {
+    // Import du référentiel d’un EPCI (T06) : super-admin seul. Les données
+    // officielles ainsi écrites sont verrouillées en base (migration 0004).
+    methode: 'post', chemin: '/api/admin/referentiel/epci/:siren',
+    roles: ['super_admin'],
+    executer: async (req, { pool, recupererEpci }) => {
+      if (!SIREN.test(req.params.siren)) return { statut: 400, corps: { erreur: 'SIREN invalide' } };
+      let donnees;
+      try {
+        donnees = await recupererEpci(req.params.siren);
+      } catch (e) {
+        return { statut: 502, corps: { erreur: 'référentiel indisponible', detail: e.message } };
+      }
+      return { statut: 200, corps: await importerEpci(pool, donnees, { utilisateur: req.admin.utilisateur_id }) };
+    },
+  },
+  {
     methode: 'get', chemin: '/api/admin/territoires',
     roles: ['super_admin'],
     traiter: (q) => q.query('SELECT id, siren, nom, fictif FROM territoire ORDER BY nom')
@@ -32,12 +50,19 @@ export const ROUTES_ADMIN = [
   },
 ];
 
-export function routesAdmin(obtenirPool) {
+// Deux formes de route : traiter(q, req) s’exécute dans le contexte RLS de
+// l’admin ; executer(req, outils) gère ses propres transactions (import…) et
+// renvoie { statut, corps }.
+export function routesAdmin(obtenirPool, dependances) {
   const router = Router();
   for (const r of ROUTES_ADMIN) {
     router[r.methode](r.chemin, exigerRole(...r.roles), async (req, res, next) => {
       try {
         if (req.params.id !== undefined && !UUID.test(req.params.id)) return res.status(404).json({ erreur: 'introuvable' });
+        if (r.executer) {
+          const { statut, corps } = await r.executer(req, { pool: obtenirPool(), ...dependances });
+          return res.status(statut).json(corps);
+        }
         const corps = await withContext(obtenirPool(), contexteAdmin(req.admin), (q) => r.traiter(q, req));
         if (corps === null) return res.status(404).json({ erreur: 'introuvable' });
         res.json(corps);
