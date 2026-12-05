@@ -15,6 +15,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Ce qui n’est pas tranché | `docs/risques-et-questions.md` |
 | Commandes, migrations, tests, CI, contrôles (apostrophe, `.env.example`, secrets) | `README.md` puis `docs/decisions/0017-…` |
 | Adresses (hôte + chemin), routes relatives, connexion et sessions des admins | `docs/decisions/0019-…` puis `README.md` (T05, T07) |
+| Console du territoire, interventions dans une commune, publication ciblée | `docs/decisions/0020-…` puis `README.md` (T08) |
 
 Règle d’or : vérifier qu’une fonctionnalité n’existe pas déjà (code, doc, MAT) avant de la construire.
 

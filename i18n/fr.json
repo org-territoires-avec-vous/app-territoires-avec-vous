@@ -18,5 +18,9 @@
     "console_titre": "Console d’administration",
     "console_texte": "Vous êtes connecté.",
     "deconnexion": "Se déconnecter"
+  },
+  "invitation": {
+    "mail_sujet": "Invitation à administrer l’application de {commune}",
+    "mail_texte": "Bonjour {nom},\n\nVous êtes invité à administrer l’application de {commune}.\n\nPour vous connecter, ouvrez cette adresse et indiquez votre e-mail ({email}) ; vous recevrez un lien de connexion :\n\n{adresse}\n\nSi vous ne vous attendiez pas à ce message, ignorez-le."
   }
 }

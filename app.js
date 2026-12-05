@@ -48,7 +48,7 @@ export function construireApp({
   app.use(identifier(authentifier ?? authentifierSession(obtenirPool)));
   app.use(express.json({ limit: '100kb' }));
   app.use(routesConnexion(obtenirPool, { envoyerMail, ...(limitesConnexion && { limites: limitesConnexion }) }));
-  app.use(routesAdmin(obtenirPool, { recupererEpci }));
+  app.use(routesAdmin(obtenirPool, { recupererEpci, envoyerMail }));
   app.use(routesCommune(obtenirPool));
   app.use((_req, res) => introuvable(res));
 

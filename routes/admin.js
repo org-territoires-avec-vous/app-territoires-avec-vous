@@ -8,6 +8,8 @@ import { withContext } from '../db/contexte.js';
 import { exigerRole, contexteAdmin, UUID } from '../lib/acces.js';
 import { importerEpci } from '../lib/referentiel.js';
 import { SIREN } from '../lib/geo.js';
+import { ROUTES_TERRITOIRE } from './territoire.js';
+import { journaliser } from '../lib/intervention.js';
 
 export const ROUTES_ADMIN = [
   {
@@ -21,10 +23,17 @@ export const ROUTES_ADMIN = [
   {
     methode: 'get', chemin: '/api/admin/signalements/:id', ressource: 'signalement',
     roles: ['admin_commune', 'admin_territoire'],
-    traiter: (q, req) => q.query(
-      `SELECT id, commune_id, categorie_id, description, statut, cree_le FROM signalement WHERE id = $1`,
-      [req.params.id],
-    ).then((r) => r.rows[0] ?? null),
+    traiter: async (q, req) => {
+      const { rows: [s] } = await q.query(
+        `SELECT id, commune_id, categorie_id, description, statut, cree_le FROM signalement WHERE id = $1`,
+        [req.params.id],
+      );
+      // Lecture d’un espace communal par l’admin du territoire : journalisée (BF-03).
+      if (s && req.admin.role === 'admin_territoire') {
+        await journaliser(q, req.admin, s.commune_id, { action: 'signalement.lire', cible: s.id, intervention: true });
+      }
+      return s ?? null;
+    },
   },
   {
     // Import du référentiel d’un EPCI (T06) : super-admin seul. Les données
@@ -48,6 +57,7 @@ export const ROUTES_ADMIN = [
     traiter: (q) => q.query('SELECT id, siren, nom, fictif FROM territoire ORDER BY nom')
       .then((r) => ({ lignes: r.rows })),
   },
+  ...ROUTES_TERRITOIRE,
 ];
 
 // Deux formes de route : traiter(q, req) s’exécute dans le contexte RLS de
@@ -59,6 +69,7 @@ export function routesAdmin(obtenirPool, dependances) {
     router[r.methode](r.chemin, exigerRole(...r.roles), async (req, res, next) => {
       try {
         if (req.params.id !== undefined && !UUID.test(req.params.id)) return res.status(404).json({ erreur: 'introuvable' });
+        if (req.body === undefined) req.body = {};
         if (r.executer) {
           const { statut, corps } = await r.executer(req, { pool: obtenirPool(), ...dependances });
           return res.status(statut).json(corps);
