@@ -14,6 +14,7 @@
 | E-mails | SMTP standard ; fournisseur choisi avec l’hébergement (UE en production) |
 | Facebook | **Abandonné** (publication et webhook `#MAT`) |
 | Fonctions propres à MAT | Bascule de Mézières **retardée** jusqu’à leur reprise en modules optionnels ; **jeu et atelier fichiers abandonnés pour l’instant** |
+| Alertes de la comcom | **Aucune** pour l’instant : la comcom publie seulement dans sa rubrique « Terres du Val de Loire » ; à revoir plus tard |
 | Ordre des lancements | Meung-sur-Loire et Rozières-en-Beauce **lancées ensemble** |
 | Règles PLU | En base, saisies par le super-admin (décision 0013) |
 | REMI (transports) | Abandonné pour l’instant : trop de cas différents ; à réétudier plus tard |
@@ -40,7 +41,6 @@
 
 ## Questions encore ouvertes
 
-1. **Liste des alertes conventionnelles** (BF-06 : crise, eau, sécurité) affichées dans toutes les communes : qui la fixe, et quand ?
-2. **Hébergeur de production** et **fournisseur d’e-mails** : à chiffrer, décision avant T21.
-3. **Domaines** : à trancher en atelier, avant tout lancement auprès des habitants (R4).
-4. **Second développeur** : qui, et à partir de quand ?
+1. **Hébergeur de production** et **fournisseur d’e-mails** : à chiffrer, décision avant T21.
+2. **Domaines** : à trancher en atelier, avant tout lancement auprès des habitants (R4).
+3. **Second développeur** : qui, et à partir de quand ?

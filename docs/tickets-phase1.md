@@ -54,7 +54,7 @@ Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est v
 - L’admin du territoire active une commune et invite 2 admins (e-mails reçus en recette).
 - Il publie dans le canal « Territoire », visible dans toutes les communes ou une sélection.
 - Toute intervention dans un espace communal crée une ligne `journal_admin` avec `intervention = true`.
-- Il ne peut ni publier dans le fil d’une commune, ni créer de super-admin.
+- Il ne peut ni publier dans le fil d’une commune, ni imposer une publication sur l’accueil d’une commune, ni créer de super-admin.
 
 ## Lot 2 — Espace communal
 

@@ -254,10 +254,12 @@ CREATE TABLE media (
 );
 
 -- ---------------------------------------------------------------------
--- 6. Publications : actualités, agenda, alertes (BF-10, BF-06)
+-- 6. Publications : actualités, agenda (BF-10, BF-06)
+--    Pas d’alerte imposée par la comcom (décision du 5 décembre 2026) ;
+--    les alertes officielles (météo, crues, eau) sont des données automatiques (BF-34).
 -- ---------------------------------------------------------------------
 CREATE TYPE canal AS ENUM ('commune', 'territoire');
-CREATE TYPE type_publication AS ENUM ('actualite', 'evenement', 'alerte');
+CREATE TYPE type_publication AS ENUM ('actualite', 'evenement');
 
 CREATE TABLE publication (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -265,7 +267,6 @@ CREATE TABLE publication (
   commune_id    uuid REFERENCES commune,
   canal         canal NOT NULL,
   type          type_publication NOT NULL,
-  categorie_alerte text,                           -- liste fixée par la convention
   titre         text NOT NULL,
   corps         text NOT NULL,
   debut         timestamptz,                       -- événement
@@ -278,8 +279,7 @@ CREATE TABLE publication (
   notifier      boolean NOT NULL DEFAULT false,
   auteur_id     uuid REFERENCES utilisateur,
   cree_le       timestamptz NOT NULL DEFAULT now(),
-  CHECK ((canal = 'commune' AND commune_id IS NOT NULL) OR (canal = 'territoire' AND commune_id IS NULL)),
-  CHECK (categorie_alerte IS NULL OR type = 'alerte')
+  CHECK ((canal = 'commune' AND commune_id IS NOT NULL) OR (canal = 'territoire' AND commune_id IS NULL))
 );
 CREATE INDEX ON publication (commune_id, statut, publie_le DESC);
 CREATE INDEX ON publication (territoire_id, canal, statut, publie_le DESC);
