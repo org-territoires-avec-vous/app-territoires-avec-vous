@@ -13,7 +13,7 @@
     "test": "node scripts/run-tests.js tests",
     "test:db": "node scripts/run-tests.js tests/db",
     "migrate": "node db/migrate.js",
-    "check": "node scripts/check-apostrophe.js && node scripts/check-env.js"
+    "check": "node scripts/check-apostrophe.js && node scripts/check-env.js && node scripts/check-sql.js"
   },
   "dependencies": {
     "express": "^5.3.0",

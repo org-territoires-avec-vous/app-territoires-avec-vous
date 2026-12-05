@@ -9,7 +9,7 @@ Node 22 LTS (`.nvmrc`).
 ```bash
 npm ci
 npm test          # aucun service externe requis
-npm run check     # apostrophe typographique et .env.example
+npm run check     # apostrophe, .env.example, aucune requête hors withContext
 npm start         # GET /sante
 ```
 
@@ -52,11 +52,17 @@ Ils tournent avec le rôle **`tav_app`** (`DATABASE_URL`), jamais avec le propri
 
 | Job | Vérifie |
 | --- | --- |
-| Contrôles et tests | `npm ci`, apostrophe, `.env.example`, `npm test` |
+| Contrôles et tests | `npm ci`, apostrophe, `.env.example`, SQL hors `withContext`, `npm test` |
 | PostgreSQL 16 et migrations | rôles, migrations appliquées deux fois, tests contre la base |
 | Aucun secret (gitleaks) | auto-contrôle du détecteur, puis tout l’historique (décision 0017) |
 
 Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclarés obligatoires dans la protection des branches `main` et `develop`.
+
+### Accès à la base et routes admin (T04)
+
+- `withContext(pool, ctx, (q) => q.query(…))` (`db/contexte.js`) est la **seule** porte vers la base : contexte RLS posé par transaction, effacé au `COMMIT`/`ROLLBACK` (testé sur une connexion unique du pool, y compris après une erreur). Un contexte invalide (rôle inconnu, identifiant mal formé, commune manquante) lève une erreur au lieu de devenir un contexte vide.
+- `scripts/check-sql.js` (dans `npm run check`) refuse hors de `db/contexte.js` et `db/migrate.js` : l’import de `pg`, `.connect(`, la construction d’un pool, et `.query(` sur autre chose que la poignée `q`.
+- Toute route admin est déclarée dans `ROUTES_ADMIN` (`routes/admin.js`) avec ses rôles ; `tests/db/acces.test.js` parcourt le registre : 401 sans session, 403 pour chaque rôle non autorisé, 404 pour une ressource d’une autre commune ou d’un autre territoire. L’identité vient d’un `authentifier(req)` injecté dans `construireApp` (session réelle : T07).
 
 ### Contrôle d’apostrophe
 
