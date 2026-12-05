@@ -8,9 +8,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withContext } from '../db/contexte.js';
 import { Router } from 'express';
+import { grille } from '../lib/accueil.js';
+import { PAGES, P, contenuPage, grilleHtml, piedHtml } from '../lib/pages.js';
 
 const RACINE = join(import.meta.dirname, '..');
 const COQUILLE = readFileSync(join(RACINE, 'gabarits', 'coquille.html'), 'utf8');
+const INFORMATION = readFileSync(join(RACINE, 'gabarits', 'information.html'), 'utf8');
 const STATIQUES = {
   'coquille.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'coquille.js')) },
   'compression.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'compression.js')) },
@@ -26,7 +29,7 @@ export function introuvable(res) {
   res.status(404).type('text/plain; charset=utf-8').send(MESSAGES.erreur.adresse_inconnue);
 }
 
-async function lireCommune(pool, a) {
+async function lireCommune(pool, a, { avecPages = false } = {}) {
   return withContext(pool, { role: 'public', territoire: a.territoire_id, commune: a.commune_id }, async (q) => {
     const { rows } = await q.query(
       `SELECT c.nom, i.nom_app, i.nom_court, p.jetons,
@@ -40,7 +43,12 @@ async function lireCommune(pool, a) {
         WHERE c.id = $1`,
       [a.commune_id],
     );
-    return rows[0] ?? null;
+    if (!rows[0] || !avecPages) return rows[0] ?? null;
+    // Grille (tuiles visibles seulement), fiche et nom du territoire.
+    const { tuiles } = await grille(q, a.commune_id, { visiblesSeulement: true });
+    const { rows: [fiche] } = await q.query('SELECT adresse_mairie, telephone, email FROM commune_fiche WHERE commune_id = $1', [a.commune_id]);
+    const { rows: [t] } = await q.query('SELECT nom FROM territoire WHERE id = $1', [a.territoire_id]);
+    return { ...rows[0], tuiles, fiche: fiche ?? null, territoire: t?.nom ?? null };
   });
 }
 
@@ -99,7 +107,23 @@ export function coquille(c, base, { urlPublique = null } = {}) {
     .replace('{{logo}}', image(c.logo_cle, c.logo_alt, 'logo'))
     .replace('{{photo}}', image(c.photo_cle, c.photo_alt, 'photo'))
     .replace('{{variables}}', variables(c.jetons))
+    .replace('{{grille}}', grilleHtml(c.tuiles ?? [], base))
+    .replace('{{pied}}', piedHtml(base))
     .replace('{{meta_couleur}}', id.couleur ? `<meta name="theme-color" content="${id.couleur}">` : '');
+}
+
+// Page obligatoire (BF-45) : plan du site, mentions légales, données
+// personnelles, déclaration d’accessibilité.
+export function pageInformation(nom, c, base) {
+  const id = identite(c);
+  return INFORMATION
+    .replaceAll('{{titre}}', echapper(P[nom].titre))
+    .replaceAll('{{nom_app}}', echapper(id.nom))
+    .replaceAll('{{base}}', echapper(base))
+    .replace('{{accueil}}', echapper(P.accueil))
+    .replace('{{variables}}', variables(c.jetons))
+    .replace('{{contenu}}', contenuPage(nom, c, base))
+    .replace('{{pied}}', piedHtml(base));
 }
 
 // Routes de la commune, relatives à son adresse (lib/adresse.js a retiré le chemin).
@@ -110,12 +134,23 @@ export function routesCommune(obtenirPool, { stockage = null } = {}) {
     try {
       const a = req.adresse;
       if (!a?.commune_id) return introuvable(res);
-      const c = await lireCommune(obtenirPool(), a);
+      const c = await lireCommune(obtenirPool(), a, { avecPages: req.path === '/' });
       if (!c) return introuvable(res);
       if (req.path === '/manifest.webmanifest') {
         return res.type('application/manifest+json').send(JSON.stringify(manifest(c, a.base)));
       }
       res.type('text/html; charset=utf-8').send(coquille(c, a.base, { urlPublique }));
+    } catch (e) {
+      next(e);
+    }
+  });
+  router.get(PAGES.map((p) => `/${p}`), async (req, res, next) => {
+    try {
+      const a = req.adresse;
+      if (!a?.commune_id) return introuvable(res);
+      const c = await lireCommune(obtenirPool(), a, { avecPages: true });
+      if (!c) return introuvable(res);
+      res.type('text/html; charset=utf-8').send(pageInformation(req.path.slice(1), c, a.base));
     } catch (e) {
       next(e);
     }

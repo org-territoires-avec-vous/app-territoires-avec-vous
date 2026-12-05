@@ -22,5 +22,80 @@
   "invitation": {
     "mail_sujet": "Invitation à administrer l’application de {commune}",
     "mail_texte": "Bonjour {nom},\n\nVous êtes invité à administrer l’application de {commune}.\n\nPour vous connecter, ouvrez cette adresse et indiquez votre e-mail ({email}) ; vous recevrez un lien de connexion :\n\n{adresse}\n\nSi vous ne vous attendiez pas à ce message, ignorez-le."
+  },
+  "pages": {
+    "grille": "Rubriques",
+    "pied": "Informations légales",
+    "accueil": "Accueil",
+    "nouvelle_fenetre": "(nouvelle fenêtre)",
+    "editeur": "Éditeur",
+    "directeur": "Directeur de la publication",
+    "hebergeur": "Hébergeur",
+    "plateforme": "Plateforme",
+    "nom": "Nom",
+    "adresse": "Adresse",
+    "telephone": "Téléphone",
+    "email": "E-mail",
+    "plan-du-site": {
+      "titre": "Plan du site"
+    },
+    "mentions-legales": {
+      "titre": "Mentions légales",
+      "editeur": "Cette application est éditée par la mairie de {commune}, qui en publie et modère les contenus.",
+      "directeur": "Le maire de {commune}.",
+      "plateforme": "L’application repose sur la plateforme commune « Territoires Avec Vous », mise à disposition des communes par {territoire}. Son code est publié sous licence libre MIT."
+    },
+    "donnees-personnelles": {
+      "titre": "Données personnelles",
+      "responsable": "Le responsable de traitement est {territoire}, pour le compte des communes qui utilisent la plateforme. La mairie de {commune} traite les demandes qui la concernent.",
+      "minimum": "L’application ne demande ni compte ni inscription aux habitants. Seules les données ci-dessous sont traitées, réduites au minimum nécessaire.",
+      "tableau": "Données traitées, finalité et durée de conservation",
+      "colonnes": [
+        "Donnée",
+        "Finalité",
+        "Durée de conservation"
+      ],
+      "traitements": [
+        {
+          "donnee": "Comptes des administrateurs (nom, e-mail)",
+          "finalite": "Gestion des accès",
+          "conservation": "Durée du mandat ou de la fonction"
+        },
+        {
+          "donnee": "Signalements (texte, photo, lieu ; contact facultatif)",
+          "finalite": "Traitement par la mairie",
+          "conservation": "1 an après clôture"
+        },
+        {
+          "donnee": "Abonnements aux notifications (identifiant de l’appareil, commune)",
+          "finalite": "Envoi des notifications",
+          "conservation": "Jusqu’au désabonnement"
+        },
+        {
+          "donnee": "Questions posées à MEL",
+          "finalite": "Réponse et amélioration des réponses",
+          "conservation": "30 jours"
+        },
+        {
+          "donnee": "Sondages, boîte à idées",
+          "finalite": "Consultation des habitants",
+          "conservation": "1 an après clôture"
+        }
+      ],
+      "a_valider": "Ces durées de conservation sont en cours de validation et seront confirmées avant la mise en service.",
+      "droits_titre": "Vos droits",
+      "droits": "Vous pouvez accéder à vos données, les faire rectifier ou effacer, et vous opposer à leur traitement, en écrivant à la mairie de {commune} :",
+      "cnil": "Si vous estimez, après l’avoir contactée, que vos droits ne sont pas respectés, vous pouvez adresser une réclamation à la CNIL (www.cnil.fr)."
+    },
+    "accessibilite": {
+      "titre": "Déclaration d’accessibilité",
+      "engagement": "La mairie de {commune} s’engage à rendre son application accessible, conformément à l’article 47 de la loi n° 2005-102 du 11 février 2005.",
+      "etat_titre": "État de conformité",
+      "etat": "Cette application est non conforme au référentiel général d’amélioration de l’accessibilité (RGAA) : aucun audit n’a encore été réalisé.",
+      "contact_titre": "Retour d’information et contact",
+      "contact": "Si vous n’arrivez pas à accéder à un contenu ou à un service, contactez la mairie de {commune} pour être orienté vers une alternative accessible ou obtenir le contenu sous une autre forme :",
+      "recours_titre": "Voies de recours",
+      "recours": "Si vous avez signalé un défaut d’accessibilité sans obtenir de réponse satisfaisante, vous pouvez écrire au Défenseur des droits (www.defenseurdesdroits.fr), contacter son délégué dans votre région, ou lui écrire gratuitement, sans affranchissement : Défenseur des droits, Libre réponse 71120, 75342 Paris CEDEX 07."
+    }
   }
 }
