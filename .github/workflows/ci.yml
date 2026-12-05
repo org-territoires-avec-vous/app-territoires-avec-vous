@@ -68,6 +68,10 @@ jobs:
           grep -q '^0 migration(s) appliquée(s)\.$' sortie.txt
       - name: Tests contre la base
         run: npm run test:db
+      - name: Chromium pour les E2E
+        run: npx playwright install --with-deps chromium
+      - name: E2E (réseau externe coupé)
+        run: npm run test:e2e
 
   secrets:
     name: Aucun secret (gitleaks)

@@ -46,8 +46,16 @@ export function normaliserContexte(ctx) {
   return c;
 }
 
+// Avant toute résolution (adresse inconnue, demande du proxy TLS) : aucun
+// contexte, la RLS ne renvoie rien. Réservé aux fonctions d’entrée SECURITY
+// DEFINER (app.resoudre_domaine, app.domaine_connu…).
+export function avantContexte(pool, fn) {
+  return withContext(pool, AUCUN, fn);
+}
+const AUCUN = Symbol('aucun contexte');
+
 export async function withContext(pool, ctx, fn) {
-  const c = normaliserContexte(ctx);
+  const c = ctx === AUCUN ? { role: '', territoire: '', commune: '', utilisateur: '' } : normaliserContexte(ctx);
   const poolPg = pool?.[INTERNE];
   if (!poolPg) throw new TypeError('withContext : pool attendu (creerPool)');
   const client = await poolPg.connect();

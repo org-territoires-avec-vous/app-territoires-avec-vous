@@ -1,0 +1,15 @@
+# Proxy TLS de la plateforme (docs/architecture.md §1, T05) — exemple portable.
+# Certificats à la demande, délivrés SEULEMENT aux domaines présents en base :
+# Caddy demande l’autorisation au serveur Node avant chaque émission.
+{
+	on_demand_tls {
+		ask http://127.0.0.1:3000/tls/autorise
+	}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	reverse_proxy 127.0.0.1:3000
+}

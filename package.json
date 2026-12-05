@@ -13,10 +13,14 @@
     "test": "node scripts/run-tests.js tests",
     "test:db": "node scripts/run-tests.js tests/db",
     "migrate": "node db/migrate.js",
-    "check": "node scripts/check-apostrophe.js && node scripts/check-env.js && node scripts/check-sql.js"
+    "check": "node scripts/check-apostrophe.js && node scripts/check-env.js && node scripts/check-sql.js",
+    "test:e2e": "node scripts/run-tests.js tests/e2e"
   },
   "dependencies": {
     "express": "^5.3.0",
     "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
   }
 }

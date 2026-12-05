@@ -53,7 +53,7 @@ Ils tournent avec le rôle **`tav_app`** (`DATABASE_URL`), jamais avec le propri
 | Job | Vérifie |
 | --- | --- |
 | Contrôles et tests | `npm ci`, apostrophe, `.env.example`, SQL hors `withContext`, `npm test` |
-| PostgreSQL 16 et migrations | rôles, migrations appliquées deux fois, tests contre la base |
+| PostgreSQL 16 et migrations | rôles, migrations appliquées deux fois, tests contre la base, E2E Chromium |
 | Aucun secret (gitleaks) | auto-contrôle du détecteur, puis tout l’historique (décision 0017) |
 
 Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclarés obligatoires dans la protection des branches `main` et `develop`.
@@ -63,6 +63,13 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - `withContext(pool, ctx, (q) => q.query(…))` (`db/contexte.js`) est la **seule** porte vers la base : contexte RLS posé par transaction, effacé au `COMMIT`/`ROLLBACK` (testé sur une connexion unique du pool, y compris après une erreur). Un contexte invalide (rôle inconnu, identifiant mal formé, commune manquante) lève une erreur au lieu de devenir un contexte vide.
 - `scripts/check-sql.js` (dans `npm run check`) refuse hors de `db/contexte.js` et `db/migrate.js` : l’import de `pg`, `.connect(`, la construction d’un pool, et `.query(` sur autre chose que la poignée `q`.
 - Toute route admin est déclarée dans `ROUTES_ADMIN` (`routes/admin.js`) avec ses rôles ; `tests/db/acces.test.js` parcourt le registre : 401 sans session, 403 pour chaque rôle non autorisé, 404 pour une ressource d’une autre commune ou d’un autre territoire. L’identité vient d’un `authentifier(req)` injecté dans `construireApp` (session réelle : T07).
+
+### Adresses, coquille et manifest (T05)
+
+- Toute requête qui n’est ni `/sante`, ni `/tls`, ni `/api` est résolue par **(Host, début du chemin)** → `app.resoudre_domaine` (`lib/resolution.js`, cache 60 s). Adresse inconnue, commune importée ou suspendue : 404 et un message générique, sans donnée. `/commune-a` est redirigé vers `/commune-a/`.
+- Sous l’adresse de la commune : la coquille (`gabarits/coquille.html`), `manifest.webmanifest` (nom, icône, couleur de la palette ; `id`, `scope` et `start_url` = l’adresse), `sw.js` (portée = l’adresse, `no-cache`), `icone.svg`. Sans identité saisie : « [Commune] Avec Toi » et **aucune** couleur (rien d’inventé). Le logo de la commune remplacera l’icône de la plateforme avec T09/T11.
+- `GET /tls/autorise?domain=…` : 200 si l’hôte est en base, 404 sinon ; appelé par Caddy avant chaque certificat (`deploy/Caddyfile`).
+- E2E (`npm run test:e2e`, Playwright, réseau externe coupé par `tests/e2e/reseau.js`) : deux communes sur la même adresse sont deux applications installables (aucune erreur d’installabilité Chrome), deux service workers, deux `PushManager`. L’abonnement push réel exige le service push du navigateur : vérifié en recette (T21).
 
 ### Contrôle d’apostrophe
 
