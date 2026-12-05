@@ -1,0 +1,45 @@
+// Contrôle sur le catalogue : toute table d’un schéma doit avoir la RLS activée,
+// FORCÉE (sinon le propriétaire la contourne) et au moins une politique (sinon
+// elle ne renvoie rien… jusqu’au jour où quelqu’un la désactive « pour débloquer »).
+//
+// Seules échappent les tables de la plateforme listées dans EXEMPTEES, et à une
+// condition : ne porter ni territoire_id ni commune_id. Une table communale ne
+// peut donc pas être exemptée par erreur.
+
+// Référentiels et tables techniques sans donnée communale (docs/schema.sql §12-13).
+// L’accès de tav_app à lien_connexion et session est restreint par les droits (T03).
+export const EXEMPTEES = new Map([
+  ['palette_couleur', 'palette fermée, commune à toute la plateforme (décision 0011)'],
+  ['module', 'catalogue des modules, commun à la plateforme'],
+  ['utilisateur', 'comptes admin, rattachés aux communes par role_attribution'],
+  ['lien_connexion', 'jetons hachés, accès par app.consommer_lien() seulement'],
+  ['session', 'sessions hachées, accès par fonction seulement'],
+  ['tache_execution', 'journal des tâches planifiées, sans donnée communale'],
+  ['referentiel_cache', 'réponses des API publiques (geo.api, Annuaire…)'],
+]);
+
+// Renvoie la liste des défauts, vide si tout est conforme. Lit le catalogue :
+// pg_class.relrowsecurity / relforcerowsecurity et pg_policy.
+export async function defautsRls(client, schema = 'public', exemptees = EXEMPTEES) {
+  const { rows } = await client.query(
+    `SELECT c.relname AS table, c.relrowsecurity AS rls, c.relforcerowsecurity AS forcee,
+            (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid) AS politiques,
+            EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND NOT a.attisdropped
+                      AND a.attname IN ('territoire_id', 'commune_id')) AS communale
+       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = $1 AND c.relkind IN ('r', 'p')
+      ORDER BY c.relname`,
+    [schema],
+  );
+  const defauts = [];
+  for (const r of rows) {
+    if (exemptees.has(r.table)) {
+      if (r.communale) defauts.push(`${r.table} : exemptée mais porte territoire_id ou commune_id`);
+      continue;
+    }
+    if (!r.rls) defauts.push(`${r.table} : RLS non activée`);
+    else if (!r.forcee) defauts.push(`${r.table} : RLS non forcée (le propriétaire la contourne)`);
+    if (r.politiques === 0) defauts.push(`${r.table} : aucune politique`);
+  }
+  return defauts;
+}

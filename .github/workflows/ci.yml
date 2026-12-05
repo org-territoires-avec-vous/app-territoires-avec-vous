@@ -45,6 +45,8 @@ jobs:
           --health-timeout 5s --health-retries 10
     env:
       DATABASE_MIGRATOR_URL: postgres://tav_migrator@localhost:5432/tav
+      # Rôle applicatif : les tests de cloisonnement ne tournent qu’avec lui (T02).
+      DATABASE_URL: postgres://tav_app@localhost:5432/tav
       EXIGER_BASE: '1'
     steps:
       - uses: actions/checkout@v4
