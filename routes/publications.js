@@ -1,0 +1,175 @@
+// Actualités et agenda de la commune, côté mairie (BF-10, BF-06 ; T13).
+// Routes déclarées dans le registre ROUTES_ADMIN (testées par rôle).
+import { withContext } from '../db/contexte.js';
+import { contexteAdmin, UUID } from '../lib/acces.js';
+import { journaliser } from '../lib/intervention.js';
+import { notifierPublication } from '../lib/push.js';
+import { importerAgenda } from '../lib/agenda.js';
+
+const texte = (v, max) => (typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null);
+const date = (v) => {
+  if (v === undefined || v === null || v === '') return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? undefined : d;
+};
+
+// Valide une publication. Statut : brouillon, programmée (publie_le futur) ou publiée.
+export function lirePublication(b) {
+  const titre = texte(b.titre, 200);
+  const corps = texte(b.corps, 20_000);
+  const type = b.type === undefined ? 'actualite' : ['actualite', 'evenement'].includes(b.type) ? b.type : null;
+  const debut = date(b.debut); const fin = date(b.fin); const publieLe = date(b.publie_le);
+  const lieu = b.lieu === undefined || b.lieu === null ? null : texte(b.lieu, 300);
+  const photos = b.photos ?? [];
+  const erreurs = [];
+  if (!titre || !corps || !type) erreurs.push('titre, corps et type attendus');
+  if ([debut, fin, publieLe].includes(undefined)) erreurs.push('date illisible');
+  if (type === 'evenement' && !debut) erreurs.push('un événement a une date de début');
+  if (debut && fin && fin < debut) erreurs.push('la fin précède le début');
+  if (b.lieu && !lieu) erreurs.push('lieu trop long');
+  if (!Array.isArray(photos) || photos.length > 10 || !photos.every((x) => UUID.test(x))) erreurs.push('photos : identifiants de médias');
+  if (erreurs.length) return { erreur: erreurs.join(' ; ') };
+  const statut = b.brouillon === true ? 'brouillon' : publieLe && publieLe > new Date() ? 'programmee' : 'publiee';
+  return {
+    titre, corps, type, debut, fin, lieu, photos, statut,
+    publie_le: statut === 'brouillon' ? null : statut === 'programmee' ? publieLe : new Date(),
+    notifier: b.notifier === true,
+  };
+}
+
+// Après validation de la transaction : la notification ne part que si la publication existe.
+async function notifierSiPublie(pool, envoyerPush, p) {
+  if (p.statut !== 'publiee' || !p.notifier) return null;
+  return notifierPublication(pool, envoyerPush, p).catch((e) => ({ erreur: e.message }));
+}
+
+export const ROUTES_PUBLICATIONS = [
+  {
+    // Le fil de la commune (tous statuts) et les publications du territoire, à relayer.
+    methode: 'get', chemin: '/api/admin/publications',
+    roles: ['admin_commune'],
+    traiter: async (q, req) => {
+      const { rows: commune } = await q.query(
+        `SELECT id, type, titre, statut, debut, fin, publie_le, notifier, source_ical IS NOT NULL AS importe
+           FROM publication WHERE commune_id = $1 ORDER BY coalesce(publie_le, cree_le) DESC LIMIT 200`, [req.admin.commune_id],
+      );
+      const { rows: territoire } = await q.query(
+        `SELECT p.id, p.type, p.titre, p.publie_le,
+                EXISTS (SELECT 1 FROM publication_relai r WHERE r.publication_id = p.id AND r.commune_id = $1) AS relaye
+           FROM publication p WHERE p.canal = 'territoire' AND p.statut = 'publiee' ORDER BY p.publie_le DESC LIMIT 50`,
+        [req.admin.commune_id],
+      );
+      return { commune, territoire };
+    },
+  },
+  {
+    methode: 'post', chemin: '/api/admin/publications',
+    roles: ['admin_commune'],
+    executer: async (req, { pool, envoyerPush }) => {
+      const p = lirePublication(req.body);
+      if (p.erreur) return { statut: 400, corps: { erreur: p.erreur } };
+      const a = req.admin;
+      const cree = await withContext(pool, contexteAdmin(a), async (q) => {
+        if (p.photos.length) {
+          const { rowCount } = await q.query('SELECT 1 FROM media WHERE id = ANY($1) AND NOT prive', [p.photos]);
+          if (rowCount !== new Set(p.photos).size) return null;
+        }
+        const { rows: [r] } = await q.query(
+          `INSERT INTO publication (territoire_id, commune_id, canal, type, titre, corps, debut, fin, lieu, photos, statut, publie_le, notifier, auteur_id)
+           VALUES ($1, $2, 'commune', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+          [a.territoire_id, a.commune_id, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.photos, p.statut, p.publie_le, p.notifier, a.utilisateur_id],
+        );
+        await journaliser(q, a, a.commune_id, { action: 'publication.creer', cible: r.id, detail: { statut: p.statut } });
+        return r;
+      });
+      if (!cree) return { statut: 400, corps: { erreur: 'photo inconnue ou privée' } };
+      const notification = await notifierSiPublie(pool, envoyerPush, {
+        ...p, id: cree.id, canal: 'commune', territoire_id: a.territoire_id, commune_id: a.commune_id,
+      });
+      return { statut: 201, corps: { id: cree.id, statut: p.statut, publie_le: p.publie_le, notification } };
+    },
+  },
+  {
+    methode: 'post', chemin: '/api/admin/publications/:id/archiver', ressource: 'publication',
+    roles: ['admin_commune'],
+    executer: async (req, { pool }) => withContext(pool, contexteAdmin(req.admin), async (q) => {
+      const { rows: [p] } = await q.query(
+        `SELECT id, source_ical IS NOT NULL AS importe FROM publication WHERE id = $1 AND canal = 'commune'`, [req.params.id],
+      );
+      if (!p) return { statut: 404, corps: { erreur: 'introuvable' } };
+      if (p.importe) return { statut: 409, corps: { erreur: 'événement importé d’un agenda iCal : non modifiable' } };
+      await q.query(`UPDATE publication SET statut = 'archivee' WHERE id = $1`, [p.id]);
+      await journaliser(q, req.admin, req.admin.commune_id, { action: 'publication.archiver', cible: p.id });
+      return { statut: 200, corps: { id: p.id, statut: 'archivee' } };
+    }),
+  },
+  {
+    // Relayer (ou non) une publication du territoire dans le fil de la commune :
+    // un lien, jamais une copie (décision 0012).
+    methode: 'post', chemin: '/api/admin/relais',
+    roles: ['admin_commune'],
+    executer: async (req, { pool }) => {
+      const { publication, relayer = true } = req.body;
+      if (!UUID.test(String(publication)) || typeof relayer !== 'boolean') return { statut: 400, corps: { erreur: 'publication attendue' } };
+      const a = req.admin;
+      return withContext(pool, contexteAdmin(a), async (q) => {
+        const { rowCount } = await q.query(`SELECT 1 FROM publication WHERE id = $1 AND canal = 'territoire' AND statut = 'publiee'`, [publication]);
+        if (!rowCount) return { statut: 404, corps: { erreur: 'introuvable' } };
+        if (relayer) {
+          await q.query(
+            `INSERT INTO publication_relai (publication_id, territoire_id, commune_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+            [publication, a.territoire_id, a.commune_id],
+          );
+        } else {
+          await q.query('DELETE FROM publication_relai WHERE publication_id = $1 AND commune_id = $2', [publication, a.commune_id]);
+        }
+        await journaliser(q, a, a.commune_id, { action: relayer ? 'relais.ajouter' : 'relais.retirer', cible: publication });
+        return { statut: 200, corps: { publication, relaye: relayer } };
+      });
+    },
+  },
+  {
+    // Le bandeau du territoire sur l’accueil : au choix de la mairie (BF-06).
+    // L’agenda iCal (lecture seule, pendant la transition).
+    methode: 'put', chemin: '/api/admin/preferences',
+    roles: ['admin_commune'],
+    executer: async (req, { pool }) => {
+      const b = req.body;
+      const bandeau = b.bandeau_territoire;
+      const ical = b.agenda_ical_url;
+      if ((bandeau !== undefined && typeof bandeau !== 'boolean')
+          || (ical !== undefined && ical !== null && !(typeof ical === 'string' && /^https:\/\/\S{1,500}$/.test(ical)))) {
+        return { statut: 400, corps: { erreur: 'bandeau_territoire (oui/non), agenda_ical_url (https) attendus' } };
+      }
+      const a = req.admin;
+      return withContext(pool, contexteAdmin(a), async (q) => {
+        await q.query(
+          'INSERT INTO commune_preference (commune_id, territoire_id) VALUES ($1, $2) ON CONFLICT (commune_id) DO NOTHING',
+          [a.commune_id, a.territoire_id],
+        );
+        const { rows: [p] } = await q.query(
+          `UPDATE commune_preference SET
+             bandeau_territoire = CASE WHEN $2::boolean IS NULL THEN bandeau_territoire ELSE $2 END,
+             agenda_ical_url = CASE WHEN $3 THEN $4 ELSE agenda_ical_url END
+           WHERE commune_id = $1 RETURNING bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat`,
+          [a.commune_id, bandeau ?? null, ical !== undefined, ical ?? null],
+        );
+        await journaliser(q, a, a.commune_id, { action: 'preferences.modifier', detail: { bandeau_territoire: p.bandeau_territoire } });
+        return { statut: 200, corps: p };
+      });
+    },
+  },
+  {
+    methode: 'post', chemin: '/api/admin/agenda/importer',
+    roles: ['admin_commune'],
+    executer: async (req, { pool, fetchAgenda }) => {
+      const a = req.admin;
+      const { rows: [p] } = await withContext(pool, contexteAdmin(a), (q) => q.query(
+        'SELECT agenda_ical_url FROM commune_preference WHERE commune_id = $1', [a.commune_id],
+      ));
+      if (!p?.agenda_ical_url) return { statut: 409, corps: { erreur: 'aucun agenda iCal déclaré' } };
+      const r = await importerAgenda(pool, { commune_id: a.commune_id, territoire_id: a.territoire_id, url: p.agenda_ical_url }, { fetch: fetchAgenda });
+      return { statut: r.ok ? 200 : 502, corps: r };
+    },
+  },
+];

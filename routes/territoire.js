@@ -10,6 +10,7 @@ import { withContext } from '../db/contexte.js';
 import { intervenir } from '../lib/intervention.js';
 import { UUID } from '../lib/acces.js';
 import { interroger, ecrireFiche, presenterFiche } from '../lib/preremplissage.js';
+import { notifierPublication } from '../lib/push.js';
 
 const I = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'i18n', 'fr.json'), 'utf8')).invitation;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,253}\.[^\s@]+$/;
@@ -124,7 +125,7 @@ export const ROUTES_TERRITOIRE = [
     // canal territoire, jamais le fil d’une commune ; sans cible = toutes les communes.
     methode: 'post', chemin: '/api/admin/territoire/publications',
     roles: ['admin_territoire'],
-    executer: async (req, { pool }) => {
+    executer: async (req, { pool, envoyerPush }) => {
       const b = req.body ?? {};
       const titre = texte(b.titre, 200);
       const corps = texte(b.corps, 20_000);
@@ -133,11 +134,11 @@ export const ROUTES_TERRITOIRE = [
       if (!titre || !corps || !type || !Array.isArray(communes) || communes.length > 100 || !communes.every((x) => UUID.test(x))) {
         return { statut: 400, corps: { erreur: 'titre, corps et communes (identifiants) attendus' } };
       }
-      return withContext(pool, contexteTerritoire(req.admin), async (q) => {
+      const r = await withContext(pool, contexteTerritoire(req.admin), async (q) => {
         const { rows: [p] } = await q.query(
-          `INSERT INTO publication (territoire_id, canal, type, titre, corps, statut, publie_le, auteur_id)
-           VALUES ($1, 'territoire', $2, $3, $4, 'publiee', now(), $5) RETURNING id`,
-          [req.admin.territoire_id, type, titre, corps, req.admin.utilisateur_id],
+          `INSERT INTO publication (territoire_id, canal, type, titre, corps, statut, publie_le, notifier, auteur_id)
+           VALUES ($1, 'territoire', $2, $3, $4, 'publiee', now(), $5, $6) RETURNING id`,
+          [req.admin.territoire_id, type, titre, corps, b.notifier === true, req.admin.utilisateur_id],
         );
         if (communes.length) {
           const { rowCount } = await q.query('SELECT 1 FROM commune WHERE id = ANY($1)', [communes]);
@@ -149,6 +150,13 @@ export const ROUTES_TERRITOIRE = [
         }
         return { statut: 201, corps: { id: p.id } };
       }).catch((e) => (e.statut ? { statut: e.statut, corps: { erreur: e.message } } : Promise.reject(e)));
+      // Abonnés « Mon territoire » des communes ciblées, après validation.
+      if (r.statut === 201 && b.notifier === true) {
+        r.corps.notification = await notifierPublication(pool, envoyerPush, {
+          id: r.corps.id, canal: 'territoire', territoire_id: req.admin.territoire_id, commune_id: null, titre, corps,
+        }).catch((e) => ({ erreur: e.message }));
+      }
+      return r;
     },
   },
   {

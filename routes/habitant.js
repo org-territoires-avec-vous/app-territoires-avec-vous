@@ -1,0 +1,103 @@
+// API de l’habitant (BF-10, BF-06 ; T13), relative à l’adresse de la commune.
+// Contexte « public » de CETTE commune : la RLS ne laisse voir que ce qui est
+// publié pour elle (son fil, et les publications du territoire qui la ciblent).
+import { Router } from 'express';
+import { withContext } from '../db/contexte.js';
+
+const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos,
+  p.source_ical IS NOT NULL AS importe`;
+const B64URL = /^[A-Za-z0-9_-]{1,200}={0,2}$/;
+
+export function routesHabitant(obtenirPool, { stockage = null, clePush = null } = {}) {
+  const router = Router();
+  const avecCommune = (fn) => async (req, res, next) => {
+    const a = req.adresse;
+    if (!a?.commune_id) return res.status(404).json({ erreur: 'adresse inconnue' });
+    try {
+      const corps = await withContext(obtenirPool(), { role: 'public', territoire: a.territoire_id, commune: a.commune_id }, (q) => fn(q, req, a));
+      if (corps?.statut) return res.status(corps.statut).json(corps.corps);
+      res.set('Cache-Control', 'no-cache').json(corps);
+    } catch (e) {
+      next(e);
+    }
+  };
+
+  // Les photos : adresses publiques des médias publics (la RLS cache les privés).
+  async function photos(q, lignes) {
+    const ids = [...new Set(lignes.flatMap((l) => l.photos))];
+    const urls = new Map();
+    if (ids.length && stockage) {
+      const { rows } = await q.query('SELECT id, cle_objet, texte_alt FROM media WHERE id = ANY($1)', [ids]);
+      for (const m of rows) urls.set(m.id, { url: stockage.urlPublique(m.cle_objet), alt: m.texte_alt ?? '' });
+    }
+    return lignes.map((l) => ({ ...l, photos: l.photos.map((id) => urls.get(id)).filter(Boolean) }));
+  }
+
+  // Deux onglets distincts : « Ma commune » (son fil et les relais qu’elle a
+  // choisis) et celui du territoire (à son nom, publications qui la ciblent).
+  router.get('/api/publications', avecCommune(async (q, req, a) => {
+    const onglet = req.query.onglet === 'territoire' ? 'territoire' : 'commune';
+    const { rows } = onglet === 'commune'
+      ? await q.query(
+        `SELECT ${CHAMPS}, false AS relaye FROM publication p WHERE p.commune_id = $1 AND p.type = 'actualite'
+         UNION ALL
+         SELECT ${CHAMPS}, true AS relaye FROM publication p
+          WHERE p.canal = 'territoire' AND EXISTS (SELECT 1 FROM publication_relai r WHERE r.publication_id = p.id AND r.commune_id = $1)
+         ORDER BY publie_le DESC LIMIT 50`, [a.commune_id],
+      )
+      : await q.query(`SELECT ${CHAMPS}, false AS relaye FROM publication p WHERE p.canal = 'territoire' ORDER BY p.publie_le DESC LIMIT 50`);
+    const { rows: [t] } = await q.query('SELECT nom FROM territoire WHERE id = $1', [a.territoire_id]);
+    return { onglet, territoire: t?.nom ?? null, publications: await photos(q, rows) };
+  }));
+
+  // L’agenda de la commune : ses événements (y compris importés) et ceux du territoire qu’elle relaie.
+  router.get('/api/agenda', avecCommune(async (q, _req, a) => {
+    const { rows } = await q.query(
+      `SELECT ${CHAMPS} FROM publication p
+        WHERE p.type = 'evenement' AND coalesce(p.fin, p.debut) >= now() - interval '1 day'
+          AND (p.commune_id = $1 OR EXISTS (SELECT 1 FROM publication_relai r WHERE r.publication_id = p.id AND r.commune_id = $1))
+        ORDER BY p.debut LIMIT 100`, [a.commune_id],
+    );
+    return { evenements: await photos(q, rows) };
+  }));
+
+  // L’accueil : le bandeau du territoire, s’il est choisi par la mairie (oui par défaut).
+  router.get('/api/accueil', avecCommune(async (q, _req, a) => {
+    const { rows: [p] } = await q.query('SELECT bandeau_territoire FROM commune_preference WHERE commune_id = $1', [a.commune_id]);
+    const { rows: [t] } = await q.query('SELECT nom FROM territoire WHERE id = $1', [a.territoire_id]);
+    if (p && !p.bandeau_territoire) return { territoire: t?.nom ?? null, bandeau: null };
+    const { rows } = await q.query(
+      `SELECT p.id, p.type, p.titre, p.publie_le FROM publication p WHERE p.canal = 'territoire' ORDER BY p.publie_le DESC LIMIT 3`,
+    );
+    return { territoire: t?.nom ?? null, bandeau: rows };
+  }));
+
+  router.get('/api/push/cle', (req, res) => {
+    if (!req.adresse?.commune_id) return res.status(404).json({ erreur: 'adresse inconnue' });
+    if (!clePush) return res.status(503).json({ erreur: 'notifications non configurées' });
+    res.json({ cle: clePush });
+  });
+
+  // Abonnements séparés « Ma commune » / « Mon territoire » (BF-06).
+  router.post('/api/push/abonnement', avecCommune(async (q, req) => {
+    const b = req.body ?? {};
+    const ok = typeof b.endpoint === 'string' && /^https:\/\/\S{1,1000}$/.test(b.endpoint)
+      && B64URL.test(b.keys?.p256dh ?? '') && B64URL.test(b.keys?.auth ?? '')
+      && typeof b.ma_commune === 'boolean' && typeof b.mon_territoire === 'boolean';
+    if (!ok) return { statut: 400, corps: { erreur: 'abonnement invalide' } };
+    const { rows: [r] } = await q.query(
+      'SELECT app.enregistrer_abonnement($1, $2, $3, $4, $5) AS ok', [b.endpoint, b.keys.p256dh, b.keys.auth, b.ma_commune, b.mon_territoire],
+    );
+    return r.ok ? { statut: 200, corps: { ma_commune: b.ma_commune, mon_territoire: b.mon_territoire } }
+      : { statut: 409, corps: { erreur: 'abonnement rattaché à une autre commune' } };
+  }));
+
+  router.post('/api/push/desabonnement', avecCommune(async (q, req) => {
+    const endpoint = req.body?.endpoint;
+    if (typeof endpoint !== 'string') return { statut: 400, corps: { erreur: 'endpoint attendu' } };
+    const { rows: [r] } = await q.query('SELECT app.retirer_abonnement($1) AS ok', [endpoint]);
+    return r.ok ? { statut: 200, corps: { ma_commune: false, mon_territoire: false } } : { statut: 404, corps: { erreur: 'introuvable' } };
+  }));
+
+  return router;
+}
