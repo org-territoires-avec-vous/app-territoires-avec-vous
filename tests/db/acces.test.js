@@ -19,6 +19,7 @@ const A = uid(3011); const B = uid(3012); const C = uid(3013);
 const CAT = { A: uid(3021), B: uid(3022), C: uid(3023) };
 const SIG = { A: uid(3031), B: uid(3032), C: uid(3033) };
 const U = uid(3041);
+const PUB = { A: uid(3051), B: uid(3052), C: uid(3053) };
 
 // Admins fictifs : identité injectée (la session réelle arrive avec T07).
 const ADMINS = {
@@ -32,6 +33,7 @@ let pool; let serveur; let base; let seed;
 async function nettoyer(c) {
   await c.query('BEGIN');
   await c.query(`SELECT set_config('app.role', 'super_admin', true)`);
+  await c.query('DELETE FROM publication WHERE id = ANY($1)', [Object.values(PUB)]);
   await c.query('DELETE FROM signalement WHERE territoire_id = ANY($1)', [[T1, T2]]);
   await c.query('DELETE FROM signalement_categorie WHERE territoire_id = ANY($1)', [[T1, T2]]);
   await c.query('COMMIT');
@@ -54,6 +56,8 @@ before(async () => {
                       ($3, $5, '99303', 'Acces C', 'acces-c', true) ON CONFLICT (id) DO NOTHING`, [A, B, C, T1, T2]);
   for (const [k, c, t] of [['A', A, T1], ['B', B, T1], ['C', C, T2]]) {
     await seed.query(`INSERT INTO signalement_categorie (id, territoire_id, commune_id, libelle, ordre) VALUES ($1, $2, $3, 'Voirie', 1)`, [CAT[k], t, c]);
+    await seed.query(`INSERT INTO publication (id, territoire_id, commune_id, canal, type, titre, corps, statut)
+                      VALUES ($1, $2, $3, 'commune', 'actualite', 'Essai', 'Essai', 'publiee')`, [PUB[k], t, c]);
     await seed.query(`INSERT INTO signalement (id, territoire_id, commune_id, categorie_id, description) VALUES ($1, $2, $3, $4, 'Essai')`, [SIG[k], t, c, CAT[k]]);
   }
   await seed.query('COMMIT');
@@ -84,12 +88,19 @@ after(async () => {
 });
 
 const appel = (chemin, role, methode = 'get') => fetch(base + chemin, { method: methode.toUpperCase(), headers: role ? { 'x-essai-role': role } : {} });
-const concret = (r, id = SIG.A) => r.chemin.replace(':id', id).replace(':siren', '999999999');
+// Identifiants des ressources de A, B, C par type (routes « ressource »).
+const RESSOURCES = { signalement: SIG, commune: { A, B, C } };
+const concret = (r, k = 'A') => r.chemin
+  .replace(':id', r.ressource ? RESSOURCES[r.ressource][k] : SIG.A)
+  .replace(':siren', '999999999')
+  .replace(':publication', PUB[k]);
 
 test('le registre déclare des rôles connus, et au moins une route par portée', () => {
   assert.ok(ROUTES_ADMIN.length >= 3);
   for (const r of ROUTES_ADMIN) for (const role of r.roles) assert.ok(ROLES_ADMIN.includes(role), `${r.chemin} : ${role}`);
   assert.ok(ROUTES_ADMIN.some((r) => r.ressource), 'au moins une route sur une ressource communale');
+  // Toute route à paramètre déclare sa ressource : sinon le test du 404 ne la couvre pas.
+  for (const r of ROUTES_ADMIN) if (r.chemin.includes(':id')) assert.ok(r.ressource, `${r.chemin} : ressource non déclarée`);
 });
 
 for (const r of ROUTES_ADMIN) {
@@ -105,18 +116,23 @@ for (const r of ROUTES_ADMIN) {
 
   if (r.ressource) {
     test(`${r.methode.toUpperCase()} ${r.chemin} : 404 pour une ressource d’une autre commune`, opts, async () => {
+      const ok = (s) => ![401, 403, 404].includes(s);
+      const st = async (k, role) => (await appel(concret(r, k), role, r.methode)).status;
       // admin_commune A : B (même territoire) et C (autre territoire) invisibles.
-      assert.equal((await appel(concret(r, SIG.A), 'admin_commune')).status, 200);
-      assert.equal((await appel(concret(r, SIG.B), 'admin_commune')).status, 404);
-      assert.equal((await appel(concret(r, SIG.C), 'admin_commune')).status, 404);
-      // admin_territoire T1 : A et B visibles, C (T2) invisible.
+      if (r.roles.includes('admin_commune')) {
+        assert.ok(ok(await st('A', 'admin_commune')), 'sa propre ressource');
+        assert.equal(await st('B', 'admin_commune'), 404);
+        assert.equal(await st('C', 'admin_commune'), 404);
+      }
+      // admin_territoire T1 : A et B accessibles, C (T2) invisible.
       if (r.roles.includes('admin_territoire')) {
-        assert.equal((await appel(concret(r, SIG.B), 'admin_territoire')).status, 200);
-        assert.equal((await appel(concret(r, SIG.C), 'admin_territoire')).status, 404);
+        assert.ok(ok(await st('B', 'admin_territoire')), 'commune de son territoire');
+        assert.equal(await st('C', 'admin_territoire'), 404);
       }
       // Identifiant mal formé ou inexistant : 404 aussi, sans erreur 500.
-      assert.equal((await appel(concret(r, 'pas-un-uuid'), 'admin_commune')).status, 404);
-      assert.equal((await appel(concret(r, uid(3999)), 'admin_commune')).status, 404);
+      const role = r.roles.find((x) => x !== 'super_admin');
+      assert.equal((await appel(r.chemin.replace(':id', 'pas-un-uuid').replace(':publication', uid(3998)), role, r.methode)).status, 404);
+      assert.equal((await appel(r.chemin.replace(':id', uid(3999)).replace(':publication', uid(3998)), role, r.methode)).status, 404);
     });
   }
 }

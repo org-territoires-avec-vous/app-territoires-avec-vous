@@ -86,6 +86,12 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Le rôle dépend de l’adresse (`app.role_sur_adresse`) : admin de la commune, sinon du territoire ; super-admin sur l’adresse de la plateforme seulement. Utilisateur désactivé ⇒ plus aucune session.
 - Liens, sessions et demandes ne sont accessibles à `tav_app` que par des fonctions `SECURITY DEFINER` (migration 0005). E-mails : `SMTP_URL`, `MAIL_FROM` (`lib/mail.js`) ; en test, `envoyerMail` est remplacé.
 
+### Console du territoire (T08, décisions 0012 et 0020)
+
+- Routes `ROUTES_TERRITOIRE` (`routes/territoire.js`), rôle `admin_territoire` : `GET /api/admin/territoire/communes` ; `POST …/communes/:id/activer` (importée ou suspendue → en arrivée) ; `POST …/communes/:id/admins` `{email, nom}` (rôle `admin_commune`, e-mail d’invitation avec l’adresse de la commune ; 409 si la commune n’a pas encore d’adresse) ; `POST /api/admin/territoire/publications` `{titre, corps, type?, communes?}` (canal « Territoire », sans `communes` = toutes) ; `POST …/communes/:id/publications/:publication/archiver`.
+- Toute action sur une commune passe par `intervenir()` (`lib/intervention.js`) : contexte RLS de la commune, ligne `journal_admin` (`intervention = true`) dans la même transaction ; une requête refusée (4xx) n’est pas journalisée.
+- La base refuse à l’admin du territoire, même en intervention : publier dans le fil d’une commune, écrire tuiles, préférences ou relais, créer un super-admin ou un admin du territoire (migration 0006, `tests/db/territoire.test.js`).
+
 ### Contrôle d’apostrophe
 
 `scripts/check-apostrophe.js` refuse l’apostrophe droite (et `&#39;`, `&apos;`) dans les libellés :
