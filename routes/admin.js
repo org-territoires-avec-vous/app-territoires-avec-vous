@@ -12,6 +12,7 @@ import { ROUTES_TERRITOIRE } from './territoire.js';
 import { ROUTES_PUBLICATIONS } from './publications.js';
 import { ROUTES_SIGNALEMENTS } from './signalements.js';
 import { ROUTES_DECHETTERIES } from './dechetteries.js';
+import { lireRegle } from '../lib/urbanisme.js';
 import { grille, lireGrille, remplacerGrille } from '../lib/accueil.js';
 import { journaliser } from '../lib/intervention.js';
 import { presenterFiche, validerChamps, CHAMPS } from '../lib/preremplissage.js';
@@ -221,6 +222,28 @@ export const ROUTES_ADMIN = [
       await journaliser(q, req.admin, req.admin.commune_id, { action: 'accueil.modifier', detail: { tuiles: g.tuiles.length } });
       return { statut: 200, corps: await grille(q, req.admin.commune_id) };
     }),
+  },
+  {
+    // Règles du PLU par zone (T17, décision 0013) : super-admin seul (la base
+    // refuse toute autre écriture). Une nouvelle approbation ajoute une version.
+    methode: 'post', chemin: '/api/admin/plateforme/plu',
+    roles: ['super_admin'],
+    executer: async (req, { pool }) => {
+      const l = lireRegle(req.body);
+      if (l.erreur) return { statut: 400, corps: { erreur: l.erreur } };
+      const r = l.regle;
+      return withContext(pool, contexteAdmin(req.admin), async (q) => {
+        const { rows: [c] } = await q.query('SELECT territoire_id FROM commune WHERE id = $1', [r.commune_id]);
+        if (!c) return { statut: 404, corps: { erreur: 'commune inconnue' } };
+        await q.query(
+          `INSERT INTO plu_regle (territoire_id, commune_id, zone, regles, document_url, approuve_le) VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT (commune_id, zone, approuve_le) DO UPDATE SET regles = EXCLUDED.regles, document_url = EXCLUDED.document_url`,
+          [c.territoire_id, r.commune_id, r.zone, JSON.stringify(r.regles), r.document_url, r.approuve_le],
+        );
+        await journaliser(q, req.admin, r.commune_id, { action: 'plu.regle', detail: { zone: r.zone, approuve_le: r.approuve_le } });
+        return { statut: 200, corps: { zone: r.zone, approuve_le: r.approuve_le } };
+      });
+    },
   },
   ...ROUTES_PUBLICATIONS,
   ...ROUTES_SIGNALEMENTS,

@@ -83,3 +83,15 @@ test('interroger : une source en panne est nommée, les autres remplissent', asy
   assert.equal(champs.horaires.source, 'annuaire');
   assert.equal(champs.plu_zone_mairie.source, 'gpu');
 });
+
+test('zone au point (T17) : adresse apicarto, partition gardée, réponse vide ⇒ aucune zone', async () => {
+  const { normaliserZone } = await import('../lib/sources-fiche.js');
+  let appel;
+  const f = async (u) => { appel = u; return { ok: true, json: async () => GPU_ZONE }; };
+  const z = await creerSources({ fetch: f, env: {} }).zoneAuPoint({ latitude: 47.8, longitude: 1.8 });
+  assert.match(appel, /^https:\/\/apicarto\.ign\.fr\/api\/gpu\/zone-urba\?geom=/);
+  assert.deepEqual(JSON.parse(decodeURIComponent(appel.split('geom=')[1])), { type: 'Point', coordinates: [1.8, 47.8] });
+  assert.deepEqual(z, { code: 'UA', libelle: 'Zone urbaine ancienne', type: 'U', lien: 'https://essai.invalid/reglement-ua.pdf', partition: null });
+  assert.equal(normaliserZone({ type: 'FeatureCollection', features: [] }), null);
+  assert.throws(() => normaliserZone({}), /mal formée/);
+});

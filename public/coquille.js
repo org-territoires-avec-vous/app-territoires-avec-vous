@@ -261,5 +261,43 @@ async function dechets() {
     ...(autres.length ? [el('h3', { texte: 'Autres déchetteries' }), ...autres.map((d) => site(d, false))] : []));
 }
 
+// Urbanisme (T17) : zone au point de la mairie, ou à la position de l’habitant
+// s’il la donne ; document officiel et contact de la mairie.
+const lienExterne = (href, texte) => el('a', { href, rel: 'noopener', target: '_blank', texte: `${texte} (nouvelle fenêtre)` });
+function rendreUrbanisme(zone, u, ici) {
+  const contact = [u.contact.urbanisme, u.contact.telephone, u.contact.email].filter(Boolean);
+  const blocs = [];
+  if (u.sans_plu) {
+    blocs.push(el('p', { texte: 'La commune n’a pas de plan local d’urbanisme : le règlement national d’urbanisme s’applique. Renseignez-vous auprès de la mairie avant tout projet.' }));
+  } else if (u.zone.etat === 'ok') {
+    blocs.push(el('p', { texte: `${ici ? 'À votre position' : 'Au point de la mairie'} : zone ${u.zone.code ?? 'sans code'}${u.zone.libelle ? ` (${u.zone.libelle})` : ''}.` }));
+    if (u.regles) blocs.push(el('ul', {}, ...u.regles.regles.map((r) => el('li', {}, el('strong', { texte: `${r.titre} : ` }), r.texte))));
+  } else if (u.zone.etat === 'hors_commune') {
+    blocs.push(el('p', { texte: 'Cette position semble hors de la commune : consultez le document de la commune concernée.' }));
+  } else if (u.zone.etat === 'aucune') {
+    blocs.push(el('p', { texte: 'Aucune zone du plan local d’urbanisme n’est connue à cet endroit.' }));
+  } else {
+    blocs.push(el('p', { texte: `Zone : ${INDISPONIBLE}` }));
+  }
+  if (u.document) blocs.push(el('p', {}, lienExterne(u.document, 'Document officiel')));
+  blocs.push(el('p', { texte: contact.length ? `Contact de la mairie : ${contact.join(' · ')}` : `Contact de la mairie : ${INDISPONIBLE}` }));
+  zone.replaceChildren(el('h2', { texte: 'Urbanisme' }), ...blocs);
+  if (!u.sans_plu && navigator.geolocation) {
+    const b = el('button', { type: 'button', texte: 'Voir la zone à ma position' });
+    b.addEventListener('click', () => navigator.geolocation.getCurrentPosition(async (p) => {
+      try { rendreUrbanisme(zone, await json(`api/urbanisme?latitude=${p.coords.latitude}&longitude=${p.coords.longitude}`), true); } catch { /* zone inchangée */ }
+    }, () => {}, { timeout: 10_000 }));
+    zone.append(b);
+  }
+}
+
+async function urbanismeAccueil() {
+  const zone = $('#urbanisme');
+  if (!zone) return;
+  try { rendreUrbanisme(zone, await json('api/urbanisme'), false); } catch {
+    zone.replaceChildren(el('h2', { texte: 'Urbanisme' }), el('p', { texte: INDISPONIBLE }));
+  }
+}
+
 // Une panne d’une partie n’empêche pas les autres (chacune attrape la sienne).
-for (const f of [bandeau, actualites, meteo, dechets, signaler, notifications]) f().catch(() => {});
+for (const f of [bandeau, actualites, meteo, dechets, urbanismeAccueil, signaler, notifications]) f().catch(() => {});

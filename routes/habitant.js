@@ -9,12 +9,13 @@ import { creerSignalement, lireSignalement, suivre } from '../lib/signalements.j
 import { creerEnvironnement } from '../lib/environnement.js';
 import { etatSite, heureDeParis, ordonner } from '../lib/dechetteries.js';
 import { lireSites } from './dechetteries.js';
+import { urbanisme } from '../lib/urbanisme.js';
 
 const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos,
   p.source_ical IS NOT NULL AS importe`;
 const B64URL = /^[A-Za-z0-9_-]{1,200}={0,2}$/;
 
-export function routesHabitant(obtenirPool, { stockage = null, clePush = null, envoyerMail = null, limiteSignalements = { max: 10, fenetreMs: 3600_000 }, sourcesEnvironnement = null } = {}) {
+export function routesHabitant(obtenirPool, { stockage = null, clePush = null, envoyerMail = null, limiteSignalements = { max: 10, fenetreMs: 3600_000 }, sourcesEnvironnement = null, sourcesFiche = null } = {}) {
   const router = Router();
   const environnement = sourcesEnvironnement ? creerEnvironnement(sourcesEnvironnement) : null;
   const limite = creerLimite(limiteSignalements);
@@ -126,6 +127,19 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     const sites = (await lireSites(q)).filter((s) => s.actif)
       .map(({ fermetures, ...s }) => ({ ...s, etat: etatSite(s, fermetures, maintenant), fermetures: fermetures.filter((f) => f.au >= aujourdhui) }));
     return { calcule_le: maintenant.toISOString(), dechetteries: ordonner(sites, c) };
+  }));
+
+  // Urbanisme (T17) : zone au point demandé (la mairie par défaut), document
+  // officiel, contact de la mairie ; règles de la zone si l’équipe les a saisies.
+  router.get('/api/urbanisme', avecCommune(async (q, req, a) => {
+    let point = null;
+    if (req.query.latitude !== undefined || req.query.longitude !== undefined) {
+      const lat = Number(req.query.latitude); const lon = Number(req.query.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return { statut: 400, corps: { erreur: 'position invalide' } };
+      point = { latitude: lat, longitude: lon };
+    }
+    const r = await urbanisme(q, sourcesFiche ?? { zoneAuPoint: async () => { throw new Error('non configuré'); } }, a.commune_id, point);
+    return r ?? { statut: 404, corps: { erreur: 'adresse inconnue' } };
   }));
 
   // Signalements (T14) : sans compte, dans le contexte de cette commune.

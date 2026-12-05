@@ -9,6 +9,7 @@ import { enSuperAdmin, uid } from '../db/aide-seed.js';
 import { construireApp } from '../../app.js';
 import { creerPool } from '../../db/contexte.js';
 import { couperReseauExterne } from './reseau.js';
+import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
 
 const url = urlBase('DATABASE_URL');
@@ -28,7 +29,7 @@ before(async () => {
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ('localhost', '/compression-e2e/', $1, $2, 'provisoire')`, [T, A]);
   });
   pool = creerPool(url);
-  serveur = construireApp({ sourcesEnvironnement: sourcesEnvHorsLigne, pool }).listen(0);
+  serveur = construireApp({ sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, pool }).listen(0);
   base = `http://localhost:${serveur.address().port}/compression-e2e/`;
   navigateur = await chromium.launch();
 });
