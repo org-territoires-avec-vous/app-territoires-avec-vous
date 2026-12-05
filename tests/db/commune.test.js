@@ -25,13 +25,13 @@ before(async () => {
   if (!url) return;
   await enSuperAdmin(url, async (c) => {
     await nettoyer(c);
-    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000401', 'Adresses', true) ON CONFLICT DO NOTHING`, [T]);
+    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000401', 'Adresses', true) ON CONFLICT (id) DO NOTHING`, [T]);
     await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut) VALUES
                      ($1, $4, '99401', 'Commune A', 'commune-a', true, 'active'),
                      ($2, $4, '99402', 'Commune B', 'commune-b', true, 'en_arrivee'),
-                     ($3, $4, '99403', 'Commune C', 'commune-c', true, 'importee') ON CONFLICT DO NOTHING`, [A, B, C, T]);
+                     ($3, $4, '99403', 'Commune C', 'commune-c', true, 'importee') ON CONFLICT (id) DO NOTHING`, [A, B, C, T]);
     await c.query(`INSERT INTO palette_couleur (code, libelle, jetons) VALUES ('essai-t05', 'Essai', '{"principale":"#0b5d1e","fond":"#ffffff"}')
-                   ON CONFLICT DO NOTHING`);
+                   ON CONFLICT (code) DO NOTHING`);
     await c.query(`INSERT INTO commune_identite (commune_id, territoire_id, nom_app, nom_court, palette)
                    VALUES ($1, $2, 'A <Avec> Toi', 'A Avec Toi', 'essai-t05')`, [A, T]);
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES

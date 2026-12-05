@@ -14,7 +14,8 @@
     "test:db": "node scripts/run-tests.js tests/db",
     "migrate": "node db/migrate.js",
     "check": "node scripts/check-apostrophe.js && node scripts/check-env.js && node scripts/check-sql.js",
-    "test:e2e": "node scripts/run-tests.js tests/e2e"
+    "test:e2e": "node scripts/run-tests.js tests/e2e",
+    "import:epci": "node db/importer-epci.js"
   },
   "dependencies": {
     "express": "^5.3.0",

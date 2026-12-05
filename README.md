@@ -71,6 +71,13 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - `GET /tls/autorise?domain=…` : 200 si l’hôte est en base, 404 sinon ; appelé par Caddy avant chaque certificat (`deploy/Caddyfile`).
 - E2E (`npm run test:e2e`, Playwright, réseau externe coupé par `tests/e2e/reseau.js`) : deux communes sur la même adresse sont deux applications installables (aucune erreur d’installabilité Chrome), deux service workers, deux `PushManager`. L’abonnement push réel exige le service push du navigateur : vérifié en recette (T21).
 
+### Référentiel des communes (T06)
+
+- `npm run import:epci -- <SIREN> [--fictif]` ou `POST /api/admin/referentiel/epci/:siren` (super-admin seul) : geo.api.gouv.fr (`lib/geo.js`) → territoire et communes (`lib/referentiel.js`), en une transaction. Coordonnées = **mairie** (champ `mairie`), jamais le centre géométrique ; absentes ⇒ `NULL`.
+- Second import : aucun doublon (clé : SIREN, code INSEE), données officielles mises à jour ; statut et adresse (`slug`) conservés. Une commune rattachée à un autre territoire n’est pas déplacée (`conflits`) ; une commune disparue n’est pas supprimée (`absentes`).
+- Données officielles (INSEE, nom, codes postaux, population, coordonnées, département, territoire) **verrouillées** par un déclencheur (migration 0004) : seuls l’import (`systeme`) et le super-admin les modifient ; l’admin du territoire change le statut, pas le reste.
+- Tests sans réseau : réponses enregistrées pour un EPCI fictif (`tests/fixtures/geo-epci.js`) ; l’appel réel est vérifié en recette.
+
 ### Contrôle d’apostrophe
 
 `scripts/check-apostrophe.js` refuse l’apostrophe droite (et `&#39;`, `&apos;`) dans les libellés :
