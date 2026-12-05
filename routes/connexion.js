@@ -19,6 +19,25 @@ import { COOKIE, cookieSession, cookieEfface, empreinte, lireCookie, nouveauJeto
 const RACINE = join(import.meta.dirname, '..');
 const PAGE = readFileSync(join(RACINE, 'gabarits', 'page.html'), 'utf8');
 const M = JSON.parse(readFileSync(join(RACINE, 'i18n', 'fr.json'), 'utf8')).connexion;
+const SCRIPT_CONSOLE = readFileSync(join(RACINE, 'public', 'console.js'));
+
+// Bouton d’anomalie (T19, BF-50) : dans chaque espace admin. La capture
+// passe par le stockage de la commune : proposée dans un espace communal.
+const formulaireAnomalie = (admin) => `<h2>${echapper(M.anomalie_titre)}</h2>
+<p>${echapper(M.anomalie_texte)}</p>
+<form id="anomalie" novalidate>
+<label for="anomalie-type">${echapper(M.anomalie_type)}</label>
+<select id="anomalie-type" name="type"><option value="bug">${echapper(M.anomalie_bug)}</option><option value="amelioration">${echapper(M.anomalie_amelioration)}</option></select>
+<label for="anomalie-page">${echapper(M.anomalie_page)}</label>
+<input id="anomalie-page" name="page" type="text" maxlength="300">
+<label for="anomalie-description">${echapper(M.anomalie_description)}</label>
+<textarea id="anomalie-description" name="description" rows="5" maxlength="4000"></textarea>
+${admin.commune_id ? `<label for="anomalie-capture">${echapper(M.anomalie_capture)}</label>
+<input id="anomalie-capture" name="capture" type="file" accept="image/png,image/jpeg,image/webp">` : ''}
+<button type="submit">${echapper(M.anomalie_envoyer)}</button>
+<p id="anomalie-etat" role="status"></p>
+</form>
+<script src="console.js" defer></script>`;
 const echapper = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,253}$/;
 
@@ -106,7 +125,12 @@ export function routesConnexion(obtenirPool, { envoyerMail, limites = { email: 5
     const base = req.adresse.base;
     if (!req.admin) return res.redirect(303, `${base}connexion`);
     page(res, 200, M.console_titre, `<p>${echapper(M.console_texte)}</p>
-<form method="post" action="${echapper(base)}connexion/fin"><button type="submit">${echapper(M.deconnexion)}</button></form>`);
+<form method="post" action="${echapper(base)}connexion/fin"><button type="submit">${echapper(M.deconnexion)}</button></form>
+${formulaireAnomalie(req.admin)}`);
+  });
+
+  router.get('/console.js', (_req, res) => {
+    res.type('text/javascript; charset=utf-8').set('Cache-Control', 'no-cache').send(SCRIPT_CONSOLE);
   });
 
   return router;

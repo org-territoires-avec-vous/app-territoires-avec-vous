@@ -26,6 +26,7 @@ import { creerEnvoyeurPush } from './lib/push.js';
 import { routesHabitant } from './routes/habitant.js';
 import { creerSourcesEnvironnement } from './lib/environnement.js';
 import { creerMistral } from './lib/mel.js';
+import { suivi } from './lib/supervision.js';
 import { routesAdmin } from './routes/admin.js';
 import { routesCommune, introuvable } from './routes/commune.js';
 import { routesConnexion } from './routes/connexion.js';
@@ -76,6 +77,7 @@ export function construireApp({
   // Erreur : jamais de détail technique vers le client.
   app.use((err, _req, res, _next) => {
     console.error(err);
+    suivi.noterErreur(); // compté pour la supervision (T19)
     res.status(500).json({ erreur: 'erreur interne' });
   });
 
