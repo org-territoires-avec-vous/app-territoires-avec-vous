@@ -40,6 +40,7 @@ export function construireApp({
   fetchAgenda = fetch,
   hotePlateforme = process.env.PLATFORM_ADMIN_HOST || null,
   limitesConnexion,
+  limiteSignalements,
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -62,7 +63,7 @@ export function construireApp({
   app.use(express.json({ limit: '100kb' }));
   app.use(routesConnexion(obtenirPool, { envoyerMail, ...(limitesConnexion && { limites: limitesConnexion }) }));
   app.use(routesAdmin(obtenirPool, { recupererEpci, envoyerMail, sourcesFiche, stockage, envoyerPush, fetchAgenda }));
-  app.use(routesHabitant(obtenirPool, { stockage, clePush }));
+  app.use(routesHabitant(obtenirPool, { stockage, clePush, envoyerMail, ...(limiteSignalements && { limiteSignalements }) }));
   app.use(routesCommune(obtenirPool, { stockage }));
   app.use((_req, res) => introuvable(res));
 
