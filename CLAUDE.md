@@ -27,6 +27,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Urbanisme : zone au point, règles du PLU (super-admin seul), commune sans PLU | `docs/decisions/0013-…`, `0026-…` puis `README.md` (T17) |
 | MEL : ordre FAQ → arbre → cache → Mistral, règles nationales en FAQ plateforme, budget, mail de correction, purge 30 jours | `docs/decisions/0008-…`, `0027-…` puis `README.md` (T18) |
 | Supervision : mail quotidien, alertes immédiates (une fois par clé), anomalies des espaces admin | `docs/decisions/0028-…` puis `README.md` (T19) |
+| Version bureau (≥ 1024 px) : même page, colonnes équilibrées, parité des écrans, écart ≤ 25 % | `docs/decisions/0029-…` puis `README.md` (T23) |
 
 Règle d’or : vérifier qu’une fonctionnalité n’existe pas déjà (code, doc, MAT) avant de la construire.
 

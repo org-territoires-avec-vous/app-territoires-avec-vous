@@ -40,25 +40,47 @@
   footer { border-top: 1px solid #767676; padding: 1rem; }
   footer ul { list-style: none; margin: 0 auto; padding: 0; max-width: 64rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; justify-content: center; }
   footer a { display: inline-block; min-height: 2.75rem; line-height: 2.75rem; color: inherit; font-size: 1rem; }
-  @media (min-width: 1024px) { main { max-width: 56rem; } }
+  dt { font-weight: 700; }
+  dd { margin: 0 0 0.5rem; }
+  #mairie a { display: inline-block; min-height: 2.75rem; line-height: 2.75rem; color: inherit; }
+  /* Bureau (T23, décision 0029) : la même page, mise en page dédiée. En haut,
+     présentation et grille côte à côte ; dessous, les sections en deux colonnes
+     équilibrées par le navigateur (colonnes CSS : l’ordre de lecture reste celui du document). */
+  @media (min-width: 1024px) {
+    header { padding-inline: max(1rem, calc((100% - 76rem) / 2 + 2rem)); }
+    main { box-sizing: border-box; max-width: 76rem; padding: 2rem; }
+    .haut { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+    .haut .grille ul { margin-top: 0; }
+    .colonnes { columns: 2; column-gap: 3rem; margin-top: 1rem; }
+    .colonnes > section { break-inside: avoid; }
+    .colonnes > section > h2 { margin-top: 1.5rem; }
+  }
   @media (prefers-color-scheme: dark) { body { color: #f2f2f2; background: var(--fond, #121212); } }
 </style>
 </head>
 <body>
 <header>{{logo}}<strong>{{nom_court}}</strong></header>
 <main id="contenu">
+<div class="haut">
+<div class="presentation">
 {{photo}}
 <h1>{{nom_app}}</h1>
 <p>Bienvenue dans l’application de {{commune}}.</p>
+</div>
 {{grille}}
+</div>
+<div class="colonnes">
 <section id="bandeau-territoire" class="bandeau" hidden></section>
 <section id="actualites" aria-live="off"></section>
+<section id="agenda"></section>
+<section id="mairie">{{mairie}}</section>
+<section id="signaler"></section>
 <section id="mel"></section>
 <section id="meteo"></section>
 <section id="dechets"></section>
 <section id="urbanisme"></section>
-<section id="signaler"></section>
 <section id="notifications" hidden></section>
+</div>
 </main>
 {{pied}}
 <script type="module" src="{{base}}coquille.js"></script>

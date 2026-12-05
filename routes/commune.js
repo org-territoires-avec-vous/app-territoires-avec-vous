@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { withContext } from '../db/contexte.js';
 import { Router } from 'express';
 import { grille } from '../lib/accueil.js';
-import { PAGES, P, contenuPage, grilleHtml, piedHtml } from '../lib/pages.js';
+import { PAGES, P, contenuPage, grilleHtml, mairieHtml, piedHtml } from '../lib/pages.js';
 
 const RACINE = join(import.meta.dirname, '..');
 const COQUILLE = readFileSync(join(RACINE, 'gabarits', 'coquille.html'), 'utf8');
@@ -46,7 +46,7 @@ async function lireCommune(pool, a, { avecPages = false } = {}) {
     if (!rows[0] || !avecPages) return rows[0] ?? null;
     // Grille (tuiles visibles seulement), fiche et nom du territoire.
     const { tuiles } = await grille(q, a.commune_id, { visiblesSeulement: true });
-    const { rows: [fiche] } = await q.query('SELECT adresse_mairie, telephone, email FROM commune_fiche WHERE commune_id = $1', [a.commune_id]);
+    const { rows: [fiche] } = await q.query('SELECT adresse_mairie, telephone, email, horaires FROM commune_fiche WHERE commune_id = $1', [a.commune_id]);
     const { rows: [t] } = await q.query('SELECT nom FROM territoire WHERE id = $1', [a.territoire_id]);
     return { ...rows[0], tuiles, fiche: fiche ?? null, territoire: t?.nom ?? null };
   });
@@ -108,6 +108,7 @@ export function coquille(c, base, { urlPublique = null } = {}) {
     .replace('{{photo}}', image(c.photo_cle, c.photo_alt, 'photo'))
     .replace('{{variables}}', variables(c.jetons))
     .replace('{{grille}}', grilleHtml(c.tuiles ?? [], base))
+    .replace('{{mairie}}', mairieHtml(c.fiche))
     .replace('{{pied}}', piedHtml(base))
     .replace('{{meta_couleur}}', id.couleur ? `<meta name="theme-color" content="${id.couleur}">` : '');
 }
