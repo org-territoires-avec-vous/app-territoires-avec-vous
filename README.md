@@ -134,6 +134,12 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Mairie (`routes/signalements.js`) : `GET /api/admin/signalements?statut=`, `GET /api/admin/signalements/:id` (historique, notes internes comprises), `POST /api/admin/signalements/:id/evenement` `{statut?, reponse?, note_interne?}`, `GET`/`PUT /api/admin/categories-signalement` (libellé, destinataires, actif ; une catégorie se désactive, elle ne se supprime pas).
 - Chaque nouveau signalement envoie un e-mail aux destinataires de sa catégorie (BF-54). Statut ou réponse ⇒ push à l’habitant ; la note interne ne sort jamais.
 
+### Météo, alertes, eau (T15, décision 0024)
+
+- `GET api/environnement` (habitant, adresse de la commune) : `{meteo, vigilance, crues, risques, eau}`, chacun `{etat: ok|indisponible|non_configuree, lu_le?, donnees?}`. Affiché dans la section `#meteo` de l’accueil.
+- Sources (`lib/environnement.js`) : Open-Meteo et VigiEau au point de la mairie, Géorisques par code INSEE, vigilance Météo-France par département (`METEOFRANCE_VIGILANCE_URL`, `METEOFRANCE_API_TOKEN`), crues tirées de cette vigilance. Cache en mémoire par commune.
+- Tests sans réseau : `tests/fixtures/environnement.js` (formats réels), `tests/environnement.test.js`, `tests/db/environnement.test.js`, `tests/e2e/meteo.test.js`. Les autres E2E injectent `sourcesEnvHorsLigne`.
+
 ### Contrôle d’apostrophe
 
 `scripts/check-apostrophe.js` refuse l’apostrophe droite (et `&#39;`, `&apos;`) dans les libellés :

@@ -73,6 +73,8 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 | `ANNUAIRE_API_URL`, `GPU_API_URL` | Facultatives : autre adresse de l’Annuaire de l’administration ou du Géoportail de l’Urbanisme (vide = adresse officielle) |
 | `RNE_API_URL` | Répertoire national des élus, gabarit avec `{insee}` ; vide = source « non configurée », nommée dans la console |
 | `HEBERGEUR_NOM`, `HEBERGEUR_ADRESSE` | Hébergeur affiché dans les mentions légales de chaque commune ; vides = « indisponible » |
+| `OPEN_METEO_URL`, `GEORISQUES_API_URL`, `VIGIEAU_API_URL` | Facultatives : autre adresse d’Open-Meteo, de Géorisques (GASPAR) ou de VigiEau (vide = adresse officielle) |
+| `METEOFRANCE_VIGILANCE_URL`, `METEOFRANCE_API_TOKEN` | Flux de vigilance Météo-France (DPVigilance) et sa clé ; sans adresse, la vigilance et les crues sont « non configurées » |
 
 ## 5. Données
 

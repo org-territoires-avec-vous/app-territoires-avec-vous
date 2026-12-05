@@ -14,6 +14,7 @@ import { enSuperAdmin, uid } from '../db/aide-seed.js';
 import { construireApp } from '../../app.js';
 import { creerPool } from '../../db/contexte.js';
 import { couperReseauExterne } from './reseau.js';
+import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
 
 const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
@@ -36,7 +37,7 @@ before(async () => {
                      ('localhost', '/meung-e2e/', $1, $3, 'provisoire')`, [T, A, B]);
   });
   pool = creerPool(url);
-  serveur = construireApp({ pool }).listen(0);
+  serveur = construireApp({ sourcesEnvironnement: sourcesEnvHorsLigne, pool }).listen(0);
   base = `http://localhost:${serveur.address().port}`;
   navigateur = await chromium.launch();
 });

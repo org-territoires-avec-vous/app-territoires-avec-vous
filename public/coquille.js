@@ -190,5 +190,49 @@ async function signaler() {
   await suivi(zone);
 }
 
+// Météo, vigilance, crues, risques, eau (T15). Une source sans données
+// s’affiche « indisponible » : jamais une valeur par défaut, jamais un 0 inventé.
+const CIEL = [[0, 'Ciel dégagé'], [1, 'Peu nuageux'], [2, 'Partiellement nuageux'], [3, 'Couvert'], [48, 'Brouillard'],
+  [57, 'Bruine'], [67, 'Pluie'], [77, 'Neige'], [82, 'Averses'], [86, 'Averses de neige'], [99, 'Orages']];
+const ciel = (code) => (code === null ? null : (CIEL.find(([max]) => code <= max) ?? [])[1] ?? null);
+const degres = (v) => (v === null ? 'indisponible' : `${Math.round(v)} °C`);
+const INDISPONIBLE = 'Information indisponible pour l’instant.';
+const jourFr = (d) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(new Date(`${d}T12:00:00Z`));
+
+function bloc(titre, etat, rendu) {
+  const corps = etat.etat === 'ok' ? rendu(etat.donnees)
+    : [el('p', { texte: etat.etat === 'non_configuree' ? `${INDISPONIBLE} (source non configurée)` : INDISPONIBLE })];
+  return el('div', { class: 'bloc-env' }, el('h3', { texte: titre }), ...corps);
+}
+
+async function meteo() {
+  const zone = $('#meteo');
+  if (!zone) return;
+  let e;
+  try { e = await json('api/environnement'); } catch {
+    zone.replaceChildren(el('h2', { texte: 'Météo et alertes' }), el('p', { texte: INDISPONIBLE }));
+    return;
+  }
+  zone.replaceChildren(
+    el('h2', { texte: 'Météo et alertes' }),
+    bloc('Vigilance météo', e.vigilance, (v) => [
+      el('p', { texte: `Vigilance ${v.couleur} pour le département.` }),
+      ...(v.phenomenes.length ? [el('ul', {}, ...v.phenomenes.map((p) => el('li', { texte: `${p.phenomene} : ${p.couleur}` })))] : []),
+    ]),
+    bloc('Crues', e.crues, (c) => [el('p', { texte: `Vigilance crues : ${c.couleur}.` })]),
+    bloc('Météo', e.meteo, (m) => [
+      el('p', { texte: [ciel(m.actuel.code), `Température : ${degres(m.actuel.temperature)}`].filter(Boolean).join(' · ') }),
+      el('ul', {}, ...m.jours.map((j) => el('li', { texte: `${jourFr(j.date)} : ${[ciel(j.code), j.min === null || j.max === null ? 'températures indisponibles' : `${Math.round(j.min)} à ${Math.round(j.max)} °C`].filter(Boolean).join(', ')}` }))),
+    ]),
+    bloc('Restrictions d’eau', e.eau, (w) => [
+      el('p', { texte: w.niveau === null ? 'Plusieurs zones de restriction concernent la commune.' : `Niveau au point de la mairie : ${w.libelle}.` }),
+      ...(w.plusieurs_zones ? [el('p', {}, 'Vérifiez les règles à votre adresse sur ', el('a', { href: w.lien, rel: 'noopener', target: '_blank', texte: 'vigieau.gouv.fr (nouvelle fenêtre)' }), '.')] : []),
+    ]),
+    bloc('Risques connus sur la commune', e.risques, (r) => [
+      r.risques.length ? el('ul', {}, ...r.risques.map((x) => el('li', { texte: x }))) : el('p', { texte: 'Aucun risque recensé par Géorisques.' }),
+    ]),
+  );
+}
+
 // Une panne d’une partie n’empêche pas les autres (chacune attrape la sienne).
-for (const f of [bandeau, actualites, signaler, notifications]) f().catch(() => {});
+for (const f of [bandeau, actualites, meteo, signaler, notifications]) f().catch(() => {});
