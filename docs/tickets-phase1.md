@@ -32,10 +32,11 @@ Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est v
 
 ## Lot 1 — Plateforme
 
-**T05 Résolution par domaine, coquille et manifest par commune** (BT-10, BF-21) ← T04
-- Un Host inconnu renvoie 404 sans donnée.
-- `/manifest.webmanifest` porte le nom, l’icône et la couleur de la commune du Host.
-- Deux communes servent deux manifests et deux `start_url` distincts (E2E).
+**T05 Résolution par adresse, coquille et manifest par commune** (BT-10, BF-21) ← T04
+- Un Host ou un chemin inconnu renvoie 404 sans donnée.
+- La commune est reconnue par son domaine propre comme par son chemin (`/rozieres-en-beauce/`) sur une adresse partagée.
+- Le manifest porte le nom, l’icône et la couleur de la commune ; sa portée (`scope`) est celle de l’adresse.
+- Deux communes sur la même adresse partagée s’installent comme deux applications distinctes, avec des abonnements push distincts (E2E).
 - Le proxy TLS ne délivre un certificat qu’aux domaines présents en base (test de l’endpoint `ask`).
 
 **T06 Import du référentiel EPCI** (BF-01, BT-03) ← T03
@@ -78,6 +79,12 @@ Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est v
 - L’admin réordonne, masque, ajoute une tuile ; l’habitant voit le changement au rechargement.
 - Pied de page : plan du site, mentions légales, RGPD, déclaration d’accessibilité, sur mobile et au-delà de 1024 px.
 - Audit axe sans violation ; texte ≥ 16 px et cibles ≥ 44 px mesurés sur le rendu.
+
+**T23 Version desktop complète** (BF-40, avancée au pilote pour Rozières-en-Beauce) ← T12, T13
+- Au-delà de 1024 px, mise en page dédiée de la même application (pas un second site) : accueil, actualités, agenda, fiche mairie, signalement, pied de page.
+- Parité des écrans du pilote entre mobile et desktop (liste contrôlée en E2E).
+- Contraste, cibles, texte ≥ 16 px et repères mesurés aux deux largeurs.
+- Écart de hauteur entre colonnes plafonné (leçon ADR-0049 de MAT).
 
 **T13 Actualités, agenda, notifications** (BF-10, BF-06) ← T08, T11
 - L’admin publie, programme et archive ; l’habitant ne voit que le publié de sa commune et du territoire ciblé.
@@ -128,11 +135,14 @@ Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est v
 - Kit de lancement généré : QR code de l’adresse, affiche, article.
 
 **T21 Environnements, sauvegardes, E2E** (BT-06, BT-08, BT-09) ← T01…T20
-- `develop` déploie la recette, `main` la production, bloquée si un test échoue.
+- `develop` déploie la recette (Render, région Francfort, offre gratuite), `main` la production, bloquée si un test échoue.
+- La recette ne contient que des données fictives : un contrôle refuse tout import de données réelles en recette.
+- Le passage d’hébergeur ne demande que des variables d’environnement (procédure écrite, testée par un second déploiement local avec Docker).
 - Parcours E2E sur deux communes fictives, réseau externe coupé.
 - Sauvegarde quotidienne vérifiée ; restauration testée en recette (procédure écrite).
 
-**T22 Bascule de Mézières** ← T21, recette validée
+**T22 Bascule de Mézières** ← T21, recette validée, fonctions propres à MAT reprises en modules optionnels
+- Inventaire des fonctions de MAT signé : chacune reprise, ou abandonnée par décision écrite (Facebook : abandonné).
 - Script de migration des contenus de MAT (actus, FAQ, arbre, catégories), exécuté sur une copie.
 - `mezieres-lez-clery.fr` servi par la plateforme avec les clés VAPID de MAT : un abonnement existant reçoit une notification de test.
 - Plan de retour arrière écrit et répété.
@@ -142,7 +152,7 @@ Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est v
 ```
 T01 → T02 → T03 → T04 ─┬→ T05 ─────────────┐
                        ├→ T07 ─┐           │
-          T03 → T06 ───┼───────┴→ T08 ─┬→ T09 → T12 → T20 → T21 → T22
+          T03 → T06 ───┼───────┴→ T08 ─┬→ T09 → T12 → T23 → T20 → T21 → T22
                        ├→ T11 ─────────┤   T13 → T14 ┘
                        └→ T10 → T15, T17, T18 → T19
                                   T08 → T16

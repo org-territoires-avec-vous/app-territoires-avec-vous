@@ -95,13 +95,18 @@ CREATE TABLE commune (
 );
 CREATE INDEX ON commune (territoire_id);
 
--- Résolution par le Host (decision 0002). Choix définitif (BT-10).
+-- Résolution par le Host ET le chemin (décisions 0002 et 0015).
+--   app.beaugency.fr            + '/'                   (domaine propre)
+--   recette.exemple             + '/rozieres-en-beauce/' (adresse provisoire)
+-- Choix définitif une fois la commune lancée (BT-10).
 CREATE TABLE domaine (
-  hote          text PRIMARY KEY CHECK (hote = lower(hote)),
+  hote          text NOT NULL CHECK (hote = lower(hote)),
+  chemin        text NOT NULL DEFAULT '/' CHECK (chemin ~ '^/([a-z0-9-]+/)?$'),
   territoire_id uuid NOT NULL REFERENCES territoire,
   commune_id    uuid REFERENCES commune,         -- NULL = adresse du territoire
-  type          text NOT NULL CHECK (type IN ('plateforme', 'propre')),
-  cree_le       timestamptz NOT NULL DEFAULT now()
+  type          text NOT NULL CHECK (type IN ('plateforme', 'propre', 'provisoire')),
+  cree_le       timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (hote, chemin)
 );
 CREATE UNIQUE INDEX domaine_une_adresse_par_commune ON domaine (commune_id) WHERE commune_id IS NOT NULL;
 
@@ -626,12 +631,16 @@ CREATE POLICY super ON anomalie FOR ALL USING (app.role() = 'super_admin') WITH 
 -- 13. Fonctions d’entrée SECURITY DEFINER (avant tout contexte)
 --     Propriétaire : tav_migrator. search_path figé.
 -- =====================================================================
-CREATE FUNCTION app.resoudre_domaine(p_hote text)
-RETURNS TABLE (territoire_id uuid, commune_id uuid, statut statut_commune)
+-- Le préfixe de chemin le plus long l’emporte ; renvoie aussi le chemin,
+-- qui devient la portée du manifest et du service worker.
+CREATE FUNCTION app.resoudre_domaine(p_hote text, p_chemin text)
+RETURNS TABLE (territoire_id uuid, commune_id uuid, statut statut_commune, chemin text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT d.territoire_id, d.commune_id, c.statut
+  SELECT d.territoire_id, d.commune_id, c.statut, d.chemin
   FROM domaine d LEFT JOIN commune c ON c.id = d.commune_id
-  WHERE d.hote = lower(p_hote)
+  WHERE d.hote = lower(p_hote) AND left(p_chemin, length(d.chemin)) = d.chemin
+  ORDER BY length(d.chemin) DESC
+  LIMIT 1
 $$;
 
 -- Consomme un lien (usage unique, non expiré, sur son domaine) et ouvre une session

@@ -32,8 +32,10 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 
 ## 2. Résolution de la commune
 
-1. Chaque requête lit `Host` → table `domaine` (cache mémoire 60 s) → `{territoire_id, commune_id}` ou `{territoire_id}` pour l’adresse du territoire.
-2. Host inconnu → 404 générique (aucune donnée servie).
+1. Chaque requête lit `Host` **et le début du chemin** → table `domaine` (cache mémoire 60 s) → `{territoire_id, commune_id, chemin}`. Deux formes d’adresse, le même code (décision 0015) :
+   - domaine propre ou de la plateforme : `app.beaugency.fr/` ;
+   - adresse partagée, commune dans le chemin : `recette…/rozieres-en-beauce/`. Le chemin sert de portée au manifest et au service worker : chaque commune reste une application installable distincte, avec ses abonnements.
+2. Adresse inconnue → 404 générique (aucune donnée servie).
 3. Le contexte est posé dans la transaction PostgreSQL (`app.territoire_id`, `app.commune_id`, `app.role`) : la base filtre elle-même (RLS).
 4. BF-35 (phase 2) : le sélecteur « Autres communes » passe la commune consultée en paramètre d’API ; la commune d’installation reste celle du domaine.
 
@@ -74,6 +76,7 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 - **RLS forcée** sur toutes les tables métier ; le rôle applicatif n’a pas `BYPASSRLS` ; un contexte absent ne renvoie rien.
 - Contenus du canal « Territoire » : `commune_id` nul, `canal = 'territoire'`, visibles dans les communes ciblées (BF-06).
 - Statistiques : agrégats par jour et par commune, mis à jour par buffer mémoire et upsert toutes les 5 min (pattern MAT), sans identifiant d’appareil conservé.
+- RGPD : **chaque commune est responsable de traitement** de ses données ; l’exploitant est sous-traitant.
 - Rétentions RGPD appliquées par une tâche quotidienne (questions MEL 30 j, signalements 1 an après clôture).
 
 ## 6. Fichiers
@@ -92,19 +95,19 @@ Stockage objet compatible S3. Clés `t/{siren}/c/{insee}/{type}/{uuid}.{ext}`. E
 2. FAQ en base : commune, puis territoire, puis plateforme (règles nationales issues des `DIRECT_RULES`).
 3. Arbre de décision de la commune (en base, une seule copie).
 4. Cache des réponses par commune.
-5. Mistral, avec contexte limité à la fiche commune, à la FAQ et aux informations du territoire ; budget mensuel plafonné.
+5. Mistral (seul fournisseur ; aucune lecture de PDF externe comme le REMI de MAT, reportée), avec contexte limité à la fiche commune, à la FAQ et aux informations du territoire ; budget mensuel plafonné.
 6. Chaque question est journalisée 30 jours avec son statut (`sans_reponse`, `ia_a_verifier`, `faq`, `arbre`) pour le mail de correction (BF-55). « Corriger » crée l’entrée de FAQ.
 
 ## 9. Environnements et CI
 
 | Branche | Environnement | Déploiement |
 | --- | --- | --- |
-| `develop` | Recette (commune fictive « Valfictif », territoire fictif) | Automatique si la CI est verte |
-| `main` | Production | Manuel, après recette, bloqué si un test échoue |
+| `develop` | Recette : Render, région Francfort, offre gratuite (décision 0016), **données fictives uniquement** | Automatique si la CI est verte |
+| `main` | Production : hébergeur français, à choisir (question ouverte) | Manuel, après recette, bloqué si un test échoue |
 
 Pipeline GitHub Actions : lint et contrôles (apostrophe, aucune requête hors `withContext`, aucun secret) → **tests de cloisonnement** → tests d’API par rôle → tests unitaires → E2E Playwright sur deux communes fictives (réseau externe coupé) → audit d’accessibilité → build de l’image → déploiement.
 Sauvegardes : quotidiennes (service managé + `pg_dump` vers un second compartiment), restauration testée chaque trimestre en recette.
 
 ## 10. Reprise de Mézières
 
-Construit en parallèle. Bascule après recette : `mezieres-lez-clery.fr` pointe vers la plateforme. Même origine et mêmes clés VAPID ⇒ installations et abonnements conservés. Les contenus sont migrés par script, une seule fois.
+Construit en parallèle. Bascule **seulement quand les fonctions propres à MAT** (conseil municipal, carte 3D, « Le saviez-vous ? », jeu, guide d’arrivée, atelier fichiers…) **sont reprises en modules optionnels** ; Meung-sur-Loire et Rozières-en-Beauce partent sans attendre. Facebook n’est pas repris. Bascule après recette : `mezieres-lez-clery.fr` pointe vers la plateforme. Même origine et mêmes clés VAPID ⇒ installations et abonnements conservés. Les contenus sont migrés par script, une seule fois.

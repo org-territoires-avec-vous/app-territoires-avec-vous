@@ -1,30 +1,47 @@
-# Risques et questions ouvertes
+# Risques, décisions et questions ouvertes
+
+## Décisions du 5 décembre 2026
+
+| Sujet | Décision |
+| --- | --- |
+| Branche de conception | `conception` |
+| Communes pilotes | Mézières-lez-Cléry, Meung-sur-Loire (grande commune, site existant), Rozières-en-Beauce (la plus petite, sans site) |
+| RGPD | **Chaque commune** est responsable de traitement ; l’exploitant est sous-traitant |
+| Desktop (BF-40) | **Complet au pilote** (ticket T23), pour que Rozières-en-Beauce ait un vrai site |
+| Adresses | Choisies en atelier ; d’ici là, adresses provisoires, commune reconnue par le chemin (décision 0015) |
+| Recette | Render gratuit, région Francfort, **données fictives uniquement** (décision 0016) |
+| Hébergement de production | En France, choix reporté ; aucun travail perdu grâce à l’image Docker unique |
+| E-mails | SMTP standard ; fournisseur choisi avec l’hébergement (UE en production) |
+| Facebook | **Abandonné** (publication et webhook `#MAT`) |
+| Fonctions propres à MAT | Bascule de Mézières **retardée** jusqu’à leur reprise en modules optionnels |
+| Règles PLU | En base, saisies par le super-admin (décision 0013) |
+| REMI (transports) | Abandonné pour l’instant : trop de cas différents ; à réétudier plus tard |
+| Second développeur | Pas encore identifié |
 
 ## Risques
 
 | # | Risque | Impact | Parade |
 | --- | --- | --- | --- |
 | R1 | Une politique RLS oubliée ou une FK simple entre communes | Fuite entre mairies | Tests T02 en premier, contrôle catalogue (RLS et FK composites), rôle sans contournement |
-| R2 | Un seul développeur pendant le pilote | Blocage en cas d’absence | Second développeur dès T01 (revue de chaque PR) |
-| R3 | Délivrabilité des liens e-mail (filtres des mairies) | Admins bloqués | SMTP UE avec SPF/DKIM/DMARC, test sur les messageries des 3 mairies pilotes |
-| R4 | Certificats pour les domaines propres des communes | Commune injoignable | Caddy à la demande, liste blanche en base, procédure DNS écrite |
+| R2 | **Aucun second développeur** identifié | Pas de relecture, blocage en cas d’absence, maintenance non assurée (exigence de continuité) | Relecture par Claude sur chaque PR en attendant ; recruter avant la fin du lot 0 ; documentation d’exploitation dès T21 |
+| R3 | Délivrabilité des liens e-mail (filtres des mairies) | Admins bloqués | SPF/DKIM/DMARC, test sur les messageries des 3 mairies pilotes |
+| R4 | Domaines choisis tard (ateliers) | Adresse provisoire diffusée par QR code, puis changée : installations et abonnements perdus | **Aucun lancement auprès des habitants sur une adresse provisoire** ; QR codes imprimés seulement avec l’adresse définitive |
 | R5 | Qualité des référentiels (RNE, Annuaire) | Données fausses affichées | Statut « à vérifier » jusqu’à validation humaine |
-| R6 | Coût PostgreSQL managé non chiffré | Budget de 2 500 €/an dépassé | Chiffrer sur la grille Scaleway avant T21 |
-| R7 | Bascule de Mézières (VAPID, origine) | Perte des abonnés | Même domaine et mêmes clés, test sur copie, retour arrière |
-| R8 | Périmètre du pilote large (≈ 30 exigences) | Pilote retardé | Livrer par lots ; MEL et supervision peuvent glisser sans bloquer le lancement |
-| R9 | Notifications sur iPhone : PWA installée requise | Seniors non notifiés | QR code + guide d’installation dans le kit de lancement |
+| R6 | Coût de la production non chiffré (hébergeur non choisi) | Budget de 2 500 €/an dépassé | Chiffrer 2 ou 3 hébergeurs français avant T21 |
+| R7 | Recette sur un hébergeur américain | Donnée réelle exposée hors UE | Données fictives uniquement, contrôle à l’import (T21) |
+| R8 | Offres gratuites qui changent ou expirent (base de recette) | Recette perdue | Recette reconstructible par script (migrations + jeu fictif), jamais de saisie manuelle à conserver |
+| R9 | Pilote allongé : desktop complet + reprise des fonctions de MAT | Retard, essoufflement des mairies pilotes | Meung et Rozières lancées sans attendre Mézières ; reprise des fonctions de MAT après le lancement des deux autres |
+| R10 | MAT et la plateforme maintenus en parallèle plus longtemps | Double charge, correctifs à reporter | Gel fonctionnel de MAT (correctifs seulement) dès le lancement de Meung et Rozières |
+| R11 | Rozières-en-Beauce : très petite équipe municipale | Formulaire d’arrivée non rempli, contenus vides | Préremplissage maximal, accompagnement par la comcom, contenu minimal défini (fiche, horaires, 10 FAQ) |
+| R12 | Meung-sur-Loire : site existant et habitudes | Double saisie site + application | Import WordPress (BT-07) à avancer si besoin ; tuiles vers le site |
+| R13 | Notifications sur iPhone : PWA installée requise | Seniors non notifiés | QR code et guide d’installation dans le kit de lancement |
+| R14 | Bascule de Mézières (clés VAPID, adresse) | Perte des abonnés | Même domaine et mêmes clés, test sur copie, retour arrière |
 
-## Questions ouvertes
+## Questions encore ouvertes
 
-1. **Branche** : je travaille sur `conception` comme demandé (la session imposait `ccr-…`). D’accord ?
-2. **RGPD — responsable de traitement** : le tableau des exigences dit « la comcom », la section RGPD dit « chaque commune, l’exploitant sous-traitant ». Lequel ?
-3. **Domaine** : `avecvous.fr` est-il réservé, ou à réserver ? Sous-domaine du territoire (`ttvl.avecvous.fr`) souhaité ?
-4. **Hébergement** : Scaleway Serverless Containers ou une instance avec Caddy ? Le second gère simplement les domaines propres ; je le recommande.
-5. **E-mail** : Scaleway Transactional Email convient-il (France) ?
-6. **BF-33** : acceptez-vous des règles PLU en données saisies par le super-admin (décision 0013) plutôt qu’en code ?
-7. **Facebook** : la publication et le webhook `#MAT` de Mézières sont-ils abandonnés ou à reprendre en phase 2 ?
-8. **Contenus propres à MAT** (conseil municipal, carte 3D, « Le saviez-vous ? », jeu, atelier fichiers) : perdus à la bascule, ou repris comme modules optionnels avant ?
-9. **Écart d’audit** : l’admin de MAT utilise un mot de passe partagé, pas GitHub, et MEL appelle encore Claude Haiku pour le PDF REMI. Confirmez-vous l’abandon de cette lecture REMI ou son remplacement par Mistral ?
-10. **Liste des alertes conventionnelles** (BF-06) : qui la fixe et quand ?
-11. **Communes pilotes** : ✅ Mézières-lez-Cléry, Meung-sur-Loire (grande commune, site existant) et Rozières-en-Beauce (la plus petite, sans site : la PWA y tient lieu de site principal, BF-40 à anticiper). Reste à choisir leurs adresses (BT-10).
-12. **Second développeur** : identifié ?
+1. **Liste des alertes conventionnelles** (BF-06 : crise, eau, sécurité) affichées dans toutes les communes : qui la fixe, et quand ?
+2. **Hébergeur de production** et **fournisseur d’e-mails** : à chiffrer, décision avant T21.
+3. **Domaines** : à trancher en atelier, avant tout lancement auprès des habitants (R4).
+4. **Second développeur** : qui, et à partir de quand ?
+5. **Ordre des lancements** : Meung-sur-Loire et Rozières-en-Beauce ensemble, ou Rozières d’abord (plus simple, sans site à remplacer) ?
+6. **Fonctions de MAT à reprendre** : faut-il toutes les reprendre avant la bascule, ou en abandonner certaines (jeu, atelier fichiers) ?
