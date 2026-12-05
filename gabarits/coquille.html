@@ -55,8 +55,85 @@
     .colonnes > section { break-inside: avoid; }
     .colonnes > section > h2 { margin-top: 1.5rem; }
   }
-  @media (prefers-color-scheme: dark) { body { color: #f2f2f2; background: var(--fond, #121212); } }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) body { color: #f2f2f2; background: var(--fond, #121212); } }
+  :root[data-theme="sombre"] body { color: #f2f2f2; background: var(--fond, #121212); }
+
+  /* L’essentiel (décision 0031, repris de MAT) : quatre cartes (mairie, météo,
+     déchets, prochaine manifestation), urgences et personnalisation, sur un
+     ciel qui suit la météo réelle, l’heure et les fêtes. Le ciel est décoratif
+     (aria-hidden, aucun texte) ; tout texte est posé sur un fond OPAQUE, donc
+     son contraste ne dépend jamais du décor. */
+  :root { --carte-fond: #ffffff; --carte-texte: #1a1a1a; --carte-bord: #767676; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) { --carte-fond: #1e1e1e; --carte-texte: #f2f2f2; --carte-bord: #a0a0a0; } }
+  :root[data-theme="sombre"] { --carte-fond: #1e1e1e; --carte-texte: #f2f2f2; --carte-bord: #a0a0a0; }
+  :root[data-taille="grand"] { font-size: 112.5%; }
+  :root[data-taille="tres-grand"] { font-size: 125%; }
+  .essentiel { position: relative; isolation: isolate; overflow: hidden; margin: 1rem 0; padding: 1rem 0.75rem; border-radius: 1rem; background: linear-gradient(160deg, #3f7cc4, #9cc7ef); }
+  .essentiel[data-moment="aube"] { background: linear-gradient(160deg, #5a6fb0, #f2a98a); }
+  .essentiel[data-moment="crepuscule"] { background: linear-gradient(160deg, #2c3a78, #e0876a); }
+  .essentiel[data-moment="nuit"] { background: linear-gradient(160deg, #0b1533, #24345e); }
+  .essentiel[data-meteo="couvert"], .essentiel[data-meteo="pluie"], .essentiel[data-meteo="brouillard"] { background: linear-gradient(160deg, #5d6b7a, #a9b4bf); }
+  .essentiel[data-meteo="orage"] { background: linear-gradient(160deg, #2e3440, #59606b); }
+  .essentiel[data-meteo="neige"] { background: linear-gradient(160deg, #8ea3b8, #e4ecf3); }
+  .essentiel-tete { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; margin-bottom: 0.75rem; padding: 0.25rem 0.75rem; border-radius: 0.75rem; background: var(--carte-fond); color: var(--carte-texte); }
+  .essentiel-tete h2 { margin: 0; font-size: 1.25rem; }
+  .essentiel-tete p { margin: 0; font-size: 1rem; }
+  .cartes { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; }
+  .carte { display: flex; flex-direction: column; gap: 0.125rem; height: 100%; box-sizing: border-box; min-height: 6.5rem; padding: 0.625rem 0.75rem; border-radius: 0.75rem; border: 2px solid var(--carte-bord); background: var(--carte-fond); color: var(--carte-texte); text-decoration: none; overflow-wrap: anywhere; }
+  .carte-titre { font-weight: 700; font-size: 1rem; }
+  .carte { position: relative; }
+  .carte-picto { position: absolute; bottom: 0.5rem; right: 0.6rem; font-size: 1.375rem; line-height: 1; }
+  .carte-principal { font-size: 1.125rem; font-weight: 700; }
+  .carte-detail { font-size: 1rem; padding-right: 1.75rem; }
+  .carte { overflow-wrap: break-word; hyphens: auto; }
+  .outils { position: relative; display: flex; flex-wrap: wrap; gap: 0.625rem; margin-top: 0.75rem; }
+  .outils button { flex: 1 1 10rem; background: var(--carte-fond); color: var(--carte-texte); border-color: var(--carte-bord); font-weight: 700; }
+  .outils .bouton-urgences { background: #b91c1c; color: #ffffff; border-color: #b91c1c; }
+  dialog { max-width: min(36rem, calc(100vw - 2rem)); box-sizing: border-box; border: 2px solid var(--carte-bord); border-radius: 1rem; padding: 1rem 1.25rem; background: var(--carte-fond); color: var(--carte-texte); }
+  dialog::backdrop { background: rgb(0 0 0 / 0.6); }
+  dialog h2 { margin-top: 0; }
+  .numeros { list-style: none; margin: 0; padding: 0; }
+  .numeros li { display: flex; align-items: center; gap: 0.75rem; padding: 0.25rem 0; border-bottom: 1px solid var(--carte-bord); }
+  .appel { display: inline-flex; align-items: center; justify-content: center; min-width: 4.5rem; min-height: 2.75rem; padding: 0 0.5rem; border-radius: 0.5rem; background: #b91c1c; color: #ffffff; font-weight: 700; font-size: 1.125rem; text-decoration: none; }
+  fieldset { border: 1px solid var(--carte-bord); border-radius: 0.5rem; margin: 0 0 1rem; }
+  legend { font-weight: 700; padding: 0 0.25rem; }
+  input[type="radio"] { width: 1.5rem; height: 2.75rem; margin: 0 0.25rem 0 0; vertical-align: middle; }
+  fieldset p { margin: 0; }
+
+  /* Le ciel : couches décoratives sans texte. Jamais sous « Réduire les
+     animations » (téléphone ou personnalisation) : seule la teinte reste. */
+  .ciel { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+  .ciel i { position: absolute; display: block; }
+  .ciel .goutte { top: -10%; width: 2px; height: 1.1rem; background: rgb(255 255 255 / 0.7); animation: tomber linear infinite; }
+  .ciel .flocon, .ciel .givre { top: -10%; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: #ffffff; animation: tomber linear infinite; }
+  .ciel .givre { width: 0.3rem; height: 0.3rem; background: #dff3ff; }
+  .ciel .etoile { width: 3px; height: 3px; border-radius: 50%; background: #fff9d6; animation: scintiller ease-in-out infinite alternate; }
+  .ciel .etoile.pale { opacity: 0.5; }
+  .ciel .soleil { top: -3rem; right: -3rem; width: 10rem; height: 10rem; border-radius: 50%; background: radial-gradient(circle, rgb(255 236 150 / 0.95), rgb(255 214 90 / 0) 70%); animation: rayonner 6s ease-in-out infinite alternate; }
+  .ciel .nuage { width: 8rem; height: 2.5rem; border-radius: 2rem; background: rgb(255 255 255 / 0.45); filter: blur(4px); animation: deriver linear infinite; }
+  .ciel .brume { left: -10%; width: 120%; height: 3rem; background: rgb(255 255 255 / 0.35); filter: blur(10px); animation: deriver 40s linear infinite alternate; }
+  .ciel .eclair { inset: 0; background: #ffffff; opacity: 0; animation: eclair 7s step-end infinite; }
+  .ciel .ampoule { top: 0.35rem; width: 0.6rem; height: 0.6rem; border-radius: 50%; animation: scintiller 1.2s ease-in-out infinite alternate; }
+  .ciel .fanion { top: 0; width: 0; height: 0; border-left: 0.5rem solid transparent; border-right: 0.5rem solid transparent; border-top: 0.9rem solid; }
+  .ciel .confetti { top: -10%; width: 0.4rem; height: 0.7rem; animation: tomber linear infinite; }
+  .ciel .feuille, .ciel .petale { top: -10%; width: 0.7rem; height: 0.45rem; border-radius: 0 70% 0 70%; animation: tomber linear infinite; }
+  .ciel .oeuf { bottom: 0.4rem; width: 0.9rem; height: 1.2rem; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; }
+  .ciel .chauve-souris { width: 1.2rem; height: 0.4rem; border-radius: 50% 50% 0 0; background: #1b1b1b; animation: deriver linear infinite; }
+  .ciel .feu { width: 0.35rem; height: 0.35rem; border-radius: 50%; animation: eclater 2.4s ease-out infinite; }
+  @keyframes tomber { to { transform: translateY(18rem) rotate(200deg); } }
+  @keyframes scintiller { from { opacity: 0.25; } to { opacity: 1; } }
+  @keyframes rayonner { from { transform: scale(0.92); } to { transform: scale(1.06); } }
+  @keyframes deriver { from { transform: translateX(-30vw); } to { transform: translateX(110vw); } }
+  @keyframes eclair { 0%, 100% { opacity: 0; } 50% { opacity: 0.55; } 51% { opacity: 0; } }
+  @keyframes eclater { 0% { transform: scale(0.2); opacity: 1; box-shadow: 0 0 0 0 currentColor; } 100% { transform: scale(1); opacity: 0; box-shadow: 0 -2.5rem 0 0 currentColor, 2rem -1.5rem 0 0 currentColor, -2rem -1.5rem 0 0 currentColor, 1.5rem 1.5rem 0 0 currentColor, -1.5rem 1.5rem 0 0 currentColor; } }
+  @media (prefers-reduced-motion: reduce) { .ciel { display: none; } }
+  :root[data-animations="non"] .ciel { display: none; }
+  @media (min-width: 1024px) { .cartes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
+<script>
+  /* Personnalisation de l’habitant (décision 0031), appliquée avant l’affichage : aucun éclair de mauvais thème. */
+  try { const p = JSON.parse(localStorage.getItem('tav_personnalisation') || '{}'); for (const k of ['theme', 'taille', 'animations']) if (p[k]) document.documentElement.dataset[k] = p[k]; } catch (e) { /* préférences indisponibles : réglages du téléphone */ }
+</script>
 </head>
 <body>
 <header>{{logo}}<strong>{{nom_court}}</strong></header>
@@ -66,6 +143,20 @@
 {{photo}}
 <h1>{{nom_app}}</h1>
 <p>Bienvenue dans l’application de {{commune}}.</p>
+<section id="essentiel" class="essentiel" aria-labelledby="titre-essentiel">
+<div class="ciel" aria-hidden="true"></div>
+<div class="essentiel-tete"><h2 id="titre-essentiel">L’essentiel</h2><p id="date-du-jour"></p></div>
+<ul class="cartes">
+<li><a class="carte" href="#mairie"><span class="carte-titre">Mairie</span><span class="carte-principal" id="carte-mairie">Chargement…</span><span class="carte-detail" id="carte-mairie-detail"></span><span class="carte-picto" aria-hidden="true">🏛️</span></a></li>
+<li><a class="carte" href="#meteo"><span class="carte-titre">Météo</span><span class="carte-principal" id="carte-meteo">Chargement…</span><span class="carte-detail" id="carte-meteo-detail"></span><span class="carte-picto" aria-hidden="true" id="carte-meteo-picto">🌡️</span></a></li>
+<li><a class="carte" href="#dechets"><span class="carte-titre">Déchets</span><span class="carte-principal" id="carte-dechets">Chargement…</span><span class="carte-detail" id="carte-dechets-detail"></span><span class="carte-picto" aria-hidden="true">♻️</span></a></li>
+<li><a class="carte" href="#agenda"><span class="carte-titre">Prochaine manifestation</span><span class="carte-principal" id="carte-agenda">Chargement…</span><span class="carte-detail" id="carte-agenda-detail"></span><span class="carte-picto" aria-hidden="true">📅</span></a></li>
+</ul>
+<div class="outils">
+<button type="button" class="bouton-urgences" id="ouvrir-urgences" aria-haspopup="dialog">Urgences</button>
+<button type="button" id="ouvrir-personnalisation" aria-haspopup="dialog">Personnalisation</button>
+</div>
+</section>
 </div>
 {{grille}}
 </div>
@@ -82,6 +173,34 @@
 <section id="notifications" hidden></section>
 </div>
 </main>
+<dialog id="urgences" aria-labelledby="titre-urgences">
+<h2 id="titre-urgences">Numéros d’urgence</h2>
+<p>Appels gratuits, depuis tout téléphone, même sans crédit (sauf mention).</p>
+{{urgences}}
+<p><button type="button" class="fermer">Fermer</button></p>
+</dialog>
+<dialog id="personnalisation" aria-labelledby="titre-personnalisation">
+<h2 id="titre-personnalisation">Personnalisation</h2>
+<p>Ces réglages restent sur cet appareil.</p>
+<form method="dialog">
+<fieldset><legend>Taille du texte</legend>
+<p><input type="radio" name="taille" id="taille-normale" value=""><label for="taille-normale"> Normale</label></p>
+<p><input type="radio" name="taille" id="taille-grand" value="grand"><label for="taille-grand"> Grande</label></p>
+<p><input type="radio" name="taille" id="taille-tres-grand" value="tres-grand"><label for="taille-tres-grand"> Très grande</label></p>
+</fieldset>
+<fieldset><legend>Couleurs</legend>
+<p><input type="radio" name="theme" id="theme-auto" value=""><label for="theme-auto"> Comme mon téléphone</label></p>
+<p><input type="radio" name="theme" id="theme-clair" value="clair"><label for="theme-clair"> Claires</label></p>
+<p><input type="radio" name="theme" id="theme-sombre" value="sombre"><label for="theme-sombre"> Sombres</label></p>
+</fieldset>
+<fieldset><legend>Animations du ciel (météo et fêtes)</legend>
+<p><input type="radio" name="animations" id="animations-oui" value=""><label for="animations-oui"> Afficher</label></p>
+<p><input type="radio" name="animations" id="animations-non" value="non"><label for="animations-non"> Réduire</label></p>
+</fieldset>
+<p><button type="submit">Fermer</button></p>
+</form>
+</dialog>
+<script type="application/json" id="horaires-mairie">{{horaires_mairie}}</script>
 {{pied}}
 <script type="module" src="{{base}}coquille.js"></script>
 </body>

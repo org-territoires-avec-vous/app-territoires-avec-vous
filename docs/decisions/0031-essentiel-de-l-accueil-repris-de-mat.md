@@ -1,0 +1,17 @@
+# 0031 — L’essentiel de l’accueil reprend MAT : quatre cartes, urgences, personnalisation, ciel vivant
+
+- **Statut** : accepté
+- **Contexte** : demande du porteur (5 décembre 2026) : l’interface des communes doit s’approcher le plus possible de celle de MAT — cartes Mairie, Météo, Déchets, Calendrier, bouton « Urgences », « Personnalisation », et un en-tête qui réagit à la météo et aux fêtes. L’audit (`docs/audit-mat.md`) classait `mat-ambiance` « hors phase 1 » : cette demande le fait entrer. Contraintes : aucun code propre à une commune, rien d’inventé, accessibilité senior.
+- **Décision** :
+  - Un bloc « L’essentiel » sous le titre de l’accueil (`gabarits/coquille.html`), avec quatre cartes-liens vers la section détaillée : **Mairie** (ouverte / fermée à l’heure de Paris, calculé à partir des horaires de la fiche), **Météo** (température, ciel, vigilance ≥ jaune), **Déchets** (déchetterie la plus proche, ouverte ou fermée), **Prochaine manifestation** (agenda ; « Aujourd’hui / Demain / Dans N jours » en dates de calendrier). Une source muette : « Indisponible ».
+  - **Urgences** : fenêtre (`<dialog>`) des numéros **nationaux** (112, 15, 17, 18, 114, 3114, 119, 3919, 115, 3237) — identiques partout, donc pas « propres à une commune » — puis le téléphone de la mairie lu dans la fiche.
+  - **Personnalisation** : taille du texte (100, 112,5, 125 %), couleurs (téléphone, claires, sombres), animations du ciel (afficher, réduire). Réglages **sur l’appareil** (`localStorage`, clé `tav_personnalisation`), appliqués avant l’affichage ; le thème forcé passe par `data-theme` sur `<html>`, y compris pour la palette sombre de la commune.
+  - **Ciel vivant** (repris de `mat-ambiance.js`) : teinte selon le moment (aube, jour, crépuscule, nuit, à ± 40 min du lever et du coucher d’Open-Meteo) et la météo réelle (pluie, neige, orage, brouillard, nuages) ; décors festifs nationaux (Noël, Nouvel An, 14 Juillet, fête de la musique, Halloween, Pâques, débuts de saison) ; **fête locale** (fanions, confettis) quand un événement de l’agenda de la commune a lieu aujourd’hui. Météo et fêtes se cumulent ; soleil et étoiles s’effacent sous la météo ; la nuit, seuls les décors nocturnes restent. Réévalué toutes les 10 minutes.
+  - Le ciel est **décoratif** : `aria-hidden`, aucune ligne de texte, généré en CSS. Tout texte du bloc est posé sur un fond **opaque** : son contraste ne dépend jamais du décor. Rien n’est dessiné sous `prefers-reduced-motion` ou « Réduire ».
+  - Logique pure dans `public/essentiel.js` (sans DOM), servie au navigateur et testée en Node (`tests/essentiel.test.js`).
+- **Conséquences** :
+  - Open-Meteo est interrogé aussi pour `sunrise,sunset` ; sans eux, le moment est « indéterminé » et l’on ne dessine ni soleil ni étoiles.
+  - La carte Déchets ne parle que des **déchetteries** : les jours de collecte des bacs (noir, jaune) n’ont pas encore de modèle de données ; les afficher demandera une table par commune (ou par secteur) et son test de cloisonnement.
+  - Les numéros locaux (SOS Médecins, centre antipoison régional, gardes) ne sont pas codés : ils demanderont une saisie par le territoire ou la commune.
+  - La mairie ne peut pas encore couper les décors festifs pour toute sa commune (l’habitant peut les réduire chez lui).
+  - `tests/e2e/essentiel.test.js` : cartes lues à leur source, « Indisponible » sans donnée, ciel couvert et fête locale, fenêtres Urgences et Personnalisation, axe-core, texte ≥ 16 px, cibles ≥ 44 px, à 375 et 1280 px, et en thème sombre forcé.

@@ -27,6 +27,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Urbanisme : zone au point, règles du PLU (super-admin seul), commune sans PLU | `docs/decisions/0013-…`, `0026-…` puis `README.md` (T17) |
 | MEL : ordre FAQ → arbre → cache → Mistral, règles nationales en FAQ plateforme, budget, mail de correction, purge 30 jours | `docs/decisions/0008-…`, `0027-…` puis `README.md` (T18) |
 | Supervision : mail quotidien, alertes immédiates (une fois par clé), anomalies des espaces admin | `docs/decisions/0028-…` puis `README.md` (T19) |
+| L’essentiel de l’accueil (cartes Mairie, Météo, Déchets, Prochaine manifestation), Urgences, Personnalisation, ciel météo et festif | `docs/decisions/0031-…` puis `public/essentiel.js` et `README.md` |
 | Version bureau (≥ 1024 px) : même page, colonnes équilibrées, parité des écrans, écart ≤ 25 % | `docs/decisions/0029-…` puis `README.md` (T23) |
 | Formulaire d’arrivée : étapes obligatoires lues en base, passage « active », calendrier J-30 → J+30, kit QR / affiche / article | `docs/decisions/0030-…` puis `README.md` (T20) |
 

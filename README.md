@@ -164,6 +164,13 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Territoire : `GET /api/admin/territoire/communes/:id/arrivee` (lecture).
 - Étapes obligatoires : identité, adresse, 2 admins, fiche sans champ « à vérifier », catégories de signalement avec destinataires. Console : section « Arrivée de la commune » de `/admin`.
 
+### L’essentiel de l’accueil, repris de MAT (décision 0031)
+
+- Bloc « L’essentiel » sous le titre : cartes Mairie (ouverte / fermée, horaires de la fiche), Météo (température, ciel, vigilance), Déchets (déchetterie la plus proche), Prochaine manifestation (agenda) ; chacune mène à sa section. Source muette : « Indisponible ».
+- Boutons « Urgences » (numéros nationaux, puis téléphone de la mairie) et « Personnalisation » (taille du texte, couleurs claires ou sombres, animations), réglages gardés sur l’appareil (`tav_personnalisation`).
+- Ciel décoratif qui suit la météo réelle, le lever et le coucher du soleil (Open-Meteo), les fêtes nationales et les événements du jour de l’agenda ; rien d’animé sous « réduire les animations ».
+- Logique dans `public/essentiel.js` (`tests/essentiel.test.js`) ; rendu mesuré par `tests/e2e/essentiel.test.js`.
+
 ### Version bureau (T23, décision 0029)
 
 - Au-delà de 1024 px, même coquille : présentation et grille côte à côte, puis les sections en deux colonnes CSS équilibrées par le navigateur.
