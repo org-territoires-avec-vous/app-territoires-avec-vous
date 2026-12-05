@@ -108,6 +108,12 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - `public/compression.js` (servi à l’adresse de chaque commune) : redimensionne à 1600 px, réencode en WebP (JPEG à défaut), sans métadonnées ; une photo de 8 Mo part à moins de 1 Mo (`tests/e2e/compression.test.js`).
 - Tests sans service externe : faux S3 local qui exige et vérifie les signatures (`tests/fixtures/faux-s3.js`).
 
+### Identité de la commune (T09, décision 0011)
+
+- Palette fermée de 12 couleurs (`lib/palette.js`, insérée par la migration 0008) : chaque couleur a ses déclinaisons claire et sombre (`principale`, `sur_principale`, `texte`, `fond`), vérifiées AA en CI (`tests/palette.test.js` : texte 4,5:1, grands textes et composants 3:1).
+- `GET`/`PUT /api/admin/identite` (mairie) : `{nom_app, nom_court, palette, logo_media, photo_media}`. La couleur est un **code** de la palette (clé étrangère en base : aucune saisie libre) ; logo et photo sont des médias **publics** de la commune (usage `identite` de l’envoi de fichiers).
+- La coquille et le manifest relisent l’identité à chaque requête : nom, logo (icône `{base}logo`, redirection vers le stockage), photo d’accueil (texte de remplacement saisi, sinon décorative) et couleurs en variables CSS, claires et sombres.
+
 ### Contrôle d’apostrophe
 
 `scripts/check-apostrophe.js` refuse l’apostrophe droite (et `&#39;`, `&apos;`) dans les libellés :

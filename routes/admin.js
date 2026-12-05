@@ -137,6 +137,55 @@ export const ROUTES_ADMIN = [
       return { statut: 200, corps: { url: m.prive ? stockage.urlLecture(m.cle_objet) : stockage.urlPublique(m.cle_objet), prive: m.prive } };
     },
   },
+  {
+    // Identité de la commune (T09, BF-20) : nom, logo, photo, couleur de la palette.
+    methode: 'get', chemin: '/api/admin/identite',
+    roles: ['admin_commune'],
+    traiter: async (q, req) => {
+      const { rows: [i] } = await q.query(
+        'SELECT nom_app, nom_court, palette, logo_media, photo_media, maj_le FROM commune_identite WHERE commune_id = $1', [req.admin.commune_id],
+      );
+      const { rows: palettes } = await q.query('SELECT code, libelle, jetons FROM palette_couleur ORDER BY code');
+      return { identite: i ?? null, palettes };
+    },
+  },
+  {
+    // Seule une couleur de la palette est acceptée (aucune saisie libre) ; logo et
+    // photo sont des médias publics de la commune (envoyés avec l’usage « identite »).
+    methode: 'put', chemin: '/api/admin/identite',
+    roles: ['admin_commune'],
+    executer: async (req, { pool }) => {
+      const b = req.body;
+      const nomApp = typeof b.nom_app === 'string' ? b.nom_app.trim() : '';
+      const nomCourt = typeof b.nom_court === 'string' ? b.nom_court.trim() : '';
+      const medias = [b.logo_media ?? null, b.photo_media ?? null];
+      if (!nomApp || nomApp.length > 60 || !nomCourt || nomCourt.length > 12 || typeof b.palette !== 'string'
+          || !medias.every((m) => m === null || UUID.test(m))) {
+        return { statut: 400, corps: { erreur: 'nom_app (60), nom_court (12), palette (code) attendus' } };
+      }
+      return withContext(pool, contexteAdmin(req.admin), async (q) => {
+        const { rowCount: palette } = await q.query('SELECT 1 FROM palette_couleur WHERE code = $1', [b.palette]);
+        if (!palette) return { statut: 400, corps: { erreur: 'couleur hors de la palette' } };
+        const ids = medias.filter(Boolean);
+        if (ids.length) {
+          const { rows } = await q.query(
+            `SELECT id FROM media WHERE id = ANY($1) AND commune_id = $2 AND NOT prive AND type_mime LIKE 'image/%'`,
+            [ids, req.admin.commune_id],
+          );
+          if (rows.length !== new Set(ids).size) return { statut: 400, corps: { erreur: 'image inconnue ou non publique' } };
+        }
+        await q.query(
+          `INSERT INTO commune_identite (commune_id, territoire_id, nom_app, nom_court, palette, logo_media, photo_media)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           ON CONFLICT (commune_id) DO UPDATE SET nom_app = EXCLUDED.nom_app, nom_court = EXCLUDED.nom_court,
+             palette = EXCLUDED.palette, logo_media = EXCLUDED.logo_media, photo_media = EXCLUDED.photo_media, maj_le = now()`,
+          [req.admin.commune_id, req.admin.territoire_id, nomApp, nomCourt, b.palette, medias[0], medias[1]],
+        );
+        await journaliser(q, req.admin, req.admin.commune_id, { action: 'identite.modifier', detail: { palette: b.palette } });
+        return { statut: 200, corps: { nom_app: nomApp, nom_court: nomCourt, palette: b.palette, logo_media: medias[0], photo_media: medias[1] } };
+      });
+    },
+  },
   ...ROUTES_TERRITOIRE,
 ];
 

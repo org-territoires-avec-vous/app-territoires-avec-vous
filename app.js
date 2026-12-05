@@ -55,7 +55,7 @@ export function construireApp({
   app.use(express.json({ limit: '100kb' }));
   app.use(routesConnexion(obtenirPool, { envoyerMail, ...(limitesConnexion && { limites: limitesConnexion }) }));
   app.use(routesAdmin(obtenirPool, { recupererEpci, envoyerMail, sourcesFiche, stockage }));
-  app.use(routesCommune(obtenirPool));
+  app.use(routesCommune(obtenirPool, { stockage }));
   app.use((_req, res) => introuvable(res));
 
   // Erreur : jamais de détail technique vers le client.
