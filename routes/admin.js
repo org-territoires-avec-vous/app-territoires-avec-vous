@@ -11,6 +11,10 @@ import { SIREN } from '../lib/geo.js';
 import { ROUTES_TERRITOIRE } from './territoire.js';
 import { journaliser } from '../lib/intervention.js';
 import { presenterFiche, validerChamps, CHAMPS } from '../lib/preremplissage.js';
+import { prefixeCommune, demanderEnvoi, verifierEnvoi, RefusFichier } from '../lib/fichiers.js';
+
+const SANS_STOCKAGE = { statut: 503, corps: { erreur: 'stockage des fichiers non configuré' } };
+const refus = (e) => (e instanceof RefusFichier ? { statut: e.statut, corps: { erreur: e.message } } : Promise.reject(e));
 
 export const ROUTES_ADMIN = [
   {
@@ -83,6 +87,54 @@ export const ROUTES_ADMIN = [
         return v;
       });
       return r ? { statut: 200, corps: r } : { statut: 409, corps: { erreur: 'aucune fiche préremplie' } };
+    },
+  },
+  {
+    // Envoi d’un fichier (T11) : URL présignée de 5 minutes, clé choisie ici.
+    methode: 'post', chemin: '/api/admin/fichiers/envoi',
+    roles: ['admin_commune'],
+    executer: async (req, { pool, stockage }) => {
+      if (!stockage) return SANS_STOCKAGE;
+      const prefixe = await withContext(pool, contexteAdmin(req.admin), (q) => prefixeCommune(q, req.admin.commune_id));
+      try {
+        return { statut: 200, corps: demanderEnvoi(stockage, prefixe, req.body) };
+      } catch (e) { return refus(e); }
+    },
+  },
+  {
+    // Après l’envoi : l’objet est relu ; refusé, il est supprimé ; accepté, il devient un média.
+    methode: 'post', chemin: '/api/admin/fichiers/confirmer',
+    roles: ['admin_commune'],
+    executer: async (req, { pool, stockage }) => {
+      if (!stockage) return SANS_STOCKAGE;
+      const ctx = contexteAdmin(req.admin);
+      const prefixe = await withContext(pool, ctx, (q) => prefixeCommune(q, req.admin.commune_id));
+      let f;
+      try {
+        f = await verifierEnvoi(stockage, prefixe, req.body.cle);
+      } catch (e) { return refus(e); }
+      const alt = typeof req.body.texte_alt === 'string' ? req.body.texte_alt.trim().slice(0, 300) || null : null;
+      return withContext(pool, ctx, async (q) => {
+        const { rows: [m] } = await q.query(
+          `INSERT INTO media (territoire_id, commune_id, cle_objet, type_mime, taille_octets, prive, texte_alt)
+           VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (cle_objet) DO NOTHING RETURNING id`,
+          [req.admin.territoire_id, req.admin.commune_id, req.body.cle, f.type, f.taille, f.prive, alt],
+        );
+        return m ? { statut: 201, corps: { id: m.id, ...f } } : { statut: 409, corps: { erreur: 'déjà enregistré' } };
+      });
+    },
+  },
+  {
+    // Lecture d’un média : URL présignée (5 min) s’il est privé, adresse publique sinon.
+    methode: 'get', chemin: '/api/admin/fichiers/:id/url', ressource: 'media',
+    roles: ['admin_commune'],
+    executer: async (req, { pool, stockage }) => {
+      const m = await withContext(pool, contexteAdmin(req.admin), (q) => q.query(
+        'SELECT cle_objet, prive FROM media WHERE id = $1', [req.params.id],
+      ).then((r) => r.rows[0]));
+      if (!m) return { statut: 404, corps: { erreur: 'introuvable' } };
+      if (!stockage) return SANS_STOCKAGE;
+      return { statut: 200, corps: { url: m.prive ? stockage.urlLecture(m.cle_objet) : stockage.urlPublique(m.cle_objet), prive: m.prive } };
     },
   },
   ...ROUTES_TERRITOIRE,

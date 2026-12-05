@@ -99,6 +99,15 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Chaque champ prérempli porte sa source et l’état `a_verifier` (`commune_fiche.provenance`) jusqu’à `POST /api/admin/fiche/valider` `{champs}` par la mairie ; un champ vérifié n’est plus jamais écrasé. Lecture : `GET /api/admin/fiche` (mairie), `GET /api/admin/territoire/communes/:id/fiche` (territoire). Un champ sans valeur ni source est `indisponible`.
 - Tests sans réseau : `tests/fixtures/sources-fiche.js` (formats réels, données fictives), `tests/sources-fiche.test.js`, `tests/db/fiche.test.js`.
 
+### Fichiers (T11, décision 0007)
+
+- `lib/s3.js` : URL présignées AWS Signature V4 sans dépendance (vérifiées sur le vecteur officiel AWS), adresses par chemin `{S3_ENDPOINT}/{S3_BUCKET}/{clé}`. Variables `S3_*` incomplètes ⇒ routes de fichiers en 503 (jamais d’URL inventée).
+- `POST /api/admin/fichiers/envoi` `{usage, type, taille}` → PUT présigné de **5 minutes**, clé `t/{siren}/c/{insee}/{usage}/{uuid}.{ext}`, type et visibilité (`x-amz-acl`) signés. Usages : `publication` et `document` (publics), `signalement` (**privé**). Maximum : 2 Mo par image, 10 Mo par PDF.
+- `POST /api/admin/fichiers/confirmer` `{cle, texte_alt}` : le serveur relit l’objet (taille, type, premiers octets) ; trop lourd, type refusé ou contenu incohérent ⇒ **objet supprimé** et refus (413/415). Sinon ligne `media`.
+- `GET /api/admin/fichiers/:id/url` : URL présignée (5 min) pour un média privé, adresse publique sinon. Le compartiment doit refuser la lecture anonyme des objets `private` (comportement par défaut de S3).
+- `public/compression.js` (servi à l’adresse de chaque commune) : redimensionne à 1600 px, réencode en WebP (JPEG à défaut), sans métadonnées ; une photo de 8 Mo part à moins de 1 Mo (`tests/e2e/compression.test.js`).
+- Tests sans service externe : faux S3 local qui exige et vérifie les signatures (`tests/fixtures/faux-s3.js`).
+
 ### Contrôle d’apostrophe
 
 `scripts/check-apostrophe.js` refuse l’apostrophe droite (et `&#39;`, `&apos;`) dans les libellés :

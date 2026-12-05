@@ -21,6 +21,7 @@ const CAT = { A: uid(3021), B: uid(3022), C: uid(3023) };
 const SIG = { A: uid(3031), B: uid(3032), C: uid(3033) };
 const U = uid(3041);
 const PUB = { A: uid(3051), B: uid(3052), C: uid(3053) };
+const MEDIA = { A: uid(3061), B: uid(3062), C: uid(3063) };
 
 // Admins fictifs : identité injectée (la session réelle arrive avec T07).
 const ADMINS = {
@@ -35,6 +36,7 @@ async function nettoyer(c) {
   await c.query('BEGIN');
   await c.query(`SELECT set_config('app.role', 'super_admin', true)`);
   await c.query('DELETE FROM publication WHERE id = ANY($1)', [Object.values(PUB)]);
+  await c.query('DELETE FROM media WHERE id = ANY($1)', [Object.values(MEDIA)]);
   await c.query('DELETE FROM signalement WHERE territoire_id = ANY($1)', [[T1, T2]]);
   await c.query('DELETE FROM signalement_categorie WHERE territoire_id = ANY($1)', [[T1, T2]]);
   await c.query('COMMIT');
@@ -57,6 +59,8 @@ before(async () => {
                       ($3, $5, '99303', 'Acces C', 'acces-c', true) ON CONFLICT (id) DO NOTHING`, [A, B, C, T1, T2]);
   for (const [k, c, t] of [['A', A, T1], ['B', B, T1], ['C', C, T2]]) {
     await seed.query(`INSERT INTO signalement_categorie (id, territoire_id, commune_id, libelle, ordre) VALUES ($1, $2, $3, 'Voirie', 1)`, [CAT[k], t, c]);
+    await seed.query(`INSERT INTO media (id, territoire_id, commune_id, cle_objet, type_mime, taille_octets, prive)
+                      VALUES ($1, $2, $3, $4, 'image/webp', 1, true)`, [MEDIA[k], t, c, `acces/${k}.webp`]);
     await seed.query(`INSERT INTO publication (id, territoire_id, commune_id, canal, type, titre, corps, statut)
                       VALUES ($1, $2, $3, 'commune', 'actualite', 'Essai', 'Essai', 'publiee')`, [PUB[k], t, c]);
     await seed.query(`INSERT INTO signalement (id, territoire_id, commune_id, categorie_id, description) VALUES ($1, $2, $3, $4, 'Essai')`, [SIG[k], t, c, CAT[k]]);
@@ -91,7 +95,7 @@ after(async () => {
 
 const appel = (chemin, role, methode = 'get') => fetch(base + chemin, { method: methode.toUpperCase(), headers: role ? { 'x-essai-role': role } : {} });
 // Identifiants des ressources de A, B, C par type (routes « ressource »).
-const RESSOURCES = { signalement: SIG, commune: { A, B, C } };
+const RESSOURCES = { signalement: SIG, commune: { A, B, C }, media: MEDIA };
 const concret = (r, k = 'A') => r.chemin
   .replace(':id', r.ressource ? RESSOURCES[r.ressource][k] : SIG.A)
   .replace(':siren', '999999999')
