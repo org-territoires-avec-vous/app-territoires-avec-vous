@@ -6,6 +6,7 @@
 //     par défaut, la session par lien e-mail (lib/session.js) ;
 //   • envoyerMail({ a, sujet, texte }) : SMTP (lib/mail.js) ;
 //   • recupererEpci(siren) : référentiel geo.api.gouv.fr ;
+//   • sourcesFiche : sources du préremplissage de la fiche (lib/sources-fiche.js) ;
 //   • hotePlateforme : adresse de la console du super-admin (PLATFORM_ADMIN_HOST).
 import express from 'express';
 import { creerPool } from './db/contexte.js';
@@ -15,6 +16,7 @@ import { authentifierSession } from './lib/session.js';
 import { creerEnvoyeur } from './lib/mail.js';
 import { creerResolveur } from './lib/resolution.js';
 import { recupererEpci as recupererEpciGeo } from './lib/geo.js';
+import { creerSources } from './lib/sources-fiche.js';
 import { routesAdmin } from './routes/admin.js';
 import { routesCommune, introuvable } from './routes/commune.js';
 import { routesConnexion } from './routes/connexion.js';
@@ -25,6 +27,7 @@ export function construireApp({
   authentifier = null,
   envoyerMail = creerEnvoyeur(),
   recupererEpci = recupererEpciGeo,
+  sourcesFiche = creerSources(),
   hotePlateforme = process.env.PLATFORM_ADMIN_HOST || null,
   limitesConnexion,
 } = {}) {
@@ -48,7 +51,7 @@ export function construireApp({
   app.use(identifier(authentifier ?? authentifierSession(obtenirPool)));
   app.use(express.json({ limit: '100kb' }));
   app.use(routesConnexion(obtenirPool, { envoyerMail, ...(limitesConnexion && { limites: limitesConnexion }) }));
-  app.use(routesAdmin(obtenirPool, { recupererEpci, envoyerMail }));
+  app.use(routesAdmin(obtenirPool, { recupererEpci, envoyerMail, sourcesFiche }));
   app.use(routesCommune(obtenirPool));
   app.use((_req, res) => introuvable(res));
 

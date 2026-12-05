@@ -92,6 +92,13 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Toute action sur une commune passe par `intervenir()` (`lib/intervention.js`) : contexte RLS de la commune, ligne `journal_admin` (`intervention = true`) dans la même transaction ; une requête refusée (4xx) n’est pas journalisée.
 - La base refuse à l’admin du territoire, même en intervention : publier dans le fil d’une commune, écrire tuiles, préférences ou relais, créer un super-admin ou un admin du territoire (migration 0006, `tests/db/territoire.test.js`).
 
+### Fiche commune et préremplissage (T10, décision 0021)
+
+- À l’activation (et sur `POST /api/admin/territoire/communes/:id/preremplir`), trois sources sont interrogées **hors transaction** (`lib/sources-fiche.js`) : Annuaire de l’administration (adresse, téléphone, e-mail, horaires de la mairie), Répertoire national des élus (nom, prénom, fonction — rien d’autre), Géoportail de l’Urbanisme (RNU ou non, zone au point de la mairie, lien du règlement). Les coordonnées géographiques et codes postaux viennent du référentiel (T06).
+- Une source en panne n’empêche pas l’activation : elle est nommée dans la réponse et dans `commune_fiche.sources` (`ok`, `vide`, `indisponible`, `non_configuree`). Le RNE n’a pas d’adresse par défaut : renseigner `RNE_API_URL` (gabarit avec `{insee}`).
+- Chaque champ prérempli porte sa source et l’état `a_verifier` (`commune_fiche.provenance`) jusqu’à `POST /api/admin/fiche/valider` `{champs}` par la mairie ; un champ vérifié n’est plus jamais écrasé. Lecture : `GET /api/admin/fiche` (mairie), `GET /api/admin/territoire/communes/:id/fiche` (territoire). Un champ sans valeur ni source est `indisponible`.
+- Tests sans réseau : `tests/fixtures/sources-fiche.js` (formats réels, données fictives), `tests/sources-fiche.test.js`, `tests/db/fiche.test.js`.
+
 ### Contrôle d’apostrophe
 
 `scripts/check-apostrophe.js` refuse l’apostrophe droite (et `&#39;`, `&apos;`) dans les libellés :

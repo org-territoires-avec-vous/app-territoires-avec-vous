@@ -9,6 +9,7 @@ import { urlBase, poserContexte, essai } from './aide.js';
 import { enSuperAdmin, uid } from './aide-seed.js';
 import { construireApp } from '../../app.js';
 import { creerPool } from '../../db/contexte.js';
+import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 
 const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
@@ -49,6 +50,7 @@ before(async () => {
     authentifier: async (req) => (req.get('x-essai-role') === 'admin_territoire' ? ADMIN : null),
     envoyerMail: async (m) => { mails.push(m); },
     recupererEpci: async () => { throw new Error('hors ligne'); },
+    sourcesFiche: sourcesHorsLigne,
   }).listen(0);
   base = `http://127.0.0.1:${serveur.address().port}`;
 });

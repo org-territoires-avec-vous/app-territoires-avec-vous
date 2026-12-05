@@ -7,6 +7,7 @@ import pg from 'pg';
 import { urlBase } from './aide.js';
 import { construireApp } from '../../app.js';
 import { creerPool } from '../../db/contexte.js';
+import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { ROUTES_ADMIN } from '../../routes/admin.js';
 import { ROLES_ADMIN } from '../../lib/acces.js';
 
@@ -69,6 +70,7 @@ before(async () => {
     authentifier: async (req) => ADMINS[req.get('x-essai-role')] ?? null,
     // Aucun appel réseau réel depuis les tests (la CI n’est pas un habitant).
     recupererEpci: async () => { throw new Error('hors ligne'); },
+    sourcesFiche: sourcesHorsLigne,
   });
   serveur = app.listen(0);
   base = `http://127.0.0.1:${serveur.address().port}`;
