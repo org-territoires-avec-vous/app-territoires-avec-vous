@@ -8,7 +8,7 @@
 | Communes pilotes | Mézières-lez-Cléry, Meung-sur-Loire (grande commune, site existant), Rozières-en-Beauce (la plus petite, sans site) |
 | RGPD | **Chaque commune** est responsable de traitement ; l’exploitant est sous-traitant |
 | Desktop (BF-40) | **Complet au pilote** (ticket T23), pour que Rozières-en-Beauce ait un vrai site |
-| Adresses | Choisies en atelier ; d’ici là, adresses provisoires, commune reconnue par le chemin (décision 0015) |
+| Adresses | La plupart des communes gardent leur site et créent un **sous-domaine** (`app.commune.fr`) ; **Rozières-en-Beauce réserve son nom de domaine**. Domaine commun de la plateforme : reporté (`avecvous.fr` est pris). D’ici là, adresses provisoires, commune reconnue par le chemin (décision 0015) |
 | Recette | Render gratuit, région Francfort, **données fictives uniquement** (décision 0016) |
 | Hébergement de production | En France, choix reporté ; aucun travail perdu grâce à l’image Docker unique |
 | E-mails | SMTP standard ; fournisseur choisi avec l’hébergement (UE en production) |
@@ -42,4 +42,4 @@
 ## Questions encore ouvertes
 
 1. **Hébergeur de production** et **fournisseur d’e-mails** : à chiffrer, décision avant T21.
-2. **Domaines** : à trancher en atelier, avant tout lancement auprès des habitants (R4).
+2. **Domaines** : sous-domaine de chaque commune à créer et nom de domaine de Rozières-en-Beauce à réserver, avant tout lancement auprès des habitants (R4) ; nom commun de la plateforme reporté.
