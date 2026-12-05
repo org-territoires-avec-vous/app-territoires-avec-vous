@@ -23,8 +23,16 @@
   footer ul { list-style: none; margin: 0 auto; padding: 0; max-width: 64rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; justify-content: center; }
   footer a { font-size: 1rem; }
   :focus-visible { outline: 3px solid var(--texte, #1a1a1a); outline-offset: 2px; }
-  @media (prefers-color-scheme: dark) { body { color: #f2f2f2; background: var(--fond, #121212); } th, td, footer { border-color: #a0a0a0; } }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) body { color: #f2f2f2; background: var(--fond, #121212); } :root:not([data-theme="clair"]) :is(th, td, footer) { border-color: #a0a0a0; } }
+  :root[data-theme="sombre"] body { color: #f2f2f2; background: var(--fond, #121212); }
+  :root[data-theme="sombre"] :is(th, td, footer) { border-color: #a0a0a0; }
+  :root[data-taille="grand"] { font-size: 112.5%; }
+  :root[data-taille="tres-grand"] { font-size: 125%; }
 </style>
+<script>
+  /* Personnalisation de l’habitant (décision 0031), appliquée avant l’affichage : aucun éclair de mauvais thème. */
+  try { const p = JSON.parse(localStorage.getItem('tav_personnalisation') || '{}'); for (const k of ['theme', 'taille', 'animations']) if (p[k]) document.documentElement.dataset[k] = p[k]; } catch (e) { /* préférences indisponibles : réglages du téléphone */ }
+</script>
 </head>
 <body>
 <main id="contenu">

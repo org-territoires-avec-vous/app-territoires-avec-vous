@@ -9,13 +9,14 @@ import { join } from 'node:path';
 import { withContext } from '../db/contexte.js';
 import { Router } from 'express';
 import { grille } from '../lib/accueil.js';
-import { PAGES, P, contenuPage, grilleHtml, mairieHtml, piedHtml } from '../lib/pages.js';
+import { PAGES, P, contenuPage, grilleHtml, mairieHtml, piedHtml, urgencesHtml } from '../lib/pages.js';
 
 const RACINE = join(import.meta.dirname, '..');
 const COQUILLE = readFileSync(join(RACINE, 'gabarits', 'coquille.html'), 'utf8');
 const INFORMATION = readFileSync(join(RACINE, 'gabarits', 'information.html'), 'utf8');
 const STATIQUES = {
   'coquille.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'coquille.js')) },
+  'essentiel.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'essentiel.js')) },
   'compression.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'compression.js')) },
   'sw.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'sw.js')) },
   'icone.svg': { type: 'image/svg+xml', corps: readFileSync(join(RACINE, 'public', 'icone.svg')) },
@@ -91,8 +92,15 @@ function variables(j) {
   if (!j) return '';
   const clair = decl(j);
   const sombre = decl(j.sombre);
-  return `<style>:root { ${clair} }${sombre ? ` @media (prefers-color-scheme: dark) { :root { ${sombre} } }` : ''}</style>`;
+  // Thème choisi par l’habitant (Personnalisation, décision 0031) : `data-theme`
+  // sur <html> force le clair ou le sombre ; sans choix, on suit le téléphone.
+  return `<style>:root { ${clair} }${sombre
+    ? ` @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) { ${sombre} } } :root[data-theme="sombre"] { ${sombre} }` : ''}</style>`;
 }
+
+// Horaires de la mairie pour la carte « Mairie » (ouverte ou fermée, calculé
+// sur le téléphone à l’heure de Paris). `<` échappé : rien ne sort du <script>.
+const horairesJson = (f) => JSON.stringify(Array.isArray(f?.horaires) ? f.horaires : null).replace(/</g, '\\u003c');
 
 export function coquille(c, base, { urlPublique = null } = {}) {
   const id = identite(c);
@@ -109,6 +117,8 @@ export function coquille(c, base, { urlPublique = null } = {}) {
     .replace('{{variables}}', variables(c.jetons))
     .replace('{{grille}}', grilleHtml(c.tuiles ?? [], base))
     .replace('{{mairie}}', mairieHtml(c.fiche))
+    .replace('{{horaires_mairie}}', horairesJson(c.fiche))
+    .replace('{{urgences}}', urgencesHtml(c.fiche))
     .replace('{{pied}}', piedHtml(base))
     .replace('{{meta_couleur}}', id.couleur ? `<meta name="theme-color" content="${id.couleur}">` : '');
 }

@@ -8,6 +8,10 @@
 // son nom, lu dans l’API : aucun nom écrit ici) ; bandeau du territoire sur
 // l’accueil si la mairie l’a choisi. Abonnements séparés « Ma commune » / « Mon
 // territoire ».
+//
+// L’essentiel (décision 0031) : logique pure dans essentiel.js (testée à part).
+import { ambiance, etatMairie, fetes, heureDeParis, heureFr, libelleJours, pictoMeteo } from './essentiel.js';
+
 const enregistrement = 'serviceWorker' in navigator
   ? navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => null)
   : Promise.resolve(null);
@@ -21,7 +25,15 @@ const el = (nom, attrs = {}, ...enfants) => {
   e.append(...enfants);
   return e;
 };
-const json = (chemin, options) => fetch(chemin, options).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
+const lireJson = (chemin, options) => fetch(chemin, options).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
+// Une lecture GET n’est faite qu’une fois par chargement : l’essentiel et les
+// sections (météo, déchetteries, agenda) partagent la même réponse.
+const lectures = new Map();
+const json = (chemin, options) => {
+  if (options) return lireJson(chemin, options);
+  if (!lectures.has(chemin)) lectures.set(chemin, lireJson(chemin));
+  return lectures.get(chemin);
+};
 const dateFr = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }).format(new Date(d));
 
 function carte(p) {
@@ -356,5 +368,172 @@ async function mel() {
   } catch { /* sans arbre, le formulaire suffit */ }
 }
 
+// ── L’essentiel (décision 0031, repris de MAT) ─────────────────
+// Quatre cartes, chacune lue à sa source ; une source muette s’affiche
+// « indisponible », jamais une valeur par défaut. Le ciel suit la météo réelle,
+// l’heure de Paris (lever, coucher) et les fêtes ; il est réévalué toutes les 10 min.
+const ecrire = (id, texte) => { const n = document.getElementById(id); if (n) n.textContent = texte; };
+const INDISPO_COURT = 'Indisponible';
+
+function carteMairie(p) {
+  let horaires = null;
+  try { horaires = JSON.parse($('#horaires-mairie')?.textContent ?? 'null'); } catch { horaires = null; }
+  const e = etatMairie(horaires, p);
+  if (!e) { ecrire('carte-mairie', INDISPO_COURT); ecrire('carte-mairie-detail', 'Horaires non renseignés'); return; }
+  ecrire('carte-mairie', e.ouverte ? 'Ouverte' : 'Fermée');
+  ecrire('carte-mairie-detail', e.ouverte ? `Jusqu’à ${heureFr(e.jusqua)}`
+    : e.prochaine ? `Ouvre ${e.prochaine.jour} à ${heureFr(e.prochaine.heure)}` : 'Aucune ouverture prévue');
+}
+
+async function carteMeteo() {
+  let e;
+  try { e = await json('api/environnement'); } catch { e = null; }
+  const m = e?.meteo?.etat === 'ok' ? e.meteo.donnees : null;
+  if (!m) { ecrire('carte-meteo', INDISPO_COURT); ecrire('carte-meteo-detail', ''); return null; }
+  ecrire('carte-meteo', m.actuel.temperature === null ? INDISPO_COURT : `${Math.round(m.actuel.temperature)} °C`);
+  const v = e.vigilance?.etat === 'ok' ? e.vigilance.donnees : null;
+  const vig = v && v.niveau >= 2 ? `Vigilance ${v.couleur}` : null;
+  ecrire('carte-meteo-detail', [ciel(m.actuel.code), vig].filter(Boolean).join(' · '));
+  return m;
+}
+
+async function carteDechets() {
+  let r;
+  try { r = await json('api/dechetteries'); } catch { r = null; }
+  const d = r?.dechetteries?.[0];
+  if (!d) { ecrire('carte-dechets', INDISPO_COURT); ecrire('carte-dechets-detail', r ? 'Aucune déchetterie renseignée' : ''); return; }
+  const e = d.etat;
+  ecrire('carte-dechets', e.fermeture ? 'Déchetterie fermée' : e.ouverte ? 'Déchetterie ouverte' : 'Déchetterie fermée');
+  ecrire('carte-dechets-detail', d.nom);
+}
+
+async function carteAgenda(maintenant) {
+  let r;
+  try { r = await json('api/agenda'); } catch { r = null; }
+  if (!r) { ecrire('carte-agenda', INDISPO_COURT); ecrire('carte-agenda-detail', ''); return false; }
+  const prochain = r.evenements.find((e) => e.debut && new Date(e.fin ?? e.debut) >= maintenant);
+  if (!prochain) { ecrire('carte-agenda', 'Aucune pour le moment'); ecrire('carte-agenda-detail', ''); return false; }
+  ecrire('carte-agenda', libelleJours(prochain.debut, maintenant));
+  ecrire('carte-agenda-detail', prochain.titre);
+  return libelleJours(prochain.debut, maintenant) === 'Aujourd’hui';
+}
+
+// Le ciel : couches décoratives générées (aucun texte), positions tirées au hasard.
+const hasard = (min, max) => min + Math.random() * (max - min);
+const COULEURS_FETE = ['#e63946', '#f4a261', '#2a9d8f', '#e9c46a', '#8ecae6', '#ffffff'];
+function peindre(couche, effet) {
+  const ajouter = (classe, n, style) => {
+    for (let i = 0; i < n; i++) {
+      const g = document.createElement('i');
+      g.className = classe;
+      Object.assign(g.style, style(i, n));
+      couche.append(g);
+    }
+  };
+  const chute = (min, max) => () => ({ left: `${hasard(0, 100)}%`, animationDuration: `${hasard(min, max)}s`, animationDelay: `-${hasard(0, max)}s` });
+  const couleur = (i) => COULEURS_FETE[i % COULEURS_FETE.length];
+  switch (effet) {
+    case 'soleil': ajouter('soleil', 1, () => ({})); break;
+    case 'etoiles': case 'etoiles-pales':
+      ajouter(effet === 'etoiles' ? 'etoile' : 'etoile pale', effet === 'etoiles' ? 40 : 15, () => ({ left: `${hasard(0, 100)}%`, top: `${hasard(0, 100)}%`, animationDuration: `${hasard(1.5, 4)}s` }));
+      break;
+    case 'nuages': case 'couvert':
+      ajouter('nuage', effet === 'couvert' ? 6 : 3, () => ({ top: `${hasard(0, 70)}%`, animationDuration: `${hasard(40, 80)}s`, animationDelay: `-${hasard(0, 80)}s` }));
+      break;
+    case 'pluie': ajouter('goutte', 45, chute(0.6, 1.2)); break;
+    case 'orage': ajouter('goutte', 55, chute(0.5, 0.9)); ajouter('eclair', 1, () => ({})); break;
+    case 'neige': ajouter('flocon', 40, chute(5, 11)); break;
+    case 'brouillard': ajouter('brume', 3, (i) => ({ top: `${20 + i * 25}%`, animationDelay: `-${i * 12}s` })); break;
+    case 'hiver': ajouter('givre', 25, chute(8, 14)); break;
+    case 'noel': case 'nouvel-an': case 'musique':
+      ajouter('ampoule', 16, (i, n) => ({ left: `${(i + 0.5) * (100 / n)}%`, background: couleur(i), animationDelay: `${(i % 3) * 0.4}s` }));
+      if (effet === 'nouvel-an') ajouter('feu', 5, (i) => ({ left: `${hasard(10, 90)}%`, top: `${hasard(20, 60)}%`, color: couleur(i), animationDelay: `${hasard(0, 2.4)}s` }));
+      break;
+    case 'quatorze-juillet': {
+      const tricolore = ['#1d4ed8', '#ffffff', '#dc2626'];
+      ajouter('fanion', 18, (i, n) => ({ left: `${(i + 0.5) * (100 / n)}%`, borderTopColor: tricolore[i % 3] }));
+      ajouter('feu', 4, (i) => ({ left: `${hasard(10, 90)}%`, top: `${hasard(25, 60)}%`, color: tricolore[i % 3], animationDelay: `${hasard(0, 2.4)}s` }));
+      break;
+    }
+    case 'fete-locale':
+      ajouter('fanion', 14, (i, n) => ({ left: `${(i + 0.5) * (100 / n)}%`, borderTopColor: couleur(i) }));
+      ajouter('confetti', 20, (i) => ({ ...chute(4, 8)(), background: couleur(i) }));
+      break;
+    case 'printemps': ajouter('petale', 18, (i) => ({ ...chute(6, 11)(), background: i % 2 ? '#f9a8d4' : '#fde68a' })); break;
+    case 'ete': ajouter('soleil', 1, () => ({})); break;
+    case 'automne': ajouter('feuille', 18, (i) => ({ ...chute(6, 11)(), background: ['#c2410c', '#d97706', '#a16207'][i % 3] })); break;
+    case 'paques': ajouter('oeuf', 6, (i, n) => ({ left: `${(i + 0.5) * (100 / n)}%`, background: couleur(i) })); break;
+    case 'halloween': ajouter('chauve-souris', 5, () => ({ top: `${hasard(5, 50)}%`, animationDuration: `${hasard(12, 22)}s`, animationDelay: `-${hasard(0, 22)}s` })); break;
+    default: break;
+  }
+}
+
+let dernierCiel = { meteoDuJour: null, feteLocale: false };
+function dessinerCiel(meteoDuJour, feteLocale, maintenant) {
+  dernierCiel = { meteoDuJour, feteLocale };
+  const zone = $('#essentiel');
+  const couche = zone?.querySelector('.ciel');
+  if (!couche) return;
+  const p = heureDeParis(maintenant);
+  const jour = meteoDuJour?.jours?.find((j) => j.date === p.date) ?? null;
+  const a = ambiance({
+    code: meteoDuJour?.actuel?.code ?? null, minutes: p.minutes,
+    lever: jour?.lever ?? null, coucher: jour?.coucher ?? null, fetesDuJour: fetes(p, { feteLocale }),
+  });
+  zone.dataset.meteo = a.famille;
+  zone.dataset.moment = a.moment;
+  zone.dataset.effets = a.effets.join(' ');
+  if (meteoDuJour) ecrire('carte-meteo-picto', pictoMeteo(meteoDuJour.actuel?.code ?? null, a.moment));
+  couche.replaceChildren();
+  // Rien n’est généré si l’habitant ou son téléphone demande moins d’animations.
+  const reduit = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.animations === 'non';
+  if (!reduit) for (const effet of a.effets) peindre(couche, effet);
+}
+
+async function essentiel() {
+  if (!$('#essentiel')) return;
+  const maintenant = new Date();
+  ecrire('date-du-jour', new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(maintenant));
+  carteMairie(heureDeParis(maintenant));
+  const [m, , feteLocale] = await Promise.all([carteMeteo(), carteDechets(), carteAgenda(maintenant)]);
+  dessinerCiel(m, feteLocale, maintenant);
+  setInterval(() => {
+    const t = new Date();
+    carteMairie(heureDeParis(t));
+    dessinerCiel(m, feteLocale, t);
+  }, 10 * 60 * 1000);
+}
+
+// Fenêtres « Urgences » et « Personnalisation » : <dialog> natif (Échap, focus piégé).
+const CLE_PERSO = 'tav_personnalisation';
+const lirePerso = () => { try { return JSON.parse(localStorage.getItem(CLE_PERSO) ?? '{}') ?? {}; } catch { return {}; } };
+function fenetres() {
+  const lier = (bouton, dialogue) => {
+    const b = $(bouton); const d = $(dialogue);
+    if (!b || !d?.showModal) return;
+    b.addEventListener('click', () => d.showModal());
+    d.querySelector('.fermer')?.addEventListener('click', () => d.close());
+    d.addEventListener('close', () => b.focus());
+  };
+  lier('#ouvrir-urgences', '#urgences');
+  lier('#ouvrir-personnalisation', '#personnalisation');
+  const form = $('#personnalisation form');
+  if (!form) return;
+  const perso = lirePerso();
+  for (const nom of ['taille', 'theme', 'animations']) {
+    const choisi = form.querySelector(`input[name="${nom}"][value="${perso[nom] ?? ''}"]`) ?? form.querySelector(`input[name="${nom}"][value=""]`);
+    if (choisi) choisi.checked = true;
+  }
+  form.addEventListener('change', (e) => {
+    const { name, value } = e.target;
+    if (!['taille', 'theme', 'animations'].includes(name)) return;
+    const p = { ...lirePerso(), [name]: value };
+    if (value) document.documentElement.dataset[name] = value; else delete document.documentElement.dataset[name];
+    try { localStorage.setItem(CLE_PERSO, JSON.stringify(p)); } catch { /* réglage valable pour cette visite seulement */ }
+    if (name === 'animations') dessinerCiel(dernierCiel.meteoDuJour, dernierCiel.feteLocale, new Date());
+  });
+}
+
 // Une panne d’une partie n’empêche pas les autres (chacune attrape la sienne).
-for (const f of [bandeau, actualites, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, notifications]) f().catch(() => {});
+fenetres();
+for (const f of [essentiel, bandeau, actualites, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, notifications]) f().catch(() => {});

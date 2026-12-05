@@ -32,7 +32,8 @@ Légende : **R** réutilisable tel quel · **A** à adapter · **M** propre à M
 | `mat-boot` / `matDifferer` | R | Mécanisme de chargement différé à reprendre |
 | `mat-perf` | R | |
 | `service-worker.js` (SWR, précache, `?v=`) | A | Remplacer le `?v=` manuel par des noms hachés au build |
-| `mat-conseil`, `mat-trombi`, `mat-carte3d`, `mat-ambiance`, `mat-jeu`, `mat-saviez-vous`, `mat-guide-arrivee`, `mat-associations`, `mat-entreprises`, `mat-partager`, `mat-atelier-fichiers` | M | Hors phase 1 ; à reprendre plus tard comme modules optionnels |
+| `mat-ambiance` (ciel météo et festif), bandeau Mairie / Météo / Déchets / Manifestation, boutons Urgences et Personnalisation | A | Repris à la demande du porteur (décision 0031) : `public/essentiel.js` |
+| `mat-conseil`, `mat-trombi`, `mat-carte3d`, `mat-jeu`, `mat-saviez-vous`, `mat-guide-arrivee`, `mat-associations`, `mat-entreprises`, `mat-partager`, `mat-atelier-fichiers` | M | Hors phase 1 ; à reprendre plus tard comme modules optionnels |
 | `css/mat.css` (jetons de couleur, thèmes sombre et bleu) | A | Jetons pilotés par la palette de la commune |
 | `fonts/` (Nunito variable, ADR-0040) | R | |
 | `manifest.webmanifest` | A | Généré par commune |

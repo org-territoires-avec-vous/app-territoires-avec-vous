@@ -13,6 +13,8 @@ export const OPEN_METEO = {
     temperature_2m_max: [8.1, 9.3, null],
     temperature_2m_min: [2.0, 4.4, null],
     precipitation_sum: [0, 5.2, null],
+    sunrise: ['2026-12-05T08:31', '2026-12-06T08:32', null],
+    sunset: ['2026-12-05T16:58', '2026-12-06T16:58', null],
   },
 };
 
