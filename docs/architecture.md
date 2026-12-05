@@ -56,6 +56,7 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 - `withContext(pool, ctx, fn)` (`db/contexte.js`) ouvre une transaction, appelle `set_config(..., true)` puis exécute `fn({ query })`. Le pool est **opaque** hors de ce module ; **aucune requête hors de ce helper** (`scripts/check-sql.js`, en CI).
 - Routes de la console déclarées dans le registre `ROUTES_ADMIN` (`routes/admin.js`) avec leurs rôles : 401 sans session, 403 pour un rôle non autorisé, 404 pour une ressource d’une autre commune (filtrée par la RLS, jamais 403 qui confirmerait son existence). Le registre est parcouru par les tests.
 - Tâches planifiées dans le processus, protégées par `pg_try_advisory_lock` : une seule instance exécute chaque tâche, sans service externe.
+- Supervision (décision 0028) : mail quotidien aux super-admins, contrôle toutes les 5 min (erreurs, budget Mistral, taille et disponibilité de la base), alertes une seule fois par clé ; anomalies remontées depuis chaque espace admin.
 - Toute la configuration en variables d’environnement (`.env.example` versionné, sans valeur secrète).
 
 | Variable | Rôle |
@@ -73,6 +74,7 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 | `ANNUAIRE_API_URL`, `GPU_API_URL` | Facultatives : autre adresse de l’Annuaire de l’administration ou du Géoportail de l’Urbanisme (vide = adresse officielle) |
 | `RNE_API_URL` | Répertoire national des élus, gabarit avec `{insee}` ; vide = source « non configurée », nommée dans la console |
 | `HEBERGEUR_NOM`, `HEBERGEUR_ADRESSE` | Hébergeur affiché dans les mentions légales de chaque commune ; vides = « indisponible » |
+| `SUPERVISION_BASE_LIMITE_MO`, `SUPERVISION_EMAIL`, `SUPERVISION_DEPOT`, `GITHUB_TOKEN` | Supervision (T19) : limite de la base (alerte à 90 %), adresse de secours si la base est injoignable, dépôt dont on relève les tests ; vides = « non configuré » |
 | `OPEN_METEO_URL`, `GEORISQUES_API_URL`, `VIGIEAU_API_URL` | Facultatives : autre adresse d’Open-Meteo, de Géorisques (GASPAR) ou de VigiEau (vide = adresse officielle) |
 | `METEOFRANCE_VIGILANCE_URL`, `METEOFRANCE_API_TOKEN` | Flux de vigilance Météo-France (DPVigilance) et sa clé ; sans adresse, la vigilance et les crues sont « non configurées » |
 

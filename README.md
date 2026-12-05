@@ -158,6 +158,13 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Mistral : `MISTRAL_API_KEY`, `MISTRAL_MODEL`, `MISTRAL_BUDGET_MENSUEL_EUR`, `MISTRAL_PRIX_ENTREE_EUR`, `MISTRAL_PRIX_SORTIE_EUR` ; un seul manquant ⇒ pas d’IA. Tests sans réseau : IA simulée (`tests/db/mel.test.js`).
 - Tâche horaire : purge des questions de plus de 30 jours ; à partir de 7 h (Paris), mail de correction des questions de la veille aux admins de la commune.
 
+### Supervision (T19, décision 0028)
+
+- Chaque espace admin porte « Signaler une anomalie » (bug ou demande d’amélioration, page préremplie, capture facultative depuis un espace communal) : `POST /api/admin/anomalies` `{type, page, description, capture_cle?}` → enregistrée, e-mail aux super-admins.
+- Super-admin : `GET /api/admin/plateforme/anomalies`, `GET /api/admin/plateforme/supervision` (contenu du mail quotidien).
+- Tâches : mail quotidien à partir de 7 h (Paris) ; toutes les 5 min, alertes (10 erreurs en 5 min, Mistral 80 %, base 90 %, base injoignable), une seule fois par clé (`alerte_envoyee`).
+- Variables : `SUPERVISION_BASE_LIMITE_MO`, `SUPERVISION_EMAIL`, `SUPERVISION_DEPOT`, `GITHUB_TOKEN` ; vides ⇒ « non configuré ».
+
 ### Contrôle d’apostrophe
 
 `scripts/check-apostrophe.js` refuse l’apostrophe droite (et `&#39;`, `&apos;`) dans les libellés :

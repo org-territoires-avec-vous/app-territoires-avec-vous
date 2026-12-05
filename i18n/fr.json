@@ -17,6 +17,15 @@
     "mail_texte": "Bonjour,\n\nPour vous connecter à l’espace d’administration, ouvrez ce lien dans les 15 minutes :\n\n{lien}\n\nIl ne sert qu’une fois. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.",
     "console_titre": "Console d’administration",
     "console_texte": "Vous êtes connecté.",
+    "anomalie_titre": "Signaler une anomalie",
+    "anomalie_texte": "Un bug ou une idée d’amélioration ? Le super-admin la reçoit avec la commune et la page concernée.",
+    "anomalie_type": "Type",
+    "anomalie_bug": "Bug",
+    "anomalie_amelioration": "Demande d’amélioration",
+    "anomalie_page": "Page concernée",
+    "anomalie_description": "Description",
+    "anomalie_capture": "Capture d’écran (facultative)",
+    "anomalie_envoyer": "Envoyer au super-admin",
     "deconnexion": "Se déconnecter"
   },
   "invitation": {
