@@ -70,6 +70,23 @@ async function actualites() {
   zone.replaceChildren(el('h2', { texte: 'Actualités' }), liste, ...panneaux);
 }
 
+// Agenda (T23) : événements à venir de la commune et ceux du territoire qu’elle relaie.
+const quand = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Europe/Paris' }).format(new Date(d));
+async function agenda() {
+  const zone = $('#agenda');
+  if (!zone) return;
+  let r;
+  try { r = await json('api/agenda'); } catch {
+    zone.replaceChildren(el('h2', { texte: 'Agenda' }), el('p', { texte: INDISPONIBLE }));
+    return;
+  }
+  zone.replaceChildren(el('h2', { texte: 'Agenda' }), ...(r.evenements.length ? r.evenements.map((e) => el('article', { class: 'publication' },
+    el('h3', { texte: e.titre }),
+    el('p', { class: 'date', texte: e.debut ? quand(e.debut) : 'Date indisponible' }),
+    ...(e.lieu ? [el('p', { texte: `Lieu : ${e.lieu}` })] : []),
+    ...(e.corps ? [el('p', { texte: e.corps })] : []))) : [el('p', { texte: 'Aucun événement à venir.' })]));
+}
+
 async function bandeau() {
   const zone = $('#bandeau-territoire');
   if (!zone) return;
@@ -146,9 +163,13 @@ async function suivi(zone) {
 async function signaler() {
   const zone = $('#signaler');
   if (!zone) return;
-  const { categories } = await json('api/signalements/categories');
+  let categories;
+  try { ({ categories } = await json('api/signalements/categories')); } catch {
+    zone.replaceChildren(el('h2', { texte: 'Signaler un problème' }), el('p', { texte: INDISPONIBLE }));
+    return;
+  }
   if (!categories.length) {
-    zone.replaceChildren(el('h2', { texte: 'Signaler' }), el('p', { texte: 'Les signalements ne sont pas encore ouverts dans cette commune.' }));
+    zone.replaceChildren(el('h2', { texte: 'Signaler un problème' }), el('p', { texte: 'Les signalements ne sont pas encore ouverts dans cette commune.' }));
     return;
   }
   const select = el('select', { id: 'sig-categorie', name: 'categorie', required: '' }, ...categories.map((c) => el('option', { value: c.id, texte: c.libelle })));
@@ -336,4 +357,4 @@ async function mel() {
 }
 
 // Une panne d’une partie n’empêche pas les autres (chacune attrape la sienne).
-for (const f of [bandeau, actualites, mel, meteo, dechets, urbanismeAccueil, signaler, notifications]) f().catch(() => {});
+for (const f of [bandeau, actualites, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, notifications]) f().catch(() => {});

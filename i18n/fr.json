@@ -45,6 +45,8 @@
     "adresse": "Adresse",
     "telephone": "Téléphone",
     "email": "E-mail",
+    "mairie": "Ma mairie",
+    "horaires": "Horaires d’ouverture",
     "plan-du-site": {
       "titre": "Plan du site"
     },

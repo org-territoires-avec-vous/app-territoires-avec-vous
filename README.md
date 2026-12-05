@@ -158,6 +158,12 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Mistral : `MISTRAL_API_KEY`, `MISTRAL_MODEL`, `MISTRAL_BUDGET_MENSUEL_EUR`, `MISTRAL_PRIX_ENTREE_EUR`, `MISTRAL_PRIX_SORTIE_EUR` ; un seul manquant ⇒ pas d’IA. Tests sans réseau : IA simulée (`tests/db/mel.test.js`).
 - Tâche horaire : purge des questions de plus de 30 jours ; à partir de 7 h (Paris), mail de correction des questions de la veille aux admins de la commune.
 
+### Version bureau (T23, décision 0029)
+
+- Au-delà de 1024 px, même coquille : présentation et grille côte à côte, puis les sections en deux colonnes CSS équilibrées par le navigateur.
+- Sections « Agenda » (`GET api/agenda`) et « Ma mairie » (fiche : adresse, téléphone, e-mail, horaires ; « indisponible » sinon) sur l’accueil, aux deux largeurs.
+- `tests/e2e/bureau.test.js` : mêmes écrans à 375 et 1280 px, axe, texte ≥ 16 px, cibles ≥ 44 px, repères, écart de hauteur des colonnes ≤ 25 %.
+
 ### Supervision (T19, décision 0028)
 
 - Chaque espace admin porte « Signaler une anomalie » (bug ou demande d’amélioration, page préremplie, capture facultative depuis un espace communal) : `POST /api/admin/anomalies` `{type, page, description, capture_cle?}` → enregistrée, e-mail aux super-admins.
