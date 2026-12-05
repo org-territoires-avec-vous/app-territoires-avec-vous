@@ -39,6 +39,17 @@ Règle d’or : vérifier qu’une fonctionnalité n’existe pas déjà (code, 
 - Les tests E2E coupent le réseau externe : la CI n’est pas un habitant (ADR-0048).
 - Un `try/catch` synchrone ne protège pas un appel `async` (ADR-0032).
 
+## Fusion des PR pendant le développement du pilote
+
+Autorisation du porteur (5 décembre 2026), **valable jusqu’à la mise en production** : Claude fusionne lui-même ses PR, sans attendre de relecture humaine, aux conditions suivantes, toutes vérifiées sur le dernier commit de la PR :
+
+- les trois jobs de CI (`Contrôles et tests`, `PostgreSQL 16 et migrations`, `Aucun secret (gitleaks)`) sont **verts** ; « aucun job » ou « en cours » n’est pas vert ;
+- aucun conflit (`mergeable_state` = `clean`) ;
+- la PR est celle de Claude, ouverte pour un ticket ou une demande du porteur ; jamais une PR d’un tiers ou d’un robot ;
+- fusion par commit de fusion (`merge`), en épinglant le `sha` vérifié.
+
+CI rouge ou conflit : on ne fusionne pas, on corrige ou on signale au porteur. ⛔ **Dès qu’un environnement de production existe**, cette autorisation tombe : Claude ne fusionne plus que vers `develop` (recette), le passage `develop` → `main` revient au porteur. Mettre ce paragraphe à jour à ce moment-là.
+
 ## Édition de fichiers
 
 Utiliser l’outil `Edit`. Après toute édition par script : `ls -la` et `git diff --stat --cached` avant de commiter ; une variation de taille sans rapport = STOP (incident MAT du 1ᵉʳ août 2026).
