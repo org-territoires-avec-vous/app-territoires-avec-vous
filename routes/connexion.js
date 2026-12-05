@@ -1,0 +1,113 @@
+// Connexion des admins par lien e-mail (décision 0006, T07), relative à l’adresse.
+//
+//   GET  /connexion             formulaire (adresse e-mail)
+//   POST /connexion/demande     → même réponse que l’adresse soit connue ou non ;
+//                                 429 au-delà de 5 demandes par heure et par
+//                                 adresse e-mail (ou 30 par IP)
+//   GET  /connexion/lien?jeton  page de confirmation : un GET ne consomme RIEN
+//                               (les antivirus de messagerie ouvrent les liens)
+//   POST /connexion/lien        consomme le lien (15 min, usage unique, cette
+//                               adresse seulement) et ouvre la session
+//   POST /connexion/fin         révoque la session
+//   GET  /admin                 console (connecté) ou renvoi vers la connexion
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import express, { Router } from 'express';
+import { avantContexte } from '../db/contexte.js';
+import { COOKIE, cookieSession, cookieEfface, empreinte, lireCookie, nouveauJeton } from '../lib/session.js';
+
+const RACINE = join(import.meta.dirname, '..');
+const PAGE = readFileSync(join(RACINE, 'gabarits', 'page.html'), 'utf8');
+const M = JSON.parse(readFileSync(join(RACINE, 'i18n', 'fr.json'), 'utf8')).connexion;
+const echapper = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,253}$/;
+
+function page(res, statut, titre, contenu) {
+  res.status(statut).type('text/html; charset=utf-8').set('Cache-Control', 'no-store')
+    .set('Referrer-Policy', 'no-referrer').send(PAGE.replaceAll('{{titre}}', echapper(titre)).replace('{{contenu}}', contenu));
+}
+
+const formulaireEmail = (base) => `<form method="post" action="${echapper(base)}connexion/demande">
+<label for="email">${echapper(M.email_libelle)}</label>
+<input id="email" name="email" type="email" autocomplete="email" required>
+<button type="submit">${echapper(M.demander)}</button>
+</form>`;
+
+export function routesConnexion(obtenirPool, { envoyerMail, limites = { email: 5, ip: 30 } }) {
+  const router = Router();
+  const formulaire = express.urlencoded({ extended: false, limit: '2kb' });
+
+  router.get('/connexion', (req, res) => page(res, 200, M.titre, formulaireEmail(req.adresse.base)));
+
+  router.post('/connexion/demande', formulaire, async (req, res, next) => {
+    try {
+      const a = req.adresse;
+      const email = String(req.body?.email ?? '').trim().toLowerCase();
+      const jeton = nouveauJeton();
+      const decision = EMAIL.test(email)
+        ? await avantContexte(obtenirPool(), (q) => q.query(
+          'SELECT app.demander_lien($1, $2, $3, $4, $5, $6, $7, $8, $9) AS d',
+          [email, req.ip, a.cle, a.territoire_id, a.commune_id, a.plateforme, empreinte(jeton), limites.email, limites.ip],
+        ).then((r) => r.rows[0].d))
+        : 'rien';
+      if (decision === 'limite') return page(res, 429, M.titre, `<p role="alert">${echapper(M.limite)}</p>`);
+      if (decision === 'envoyer') {
+        const lien = `${req.protocol}://${req.get('host')}${a.base}connexion/lien?jeton=${jeton}`;
+        // Pas d’attente : le temps de réponse ne doit pas trahir une adresse connue.
+        envoyerMail({ a: email, sujet: M.mail_sujet, texte: M.mail_texte.replace('{lien}', lien) })
+          .catch((e) => console.error(`connexion : envoi du lien impossible (${e.message})`));
+      }
+      page(res, 202, M.titre, `<p role="status">${echapper(M.envoye)}</p>`);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  router.get('/connexion/lien', (req, res) => {
+    const jeton = String(req.query.jeton ?? '');
+    page(res, 200, M.confirmer_titre, `<form method="post" action="${echapper(req.adresse.base)}connexion/lien">
+<input type="hidden" name="jeton" value="${echapper(jeton)}">
+<button type="submit">${echapper(M.confirmer)}</button>
+</form>`);
+  });
+
+  router.post('/connexion/lien', formulaire, async (req, res, next) => {
+    try {
+      const a = req.adresse;
+      const jeton = String(req.body?.jeton ?? '');
+      const session = nouveauJeton();
+      const u = jeton && jeton.length <= 100
+        ? await avantContexte(obtenirPool(), (q) => q.query('SELECT app.consommer_lien($1, $2, $3) AS u',
+          [empreinte(jeton), a.cle, empreinte(session)]).then((r) => r.rows[0].u))
+        : null;
+      if (!u) {
+        return page(res, 400, M.titre, `<p role="alert">${echapper(M.lien_invalide)}</p>
+<a href="${echapper(a.base)}connexion">${echapper(M.nouveau_lien)}</a>`);
+      }
+      res.set('Set-Cookie', cookieSession(session, a.base)).redirect(303, `${a.base}admin`);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  router.post('/connexion/fin', async (req, res, next) => {
+    try {
+      const jeton = lireCookie(req, COOKIE);
+      if (jeton && jeton.length <= 100) {
+        await avantContexte(obtenirPool(), (q) => q.query('SELECT app.revoquer_session($1)', [empreinte(jeton)]));
+      }
+      res.set('Set-Cookie', cookieEfface(req.adresse.base)).redirect(303, `${req.adresse.base}connexion`);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  router.get('/admin', (req, res) => {
+    const base = req.adresse.base;
+    if (!req.admin) return res.redirect(303, `${base}connexion`);
+    page(res, 200, M.console_titre, `<p>${echapper(M.console_texte)}</p>
+<form method="post" action="${echapper(base)}connexion/fin"><button type="submit">${echapper(M.deconnexion)}</button></form>`);
+  });
+
+  return router;
+}

@@ -42,8 +42,8 @@ test('tav_app ne crée rien dans le schéma public', opts, async () => {
   });
 });
 
-test('liens et sessions : aucune lecture directe par tav_app ; journal en ajout seul', opts, async () => {
-  for (const tb of ['lien_connexion', 'session']) {
+test('liens, sessions, demandes de lien : aucun accès direct par tav_app ; journal en ajout seul', opts, async () => {
+  for (const tb of ['lien_connexion', 'session', 'limite_connexion']) {
     await essai(client, () => assert.rejects(client.query(`SELECT 1 FROM ${tb}`), { code: '42501' }));
   }
   await essai(client, () => assert.rejects(client.query('UPDATE journal_admin SET action = action'), { code: '42501' }));
