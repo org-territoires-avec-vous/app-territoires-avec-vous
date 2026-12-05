@@ -1,0 +1,22 @@
+{
+  "name": "territoires-avec-vous",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi).",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22 <23"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node scripts/run-tests.js tests",
+    "test:db": "node scripts/run-tests.js tests/db",
+    "migrate": "node db/migrate.js",
+    "check": "node scripts/check-apostrophe.js && node scripts/check-env.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
+  }
+}

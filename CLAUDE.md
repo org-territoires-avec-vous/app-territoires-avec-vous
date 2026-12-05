@@ -13,6 +13,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Un choix structurant (pourquoi X) | `docs/decisions/` — une fiche par décision |
 | Le plan de la phase 1 | `docs/tickets-phase1.md` |
 | Ce qui n’est pas tranché | `docs/risques-et-questions.md` |
+| Commandes, migrations, tests, CI, contrôles (apostrophe, `.env.example`, secrets) | `README.md` puis `docs/decisions/0017-…` |
 
 Règle d’or : vérifier qu’une fonctionnalité n’existe pas déjà (code, doc, MAT) avant de la construire.
 
