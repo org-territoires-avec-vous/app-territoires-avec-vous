@@ -19,6 +19,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Fiche commune, préremplissage (Annuaire, RNE, Géoportail de l’Urbanisme), état « à vérifier » | `docs/decisions/0021-…` puis `README.md` (T10) |
 | Fichiers : stockage S3, URL présignées, contrôle après envoi, compression navigateur | `docs/decisions/0007-…` puis `README.md` (T11) |
 | Identité de la commune, palette fermée et contrastes | `docs/decisions/0011-…`, `lib/palette.js` puis `README.md` (T09) |
+| Actualités, agenda iCal, notifications push, tâches planifiées | `docs/decisions/0022-…` puis `README.md` (T13) |
 
 Règle d’or : vérifier qu’une fonctionnalité n’existe pas déjà (code, doc, MAT) avant de la construire.
 

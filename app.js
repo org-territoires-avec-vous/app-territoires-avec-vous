@@ -7,6 +7,8 @@
 //   • envoyerMail({ a, sujet, texte }) : SMTP (lib/mail.js) ;
 //   • recupererEpci(siren) : référentiel geo.api.gouv.fr ;
 //   • stockage : fichiers S3 (lib/s3.js), null si non configuré ;
+//   • envoyerPush(abonnement, charge) : Web Push VAPID (lib/push.js), null si non configuré ;
+//   • fetchAgenda : lecture des agendas iCal ;
 //   • sourcesFiche : sources du préremplissage de la fiche (lib/sources-fiche.js) ;
 //   • hotePlateforme : adresse de la console du super-admin (PLATFORM_ADMIN_HOST).
 import express from 'express';
@@ -19,6 +21,8 @@ import { creerResolveur } from './lib/resolution.js';
 import { recupererEpci as recupererEpciGeo } from './lib/geo.js';
 import { creerSources } from './lib/sources-fiche.js';
 import { configS3, creerStockage } from './lib/s3.js';
+import { creerEnvoyeurPush } from './lib/push.js';
+import { routesHabitant } from './routes/habitant.js';
 import { routesAdmin } from './routes/admin.js';
 import { routesCommune, introuvable } from './routes/commune.js';
 import { routesConnexion } from './routes/connexion.js';
@@ -31,6 +35,9 @@ export function construireApp({
   recupererEpci = recupererEpciGeo,
   sourcesFiche = creerSources(),
   stockage = configS3() && creerStockage(configS3()),
+  envoyerPush = creerEnvoyeurPush(),
+  clePush = process.env.VAPID_PUBLIC_KEY || null,
+  fetchAgenda = fetch,
   hotePlateforme = process.env.PLATFORM_ADMIN_HOST || null,
   limitesConnexion,
 } = {}) {
@@ -54,7 +61,8 @@ export function construireApp({
   app.use(identifier(authentifier ?? authentifierSession(obtenirPool)));
   app.use(express.json({ limit: '100kb' }));
   app.use(routesConnexion(obtenirPool, { envoyerMail, ...(limitesConnexion && { limites: limitesConnexion }) }));
-  app.use(routesAdmin(obtenirPool, { recupererEpci, envoyerMail, sourcesFiche, stockage }));
+  app.use(routesAdmin(obtenirPool, { recupererEpci, envoyerMail, sourcesFiche, stockage, envoyerPush, fetchAgenda }));
+  app.use(routesHabitant(obtenirPool, { stockage, clePush }));
   app.use(routesCommune(obtenirPool, { stockage }));
   app.use((_req, res) => introuvable(res));
 

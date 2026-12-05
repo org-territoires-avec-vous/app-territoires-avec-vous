@@ -9,6 +9,7 @@ import { exigerRole, contexteAdmin, UUID } from '../lib/acces.js';
 import { importerEpci } from '../lib/referentiel.js';
 import { SIREN } from '../lib/geo.js';
 import { ROUTES_TERRITOIRE } from './territoire.js';
+import { ROUTES_PUBLICATIONS } from './publications.js';
 import { journaliser } from '../lib/intervention.js';
 import { presenterFiche, validerChamps, CHAMPS } from '../lib/preremplissage.js';
 import { prefixeCommune, demanderEnvoi, verifierEnvoi, RefusFichier } from '../lib/fichiers.js';
@@ -186,6 +187,7 @@ export const ROUTES_ADMIN = [
       });
     },
   },
+  ...ROUTES_PUBLICATIONS,
   ...ROUTES_TERRITOIRE,
 ];
 
