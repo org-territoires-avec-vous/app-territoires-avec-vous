@@ -50,13 +50,16 @@ export const GPU_ZONE = {
 };
 
 // Sources injectables : toutes répondent, sauf celles qu’on fait tomber.
-export function sourcesFictives({ enPanne = [], rnu = false } = {}) {
+export function sourcesFictives({ enPanne = [], rnu = false, zones = {} } = {}) {
   const panne = (nom) => { throw new Error(`${nom} : HTTP 503`); };
   return {
     annuaire: async () => (enPanne.includes('annuaire') ? panne('annuaire') : (await import('../../lib/sources-fiche.js')).normaliserAnnuaire(ANNUAIRE)),
     rne: async () => (enPanne.includes('rne') ? panne('RNE') : (await import('../../lib/sources-fiche.js')).normaliserRne(RNE)),
     gpu: async () => (enPanne.includes('gpu') ? panne('Géoportail de l’Urbanisme')
       : (await import('../../lib/sources-fiche.js')).normaliserGpu(rnu ? GPU_COMMUNE_RNU : GPU_COMMUNE, rnu ? null : GPU_ZONE)),
+    // Zone au point (T17) : `zones` associe « lat,lon » à une réponse GPU.
+    zoneAuPoint: async (p) => (enPanne.includes('gpu') ? panne('Géoportail de l’Urbanisme')
+      : (await import('../../lib/sources-fiche.js')).normaliserZone(zones[`${p.latitude},${p.longitude}`] ?? GPU_ZONE)),
   };
 }
 
@@ -65,4 +68,5 @@ export const sourcesHorsLigne = {
   annuaire: async () => { throw new Error('hors ligne'); },
   rne: async () => { throw new Error('hors ligne'); },
   gpu: async () => { throw new Error('hors ligne'); },
+  zoneAuPoint: async () => { throw new Error('hors ligne'); },
 };

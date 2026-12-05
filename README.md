@@ -145,6 +145,11 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Comcom (`routes/dechetteries.js`, admin du territoire) : `GET`/`POST /api/admin/territoire/dechetteries`, `PUT …/:id` `{nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver, dechets_acceptes, actif}` (horaires `[{jour 1–7, ouverture, fermeture}]`, bascules `MM-JJ`), `PUT …/:id/fermetures` `{fermetures: [{du, au, motif}]}`.
 - Habitant : `GET api/dechetteries` — sites actifs, le plus proche de la mairie d’abord, avec `etat` (`ouverte`, saison, plages du jour, fermeture exceptionnelle) calculé à l’heure de Paris (`lib/dechetteries.js`). Section `#dechets` de l’accueil.
 
+### Urbanisme (T17, décisions 0013 et 0026)
+
+- Habitant : `GET api/urbanisme?latitude=&longitude=` (point facultatif, la mairie par défaut) → zone du Géoportail (`ok`, `hors_commune`, `aucune`, `indisponible`), document officiel, contact de la mairie, règles de la zone si saisies ; commune au RNU ⇒ `sans_plu: true`. Section `#urbanisme` de l’accueil.
+- Super-admin : `POST /api/admin/plateforme/plu` `{commune_id, zone, regles: [{titre, texte}], document_url, approuve_le}`. Personne d’autre n’écrit dans `plu_regle` (RLS).
+
 ### Contrôle d’apostrophe
 
 `scripts/check-apostrophe.js` refuse l’apostrophe droite (et `&#39;`, `&apos;`) dans les libellés :

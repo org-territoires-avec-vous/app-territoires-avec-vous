@@ -10,6 +10,7 @@ import { enSuperAdmin, uid } from '../db/aide-seed.js';
 import { construireApp } from '../../app.js';
 import { creerPool } from '../../db/contexte.js';
 import { couperReseauExterne } from './reseau.js';
+import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { sourcesFictives } from '../fixtures/environnement.js';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core');
@@ -41,7 +42,7 @@ before(async () => {
                      ($1, 'Site lointain', 'Route lointaine', 48.5, 2.5, '[]', '[]', '04-01', '10-01', '{}')`, [T]);
   });
   pool = creerPool(url);
-  serveur = construireApp({ pool, sourcesEnvironnement: sources }).listen(0);
+  serveur = construireApp({ sourcesFiche: sourcesHorsLigne, pool, sourcesEnvironnement: sources }).listen(0);
   base = `http://localhost:${serveur.address().port}`;
   navigateur = await chromium.launch();
 });
@@ -77,6 +78,11 @@ test('météo en panne « indisponible », vigilance et eau affichées, axe sans
   assert.match(td, /Site proche\n+Fermée · à [\d,]+ km de la mairie/);
   assert.ok(td.indexOf('Site proche') < td.indexOf('Site lointain'), 'le plus proche d’abord');
   assert.match(td, /Déchets acceptés : Végétaux/);
+
+  // Urbanisme (T17) : sources de la fiche hors ligne ⇒ zone indisponible, contact indisponible.
+  const urba = page.locator('#urbanisme');
+  await urba.getByRole('heading', { name: 'Urbanisme' }).waitFor();
+  assert.match(await urba.innerText(), /Zone : Information indisponible pour l’instant\.[\s\S]*Contact de la mairie : Information indisponible/);
 
   await page.addScriptTag({ path: AXE });
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
