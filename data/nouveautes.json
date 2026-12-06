@@ -1,0 +1,18 @@
+[
+  {
+    "version": "0.3",
+    "date": "2026-12-06",
+    "points": [
+      "Accueil sur le modèle de MAT : date et fête du jour, rubriques, tuiles et couleurs de MAT.",
+      "Chaque tuile ouvre son écran, avec un retour à l’accueil.",
+      "Nombre d’installations de l’application affiché dans l’entête."
+    ]
+  },
+  {
+    "version": "0.2",
+    "date": "2026-12-06",
+    "points": [
+      "Première version de recette : données fictives uniquement."
+    ]
+  }
+]

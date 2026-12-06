@@ -1,7 +1,7 @@
 // E2E (T23) : version bureau. La même page, mise en page dédiée au-delà de
 // 1024 px ; mêmes écrans à 375 et 1280 px (liste contrôlée), axe sans violation,
 // texte ≥ 16 px, cibles ≥ 44 px, repères ; écart de hauteur entre les deux
-// colonnes de rubriques plafonné à 25 % (leçon ADR-0049 de MAT). Chaque écran
+// trois colonnes de rubriques plafonné à 25 % (leçon ADR-0049 de MAT). Chaque écran
 // s’ouvre par son adresse (#ancre, décision 0033). Deux communes fictives,
 // réseau externe coupé.
 import { test, before, after } from 'node:test';
@@ -124,7 +124,7 @@ test('fiche mairie : coordonnées et horaires ; absentes, « indisponible »', o
   await contexte.close();
 });
 
-test('bureau : deux colonnes de rubriques, écart de hauteur ≤ 25 %', opts, async () => {
+test('bureau : trois colonnes de rubriques, écart de hauteur ≤ 25 %', opts, async () => {
   // On mesure le bas de la dernière tuile de chaque colonne, jamais la hauteur
   // d’une colonne (la grille les étire à l’identique : ADR-0049 de MAT).
   const colonnes = (page) => page.evaluate(() => {
@@ -141,9 +141,9 @@ test('bureau : deux colonnes de rubriques, écart de hauteur ≤ 25 %', opts, as
   for (const commune of ['bureau-a', 'bureau-b']) {
     const { page, contexte } = await ouvrir(`/${commune}/`, 1280);
     const hauteurs = await colonnes(page);
-    assert.equal(hauteurs.length, 2, `${commune} : deux colonnes`);
-    const [h1, h2] = hauteurs;
-    assert.ok(Math.abs(h1 - h2) / Math.max(h1, h2) <= 0.25, `${commune} : écart ${h1} / ${h2}`);
+    assert.equal(hauteurs.length, 3, `${commune} : trois colonnes`);
+    const [min, max] = [Math.min(...hauteurs), Math.max(...hauteurs)];
+    assert.ok((max - min) / max <= 0.25, `${commune} : écart ${hauteurs.join(' / ')}`);
     await contexte.close();
   }
   // Mobile : une seule colonne.

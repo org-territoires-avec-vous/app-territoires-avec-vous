@@ -92,6 +92,14 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   });
 
   // Abonnements séparés « Ma commune » / « Mon territoire » (BF-06).
+  // Une installation de plus (décision 0033, comme MAT) : l’application la
+  // déclare à sa première ouverture installée ; aucun identifiant n’est gardé.
+  router.post('/api/installation', avecCommune(async (q, req) => {
+    if (trop(req)) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+    const { rows: [r] } = await q.query('SELECT app.compter_installation() AS nombre');
+    return r.nombre === null ? { statut: 404, corps: { erreur: 'adresse inconnue' } } : { statut: 200, corps: { nombre: r.nombre } };
+  }));
+
   router.post('/api/push/abonnement', avecCommune(async (q, req) => {
     const b = req.body ?? {};
     const ok = typeof b.endpoint === 'string' && /^https:\/\/\S{1,1000}$/.test(b.endpoint)

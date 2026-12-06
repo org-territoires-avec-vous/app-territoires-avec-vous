@@ -87,11 +87,11 @@ test('quatre cartes lues à leur source ; ciel couvert et fête locale ; mesuré
   for (const largeur of [375, 1280]) {
     const { page, contexte } = await ouvrir('/essentiel-a/', { largeur });
     const z = page.locator('#essentiel');
-    const texte = await z.innerText();
-    assert.match(texte, /Mairie\s+Ouverte\s+Jusqu’à 23\sh\s59/);
-    assert.match(texte, /Météo\s+6 °C\s+Couvert/);
-    assert.match(texte, /Déchets\s+Déchetterie fermée\s+Site du bandeau/);
-    assert.match(texte, /Prochaine manifestation\s+(Aujourd’hui|Demain)\s+Fête du village/);
+    const texte = await z.innerText(); // titres de carte en capitales (CSS, décision 0033) : comparaisons /i
+    assert.match(texte, /Mairie\s+Ouverte\s+Jusqu’à 23\sh\s59/i);
+    assert.match(texte, /Météo\s+6 °C\s+Couvert/i);
+    assert.match(texte, /Déchets\s+Déchetterie fermée\s+Site du bandeau/i);
+    assert.match(texte, /Prochaine manifestation\s+(Aujourd’hui|Demain)\s+Fête du village/i);
     for (const [nom, ancre] of [['Mairie', '#mairie'], ['Météo', '#meteo'], ['Déchets', '#dechets'], ['Prochaine manifestation', '#agenda']]) {
       assert.equal(await z.getByRole('link', { name: new RegExp(`^${nom}`) }).getAttribute('href'), ancre, `${largeur} px : carte ${nom}`);
     }
@@ -117,9 +117,9 @@ test('quatre cartes lues à leur source ; ciel couvert et fête locale ; mesuré
 test('commune sans fiche ni météo : « Indisponible », rien d’inventé, ciel sans effet météo', opts, async () => {
   const { page, contexte } = await ouvrir('/essentiel-b/');
   const texte = await page.locator('#essentiel').innerText();
-  assert.match(texte, /Mairie\s+Indisponible\s+Horaires non renseignés/);
-  assert.match(texte, /Météo\s+Indisponible/);
-  assert.match(texte, /Prochaine manifestation\s+Aucune pour le moment/);
+  assert.match(texte, /Mairie\s+Indisponible\s+Horaires non renseignés/i);
+  assert.match(texte, /Météo\s+Indisponible/i);
+  assert.match(texte, /Prochaine manifestation\s+Aucune pour le moment/i);
   assert.doesNotMatch(texte, /°C/, 'aucune température inventée');
   assert.equal(await page.locator('#essentiel').getAttribute('data-meteo'), '');
   await contexte.close();
