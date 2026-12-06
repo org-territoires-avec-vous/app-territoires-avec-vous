@@ -1,0 +1,88 @@
+{
+  "_commentaire": "Guide « Je viens d’emménager », repris de MAT (js/mat-guide-arrivee.js, licence MIT) et rendu générique : démarches nationales, liens vers les écrans de l’application. Les coordonnées de la mairie viennent de sa fiche ; rien de propre à une commune ici. L’identifiant d’un item sert de clé de cochage sur le téléphone : ne jamais le renommer.",
+  "etapes": [
+    {
+      "id": "arrivee", "icone": "📦", "titre": "Dès votre arrivée", "sous_titre": "Les démarches à lancer tout de suite",
+      "items": [
+        { "id": "mairie", "icone": "🏛️", "titre": "Passez vous présenter en mairie",
+          "texte": "L’équipe vous accueille et vous remet les informations utiles sur la commune. Les horaires d’ouverture sont dans l’écran de la mairie.",
+          "liens": [ { "mairie": "telephone" }, { "mairie": "email" }, { "libelle": "Contacter la mairie", "ecran": "mairie" } ] },
+        { "id": "adresse", "icone": "📮", "titre": "Déclarez votre changement d’adresse",
+          "texte": "Un téléservice unique prévient en une seule fois l’assurance maladie, les caisses de retraite, les impôts, France Travail et la CAF. Pensez aussi à votre employeur, votre banque et vos assurances.",
+          "liens": [ { "libelle": "Je change de coordonnées", "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/R11193" }, { "libelle": "Réexpédition du courrier", "url": "https://www.laposte.fr/changement-adresse-demenagement-reexpedition" } ] },
+        { "id": "carte-grise", "icone": "🚗", "titre": "Mettez à jour votre carte grise",
+          "texte": "Le changement d’adresse sur le certificat d’immatriculation est obligatoire dans le mois qui suit l’emménagement. La démarche est gratuite et se fait en ligne.",
+          "liens": [ { "libelle": "ants.gouv.fr", "url": "https://immatriculation.ants.gouv.fr/" } ] },
+        { "id": "compteurs", "icone": "💡", "titre": "Ouvrez vos compteurs d’eau, d’électricité et de gaz",
+          "texte": "Contactez les fournisseurs quelques jours avant l’emménagement pour la mise en service, et relevez les index le jour de votre arrivée. L’eau potable et l’assainissement relèvent, selon les communes, d’un syndicat des eaux ou de la communauté de communes : la mairie vous indique qui contacter.",
+          "liens": [ { "libelle": "Contacter la mairie", "ecran": "mairie" } ] },
+        { "id": "bacs", "icone": "🗑️", "titre": "Demandez vos bacs de collecte",
+          "texte": "La dotation, l’échange ou la réparation des bacs se demandent auprès du service de collecte des déchets, souvent la communauté de communes. La mairie vous oriente.",
+          "liens": [ { "libelle": "Déchets et déchetteries", "ecran": "dechets" } ] },
+        { "id": "dechetterie", "icone": "🏭", "titre": "Renseignez-vous sur l’accès à la déchetterie",
+          "texte": "L’accès demande souvent une inscription préalable, avec un justificatif de domicile et parfois la carte grise du véhicule.",
+          "liens": [ { "libelle": "Déchets et déchetteries", "ecran": "dechets" } ] },
+        { "id": "fibre", "icone": "🌐", "titre": "Vérifiez votre éligibilité à la fibre",
+          "texte": "Vérifiez que votre adresse est raccordable, puis souscrivez auprès de l’opérateur de votre choix. Le réseau fibre public porte l’infrastructure mais ne vend aucun abonnement. Dans une construction neuve, l’adresse doit d’abord être déclarée comme raccordable : la mairie fait remonter la numérotation de la parcelle.",
+          "liens": [ { "libelle": "Ma connexion internet (Arcep)", "url": "https://maconnexioninternet.arcep.fr/" } ] }
+      ]
+    },
+    {
+      "id": "mois", "icone": "🗓️", "titre": "Dans le premier mois", "sous_titre": "À ne pas laisser traîner",
+      "items": [
+        { "id": "electeur", "icone": "🗳️", "titre": "Inscrivez-vous sur les listes électorales",
+          "texte": "Possible toute l’année, au plus tard le 6ᵉ vendredi précédant un scrutin. En ligne ou en mairie, avec une pièce d’identité et un justificatif de domicile de moins de 3 mois.",
+          "liens": [ { "libelle": "S’inscrire en ligne", "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/R16396" }, { "mairie": "telephone" } ] },
+        { "id": "ecole", "icone": "🎒", "titre": "Inscrivez vos enfants à l’école",
+          "texte": "L’inscription passe d’abord par la mairie, qui délivre le certificat d’inscription, puis par la direction de l’école. Apportez le livret de famille, un justificatif de domicile et le carnet de santé. En cas de changement d’école, joignez le certificat de radiation.",
+          "liens": [ { "mairie": "telephone" }, { "libelle": "Demander à MEL", "ecran": "mel" } ] },
+        { "id": "periscolaire", "icone": "🧒", "titre": "Pensez au périscolaire, à la cantine et à la petite enfance",
+          "texte": "Accueil du matin et du soir, restaurant scolaire, mercredis : la mairie vous indique les services proposés et comment s’y inscrire. Les tarifs sont votés chaque année. Pour les tout-petits, les modes d’accueil près de chez vous sont recensés par la CAF.",
+          "liens": [ { "libelle": "monenfant.fr", "url": "https://monenfant.fr/" }, { "libelle": "Contacter la mairie", "ecran": "mairie" } ] },
+        { "id": "medecin", "icone": "🏥", "titre": "Déclarez un médecin traitant",
+          "texte": "Choisissez un médecin traitant près de chez vous et déclarez-le : vos soins sont mieux remboursés.",
+          "liens": [ { "libelle": "Prendre rendez-vous", "url": "https://www.doctolib.fr/" } ] },
+        { "id": "spanc", "icone": "🚰", "titre": "Vérifiez votre assainissement",
+          "texte": "Si votre logement n’est pas raccordé au tout-à-l’égout, votre installation individuelle relève du SPANC, qui en contrôle le bon fonctionnement et vous accompagne en cas de travaux.",
+          "liens": [ { "libelle": "Contacter la mairie", "ecran": "mairie" } ] },
+        { "id": "recensement", "icone": "🎖️", "titre": "Recensez vos jeunes de 16 ans",
+          "texte": "Obligatoire dans les 3 mois qui suivent le 16ᵉ anniversaire, en mairie avec une pièce d’identité et le livret de famille. L’attestation est demandée pour le bac et le permis de conduire.",
+          "liens": [ { "mairie": "telephone" } ] }
+      ]
+    },
+    {
+      "id": "vivre", "icone": "🌳", "titre": "Bien vivre à {commune}", "sous_titre": "À découvrir sans urgence",
+      "items": [
+        { "id": "assos", "icone": "🤝", "titre": "Découvrez les associations",
+          "texte": "La vie associative est le moyen le plus simple de rencontrer du monde en arrivant.",
+          "liens": [ { "libelle": "Voir les associations", "ecran": "associations" } ] },
+        { "id": "entreprises", "icone": "🛠️", "titre": "Les entreprises et artisans",
+          "texte": "L’annuaire des professionnels installés sur la commune, pour trouver un artisan ou un commerce près de chez vous.",
+          "liens": [ { "libelle": "Voir l’annuaire", "ecran": "entreprises" } ] },
+        { "id": "urbanisme", "icone": "🏗️", "titre": "Avant d’engager des travaux",
+          "texte": "Clôture, abri de jardin, extension, piscine, ravalement de façade : la plupart des travaux demandent au minimum une déclaration préalable, et les règles dépendent de la zone de votre terrain.",
+          "liens": [ { "libelle": "Demander à MEL", "ecran": "mel" }, { "libelle": "Zonage du PLU", "ecran": "urbanisme" } ] },
+        { "id": "renovation", "icone": "🔧", "titre": "Les aides à la rénovation",
+          "texte": "France Rénov’ vous conseille gratuitement sur les aides mobilisables pour améliorer votre logement.",
+          "liens": [ { "libelle": "france-renov.gouv.fr", "url": "https://france-renov.gouv.fr/" } ] }
+      ]
+    },
+    {
+      "id": "informe", "icone": "🔔", "titre": "Rester informé", "sous_titre": "Pour ne rien manquer de la vie communale",
+      "items": [
+        { "id": "notifs", "icone": "🔔", "titre": "Activez les notifications",
+          "texte": "Actualités de la mairie et alertes : vous choisissez ce que vous recevez, et vous pouvez tout désactiver à tout moment.",
+          "liens": [ { "libelle": "Actualités et notifications", "ecran": "actualites" } ] },
+        { "id": "agenda", "icone": "📅", "titre": "Suivez l’agenda communal",
+          "texte": "Fêtes, réunions publiques, animations et sorties près de chez vous.",
+          "liens": [ { "libelle": "Voir l’agenda", "ecran": "agenda" } ] },
+        { "id": "signal", "icone": "📍", "titre": "Signalez un problème",
+          "texte": "Éclairage en panne, dépôt sauvage, nid-de-poule : le signalement part directement à la mairie et vous suivez son avancement.",
+          "liens": [ { "libelle": "Faire un signalement", "ecran": "signaler" } ] },
+        { "id": "idees", "icone": "💡", "titre": "Proposez une idée",
+          "texte": "Une idée pour la commune ? Faites-la connaître à la mairie.",
+          "liens": [ { "libelle": "Proposer une idée", "ecran": "idees" } ] }
+      ]
+    }
+  ]
+}

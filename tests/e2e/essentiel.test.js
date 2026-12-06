@@ -149,9 +149,9 @@ test('Personnalisation : thème sombre et grand texte retenus sur l’appareil ;
   const { page, contexte } = await ouvrir('/essentiel-a/');
   await page.getByRole('button', { name: 'Personnalisation' }).click();
   const d = page.getByRole('dialog', { name: 'Personnalisation' });
-  await d.getByLabel('Sombres').check();
-  await d.getByLabel('Grande', { exact: true }).check();
-  await d.getByLabel('Réduire').check();
+  await d.getByRole('radio', { name: 'Sombre', exact: true }).check();
+  await d.getByRole('radio', { name: 'Grande', exact: true }).check();
+  await d.getByRole('switch', { name: /Animations du ciel/ }).uncheck();
   assert.equal(await page.locator('.ciel i').count(), 0, 'plus aucun décor animé');
   const m = await mesurer(page);
   assert.deepEqual(m.petitesCibles, [], 'fenêtre de personnalisation : cibles ≥ 44 px');
@@ -163,10 +163,34 @@ test('Personnalisation : thème sombre et grand texte retenus sur l’appareil ;
   assert.equal(html.taille, '18px');
   assert.notEqual(html.fond, 'rgb(255, 255, 255)', 'fond sombre appliqué');
   assert.equal(await page.locator('.ciel i').count(), 0, 'réglage conservé après rechargement');
+  assert.equal(await page.getByRole('switch', { name: /Animations du ciel/, includeHidden: true }).isChecked(), false, 'interrupteur relu');
   await page.addScriptTag({ path: AXE });
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), [], 'thème sombre forcé');
   await contexte.close();
+
+  // Réglages de MAT : contraste élevé, daltonien, encarts masqués ; tout se réinitialise.
+  {
+    const { page: q, contexte: cx } = await ouvrir('/essentiel-a/');
+    await q.getByRole('button', { name: 'Personnalisation' }).click();
+    const f = q.getByRole('dialog', { name: 'Personnalisation' });
+    for (const nom of [/Contraste élevé/, /Mode daltonien/, /Masquer les encarts/, /Espacement des lignes/, /Boutons plus grands/]) await f.getByRole('switch', { name: nom }).check();
+    const ds = await q.evaluate(() => ({ ...document.documentElement.dataset }));
+    assert.deepEqual([ds.contraste, ds.daltonien, ds.encarts, ds.interligne, ds.cibles], ['eleve', 'oui', 'masques', 'large', 'grandes']);
+    assert.equal(await q.locator('.cartes').isVisible(), false, 'encarts masqués');
+    assert.equal(await q.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(255, 255, 255)', 'contraste élevé : fond blanc');
+    const m2 = await mesurer(q);
+    assert.deepEqual(m2.petitesCibles, []);
+    await f.getByRole('button', { name: 'Fermer' }).click();
+    await q.addScriptTag({ path: AXE });
+    const v2 = await q.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
+    assert.deepEqual(v2.violations.map((v) => v.id), [], 'contraste élevé et daltonien');
+    await q.getByRole('button', { name: 'Personnalisation' }).click();
+    await f.getByRole('button', { name: 'Réinitialiser' }).click();
+    assert.deepEqual(await q.evaluate(() => Object.keys(document.documentElement.dataset)), [], 'tout réinitialisé');
+    assert.equal(await q.locator('.cartes').isVisible(), true);
+    await cx.close();
+  }
 
   // Téléphone réglé sur « réduire les animations » : teinte seule, aucun décor.
   const r = await ouvrir('/essentiel-a/', { mouvement: 'reduce' });

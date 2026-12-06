@@ -119,7 +119,7 @@ test('pied de page, axe sans violation, texte ≥ 16 px, cibles ≥ 44 px', opts
       const { page, contexte } = await ouvrir(`/grille-a/${p}`, largeur);
       const ou = `${largeur} px /${p}`;
       const pied = page.getByRole('contentinfo');
-      for (const nom of ['Plan du site', 'Mentions légales', 'Données personnelles', 'Déclaration d’accessibilité']) {
+      for (const nom of ['Plan du site', 'Mentions légales', 'Données personnelles', 'Accessibilité : non conforme']) {
         assert.ok(await pied.getByRole('link', { name: nom }).isVisible(), `${ou} : « ${nom} » au pied de page`);
       }
       await page.addScriptTag({ path: AXE });
