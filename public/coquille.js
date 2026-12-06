@@ -614,11 +614,42 @@ function rendreUrbanisme(zone, u, ici) {
 }
 
 async function urbanismeAccueil() {
-  const zone = $('#urbanisme');
+  const zone = $('#urbanisme-infos');
   if (!zone) return;
   try { rendreUrbanisme(zone, await json('api/urbanisme'), false); } catch {
     zone.replaceChildren(el('h2', { texte: 'Urbanisme' }), el('p', { texte: INDISPONIBLE }));
   }
+}
+
+// « Mon village en 3D » (décision 0049) : la carte de MAT, montée à la
+// première ouverture de l’écran Urbanisme (MapLibre ne pèse que pour qui la
+// regarde), avec les paramètres de la commune lus en base. Sans le point de
+// la mairie ou le code INSEE, pas de carte : rien d’inventé.
+let carte3dPrete = null;
+function carte3d() {
+  const zone = $('#urbanisme'); const gabarit = $('#gabarit-carte3d');
+  if (!zone || !gabarit) return;
+  carte3dPrete ??= (async () => {
+    const cfg = await json('api/carte3d');
+    if (!Number.isFinite(cfg.latitude) || !Number.isFinite(cfg.longitude) || !cfg.insee) {
+      zone.append(el('p', { texte: 'Mon village en 3D indisponible : la position de la mairie n’est pas renseignée.' }));
+      return false;
+    }
+    const base = new URL('.', import.meta.url).href;
+    window.TAV_C3D = { ...cfg, base };
+    zone.append(gabarit.content.cloneNode(true));
+    $('#c3d-map').setAttribute('aria-label', `Vue en trois dimensions de ${cfg.nom} avec le zonage du plan local d’urbanisme`);
+    $('#c3d-terr-titre').textContent = `Les ${cfg.communes.length} communes${cfg.territoire ? ` — ${cfg.territoire}` : ' du territoire'}`;
+    $('#c3d-terr-moi').textContent = cfg.nom;
+    document.head.append(el('link', { rel: 'stylesheet', href: `${base}carte3d.css` }));
+    await new Promise((ok, ko) => {
+      const s = el('script', { src: `${base}carte3d.js` });
+      s.onload = ok; s.onerror = ko;
+      document.head.append(s);
+    });
+    return true;
+  })().catch(() => { carte3dPrete = null; return false; });
+  carte3dPrete.then((ok) => { if (ok && typeof window.matOuvrirCarte3D === 'function') window.matOuvrirCarte3D(); });
 }
 
 // MEL (T18) : FAQ, arbre de la commune, puis l’IA si la plateforme l’a ouverte.
@@ -959,6 +990,7 @@ function ecrans() {
       ecran.classList.add('ouvert');
       if (document.body.dataset.ecran !== ecran.id && /^[a-z-]{1,30}$/.test(ecran.id)) compter(`ecran:${ecran.id}`);
       document.body.dataset.ecran = ecran.id;
+      if (ecran.id === 'urbanisme') carte3d();
       const titre = ecran.querySelector('h2');
       if ((cible === ecran || !cible) && titre) { titre.tabIndex = -1; titre.focus({ preventScroll: true }); window.scrollTo(0, 0); } else cible.scrollIntoView();
     } else {

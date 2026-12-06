@@ -10,7 +10,9 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const AUTORISES = new Set(['db/contexte.js', 'db/migrate.js', 'db/preparer.js']);
-const IGNORES = new Set(['node_modules', '.git', 'tests', 'docs', 'scripts']);
+// `vendor` : bibliothèques tierces servies au navigateur telles quelles (Leaflet, MapLibre) —
+// elles ne parlent jamais à la base, et leur `.query(` n’est pas du SQL.
+const IGNORES = new Set(['node_modules', '.git', 'tests', 'docs', 'scripts', 'vendor']);
 
 const MOTIFS = [
   { re: /\bfrom\s+['"]pg['"]|\bimport\s*\(\s*['"]pg['"]\s*\)|\brequire\s*\(\s*['"]pg['"]\s*\)/, quoi: 'import de pg' },

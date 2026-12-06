@@ -1,0 +1,208 @@
+/* « Mon village en 3D » repris de MAT (css/mat.css, licence MIT, Commune de
+   Mézières-lez-Cléry) — décision 0049, tailles et couleurs de MAT à
+   l’identique (décision 0045). Variables de MAT rattachées ici, comme pour la
+   fenêtre météo (meteo-mat.css). Seul écart : la carte vit dans l’écran
+   Urbanisme (hauteur fixe) au lieu d’un panneau plein écran. */
+#urbanisme { --muted: #5a7065; --text: #1c2b1f; --border: rgba(0,0,0,0.07); --card: #ffffff; --leaf: #2d6a4f;
+  --gold: #d4a843; --mist: #d8f3dc; --warm: #f4f0ea;
+  --shadow-lg: 0 8px 32px rgba(26,61,43,.16); }
+.c3d-titre{margin:1rem 0 .5rem;font-size:.95rem;font-weight:900}
+.c3d-wrap{height:min(75vh,640px);border-radius:14px}
+/* ⛔ `overflow:clip`, pas seulement `hidden` : la fiche d'un bâtiment attend
+   HORS champ (`translateY(102%)`), ce qui allonge la zone défilable de ~90 px.
+   Un conteneur `hidden` reste défilable par programme — un clic suffisait à
+   faire glisser toute la carte sous l'en-tête, boutons de zoom compris (relevé
+   par le test du rideau, v4.125). `clip` interdit tout défilement ; `hidden`
+   reste en repli pour les navigateurs qui ne le connaissent pas. */
+.c3d-wrap{position:relative;overflow:hidden;overflow:clip}
+#c3d-map{position:absolute;inset:0}
+#c3d-map canvas{outline:none}
+
+.c3d-statut{position:absolute;z-index:3;left:50%;transform:translateX(-50%);top:10px;
+  background:rgba(28,43,31,0.93);color:#fff;font-size:0.75rem;font-weight:700;
+  padding:8px 14px;border-radius:999px;max-width:90%;text-align:center;line-height:1.35;
+  box-shadow:var(--shadow-lg);margin:0}
+.c3d-statut[hidden]{display:none}
+.c3d-statut b{color:var(--gold)}
+
+.c3d-outils{position:absolute;z-index:3;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);
+  display:flex;flex-direction:column;gap:7px;align-items:flex-start}
+.c3d-btn{appearance:none;border:1px solid var(--border);background:rgba(255,255,255,0.94);
+  color:var(--text);font-family:inherit;font-size:0.75rem;font-weight:800;padding:8px 12px;
+  border-radius:999px;box-shadow:var(--shadow-lg);cursor:pointer;display:flex;align-items:center;gap:7px}
+.c3d-btn[aria-pressed="true"]{background:var(--leaf);color:#fff;border-color:var(--leaf)}
+/* `display:flex` ci-dessus l'emporte sur le display:none du navigateur pour
+   [hidden] — sans cette règle, un bouton masqué reste visible. */
+.c3d-btn[hidden]{display:none}
+.c3d-btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+/* « Où suis-je » se perdait parmi six boutons de même allure : personne ne
+   devinait qu'il situait la maison de l'habitant dans le zonage. Il attire
+   l'œil trois fois à l'ouverture, puis se tait définitivement.
+   L'animation est neutralisée par la règle globale « Réduire les animations »
+   (l.1426) — aucune exception à prévoir ici. */
+@keyframes c3dAttire{
+  0%,100%{transform:scale(1)}
+  50%{transform:scale(1.07);box-shadow:0 0 0 7px rgba(240,180,41,0.45),var(--shadow-lg)}
+}
+.c3d-btn.c3d-attire{animation:c3dAttire 0.85s ease-in-out 3;
+  border-color:var(--gold);will-change:transform}
+
+/* « Remonter le temps » : en haut, à gauche des boutons de zoom de MapLibre
+   (colonne de ~40 px à droite) — aucun panneau ne recouvre une commande
+   (RG-17.27). Le bandeau d'état est repoussé SOUS lui en JS
+   (`_c3dTempsPlacerStatut`). Plancher de 12 px partout (ADR-0017). */
+.c3d-temps{position:absolute;z-index:3;left:12px;right:56px;
+  top:calc(env(safe-area-inset-top,0px) + 10px);max-width:460px;
+  background:var(--card);color:var(--text);border-radius:14px;
+  box-shadow:var(--shadow-lg);padding:10px 12px}
+.c3d-temps[hidden]{display:none}
+.c3d-temps-titre{margin:0;font-size:0.75rem;font-weight:900;text-transform:uppercase;
+  letter-spacing:0.07em;color:var(--leaf)}
+.c3d-temps-lu{margin:4px 0 2px;font-size:0.86rem;font-weight:900;line-height:1.3;min-height:1.3em}
+.c3d-temps-reperes{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.c3d-temps-reperes button{appearance:none;font-family:inherit;font-size:0.75rem;font-weight:800;
+  min-height:28px;padding:4px 10px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--border);background:var(--card);color:var(--text)}
+.c3d-temps-reperes button[aria-pressed="true"]{background:var(--leaf);color:#fff;border-color:var(--leaf)}
+.c3d-temps-reperes button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.c3d-temps-etat{margin:6px 0 0;font-size:0.75rem;line-height:1.4;color:var(--muted)}
+.c3d-temps-etat[hidden]{display:none}
+/* Le rideau : la carte du passé est une SECONDE carte, posée sur la première
+   et découpée par `clip-path` (écrit en JS). Elle ne prend aucun geste : tout
+   passe à la carte d'aujourd'hui, qu'elle suit. Seule la poignée est active. */
+/* ⛔ Sélecteur d'IDENTIFIANT, comme `#c3d-map` : MapLibre pose sur son
+   conteneur la classe `.maplibregl-map { position: relative }`, qui l'emporte
+   sur une règle de classe — le calque retombait à 0 px de haut. */
+#c3d-map-temps{position:absolute;inset:0;z-index:1;pointer-events:none}
+#c3d-map-temps[hidden]{display:none}
+/* ⚠️ z-index 1, comme le calque : placé APRÈS lui dans le DOM, le trait passe
+   au-dessus de la carte du passé, mais SOUS les commandes de MapLibre
+   (z-index 2) — à 2, il masquait les boutons de zoom rideau à droite. */
+.c3d-rideau{position:absolute;z-index:1;top:0;bottom:0;left:50%;width:28px;margin-left:-14px;
+  touch-action:none;cursor:ew-resize}
+.c3d-rideau::before{content:'';position:absolute;top:0;bottom:0;left:12px;width:4px;
+  background:#fff;box-shadow:0 0 6px rgba(0,0,0,0.55)}
+.c3d-rideau[hidden]{display:none}
+.c3d-rideau:focus-visible{outline:none}
+.c3d-rideau:focus-visible .c3d-rideau-bouton{outline:3px solid var(--gold);outline-offset:2px}
+/* La pastille est centrée sur le trait ; sa hauteur est posée en JS
+   (`_c3dRideauHauteur`), dans l'espace libre entre le panneau et les boutons. */
+.c3d-rideau-bouton{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:rgba(15,32,23,0.92);color:#fff;border:3px solid #fff;
+  font-size:0.75rem;font-weight:900;letter-spacing:-0.05em;box-shadow:var(--shadow-lg);user-select:none}
+
+.c3d-legende{position:absolute;z-index:3;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);
+  background:rgba(255,255,255,0.94);border-radius:14px;box-shadow:var(--shadow-lg);
+  max-width:min(46vw,230px);overflow:hidden}
+.c3d-legende[hidden]{display:none}
+.c3d-legende summary{list-style:none;cursor:pointer;padding:9px 12px;font-size:0.75rem;
+  font-weight:900;text-transform:uppercase;letter-spacing:0.07em;color:var(--leaf);
+  display:flex;align-items:center;gap:6px}
+.c3d-legende summary::-webkit-details-marker{display:none}
+.c3d-legende summary::after{content:'▾';margin-left:auto}
+.c3d-legende summary:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.c3d-legende ul{list-style:none;display:grid;gap:4px;padding:0 12px 11px;margin:0}
+.c3d-legende li{display:flex;align-items:center;gap:7px;font-size:0.75rem;font-weight:800;line-height:1.2}
+.c3d-legende i{width:12px;height:12px;border-radius:3px;flex:0 0 auto;border:1px solid rgba(0,0,0,0.15)}
+.c3d-legende li span span{color:var(--muted);font-weight:600}
+/* RGAA 7.3 — les zones de la légende sont des boutons (alternative clavier au
+   clic sur un bâtiment). Même aspect que l'ancienne ligne de légende : pas de
+   fond, pas de bordure ; cible ≥ 24 px (WCAG 2.5.8). */
+.c3d-legende .c3d-leg-zone{display:flex;align-items:center;gap:7px;width:100%;min-height:24px;margin:0;padding:2px 4px;
+  background:none;border:0;border-radius:6px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.c3d-legende .c3d-leg-zone:hover{background:rgba(0,0,0,0.05)}
+.c3d-legende .c3d-leg-zone:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+
+/* Panneau du territoire : 25 communes, donc plus large que la légende du PLU
+   et défilable. ⚠️ Plancher typographique de 12 px (0.75rem) — ADR-0017 :
+   ne RIEN descendre en dessous, même pour faire tenir la liste. */
+/* ⚠️ En bas à droite, ce panneau RECOUVRAIT la colonne de boutons — dont
+   « 🔎 Détail des sources », précisément celui qu'il faut atteindre quand la
+   vue ne montre rien. Sur un téléphone de 360 px, 74vw n'en laissait que 80.
+   Il passe donc en haut à droite, sous le bandeau d'état. */
+/* La hauteur est MESURÉE en JS à l'ouverture (`_c3dTerrHauteurPanneau`) :
+   celle écrite ici n'est qu'un plafond de sécurité avant la mesure. */
+.c3d-terr{top:calc(env(safe-area-inset-top,0px) + 116px);bottom:auto;
+  max-width:min(64vw,300px);max-height:min(50vh,360px);overflow-y:auto}
+.c3d-terr-avert{margin:0;padding:0 12px 9px;font-size:0.75rem;line-height:1.45;color:var(--muted)}
+.c3d-terr-avert b{color:var(--text)}
+.c3d-terr-liste{border-top:1px solid var(--border);padding-top:9px!important;margin-top:2px!important}
+.c3d-terr-liste li{justify-content:space-between;gap:10px;align-items:baseline}
+.c3d-terr-liste small{color:var(--muted);font-weight:600;font-size:0.75rem;
+  text-align:right;flex:0 0 auto}
+.c3d-terr-liste li.c3d-terr-moi span{color:var(--leaf)}
+.c3d-terr-liste li.c3d-terr-moi{background:var(--mist);border-radius:7px;
+  padding:3px 6px;margin:-3px -6px}
+
+.c3d-pin{width:18px;height:18px;border-radius:50%;background:var(--gold);
+  border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.35)}
+
+/* Nom d'une commune en vue territoire. Le fond de carte est au choix de
+   l'habitant — photo aérienne OU plan IGN — donc le libellé doit tenir sur les
+   deux (RG-17.25) : pastille sombre translucide et texte blanc gras, jamais du
+   texte nu. `pointer-events:none` est vital, sinon l'étiquette avale le clic
+   qui doit nommer la commune (RG-17.21). */
+.c3d-lab{font-family:'Nunito',sans-serif;font-size:0.75rem;font-weight:900;
+  line-height:1.15;color:#fff;white-space:nowrap;pointer-events:none;
+  user-select:none;padding:2px 7px;border-radius:8px;
+  background:rgba(15,32,23,0.62);border:1px solid rgba(255,255,255,0.26);
+  text-shadow:0 1px 3px rgba(0,0,0,0.8)}
+.c3d-lab-moi{color:#ffcf3f;background:rgba(15,32,23,0.86);border-color:#ffcf3f}
+
+/* Lieu-dit : le nom, un trait, un point au sol. Le marqueur est ancré par le
+   BAS, donc le point du sol est sous la pastille du trait — texte et trait
+   dans le même élément, ils ne peuvent pas se désolidariser. La hauteur du
+   trait est écrite en JS (`_c3dTigePx`) : elle vaut 13 m réels, donc elle
+   grandit quand on approche. Ce n'est PAS une mesure du bâti — voir ADR-0026. */
+.c3d-lieu{display:flex;flex-direction:column;align-items:center;
+  pointer-events:none;user-select:none}
+.c3d-lieu-nom{font-family:'Nunito',sans-serif;font-size:0.75rem;font-weight:900;
+  line-height:1.15;color:#fff8e6;white-space:nowrap;padding:2px 7px;border-radius:8px;
+  background:rgba(15,32,23,0.6);border:1px solid rgba(255,255,255,0.22);
+  text-shadow:0 1px 3px rgba(0,0,0,0.8)}
+.c3d-lieu-tige{position:relative;width:2px;flex:0 0 auto;
+  background:linear-gradient(to bottom,rgba(255,248,230,0.85),rgba(255,248,230,0.35));
+  box-shadow:0 0 2px rgba(0,0,0,0.5)}
+.c3d-lieu-tige::after{content:'';position:absolute;bottom:-3px;left:50%;
+  transform:translateX(-50%);width:7px;height:7px;border-radius:50%;
+  background:#fff8e6;box-shadow:0 0 3px rgba(0,0,0,0.6)}
+
+.c3d-fiche{position:absolute;z-index:4;left:0;right:0;bottom:0;background:var(--card);
+  border-radius:20px 20px 0 0;box-shadow:0 -8px 32px rgba(26,61,43,0.22);
+  transform:translateY(102%);transition:transform 0.28s ease;max-height:78%;
+  display:flex;flex-direction:column}
+.c3d-fiche.on{transform:translateY(0)}
+.c3d-fiche-hdr{padding:14px 16px 10px;border-bottom:1px solid var(--border);
+  display:flex;align-items:flex-start;gap:10px}
+.c3d-fiche-zone{background:var(--mist);color:var(--leaf);font-weight:900;font-size:0.78rem;
+  padding:5px 11px;border-radius:999px;flex:0 0 auto}
+.c3d-fiche-t{font-size:0.86rem;font-weight:900;line-height:1.3}
+.c3d-fiche-t small{display:block;font-size:0.75rem;font-weight:700;color:var(--muted);margin-top:2px}
+.c3d-fiche-x{margin-left:auto;appearance:none;border:0;background:var(--warm);width:32px;height:32px;
+  border-radius:50%;font-size:1rem;cursor:pointer;flex:0 0 auto;color:var(--text)}
+.c3d-fiche-bd{padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 18px);overflow-y:auto}
+
+.c3d-kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:0.76rem;margin:0 0 14px}
+.c3d-kv dt{color:var(--muted);font-weight:700}
+.c3d-kv dd{font-weight:800;text-align:right;margin:0;text-wrap:pretty}
+.c3d-sec{font-size:0.75rem;text-transform:uppercase;letter-spacing:0.07em;color:var(--leaf);
+  font-weight:900;margin:14px 0 7px}
+.c3d-rows{display:flex;flex-direction:column;gap:5px}
+.c3d-row{display:flex;align-items:center;gap:9px;background:var(--warm);border-radius:10px;
+  padding:8px 10px;font-size:0.75rem}
+.c3d-row .c{flex:1;font-weight:700;line-height:1.3}
+.c3d-row .d{font-weight:600;color:var(--muted)}
+.c3d-row .a{font-weight:900;font-size:0.75rem;padding:3px 8px;border-radius:999px;
+  white-space:nowrap;flex:0 0 auto}
+.c3d-row .a.ok{background:#d8f3dc;color:#1b5e3f}
+.c3d-row .a.dp{background:#fdf0d5;color:#8a6a12}
+.c3d-row .a.pc{background:#fde2e1;color:#a02c26}
+.c3d-note{background:#fdf0d5;border-left:3px solid var(--gold);border-radius:0 8px 8px 0;
+  padding:8px 11px;font-size:0.75rem;font-weight:700;line-height:1.45;margin-top:10px}
+
+@media (prefers-reduced-motion:reduce){
+  .c3d-fiche{transition:none}
+}
+
