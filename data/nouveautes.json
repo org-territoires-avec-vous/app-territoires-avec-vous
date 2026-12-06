@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.9",
+    "date": "2026-12-06",
+    "points": [
+      "La météo s’ouvre comme dans MAT, au point de votre commune : vigilance, maintenant, prochaines heures, prochains jours, soleil, qualité de l’air, pollens et conseils du jour."
+    ]
+  },
+  {
     "version": "0.8",
     "date": "2026-12-06",
     "points": [

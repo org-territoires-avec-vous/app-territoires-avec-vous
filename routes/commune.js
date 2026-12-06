@@ -24,6 +24,9 @@ const STATIQUES = {
   'vendor/leaflet/leaflet.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'vendor', 'leaflet', 'leaflet.js')) },
   'vendor/leaflet/leaflet.css': { type: 'text/css; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'vendor', 'leaflet', 'leaflet.css')) },
   'carte-signalements.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'carte-signalements.js')) },
+  // Fenêtre météo reprise de MAT (licence MIT), décision 0043.
+  'meteo-mat.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'meteo-mat.js')) },
+  'meteo-mat.css': { type: 'text/css; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'meteo-mat.css')) },
   'fete-du-jour.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'fete-du-jour.js')) },
   // Nunito (police variable, licence SIL OFL), auto-hébergée comme dans MAT : aucune requête vers un tiers.
   'polices/nunito-latin.woff2': { type: 'font/woff2', corps: readFileSync(join(RACINE, 'public', 'polices', 'nunito-variable-latin.woff2')) },
