@@ -296,6 +296,75 @@
   .entete[data-teinte="aube"], .entete[data-teinte="crepuscule"] { background: linear-gradient(160deg, color-mix(in srgb, var(--entete, #2d6a4f) 50%, #000000) 0%, color-mix(in srgb, var(--entete, #2d6a4f) 80%, #000000) 55%, color-mix(in srgb, var(--entete, #2d6a4f) 35%, #9a3412) 100%); }
   @media (prefers-reduced-motion: reduce) { .ciel { display: none; } }
   :root[data-animations="non"] .ciel { display: none; }
+  /* ── Refonte visuelle (décision 0051, demande du porteur du 6 décembre 2026) ──
+     Écrans à la manière des panneaux de MAT (.panel : corps var(--warm), cartes
+     blanches dessus) : un écran blanc portant des cartes blanches, c’était du
+     « blanc sur blanc ». En-tête en héros : pictogramme de l’écran, halo, titre. */
+  .ecran { background: var(--page); border: 1px solid rgb(0 0 0 / 0.06); box-shadow: 0 10px 30px rgb(26 61 43 / 0.12); border-radius: 24px; }
+  .ecran.ouvert { animation: ecran-monte 0.32s cubic-bezier(0.4, 0, 0.2, 1); }
+  /* Glissement seul, sans fondu : un texte à moitié transparent se mesure (et se lit) mal pendant l’entrée. */
+  @keyframes ecran-monte { from { transform: translateY(28px); } to { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .ecran.ouvert { animation: none; } }
+  :root[data-animations="non"] .ecran.ouvert { animation: none; }
+  .ecran > h2:first-child, .ecran > :first-child > h2:first-child { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 18px 18px 20px; font-size: 1.05rem; overflow: hidden; isolation: isolate;
+    background: radial-gradient(120% 140% at 100% 0%, rgb(255 255 255 / 0.1) 0%, rgb(255 255 255 / 0) 55%), linear-gradient(135deg, color-mix(in srgb, var(--entete, #2d6a4f) 50%, #000000) 0%, var(--entete, #2d6a4f) 100%); }
+  .ecran > h2:first-child::before, .ecran > :first-child > h2:first-child::before { content: var(--ecran-picto, "✨") / ""; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; font-size: 22px;
+    background: rgb(255 255 255 / 0.18); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25), 0 4px 12px rgb(0 0 0 / 0.18); }
+  .ecran > h2:first-child::after, .ecran > :first-child > h2:first-child::after { content: ""; position: absolute; z-index: -1; right: -30px; bottom: -60px; width: 160px; height: 160px; border-radius: 50%; background: rgb(255 255 255 / 0.07); }
+  #actualites { --ecran-picto: "🔔"; } #agenda { --ecran-picto: "📅"; } #communes { --ecran-picto: "📍"; } #mairie { --ecran-picto: "🏛️"; }
+  #signaler { --ecran-picto: "🚨"; } #mel { --ecran-picto: "👩‍💼"; } #participer, #idees { --ecran-picto: "💡"; } #meteo { --ecran-picto: "🌤️"; }
+  #dechets { --ecran-picto: "♻️"; } #urbanisme { --ecran-picto: "🏘️"; } #nouveautes { --ecran-picto: "🆕"; } #bienvenue { --ecran-picto: "📦"; }
+  #documents { --ecran-picto: "📁"; } #sondages { --ecran-picto: "📊"; } #associations { --ecran-picto: "🤝"; } #entreprises { --ecran-picto: "🛠️"; }
+  /* Cartes blanches sur le corps de l’écran (MAT : .card, .contact-card). */
+  .ecran .publication, .ecran .bloc-env, .ecran .fiche-carte { margin: 0 0 12px; padding: 14px 16px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 18px; background: var(--tuile-fond); box-shadow: 0 2px 12px rgb(26 61 43 / 0.08); }
+  .ecran .publication h3, .ecran .bloc-env h3, .ecran .fiche-carte h3 { font-size: 0.95rem; margin-bottom: 4px; }
+  .ecran .publication > p:last-child, .ecran .bloc-env > :last-child, .ecran .fiche-carte > :last-child { margin-bottom: 0; }
+  .ecran .publication img, .ecran .publication video { display: block; width: 100%; max-height: 16rem; object-fit: cover; border-radius: 14px; margin: 8px 0; }
+  .ecran .date { margin: 0 0 6px; font-weight: 800; color: var(--texte-doux); }
+  .ecran .publication p, .ecran .bloc-env p, .ecran .fiche-carte p { margin: 0 0 6px; }
+  .ecran .source { margin: 0 0 4px; font-size: 0.75rem; font-weight: 900; letter-spacing: 0.04em; color: var(--texte-doux); }
+  /* Agenda : pavé de date (jour, mois) devant chaque événement ; décoratif, la date complète reste écrite. */
+  .evenement { display: flex; gap: 14px; align-items: flex-start; }
+  .evenement-corps { flex: 1; min-width: 0; }
+  .pave-date { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 56px; height: 60px; border-radius: 16px; color: #ffffff; line-height: 1;
+    background: linear-gradient(160deg, #9a3412, #c2410c); box-shadow: 0 4px 12px rgb(154 52 18 / 0.3); }
+  .pave-date b { font-size: 1.4rem; font-weight: 900; } .pave-date span { margin-top: 3px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
+  /* Pastilles d’état (ouverte / fermée) : fond teinté opaque, texte foncé ≥ 4,5:1. */
+  .etat-pastille { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 900; }
+  .etat-pastille::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .etat-pastille.ouverte { background: #dcfce7; color: #14532d; } .etat-pastille.fermee { background: #fee2e2; color: #7f1d1d; }
+  :root[data-theme="sombre"] .etat-pastille.ouverte { background: #14532d; color: #dcfce7; } :root[data-theme="sombre"] .etat-pastille.fermee { background: #7f1d1d; color: #fee2e2; }
+  /* Ma mairie : état du moment, actions rapides, coordonnées, horaires (jour courant mis en avant), raccourcis. */
+  .mairie-statut { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 14px 16px; border-radius: 18px; background: var(--tuile-fond); box-shadow: 0 2px 12px rgb(26 61 43 / 0.08); border: 1px solid rgb(0 0 0 / 0.06); }
+  .mairie-statut[hidden] { display: none; }
+  .mairie-statut .detail { font-size: 0.85rem; font-weight: 700; }
+  .actions-rapides { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; }
+  #mairie .action { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px; border-radius: 18px; text-decoration: none; font-size: 0.8rem; font-weight: 900; color: var(--sur-principale, #ffffff);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--principale, #1f4d36) 75%, #000000), var(--principale, #1f4d36)); box-shadow: 0 6px 16px color-mix(in srgb, var(--principale, #1f4d36) 35%, transparent); }
+  #mairie .action-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-size: 20px; background: rgb(255 255 255 / 0.2); }
+  #mairie dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
+  #mairie dt { color: var(--texte-doux); font-weight: 800; } #mairie dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+  .horaires { list-style: none; margin: 0; padding: 0; }
+  .horaires li { padding: 8px 10px; border-radius: 12px; }
+  .horaires li + li { border-top: 1px solid rgb(0 0 0 / 0.06); }
+  .horaires li.aujourdhui { background: color-mix(in srgb, var(--principale, #1f4d36) 12%, var(--tuile-fond)); font-weight: 800; border-top-color: transparent; }
+  .horaires .jours { font-weight: 900; }
+  .raccourcis { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  #mairie .raccourcis a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--tuile-fond); border: 1px solid rgb(0 0 0 / 0.06); box-shadow: 0 2px 10px rgb(26 61 43 / 0.06); font-weight: 800; text-decoration: none; color: var(--texte-page); }
+  #mairie .raccourcis a::after { content: "›" / ""; margin-left: auto; font-size: 1.3rem; color: var(--texte-doux); }
+  .raccourci-ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; font-size: 18px; background: color-mix(in srgb, var(--principale, #1f4d36) 12%, var(--tuile-fond)); }
+  /* Bandeau du territoire : carte, et non plus un filet sur fond blanc. */
+  .bandeau { border-left: 0; border-radius: 18px; padding: 12px 16px; box-shadow: 0 2px 12px rgb(26 61 43 / 0.08); border: 1px solid rgb(0 0 0 / 0.06); }
+  .bandeau h2 { margin: 0 0 4px; font-size: 0.8rem; letter-spacing: 0.04em; color: var(--texte-doux); }
+  .bandeau ul { margin: 0; padding-left: 1.1rem; font-weight: 700; }
+  /* Tuiles : relief au toucher et au survol (jamais sous « Réduire les animations »). */
+  .tuile { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+  .tuile:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgb(26 61 43 / 0.14); }
+  .tuile:active { transform: scale(0.98); }
+  @media (prefers-reduced-motion: reduce) { .tuile, .tuile:hover, .tuile:active { transition: none; transform: none; } }
+  :root[data-theme="sombre"] .ecran { border-color: rgb(255 255 255 / 0.08); }
+  /* Bureau : les trois commandes de l’entête sur une ligne (la barre pleine largeur pesait). */
+  @media (min-width: 1024px) { .outils { grid-template-columns: repeat(3, 1fr); } .outils .bouton-communes { grid-column: auto; } }
   /* Personnalisation (reprise de MAT, js/mat-accessibility.js) : chaque réglage
      est un attribut data-* de <html>, posé avant l’affichage. */
   :root[data-theme="bleu"] { --entete: #1f5c99; --principale: #1d4ed8; --sur-principale: #ffffff; }

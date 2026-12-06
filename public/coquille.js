@@ -10,7 +10,7 @@
 // territoire ».
 //
 // L’essentiel (décision 0031) : logique pure dans essentiel.js (testée à part).
-import { ambiance, etatMairie, fetes, heureDeParis, heureFr, libelleJours, pictoMeteo } from './essentiel.js';
+import { ambiance, etatMairie, fetes, heureDeParis, heureFr, libelleJours, numeroJour, pictoMeteo } from './essentiel.js';
 import { feteDuJour, libelleFete } from './fete-du-jour.js';
 
 const enregistrement = 'serviceWorker' in navigator
@@ -171,11 +171,18 @@ async function agenda() {
     zone.replaceChildren(el('h2', { texte: 'Agenda' }), el('p', { texte: INDISPONIBLE }));
     return;
   }
-  zone.replaceChildren(el('h2', { texte: 'Agenda' }), ...(r.evenements.length ? r.evenements.map((e) => el('article', { class: 'publication' },
-    el('h3', { texte: e.titre }),
-    el('p', { class: 'date', texte: e.debut ? quand(e.debut) : 'Date indisponible' }),
-    ...(e.lieu ? [el('p', { texte: `Lieu : ${e.lieu}` })] : []),
-    ...(e.corps ? [el('p', { texte: e.corps })] : []))) : [el('p', { texte: 'Aucun événement à venir.' })]));
+  // Pavé de date (jour, mois) : décoratif, la date complète reste écrite dessous.
+  const pave = (d) => {
+    const f = (o) => new Intl.DateTimeFormat('fr-FR', { ...o, timeZone: 'Europe/Paris' }).format(new Date(d));
+    return el('div', { class: 'pave-date', 'aria-hidden': 'true' }, el('b', { texte: f({ day: 'numeric' }) }), el('span', { texte: f({ month: 'short' }).replace('.', '') }));
+  };
+  zone.replaceChildren(el('h2', { texte: 'Agenda' }), ...(r.evenements.length ? r.evenements.map((e) => el('article', { class: 'publication evenement' },
+    ...(e.debut ? [pave(e.debut)] : []),
+    el('div', { class: 'evenement-corps' },
+      el('h3', { texte: e.titre }),
+      el('p', { class: 'date', texte: e.debut ? quand(e.debut) : 'Date indisponible' }),
+      ...(e.lieu ? [el('p', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), `Lieu : ${e.lieu}`)] : []),
+      ...(e.corps ? [el('p', { texte: e.corps })] : [])))) : [el('p', { texte: 'Aucun événement à venir.' })]));
 }
 
 async function bandeau() {
@@ -544,7 +551,7 @@ function site(d, premier) {
   const statut = e.fermeture ? `Fermée exceptionnellement (${e.fermeture.motif})` : e.ouverte ? 'Ouverte' : 'Fermée';
   return el('article', { class: 'publication' },
     el(premier ? 'h3' : 'h4', { texte: d.nom }),
-    el('p', {}, el('strong', { texte: statut }), d.distance_km === null ? '' : ` · à ${String(d.distance_km).replace('.', ',')} km de la mairie`),
+    el('p', {}, el('strong', { class: `etat-pastille ${e.ouverte && !e.fermeture ? 'ouverte' : 'fermee'}`, texte: statut }), d.distance_km === null ? '' : ` · à ${String(d.distance_km).replace('.', ',')} km de la mairie`),
     el('p', { texte: e.aujourdhui.length ? `Aujourd’hui (${e.jour}) : ${plagesTexte(e.aujourdhui)}` : `Aujourd’hui (${e.jour}) : fermée` }),
     el('p', { texte: d.adresse }),
     ...(d.dechets_acceptes.length ? [el('p', { texte: `Déchets acceptés : ${d.dechets_acceptes.join(', ')}` })] : []));
@@ -703,6 +710,19 @@ function carteMairie(p) {
   ecrire('carte-mairie', e.ouverte ? 'Ouverte' : 'Fermée');
   ecrire('carte-mairie-detail', e.ouverte ? `Jusqu’à ${heureFr(e.jusqua)}`
     : e.prochaine ? `Ouvre ${e.prochaine.jour} à ${heureFr(e.prochaine.heure)}` : 'Aucune ouverture prévue');
+  // Écran « Ma mairie » : même état, en tête, et la ligne d’horaires du jour mise en avant.
+  const detail = e.ouverte ? `Jusqu’à ${heureFr(e.jusqua)}` : e.prochaine ? `Ouvre ${e.prochaine.jour} à ${heureFr(e.prochaine.heure)}` : 'Aucune ouverture prévue';
+  const statut = $('#mairie-statut');
+  if (statut) {
+    statut.replaceChildren(el('span', { class: `etat-pastille ${e.ouverte ? 'ouverte' : 'fermee'}`, texte: e.ouverte ? 'Ouverte' : 'Fermée' }), el('span', { class: 'detail', texte: detail }));
+    statut.hidden = false;
+  }
+  for (const li of document.querySelectorAll('#mairie .horaires li')) {
+    const du = numeroJour(li.dataset.du); const au = numeroJour(li.dataset.au || li.dataset.du);
+    const dedans = du !== null && au !== null && (du <= au ? p.jour >= du && p.jour <= au : p.jour >= du || p.jour <= au);
+    li.classList.toggle('aujourdhui', dedans);
+    if (dedans && !li.querySelector('.visually-hidden')) li.append(el('span', { class: 'visually-hidden', texte: ' (aujourd’hui)' }));
+  }
 }
 
 async function carteMeteo() {

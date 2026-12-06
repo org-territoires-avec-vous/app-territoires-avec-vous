@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.18",
+    "date": "2026-12-06",
+    "points": [
+      "Écrans redessinés : cartes blanches sur fond crème, plus de « blanc sur blanc » (météo notamment), en-têtes avec pictogramme.",
+      "Ma mairie : ouverte ou fermée en ce moment, boutons Appeler, Écrire et Itinéraire, horaires du jour mis en avant.",
+      "Agenda : la date de chaque événement en un coup d’œil ; déchetteries : pastille ouverte / fermée."
+    ]
+  },
+  {
     "version": "0.17",
     "date": "2026-12-06",
     "points": [

@@ -3,7 +3,8 @@
 // fenêtres (Urgences, Personnalisation, Installation), les pages du pied de
 // page, la connexion, et chaque onglet des trois consoles (commune,
 // intercommunalité, plateforme), volets <details> ouverts ; téléphone et
-// bureau. Texte ≥ 4,5:1, commandes ≥ 3:1 (fond ou bordure) — tests/e2e/mesure-contraste.js.
+// bureau. Texte ≥ 4,5:1, commandes ≥ 3:1 (fond ou bordure), aucune carte de la teinte
+// de son fond sans bordure (« blanc sur blanc ») — tests/e2e/mesure-contraste.js.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -14,7 +15,7 @@ import { creerPool } from '../../db/contexte.js';
 import { couperReseauExterne } from './reseau.js';
 import { mesurerTonSurTon } from './mesure-contraste.js';
 import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
-import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
+import { sourcesFictives } from '../fixtures/environnement.js';
 
 const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
@@ -29,6 +30,7 @@ const ECRANS = [{ width: 390, height: 900 }, { width: 1280, height: 900 }];
 let pool; let serveur; let navigateur; let base;
 async function nettoyer(c) {
   await c.query('DELETE FROM domaine WHERE territoire_id = $1', [T]);
+  for (const t of ['publication', 'dechetterie', 'commune_fiche']) await c.query(`DELETE FROM ${t} WHERE territoire_id = $1`, [T]);
 }
 
 before(async () => {
@@ -42,10 +44,16 @@ before(async () => {
     await nettoyer(c);
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES
       ('localhost', '/contraste-a/', $1, $2, 'provisoire'), ('localhost', '/contraste-b/', $1, $3, 'provisoire')`, [T, A, B]);
+    // Écrans REMPLIS : un écran vide ne montre pas ses cartes (la météo blanche sur blanc est passée ainsi).
+    await c.query(`INSERT INTO commune_fiche (commune_id, territoire_id, adresse_mairie, telephone, email, horaires) VALUES ($1, $2, '1 place de la Mairie', '01 02 03 04 05', 'mairie@contraste-a.invalid', $3)`,
+      [A, T, JSON.stringify([{ du: 'Lundi', au: 'Vendredi', plages: [{ debut: '08:30', fin: '12:00' }], commentaire: null }])]);
+    await c.query(`INSERT INTO publication (territoire_id, commune_id, canal, type, titre, corps, statut, publie_le) VALUES ($1, $2, 'commune', 'actualite', 'Travaux', 'Circulation alternée.', 'publiee', now())`, [T, A]);
+    await c.query(`INSERT INTO publication (territoire_id, commune_id, canal, type, titre, corps, lieu, debut, statut, publie_le) VALUES ($1, $2, 'commune', 'evenement', 'Concert', 'Entrée libre.', 'Église', now() + interval '5 days', 'publiee', now())`, [T, A]);
+    await c.query(`INSERT INTO dechetterie (territoire_id, nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver, dechets_acceptes) VALUES ($1, 'Site', 'Route', 47.81, 1.79, '[]', '[]', '04-01', '10-01', '{Végétaux}')`, [T]);
   });
   pool = creerPool(url);
   serveur = construireApp({
-    pool, hotePlateforme: '127.0.0.1', sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerMail: async () => {}, envoyerPush: null,
+    pool, hotePlateforme: '127.0.0.1', sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesFictives({}), envoyerMail: async () => {}, envoyerPush: null,
     authentifier: async (req) => (req.hostname === '127.0.0.1' ? ADMINS.plateforme : req.originalUrl.startsWith('/contraste-b/') ? ADMINS.territoire : ADMINS.commune),
   }).listen(0);
   base = `http://localhost:${serveur.address().port}`;
@@ -72,6 +80,7 @@ async function relever(page, lieu, racine) {
   const m = await mesurerTonSurTon(page, racine);
   for (const x of m.texte) defauts.push(`${lieu} — texte ${x}`);
   for (const x of m.commandes) defauts.push(`${lieu} — commande ${x}`);
+  for (const x of m.surfaces) defauts.push(`${lieu} — surface ${x}`);
   // Sur une photo, le contraste ne se mesure pas : listé, jamais compté conforme en silence.
   for (const x of m.non_mesures) nonMesures.add(`${lieu.replace(/ \d+ px/, '')} — ${x}`);
 }
@@ -90,12 +99,16 @@ test('auto-contrôle : le détecteur voit un blanc sur blanc, un champ pâle, un
     <p style="color:#bbbbbb">Texte pâle</p>
     <div style="background:linear-gradient(135deg,#1a3d2b,#38bdf8)"><p style="color:#ffffff">Sur dégradé</p></div>
     <button style="background:#2d6a4f;color:#ffffff;border:0">Correct</button>
-    <button style="background:#ffffff;color:#2d6a4f;border:1.5px solid #2d6a4f">Correct aussi</button></main>`);
+    <button style="background:#ffffff;color:#2d6a4f;border:1.5px solid #2d6a4f">Correct aussi</button>
+    <div style="background:#f6f3ee;padding:16px"><section style="background:#ffffff;border-radius:18px;padding:16px"><div style="background:#ffffff;border-radius:16px;padding:20px;box-shadow:0 2px 10px #0002">Carte blanche sur blanc</div></section>
+    <div style="background:#ffffff;border-radius:16px;padding:20px">Carte blanche sur crème</div></div></main>`);
   const m = await mesurerTonSurTon(page, 'main');
   assert.equal(m.commandes.length, 2, m.commandes.join(' | '));
   assert.ok(m.commandes.some((x) => x.includes('Blanc sur blanc')));
   assert.ok(m.commandes.some((x) => x.startsWith('input')));
   assert.equal(m.texte.length, 2, `texte pâle et dégradé au pire cas : ${m.texte.join(' | ')}`);
+  assert.equal(m.surfaces.length, 1, `carte blanche sur blanc seulement : ${m.surfaces.join(' | ')}`);
+  assert.ok(m.surfaces[0].includes('Carte blanche sur blanc'));
   await contexte.close();
 });
 
