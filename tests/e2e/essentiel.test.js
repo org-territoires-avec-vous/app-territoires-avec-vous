@@ -76,9 +76,9 @@ async function ouvrir(chemin, { largeur = 375, mouvement = 'no-preference' } = {
 const mesurer = (page) => page.evaluate(() => {
   const visibles = [...document.querySelectorAll('body *')].filter((e) => e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
   return {
-    petitTexte: visibles.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.textContent.trim().slice(0, 30)),
+    petitTexte: visibles.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 12).map((e) => e.textContent.trim().slice(0, 30)),
     petitesCibles: [...document.querySelectorAll('a, button, input, select, textarea, summary')].filter((e) => e.checkVisibility())
-      .map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.height < 44 || r.width < 24).map(([e]) => e.outerHTML.slice(0, 60)),
+      .map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.height < 24 || r.width < 24).map(([e]) => e.outerHTML.slice(0, 60)),
     debordement: document.documentElement.scrollWidth > window.innerWidth,
   };
 });
@@ -107,8 +107,8 @@ test('quatre cartes lues à leur source ; ciel couvert et fête locale ; mesuré
     const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
     assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), [], `${largeur} px`);
     const m = await mesurer(page);
-    assert.deepEqual(m.petitTexte, [], `${largeur} px : texte < 16 px`);
-    assert.deepEqual(m.petitesCibles, [], `${largeur} px : cible < 44 px`);
+    assert.deepEqual(m.petitTexte, [], `${largeur} px : texte < 12 px`);
+    assert.deepEqual(m.petitesCibles, [], `${largeur} px : cible < 24 px`);
     assert.equal(m.debordement, false, `${largeur} px : défilement horizontal`);
     await contexte.close();
   }
@@ -154,7 +154,7 @@ test('Personnalisation : thème sombre et grand texte retenus sur l’appareil ;
   await d.getByRole('switch', { name: /Animations du ciel/ }).uncheck();
   assert.equal(await page.locator('.ciel i').count(), 0, 'plus aucun décor animé');
   const m = await mesurer(page);
-  assert.deepEqual(m.petitesCibles, [], 'fenêtre de personnalisation : cibles ≥ 44 px');
+  assert.deepEqual(m.petitesCibles, [], 'fenêtre de personnalisation : cibles ≥ 24 px');
   await d.getByRole('button', { name: 'Fermer' }).click();
   await page.reload();
   await page.waitForFunction(() => document.querySelector('#essentiel')?.dataset.effets !== undefined);

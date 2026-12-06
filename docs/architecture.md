@@ -46,7 +46,7 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 - **Manifest par commune** : `GET /manifest.webmanifest` généré (nom « [Commune] Avec Toi », icônes depuis le logo, `theme_color`).
 - **Service worker par origine** (une origine = une commune) : précache des fichiers hachés, réseau d’abord pour l’API, consultation hors ligne des dernières pages vues.
 - Accueil (décision 0033) : bandeau de la commune (date, fête du jour, version et nouveautés, installations, logo, essentiel — décision 0034), rubriques de tuiles ; chaque tuile ouvre un écran. Bureau (≥ 1024 px, décision 0029) : même coquille, rubriques en trois colonnes.
-- Accessibilité : texte ≥ 16 px, cibles ≥ 44 px, palette contrôlée (AA vérifié en CI), mode simplifié senior, apostrophe typographique ’ dans tous les libellés (contrôle en CI).
+- Accessibilité : tailles de MAT, texte ≥ 12 px, cibles ≥ 24 px (décision 0045), palette contrôlée (AA vérifié en CI), mode simplifié senior, apostrophe typographique ’ dans tous les libellés (contrôle en CI).
 - Console admin : même dépôt, entrée `/admin`, chargée seulement après connexion. Trois vues selon le rôle : commune, territoire, plateforme.
 
 ## 4. Backend

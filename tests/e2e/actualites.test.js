@@ -78,11 +78,11 @@ test('deux onglets distincts, au nom du territoire, navigables au clavier', opts
   assert.match(await page.locator('#panneau-territoire').innerText(), /Collecte des encombrants/);
   assert.doesNotMatch(await page.locator('#panneau-territoire').innerText(), /Fête du village/);
 
-  // Cibles d’au moins 44 px et texte d’au moins 16 px, mesurés sur le rendu.
+  // Cibles d’au moins 24 px et texte d’au moins 12 px (seuils de MAT), mesurés sur le rendu.
   for (const b of [commune, territoire]) {
     const r = await b.boundingBox();
-    assert.ok(r.height >= 44 && r.width >= 44, `cible ${r.width}×${r.height}`);
-    assert.ok(parseFloat(await b.evaluate((x) => getComputedStyle(x).fontSize)) >= 16);
+    assert.ok(r.height >= 24 && r.width >= 24, `cible ${r.width}×${r.height}`);
+    assert.ok(parseFloat(await b.evaluate((x) => getComputedStyle(x).fontSize)) >= 12);
   }
   await contexte.close();
 });

@@ -1,6 +1,6 @@
 // E2E (T14) : l’habitant signale sans compte depuis l’accueil, puis retrouve
 // son signalement et son statut au rechargement (jeton gardé sur l’appareil).
-// axe-core sans violation, cibles ≥ 44 px. Chromium réel, réseau externe coupé.
+// axe-core sans violation, cibles ≥ 24 px. Chromium réel, réseau externe coupé.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -64,7 +64,7 @@ test('signaler sans compte, puis suivre son signalement', opts, async () => {
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target).join()}`), []);
   const petites = await page.locator('#signaler').evaluate((z) => [...z.querySelectorAll('button, select, textarea, input[type="text"], input[type="file"]')]
-    .filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 44).map((e) => e.id || e.textContent));
+    .filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 24).map((e) => e.id || e.textContent));
   assert.deepEqual(petites, []);
 
   await page.getByRole('button', { name: 'Envoyer le signalement' }).click();

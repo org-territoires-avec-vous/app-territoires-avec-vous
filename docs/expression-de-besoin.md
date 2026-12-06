@@ -167,7 +167,7 @@ La base managée ajoute un coût mensuel à l’estimation précédente ; son ta
 
 | Exigence | Cible |
 | --- | --- |
-| Accessibilité | RGAA / WCAG niveau AA, Lighthouse 100, texte à 16 px minimum, zones tactiles de 44 px, mode simplifié pour les seniors |
+| Accessibilité | RGAA / WCAG niveau AA, Lighthouse 100, tailles de MAT (texte ≥ 12 px, cibles ≥ 24 px — décision 0045), mode simplifié pour les seniors |
 | Souveraineté | IA Mistral ; hébergement, base et fichiers en France ou dans l’UE |
 | RGPD | La comcom est responsable de traitement ; registre des traitements ; données personnelles des signalements réduites au minimum, avec une durée de conservation fixée |
 | Performance | Moins de 3 s au premier affichage en 4G ; consultation hors ligne des dernières pages vues |

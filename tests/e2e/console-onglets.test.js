@@ -1,7 +1,7 @@
 // E2E (décision 0036) : console à onglets, côté commune puis côté
 // intercommunalité. Onglets au clavier, publication, fiche de la mairie saisie
 // (puis protégée du préremplissage), publication du territoire ciblée puis
-// archivée, axe sans violation, texte ≥ 16 px, cibles ≥ 44 px.
+// archivée, axe sans violation, texte ≥ 12 px, cibles ≥ 24 px.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -67,9 +67,9 @@ after(async () => {
 async function mesurer(page) {
   const m = await page.evaluate(() => ({
     petitTexte: [...document.querySelectorAll('main *')].filter((e) => e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
-      && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.textContent.trim().slice(0, 30)),
+      && parseFloat(getComputedStyle(e).fontSize) < 12).map((e) => e.textContent.trim().slice(0, 30)),
     petitesCibles: [...document.querySelectorAll('main a, main button, main select, main textarea, main input:not([type=checkbox]):not([type=radio]), main summary, main label.option')]
-      .filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 44).map((e) => e.outerHTML.slice(0, 80)),
+      .filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 24).map((e) => e.outerHTML.slice(0, 80)),
   }));
   assert.deepEqual(m.petitTexte, []);
   assert.deepEqual(m.petitesCibles, []);

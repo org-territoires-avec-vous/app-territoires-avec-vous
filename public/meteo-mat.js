@@ -756,13 +756,13 @@ export function rendreMeteo(el, d, env) {
     var grad = 'linear-gradient(90deg,#22c55e 0%,#a3e635 20%,#fde047 40%,#fb923c 60%,#ef4444 80%,#b91c1c 100%)';
     return '<div style="padding:10px 14px' + (border ? ';border-top:1px solid var(--border)' : '') + '">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px">'
-      + '<span style="font-size:1rem;color:var(--muted)">' + icon + ' ' + label + '</span>'
-      + '<span style="font-size:1rem;font-weight:800">' + levelLabel + (valDisplay ? ' <span style="font-weight:400;color:var(--muted)">· ' + valDisplay + '</span>' : '') + '</span>'
+      + '<span style="font-size:.77rem;color:var(--muted)">' + icon + ' ' + label + '</span>'
+      + '<span style="font-size:.77rem;font-weight:800">' + levelLabel + (valDisplay ? ' <span style="font-weight:400;color:var(--muted)">· ' + valDisplay + '</span>' : '') + '</span>'
       + '</div>'
       + '<div style="height:9px;border-radius:999px;background:' + grad + ';position:relative;border:1px solid rgba(0,0,0,.08)">'
       + '<div style="position:absolute;top:50%;left:calc(' + p + '% - 7px);width:14px;height:14px;border-radius:50%;transform:translateY(-50%);background:#fff;border:2.5px solid #1f2937;box-shadow:0 1px 6px rgba(0,0,0,.25)"></div>'
       + '</div>'
-      + '<div style="display:flex;justify-content:space-between;margin-top:5px;font-size:1rem;color:var(--muted)">'
+      + '<div style="display:flex;justify-content:space-between;margin-top:5px;font-size:.75rem;color:var(--muted)">'
       + legendItems.map(function(l){ return '<span>' + esc(l) + '</span>'; }).join('')
       + '</div>'
       + '</div>';
@@ -775,7 +775,7 @@ export function rendreMeteo(el, d, env) {
       Math.min(100, Math.max(0, +aqiV)),
       ['Bon', 'Moyen', 'Dégradé', 'Mauvais', 'Très mauv.'], false);
     if (env.aqi.dominant && env.aqi.dominant.label) {
-      aqiBarHtml += '<div style="padding:0 14px 10px;margin-top:-3px;font-size:1rem;color:var(--muted)">↳ Polluant dominant : <span style="font-weight:700;color:var(--text)">' + esc(env.aqi.dominant.label) + '</span></div>';
+      aqiBarHtml += '<div style="padding:0 14px 10px;margin-top:-3px;font-size:.75rem;color:var(--muted)">↳ Polluant dominant : <span style="font-weight:700;color:var(--text)">' + esc(env.aqi.dominant.label) + '</span></div>';
     }
   }
   var pollenBarHtml = '';
@@ -787,7 +787,7 @@ export function rendreMeteo(el, d, env) {
   }
 
   function _airRow(label, val, border) {
-    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;font-size:1rem'
+    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;font-size:0.77rem'
       + (border ? ';border-top:1px solid var(--border)' : '') + '">'
       + '<span style="color:var(--muted)">' + label + '</span>'
       + '<span style="font-weight:700">' + val + '</span>'
@@ -799,7 +799,7 @@ export function rendreMeteo(el, d, env) {
   // Rafales et pression ont quitté ce bloc pour la carte « Maintenant » : ce
   // sont des paramètres de vent et de pression, pas de qualité de l'air.
   html += '<div style="margin-top:10px;border-radius:14px;border:1px solid var(--border);background:var(--card)">'
-    + '<h3 style="margin:0;padding:9px 14px;font-size:1rem;font-weight:900;color:var(--forest);border-bottom:1px solid var(--border)">🌿 Air</h3>'
+    + '<h3 style="margin:0;padding:9px 14px;font-size:0.82rem;font-weight:900;color:var(--forest);border-bottom:1px solid var(--border)">🌿 Air</h3>'
     + (aqiBarHtml || _airRow('🏭 Qualité de l\'air', '–', false))
     + (pollenBarHtml || _airRow('🌸 Pollens', '–', true))
     + '</div>';
@@ -848,12 +848,12 @@ export function rendreMeteo(el, d, env) {
   }
   if (_cons.length) {
     html += '<div style="margin-top:10px;border-radius:14px;border:1px solid var(--border);background:var(--card)">'
-      + '<h3 style="margin:0;padding:9px 14px;font-size:1rem;font-weight:900;color:var(--forest);border-bottom:1px solid var(--border)">💡 Conseils du jour</h3>'
+      + '<h3 style="margin:0;padding:9px 14px;font-size:0.82rem;font-weight:900;color:var(--forest);border-bottom:1px solid var(--border)">💡 Conseils du jour</h3>'
       + _cons.map(function(c, i){
-          return '<div style="display:flex;gap:10px;padding:10px 14px;font-size:1rem;line-height:1.5;color:var(--text)' + (i ? ';border-top:1px solid var(--border)' : '') + '">'
+          return '<div style="display:flex;gap:10px;padding:10px 14px;font-size:0.8rem;line-height:1.5;color:var(--text)' + (i ? ';border-top:1px solid var(--border)' : '') + '">'
             + '<span style="flex-shrink:0" aria-hidden="true">' + c[0] + '</span><span>' + esc(c[1]) + '</span></div>';
         }).join('')
-      + '<div style="padding:8px 14px 10px;font-size:1rem;color:var(--muted);border-top:1px solid var(--border)">Recommandations générales — source&nbsp;: Santé publique France / ATMO. En cas de doute, demandez conseil à votre médecin.</div>'
+      + '<div style="padding:8px 14px 10px;font-size:.75rem;color:var(--muted);border-top:1px solid var(--border)">Recommandations générales — source&nbsp;: Santé publique France / ATMO. En cas de doute, demandez conseil à votre médecin.</div>'
       + '</div>';
   }
 
