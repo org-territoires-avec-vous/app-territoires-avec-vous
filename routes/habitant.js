@@ -15,6 +15,7 @@ import { creerCache, lireQuestion, repondre } from '../lib/mel.js';
 const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos,
   p.source_ical IS NOT NULL AS importe`;
 const B64URL = /^[A-Za-z0-9_-]{1,200}={0,2}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function routesHabitant(obtenirPool, { stockage = null, clePush = null, envoyerMail = null, limiteSignalements = { max: 10, fenetreMs: 3600_000 }, sourcesEnvironnement = null, sourcesFiche = null, ia = null, limiteMel = { max: 20, fenetreMs: 3600_000 } } = {}) {
   const router = Router();
@@ -49,6 +50,20 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   // Deux onglets distincts : « Ma commune » (son fil et les relais qu’elle a
   // choisis) et celui du territoire (à son nom, publications qui la ciblent).
   router.get('/api/publications', avecCommune(async (q, req, a) => {
+    // Communes suivies (décision 0037) : lues par une fonction d’entrée, dans le territoire.
+    if (req.query.onglet === 'suivies') {
+      const ids = String(req.query.communes ?? '').split(',').filter((x) => UUID.test(x)).slice(0, 30);
+      const { rows } = ids.length
+        ? await q.query('SELECT * FROM app.publications_suivies($1)', [ids])
+        : { rows: [] };
+      return {
+        onglet: 'suivies',
+        publications: rows.map(({ photos: ph, ...r }) => ({
+          ...r, canal: 'commune', type: 'actualite',
+          photos: stockage ? ph.map((m) => ({ url: stockage.urlPublique(m.cle), alt: m.alt })) : [],
+        })),
+      };
+    }
     const onglet = req.query.onglet === 'territoire' ? 'territoire' : 'commune';
     const { rows } = onglet === 'commune'
       ? await q.query(
@@ -85,6 +100,13 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     return { territoire: t?.nom ?? null, bandeau: rows };
   }));
 
+  // Les communes du territoire (décision 0037) : pour passer de l’une à l’autre et en suivre.
+  router.get('/api/territoire/communes', avecCommune(async (q, _req, a) => {
+    const { rows } = await q.query('SELECT id, nom, hote, chemin FROM app.communes_du_territoire()');
+    const { rows: [t] } = await q.query('SELECT nom FROM territoire WHERE id = $1', [a.territoire_id]);
+    return { territoire: t?.nom ?? null, communes: rows.map((c) => ({ ...c, ici: c.id === a.commune_id })) };
+  }));
+
   router.get('/api/push/cle', (req, res) => {
     if (!req.adresse?.commune_id) return res.status(404).json({ erreur: 'adresse inconnue' });
     if (!clePush) return res.status(503).json({ erreur: 'notifications non configurées' });
@@ -104,10 +126,12 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     const b = req.body ?? {};
     const ok = typeof b.endpoint === 'string' && /^https:\/\/\S{1,1000}$/.test(b.endpoint)
       && B64URL.test(b.keys?.p256dh ?? '') && B64URL.test(b.keys?.auth ?? '')
-      && typeof b.ma_commune === 'boolean' && typeof b.mon_territoire === 'boolean';
+      && typeof b.ma_commune === 'boolean' && typeof b.mon_territoire === 'boolean'
+      && (b.communes_suivies === undefined || (Array.isArray(b.communes_suivies) && b.communes_suivies.length <= 30 && b.communes_suivies.every((x) => UUID.test(x))));
     if (!ok) return { statut: 400, corps: { erreur: 'abonnement invalide' } };
     const { rows: [r] } = await q.query(
-      'SELECT app.enregistrer_abonnement($1, $2, $3, $4, $5) AS ok', [b.endpoint, b.keys.p256dh, b.keys.auth, b.ma_commune, b.mon_territoire],
+      'SELECT app.enregistrer_abonnement($1, $2, $3, $4, $5, $6) AS ok',
+      [b.endpoint, b.keys.p256dh, b.keys.auth, b.ma_commune, b.mon_territoire, b.communes_suivies ?? []],
     );
     return r.ok ? { statut: 200, corps: { ma_commune: b.ma_commune, mon_territoire: b.mon_territoire } }
       : { statut: 409, corps: { erreur: 'abonnement rattaché à une autre commune' } };

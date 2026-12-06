@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.4",
+    "date": "2026-12-06",
+    "points": [
+      "Bouton « Changer de commune » : les communes du territoire, chacune avec son application.",
+      "Suivre les actualités d’autres communes du territoire, dans l’onglet « Communes suivies ».",
+      "Notifications au choix : ma commune, l’intercommunalité, les communes que je suis."
+    ]
+  },
+  {
     "version": "0.3",
     "date": "2026-12-06",
     "points": [

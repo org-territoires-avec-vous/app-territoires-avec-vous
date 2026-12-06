@@ -39,6 +39,7 @@ const dateFr = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', time
 
 function carte(p) {
   return el('article', { class: 'publication' },
+    ...(p.commune ? [el('p', { class: 'source', texte: p.commune })] : []),
     el('h3', { texte: p.titre }),
     el('p', { class: 'date', texte: p.publie_le ? `Publié le ${dateFr(p.publie_le)}` : '' }),
     el('p', { texte: p.corps }));
@@ -48,6 +49,27 @@ function remplir(panneau, publications) {
   panneau.replaceChildren(...(publications.length ? publications.map(carte) : [el('p', { texte: 'Aucune actualité pour le moment.' })]));
 }
 
+// Communes suivies (décision 0037) : gardées sur l’appareil, par commune
+// (deux communes peuvent partager une même adresse de base).
+const CLE_SUIVIES = `tav_communes_suivies:${new URL('.', location.href).pathname}`;
+const suivies = () => { try { const v = JSON.parse(localStorage.getItem(CLE_SUIVIES) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+const ecrireSuivies = (ids) => { try { localStorage.setItem(CLE_SUIVIES, JSON.stringify(ids)); } catch { /* gardé pour cette visite */ } };
+
+async function panneauSuivies(p) {
+  const ids = suivies();
+  if (!ids.length) {
+    p.replaceChildren(el('p', { texte: 'Vous ne suivez aucune autre commune du territoire.' }),
+      el('p', {}, el('a', { class: 'lien-communes', href: '#communes', texte: 'Choisir des communes à suivre' })));
+    return;
+  }
+  let r;
+  try { r = await lireJson(`api/publications?onglet=suivies&communes=${ids.join(',')}`); } catch {
+    p.replaceChildren(el('p', { texte: INDISPONIBLE })); return;
+  }
+  remplir(p, r.publications);
+  p.append(el('p', {}, el('a', { class: 'lien-communes', href: '#communes', texte: 'Modifier les communes suivies' })));
+}
+
 async function actualites() {
   const zone = $('#actualites');
   if (!zone) return;
@@ -55,6 +77,7 @@ async function actualites() {
   const onglets = [
     { id: 'commune', libelle: 'Ma commune', donnees: commune.publications },
     { id: 'territoire', libelle: territoire.territoire ?? 'Territoire', donnees: territoire.publications },
+    { id: 'suivies', libelle: 'Communes suivies', charger: panneauSuivies },
   ];
   const liste = el('div', { role: 'tablist', 'aria-label': 'Actualités' });
   const panneaux = [];
@@ -62,7 +85,7 @@ async function actualites() {
     const b = el('button', { type: 'button', role: 'tab', id: `onglet-${o.id}`, 'aria-controls': `panneau-${o.id}`, 'aria-selected': String(i === 0), tabindex: i === 0 ? '0' : '-1', texte: o.libelle });
     const p = el('div', { role: 'tabpanel', id: `panneau-${o.id}`, 'aria-labelledby': `onglet-${o.id}`, tabindex: '0' });
     if (i !== 0) p.hidden = true;
-    remplir(p, o.donnees);
+    if (o.charger) o.charger(p).catch(() => {}); else remplir(p, o.donnees);
     panneaux.push(p);
     return b;
   });
@@ -81,6 +104,41 @@ async function actualites() {
   });
   liste.append(...boutons);
   zone.replaceChildren(el('h2', { texte: 'Actualités' }), liste, ...panneaux);
+  document.addEventListener('tav:suivies', () => panneauSuivies($('#panneau-suivies')).catch(() => {}));
+}
+
+// Les communes du territoire (décision 0037) : passer de l’une à l’autre (un
+// lien vers son application), en suivre les actualités.
+async function communes() {
+  const zone = $('#communes');
+  if (!zone) return;
+  let r;
+  try { r = await json('api/territoire/communes'); } catch {
+    zone.replaceChildren(el('h2', { texte: 'Communes du territoire' }), el('p', { texte: INDISPONIBLE })); return;
+  }
+  const etat = el('p', { role: 'status' });
+  const lien = (c) => (c.hote === location.hostname ? c.chemin : `https://${c.hote}${c.chemin}`);
+  const liste = el('ul', { class: 'communes' }, ...r.communes.map((c) => {
+    if (c.ici) return el('li', { 'aria-current': 'true' }, el('span', { class: 'nom', texte: c.nom }), el('span', { class: 'ici', texte: 'Vous êtes ici' }));
+    const id = `suivre-${c.id}`;
+    const caseSuivre = el('input', { type: 'checkbox', role: 'switch', id });
+    caseSuivre.checked = suivies().includes(c.id);
+    caseSuivre.addEventListener('change', () => {
+      const ids = new Set(suivies());
+      if (caseSuivre.checked) ids.add(c.id); else ids.delete(c.id);
+      ecrireSuivies([...ids]);
+      etat.textContent = caseSuivre.checked ? `Vous suivez ${c.nom}.` : `Vous ne suivez plus ${c.nom}.`;
+      document.dispatchEvent(new CustomEvent('tav:suivies'));
+    });
+    return el('li', {},
+      el('a', { class: 'nom', href: lien(c), texte: `${c.nom}` }),
+      el('label', { class: 'suivre', for: id }, caseSuivre, el('span', { texte: 'Suivre ses actualités' })));
+  }));
+  zone.replaceChildren(
+    el('h2', { texte: r.territoire ? `Communes de ${r.territoire}` : 'Communes du territoire' }),
+    el('p', { texte: 'Touchez le nom d’une commune pour ouvrir son application. Les actualités des communes suivies s’affichent dans l’onglet « Communes suivies » des actualités.' }),
+    r.communes.length > 1 ? liste : el('p', { texte: 'Aucune autre commune du territoire n’a encore son application.' }),
+    etat);
 }
 
 // Agenda (T23) : événements à venir de la commune et ceux du territoire qu’elle relaie.
@@ -119,27 +177,44 @@ async function notifications() {
   let cle;
   try { ({ cle } = await json('api/push/cle')); } catch { return; }
   const messageEtat = el('p', { role: 'status' });
-  const caseCommune = el('input', { type: 'checkbox', id: 'notif-commune', checked: '' });
-  const caseTerritoire = el('input', { type: 'checkbox', id: 'notif-territoire', checked: '' });
-  const bouton = el('button', { type: 'button', texte: 'Recevoir les notifications' });
-  bouton.addEventListener('click', async () => {
-    try {
-      if ((await Notification.requestPermission()) !== 'granted') { messageEtat.textContent = 'Notifications refusées par le navigateur.'; return; }
-      const sub = (await reg.pushManager.getSubscription()) ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octets(cle) });
-      const s = sub.toJSON();
-      await json('api/push/abonnement', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ endpoint: s.endpoint, keys: s.keys, ma_commune: caseCommune.checked, mon_territoire: caseTerritoire.checked }),
-      });
-      messageEtat.textContent = 'Préférences de notification enregistrées.';
-    } catch {
-      messageEtat.textContent = 'Abonnement impossible pour le moment.';
-    }
-  });
+  // Trois sources, au choix (décision 0037) : la commune, l’intercommunalité,
+  // les communes suivies. Choix gardés sur l’appareil, renvoyés quand la liste
+  // des communes suivies change.
+  const CLE_NOTIFS = `tav_notifications:${new URL('.', location.href).pathname}`;
+  let choix;
+  try { choix = JSON.parse(localStorage.getItem(CLE_NOTIFS) ?? 'null'); } catch { choix = null; }
+  const coche = (id, valeur) => { const c = el('input', { type: 'checkbox', id }); c.checked = valeur; return c; };
+  const caseCommune = coche('notif-commune', choix?.ma_commune ?? true);
+  const caseTerritoire = coche('notif-territoire', choix?.mon_territoire ?? true);
+  const caseSuivies = coche('notif-suivies', choix?.suivies ?? true);
+  let territoire = null;
+  try { ({ territoire } = await json('api/publications?onglet=territoire')); } catch { /* libellé générique */ }
+  const bouton = el('button', { type: 'button', texte: 'Enregistrer mes notifications' });
+  const enregistrer = async (demander) => {
+    if (demander && (await Notification.requestPermission()) !== 'granted') { messageEtat.textContent = 'Notifications refusées par le navigateur.'; return; }
+    if (!demander && Notification.permission !== 'granted') return;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub && !demander) return;
+    sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octets(cle) });
+    const s = sub.toJSON();
+    const c = { ma_commune: caseCommune.checked, mon_territoire: caseTerritoire.checked, suivies: caseSuivies.checked };
+    await json('api/push/abonnement', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ endpoint: s.endpoint, keys: s.keys, ma_commune: c.ma_commune, mon_territoire: c.mon_territoire, communes_suivies: c.suivies ? suivies() : [] }),
+    });
+    try { localStorage.setItem(CLE_NOTIFS, JSON.stringify(c)); } catch { /* choix valable pour cette visite */ }
+    messageEtat.textContent = 'Préférences de notification enregistrées.';
+  };
+  bouton.addEventListener('click', () => enregistrer(true).catch(() => { messageEtat.textContent = 'Abonnement impossible pour le moment.'; }));
+  document.addEventListener('tav:suivies', () => enregistrer(false).catch(() => {}));
+  const option = (c, texte) => el('p', { class: 'option-notif' }, c, el('label', { for: c.id, texte: ` ${texte}` }));
   zone.replaceChildren(
     el('h2', { texte: 'Notifications' }),
-    el('p', {}, caseCommune, el('label', { for: 'notif-commune', texte: ' Ma commune' })),
-    el('p', {}, caseTerritoire, el('label', { for: 'notif-territoire', texte: ' Mon territoire' })),
+    el('p', { texte: 'Choisissez ce que vous recevez :' }),
+    option(caseCommune, 'Ma commune'),
+    option(caseTerritoire, territoire ? `${territoire} (intercommunalité)` : 'L’intercommunalité'),
+    option(caseSuivies, 'Les communes que je suis'),
+    el('p', {}, el('a', { class: 'lien-communes', href: '#communes', texte: 'Choisir les communes suivies' })),
     bouton, messageEtat,
   );
   zone.hidden = false;
@@ -730,4 +805,4 @@ ecrans();
 fenetres();
 suivreLecture();
 guideArrivee();
-for (const f of [installation, essentiel, bandeau, actualites, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, notifications]) f().catch(() => {});
+for (const f of [installation, essentiel, bandeau, actualites, communes, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, notifications]) f().catch(() => {});
