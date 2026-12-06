@@ -184,6 +184,12 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Tâches : mail quotidien à partir de 7 h (Paris) ; toutes les 5 min, alertes (10 erreurs en 5 min, Mistral 80 %, base 90 %, base injoignable), une seule fois par clé (`alerte_envoyee`).
 - Variables : `SUPERVISION_BASE_LIMITE_MO`, `SUPERVISION_EMAIL`, `SUPERVISION_DEPOT`, `GITHUB_TOKEN` ; vides ⇒ « non configuré ».
 
+### Déploiement et recette (T21, décision 0032)
+
+- Image unique (`Dockerfile`, entrée `scripts/demarrer.js`) ; `MIGRER_AU_DEMARRAGE=1` : rôle `tav_app`, migrations, environnement, super-admin (`db/preparer.js`).
+- Recette : la base refuse tout territoire ou commune non fictif ; amorçage par `RECETTE_SIREN`, `RECETTE_COMMUNES`, `RECETTE_ADMIN_TERRITOIRE` (`lib/recette.js`) ; e-mails au journal sans SMTP.
+- `render.yaml` (recette), `deploy/docker-compose.yml` (local) ; procédure : `docs/deploiement.md`.
+
 ### Contrôle d’apostrophe
 
 `scripts/check-apostrophe.js` refuse l’apostrophe droite (et `&#39;`, `&apos;`) dans les libellés :

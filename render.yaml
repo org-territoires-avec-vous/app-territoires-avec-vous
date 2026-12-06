@@ -1,0 +1,67 @@
+# Recette sur Render (décisions 0016 et 0032) : région Francfort, offre
+# gratuite, données FICTIVES uniquement. Déploiement automatique de la branche
+# develop, seulement après une CI verte. Aucun secret ici : les valeurs
+# « sync: false » se saisissent dans le tableau de bord de Render.
+services:
+  - type: web
+    name: tav-recette
+    runtime: docker
+    region: frankfurt
+    plan: free
+    branch: develop
+    autoDeployTrigger: checksPass
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /sante
+    envVars:
+      - key: APP_ENV
+        value: recette
+      - key: MIGRER_AU_DEMARRAGE
+        value: '1'
+      - key: TRUST_PROXY
+        value: 'true'
+      - key: DATABASE_MIGRATOR_URL
+        fromDatabase:
+          name: tav-recette-base
+          property: connectionString
+      - key: DATABASE_APP_PASSWORD
+        generateValue: true
+      - key: PLATFORM_ADMIN_HOST
+        sync: false
+      - key: SUPER_ADMIN_EMAIL
+        sync: false
+      - key: RECETTE_SIREN
+        sync: false
+      - key: RECETTE_COMMUNES
+        sync: false
+      - key: RECETTE_ADMIN_TERRITOIRE
+        sync: false
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: HEBERGEUR_NOM
+        value: Render (recette, données fictives)
+
+databases:
+  - name: tav-recette-base
+    region: frankfurt
+    plan: free
+    postgresMajorVersion: '16'
+    databaseName: tav
+    user: tav_migrator

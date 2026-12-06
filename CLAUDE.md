@@ -29,6 +29,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Supervision : mail quotidien, alertes immédiates (une fois par clé), anomalies des espaces admin | `docs/decisions/0028-…` puis `README.md` (T19) |
 | L’essentiel de l’accueil (cartes Mairie, Météo, Déchets, Prochaine manifestation), Urgences, Personnalisation, ciel météo et festif | `docs/decisions/0031-…` puis `public/essentiel.js` et `README.md` |
 | Version bureau (≥ 1024 px) : même page, colonnes équilibrées, parité des écrans, écart ≤ 25 % | `docs/decisions/0029-…` puis `README.md` (T23) |
+| Déploiement, recette (image unique, préparation au démarrage, données fictives refusées en base, Render) | `docs/decisions/0032-…` puis `docs/deploiement.md` |
 | Formulaire d’arrivée : étapes obligatoires lues en base, passage « active », calendrier J-30 → J+30, kit QR / affiche / article | `docs/decisions/0030-…` puis `README.md` (T20) |
 
 Règle d’or : vérifier qu’une fonctionnalité n’existe pas déjà (code, doc, MAT) avant de la construire.

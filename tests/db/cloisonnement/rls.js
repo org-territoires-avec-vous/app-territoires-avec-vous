@@ -17,6 +17,7 @@ export const EXEMPTEES = new Map([
   ['limite_connexion', 'empreintes des demandes de lien (limitation de débit), accès par fonction seulement'],
   ['tache_execution', 'journal des tâches planifiées, sans donnée communale'],
   ['referentiel_cache', 'réponses des API publiques (geo.api, Annuaire…)'],
+  ['plateforme_environnement', 'recette ou production, écrit par le propriétaire au démarrage (décision 0032)'],
 ]);
 
 // Renvoie la liste des défauts, vide si tout est conforme. Lit le catalogue :

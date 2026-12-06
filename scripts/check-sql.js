@@ -9,7 +9,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const AUTORISES = new Set(['db/contexte.js', 'db/migrate.js']);
+export const AUTORISES = new Set(['db/contexte.js', 'db/migrate.js', 'db/preparer.js']);
 const IGNORES = new Set(['node_modules', '.git', 'tests', 'docs', 'scripts']);
 
 const MOTIFS = [

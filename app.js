@@ -32,6 +32,13 @@ import { routesCommune, introuvable } from './routes/commune.js';
 import { routesConnexion } from './routes/connexion.js';
 import { routeTls } from './routes/tls.js';
 
+export function lireTrustProxy(v) {
+  if (!v) return 'loopback';
+  if (v === 'true') return true;
+  if (/^\d+$/.test(v)) return Number(v);
+  return v;
+}
+
 export function construireApp({
   pool = null,
   authentifier = null,
@@ -51,8 +58,10 @@ export function construireApp({
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
-  // Derrière le proxy TLS local (Caddy) : protocole et IP du client lus dans ses en-têtes.
-  app.set('trust proxy', 'loopback');
+  // Derrière le proxy TLS local (Caddy) : protocole et IP du client lus dans ses
+  // en-têtes. Chez un hébergeur à proxy externe (Render), TRUST_PROXY le dit
+  // (« true », un nombre de sauts ou une liste d’adresses, syntaxe Express).
+  app.set('trust proxy', lireTrustProxy(process.env.TRUST_PROXY));
   let poolCourant = pool;
   const obtenirPool = () => (poolCourant ??= creerPool());
   const resoudre = creerResolveur(obtenirPool);
