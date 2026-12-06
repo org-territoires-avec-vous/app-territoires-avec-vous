@@ -866,7 +866,7 @@ export function rendreMeteo(el, d, env) {
   var _periodeNorm = (d.normales && d.normales.periode && d.normales.periode.debut && d.normales.periode.fin)
     ? ' ' + d.normales.periode.debut + '-' + d.normales.periode.fin : '';
   html += '<div class="meteo-source">Prévisions'
-    + (d.normales ? ' et normales' + _periodeNorm : '') + ' Open-Meteo (CC BY 4.0) · vigilance Météo-France'
+    + (d.normales ? ' et normales' + _periodeNorm : '') + ' ' + esc((d.forecast && d.forecast.source) || 'Open-Meteo') + ' (CC BY 4.0) · vigilance Météo-France'
     + (d.lu_le ? ' — ' + (d.stale ? 'dernier bulletin reçu à ' : 'mis à jour à ') + esc(meteoClockLabel(d.lu_le)) : '')
     + '</div>';
 

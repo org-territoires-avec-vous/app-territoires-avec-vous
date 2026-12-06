@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.12",
+    "date": "2026-12-06",
+    "points": [
+      "Météo : si le service habituel ne répond pas, les prévisions viennent du service météo public norvégien (MET Norway)."
+    ]
+  },
+  {
     "version": "0.11",
     "date": "2026-12-06",
     "points": [
