@@ -101,7 +101,7 @@ export function ambiance({ code, minutes, lever, coucher, fetesDuJour }) {
 
 // ── Mairie ouverte ou fermée, à l’heure de Paris ───────────────
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-const numeroJour = (nom) => {
+export const numeroJour = (nom) => {
   const n = JOURS.indexOf(String(nom ?? '').trim().toLowerCase());
   return n < 0 ? null : n + 1;
 };

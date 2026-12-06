@@ -36,10 +36,13 @@ export async function mesurerTonSurTon(page, racine = 'body') {
         const cs = getComputedStyle(e);
         if (cs.backgroundImage !== 'none') {
           if (/url\(/.test(cs.backgroundImage)) return null;
-          const a = arrets(cs.backgroundImage);
-          if (!a.length) return null;
-          couches.push(a);
-          if (a.every((c) => c.a >= 1)) break;
+          // Plusieurs couches (un halo translucide sur un dégradé) : chacune se pose sur
+          // la suivante, la première déclarée étant au-dessus.
+          const calques = [...cs.backgroundImage.matchAll(/(?:repeating-)?(?:linear|radial|conic)-gradient\((?:[^()]|\([^()]*\))*\)/g)].map((m) => arrets(m[0]));
+          if (!calques.length || calques.some((a) => !a.length)) return null;
+          let opaque = false;
+          for (const a of calques) { couches.push(a); if (a.every((c) => c.a >= 1)) { opaque = true; break; } }
+          if (opaque) break;
           continue;
         }
         const c = rgba(cs.backgroundColor);
@@ -52,7 +55,7 @@ export async function mesurerTonSurTon(page, racine = 'body') {
     const pire = (couleur, fonds) => Math.min(...fonds.map((f) => ratio(sur(couleur, f), f)));
     const visible = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && e.getBoundingClientRect().width > 0;
     const nom = (e) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${e.className && typeof e.className === 'string' ? `.${e.className.trim().split(/\s+/).join('.')}` : ''} « ${(e.innerText || e.value || e.getAttribute('aria-label') || '').trim().slice(0, 40)} »`;
-    const r = { texte: [], commandes: [], non_mesures: [] };
+    const r = { texte: [], commandes: [], surfaces: [], non_mesures: [] };
     const zone = document.querySelector(sel) ?? document.body;
 
     // Texte : chaque élément qui porte directement du texte.
@@ -97,6 +100,28 @@ export async function mesurerTonSurTon(page, racine = 'body') {
       }
       // Champ, liste : rien d’autre que sa forme ne le montre — 3:1 (RGAA 3.3).
       if (forme < 3) r.commandes.push(`${nom(e)} : fond ${parFond.toFixed(2)}:1, bordure ${bordure.toFixed(2)}:1`);
+    }
+    // Surfaces : une carte (fond opaque déclaré, coins arrondis) posée sur un fond de
+    // même teinte et sans bordure visible — le « blanc sur blanc » du porteur
+    // (cartes blanches de la météo sur un écran blanc). Seule l’ombre la dessinait.
+    for (const e of zone.querySelectorAll('*')) {
+      if (!visible(e)) continue;
+      const cs = getComputedStyle(e);
+      const fond = rgba(cs.backgroundColor);
+      if (!fond || fond.a < 1 || cs.backgroundImage !== 'none' || parseFloat(cs.borderTopLeftRadius) < 8) continue;
+      const box = e.getBoundingClientRect();
+      if (box.width < 60 || box.height < 40) continue;
+      const derriere = fondDe(e, false);
+      if (!derriere) continue;
+      // Teinte et non luminance : un bleu sur un rouge de même luminance se distingue très bien.
+      // « Même teinte » = aucune composante ne diffère de plus de 6 (sur 255) ; crème #f6f3ee
+      // sous du blanc en diffère de 17, ce qui suffit (c’est le fond des panneaux de MAT).
+      const ecart = (a, b) => Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b));
+      const parFond = Math.min(...derriere.map((d) => ecart(fond, d)));
+      const bord = parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none' ? rgba(cs.borderTopColor) : null;
+      const bordure = bord ? Math.min(...derriere.map((d) => ecart(sur(bord, d), d))) : 0;
+      // Un filet à peine plus foncé (#e5e7eb sur blanc : écart 26) ne sépare pas : c’était la météo.
+      if (parFond <= 6 && bordure < 40) r.surfaces.push(`${nom(e)} : même teinte que ce qui l’entoure (écart ${Math.round(parFond)}), bordure ${bord ? `écart ${Math.round(bordure)}` : 'absente'}`);
     }
     return r;
   }, racine);

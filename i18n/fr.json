@@ -93,6 +93,11 @@
     "telephone": "Téléphone",
     "email": "E-mail",
     "mairie": "Ma mairie",
+    "mairie_appeler": "Appeler",
+    "mairie_ecrire": "Écrire",
+    "mairie_itineraire": "Itinéraire",
+    "mairie_signaler": "Faire un signalement",
+    "mairie_mel": "Poser une question à MEL",
     "horaires": "Horaires d’ouverture",
     "plan-du-site": {
       "titre": "Plan du site"
