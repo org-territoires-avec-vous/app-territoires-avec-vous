@@ -156,6 +156,36 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     return environnement(c);
   }));
 
+  // Fenêtre météo de MAT (décision 0043) : prévision complète au point de la
+  // mairie (datée, « périmée » si Open-Meteo refuse), vigilance du département
+  // au format de MAT, qualité de l’air et pollens. Chaque partie peut manquer :
+  // elle est alors absente, jamais remplacée par une valeur par défaut.
+  router.get('/api/meteo', avecCommune(async (q, _req, a) => {
+    if (!sourcesEnvironnement?.prevision) return { statut: 503, corps: { erreur: 'sources non configurées' } };
+    const { rows: [c] } = await q.query('SELECT id, nom, code_insee, departement, latitude::float8 AS latitude, longitude::float8 AS longitude FROM commune WHERE id = $1', [a.commune_id]);
+    if (!c) return { statut: 404, corps: { erreur: 'adresse inconnue' } };
+    const essai = (p) => p.then((v) => ({ ok: true, v }), (e) => ({ ok: false, e }));
+    const [prev, vig, air, dep] = await Promise.all([
+      essai(sourcesEnvironnement.prevision(c)), essai(sourcesEnvironnement.vigilanceMat(c)),
+      essai(sourcesEnvironnement.air(c)), essai(sourcesEnvironnement.departement(c.departement)),
+    ]);
+    if (!prev.ok) {
+      console.error(`météo (${c.code_insee}) : ${prev.e.message}`);
+      return { statut: 503, corps: { erreur: 'météo indisponible pour le moment' } };
+    }
+    const nomDep = dep.ok ? dep.v : null;
+    const codeDep = String(c.departement ?? '').trim();
+    return {
+      commune: c.nom,
+      zone: { libelle: nomDep ? `${nomDep} (${codeDep})` : `Département ${codeDep}`.trim(), sur: nomDep ? `le département (${nomDep})` : 'le département' },
+      forecast: prev.v.donnees, lu_le: prev.v.lu_le, stale: prev.v.stale,
+      vigilance: vig.ok ? vig.v : null,
+      vigilance_etat: vig.ok ? 'ok' : vig.e?.constructor?.name === 'NonConfiguree' ? 'non_configuree' : 'indisponible',
+      air: air.ok ? air.v : null,
+      normales: null,
+    };
+  }));
+
   // Déchetteries du territoire (T16) : la plus proche de la mairie d’abord,
   // « ouverte » ou « fermée » à l’heure de Paris.
   router.get('/api/dechetteries', avecCommune(async (q, _req, a) => {

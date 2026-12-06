@@ -422,30 +422,38 @@ function bloc(titre, etat, rendu) {
 async function meteo() {
   const zone = $('#meteo');
   if (!zone) return;
-  let e;
-  try { e = await json('api/environnement'); } catch {
-    zone.replaceChildren(el('h2', { texte: 'Météo et alertes' }), el('p', { texte: INDISPONIBLE }));
-    return;
+  // Fenêtre météo de MAT (décision 0043), au point de la mairie de la commune ;
+  // crues, restrictions d’eau et risques en dessous (sources publiques, T15).
+  const [d, e] = await Promise.all([json('api/meteo').catch(() => null), json('api/environnement').catch(() => null)]);
+  const enfants = [el('h2', { texte: d?.commune ? `Météo — ${d.commune}` : 'Météo et alertes' })];
+  if (d) {
+    if (!document.querySelector('link[data-meteo-mat]')) {
+      document.head.append(el('link', { rel: 'stylesheet', href: new URL('meteo-mat.css', import.meta.url).href, 'data-meteo-mat': '' }));
+    }
+    const detail = el('div', { id: 'meteo-detail' });
+    try {
+      const { rendreMeteo } = await import('./meteo-mat.js');
+      rendreMeteo(detail, d, d.air ?? {});
+      enfants.push(detail);
+    } catch {
+      enfants.push(el('p', { texte: INDISPONIBLE }));
+    }
+  } else {
+    enfants.push(bloc('Météo', { etat: 'indisponible' }, () => []));
   }
-  zone.replaceChildren(
-    el('h2', { texte: 'Météo et alertes' }),
-    bloc('Vigilance météo', e.vigilance, (v) => [
-      el('p', { texte: `Vigilance ${v.couleur} pour le département.` }),
-      ...(v.phenomenes.length ? [el('ul', {}, ...v.phenomenes.map((p) => el('li', { texte: `${p.phenomene} : ${p.couleur}` })))] : []),
-    ]),
-    bloc('Crues', e.crues, (c) => [el('p', { texte: `Vigilance crues : ${c.couleur}.` })]),
-    bloc('Météo', e.meteo, (m) => [
-      el('p', { texte: [ciel(m.actuel.code), `Température : ${degres(m.actuel.temperature)}`].filter(Boolean).join(' · ') }),
-      el('ul', {}, ...m.jours.map((j) => el('li', { texte: `${jourFr(j.date)} : ${[ciel(j.code), j.min === null || j.max === null ? 'températures indisponibles' : `${Math.round(j.min)} à ${Math.round(j.max)} °C`].filter(Boolean).join(', ')}` }))),
-    ]),
-    bloc('Restrictions d’eau', e.eau, (w) => [
-      el('p', { texte: w.niveau === null ? 'Plusieurs zones de restriction concernent la commune.' : `Niveau au point de la mairie : ${w.libelle}.` }),
-      ...(w.plusieurs_zones ? [el('p', {}, 'Vérifiez les règles à votre adresse sur ', el('a', { href: w.lien, rel: 'noopener', target: '_blank', texte: 'vigieau.gouv.fr (nouvelle fenêtre)' }), '.')] : []),
-    ]),
-    bloc('Risques connus sur la commune', e.risques, (r) => [
-      r.risques.length ? el('ul', {}, ...r.risques.map((x) => el('li', { texte: x }))) : el('p', { texte: 'Aucun risque recensé par Géorisques.' }),
-    ]),
-  );
+  if (e) {
+    enfants.push(
+      bloc('Crues', e.crues, (c) => [el('p', { texte: `Vigilance crues : ${c.couleur}.` })]),
+      bloc('Restrictions d’eau', e.eau, (w) => [
+        el('p', { texte: w.niveau === null ? 'Plusieurs zones de restriction concernent la commune.' : `Niveau au point de la mairie : ${w.libelle}.` }),
+        ...(w.plusieurs_zones ? [el('p', {}, 'Vérifiez les règles à votre adresse sur ', el('a', { href: w.lien, rel: 'noopener', target: '_blank', texte: 'vigieau.gouv.fr (nouvelle fenêtre)' }), '.')] : []),
+      ]),
+      bloc('Risques connus sur la commune', e.risques, (r) => [
+        r.risques.length ? el('ul', {}, ...r.risques.map((x) => el('li', { texte: x }))) : el('p', { texte: 'Aucun risque recensé par Géorisques.' }),
+      ]),
+    );
+  }
+  zone.replaceChildren(...enfants);
 }
 
 // Déchetteries (T16) : la plus proche de la mairie d’abord, ouverte ou fermée.

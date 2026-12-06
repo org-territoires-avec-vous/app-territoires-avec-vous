@@ -81,7 +81,7 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 | `RNE_API_URL` | Répertoire national des élus, gabarit avec `{insee}` ; vide = source « non configurée », nommée dans la console |
 | `HEBERGEUR_NOM`, `HEBERGEUR_ADRESSE` | Hébergeur affiché dans les mentions légales de chaque commune ; vides = « indisponible » |
 | `SUPERVISION_BASE_LIMITE_MO`, `SUPERVISION_EMAIL`, `SUPERVISION_DEPOT`, `GITHUB_TOKEN` | Supervision (T19) : limite de la base (alerte à 90 %), adresse de secours si la base est injoignable, dépôt dont on relève les tests ; vides = « non configuré » |
-| `OPEN_METEO_URL`, `GEORISQUES_API_URL`, `VIGIEAU_API_URL` | Facultatives : autre adresse d’Open-Meteo, de Géorisques (GASPAR) ou de VigiEau (vide = adresse officielle) |
+| `OPEN_METEO_URL`, `OPEN_METEO_AIR_URL`, `GEO_API_URL`, `GEORISQUES_API_URL`, `VIGIEAU_API_URL` | Facultatives : autre adresse d’Open-Meteo (prévisions, qualité de l’air), de l’API Géo (nom du département), de Géorisques (GASPAR) ou de VigiEau (vide = adresse officielle) |
 | `METEOFRANCE_VIGILANCE_URL`, `METEOFRANCE_API_TOKEN` | Flux de vigilance Météo-France (DPVigilance) et sa clé ; sans adresse, la vigilance et les crues sont « non configurées » |
 
 ## 5. Données

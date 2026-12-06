@@ -10,7 +10,7 @@ import { GEORISQUES, MAINTENANT, OPEN_METEO, VIGILANCE, VIGIEAU_UNE_ZONE, source
 const C = { id: 'c1', code_insee: '99991', departement: '99', latitude: 47.8, longitude: 1.8 };
 
 test('météo : une mesure absente reste null, jamais 0', () => {
-  const m = normaliserMeteo(OPEN_METEO);
+  const m = normaliserMeteo(OPEN_METEO, MAINTENANT);
   assert.equal(m.actuel.temperature, 6.4);
   assert.deepEqual(m.jours[2], { date: '2026-12-07', code: null, min: null, max: null, pluie: null, lever: null, coucher: null });
   assert.equal(m.jours[0].lever, '08:31');

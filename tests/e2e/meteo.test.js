@@ -12,15 +12,16 @@ import { creerPool } from '../../db/contexte.js';
 import { couperReseauExterne } from './reseau.js';
 import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { sourcesFictives } from '../fixtures/environnement.js';
+import { NonConfiguree } from '../../lib/environnement.js';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core');
 const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
-const T = uid(5501); const A = uid(5511);
-const sources = sourcesFictives({ 99551: {
-  meteo: new Error('panne'),
-  eau: () => ({ niveau: null, libelle: null, plusieurs_zones: true, lien: 'https://vigieau.gouv.fr' }),
-} });
+const T = uid(5501); const A = uid(5511); const B = uid(5512);
+const sources = sourcesFictives({
+  99551: { eau: () => ({ niveau: null, libelle: null, plusieurs_zones: true, lien: 'https://vigieau.gouv.fr' }) },
+  99552: { prevision: new Error('HTTP 429'), vigilanceMat: new NonConfiguree('absente') },
+});
 
 let pool; let serveur; let navigateur; let base;
 async function nettoyer(c) {
@@ -34,8 +35,9 @@ before(async () => {
     await nettoyer(c);
     await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000551', 'Territoire fictif météo', true) ON CONFLICT (id) DO NOTHING`, [T]);
     await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut, latitude, longitude, departement)
-                   VALUES ($1, $2, '99551', 'Meteo A', 'meteo-a', true, 'active', 47.8, 1.8, '99') ON CONFLICT (id) DO NOTHING`, [A, T]);
-    await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ('localhost', '/meteo-a/', $1, $2, 'provisoire')`, [T, A]);
+                   VALUES ($1, $2, '99551', 'Meteo A', 'meteo-a', true, 'active', 47.8, 1.8, '99'),
+                          ($3, $2, '99552', 'Meteo B', 'meteo-b', true, 'active', 47.8, 1.8, '99') ON CONFLICT (id) DO NOTHING`, [A, T, B]);
+    await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ('localhost', '/meteo-a/', $1, $2, 'provisoire'), ('localhost', '/meteo-b/', $1, $3, 'provisoire')`, [T, A, B]);
     // Déchetteries (T16) : jamais ouvertes (aucune plage) ⇒ « Fermée », quelle que soit l’heure du test.
     await c.query(`INSERT INTO dechetterie (territoire_id, nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver, dechets_acceptes) VALUES
                      ($1, 'Site proche', 'Route proche', 47.81, 1.79, '[]', '[]', '04-01', '10-01', '{Végétaux}'),
@@ -56,20 +58,29 @@ after(async () => {
   await enSuperAdmin(url, nettoyer);
 });
 
-test('météo en panne « indisponible », vigilance et eau affichées, axe sans violation', opts, async () => {
+test('fenêtre météo de MAT au point de la commune : vigilance, maintenant, air, eau ; axe ; texte ≥ 16 px', opts, async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 375, height: 900 } });
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
   await page.goto(`${base}/meteo-a/#meteo`);
   const zone = page.locator('#meteo');
   await zone.getByRole('heading', { name: 'Restrictions d’eau' }).waitFor();
+  await zone.locator('#meteo-detail').waitFor();
   const texte = await zone.innerText();
-  assert.match(texte, /Vigilance orange pour le département/);
-  assert.match(texte, /orages : orange/);
+  assert.match(texte, /Météo — Meteo A/);
+  assert.match(texte, /Vigilance orange/);
+  assert.match(texte, /Département fictif \(99\)/);
+  assert.match(texte, /orages/i);
+  assert.doesNotMatch(texte, /à préciser/);
+  assert.match(texte, /RESSENTI/i);
+  assert.match(texte, /IQA 32/);
   assert.match(texte, /Vigilance crues : jaune/);
-  assert.match(texte, /Météo\n+Information indisponible pour l’instant\./);
-  assert.doesNotMatch(texte, /0 °C/, 'aucune température inventée');
   assert.match(texte, /Inondation/);
+  // Plancher de 16 px mesuré sur le rendu (règle 8).
+  const petits = await zone.evaluate((z) => [...z.querySelectorAll('*')]
+    .filter((n) => [...n.childNodes].some((t) => t.nodeType === 3 && t.textContent.trim()) && n.getClientRects().length)
+    .filter((n) => parseFloat(getComputedStyle(n).fontSize) < 16).map((n) => `${n.className}:${getComputedStyle(n).fontSize}`));
+  assert.deepEqual(petits, []);
   assert.equal(await zone.getByRole('link', { name: /vigieau\.gouv\.fr/ }).getAttribute('href'), 'https://vigieau.gouv.fr');
 
   await page.evaluate(() => { location.hash = 'dechets'; });
@@ -89,5 +100,20 @@ test('météo en panne « indisponible », vigilance et eau affichées, axe sans
   await page.addScriptTag({ path: AXE });
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => v.id), []);
+  await contexte.close();
+});
+
+test('Open-Meteo en panne (429) et vigilance non configurée : « indisponible », rien d’inventé', opts, async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 375, height: 900 } });
+  await couperReseauExterne(contexte);
+  const page = await contexte.newPage();
+  await page.goto(`${base}/meteo-b/#meteo`);
+  const zone = page.locator('#meteo');
+  await zone.getByRole('heading', { name: 'Restrictions d’eau' }).waitFor();
+  const texte = await zone.innerText();
+  assert.match(texte, /Météo\n+Information indisponible pour l’instant\./);
+  assert.doesNotMatch(texte, /°/, 'aucune température inventée');
+  const r = await page.evaluate(() => fetch('api/meteo').then((x) => x.status));
+  assert.equal(r, 503);
   await contexte.close();
 });

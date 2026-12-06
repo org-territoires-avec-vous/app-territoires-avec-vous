@@ -137,6 +137,8 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 
 ### Météo, alertes, eau (T15, décision 0024)
 
+Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens), rendue par `public/meteo-mat.js` ; prévision en cache 30 min, repli daté jusqu’à 6 h sur une panne d’Open-Meteo (décision 0043).
+
 - `GET api/environnement` (habitant, adresse de la commune) : `{meteo, vigilance, crues, risques, eau}`, chacun `{etat: ok|indisponible|non_configuree, lu_le?, donnees?}`. Affiché dans la section `#meteo` de l’accueil.
 - Sources (`lib/environnement.js`) : Open-Meteo et VigiEau au point de la mairie, Géorisques par code INSEE, vigilance Météo-France par département (`METEOFRANCE_VIGILANCE_URL`, `METEOFRANCE_API_TOKEN`), crues tirées de cette vigilance. Cache en mémoire par commune.
 - Tests sans réseau : `tests/fixtures/environnement.js` (formats réels), `tests/environnement.test.js`, `tests/db/environnement.test.js`, `tests/e2e/meteo.test.js`. Les autres E2E injectent `sourcesEnvHorsLigne`.
