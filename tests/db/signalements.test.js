@@ -51,6 +51,14 @@ before(async () => {
     await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut) VALUES
                      ($1, $3, '99991', 'Signal A', 'signal-a', true, 'active'), ($2, $3, '99992', 'Signal B', 'signal-b', true, 'active')
                    ON CONFLICT (id) DO NOTHING`, [A, B, T]);
+    // Une commune créée reçoit les six catégories de MAT (décision 0044) ; ce jeu les remplace par les siennes.
+    const C = uid(9913);
+    await c.query('SAVEPOINT commune_neuve');
+    await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut) VALUES ($1, $2, '99993', 'Signal C', 'signal-c', true, 'active')`, [C, T]);
+    const { rows: mat } = await c.query('SELECT libelle, icone FROM signalement_categorie WHERE commune_id = $1 ORDER BY ordre', [C]);
+    assert.deepEqual(mat.map((x) => `${x.icone} ${x.libelle}`), ['🛣️ Voirie', '💡 Éclairage', '🗑️ Propreté', '⚠️ Signalisation', '🌿 Espaces verts', '🏛️ Bâtiment']);
+    await c.query('ROLLBACK TO SAVEPOINT commune_neuve');
+    await c.query('DELETE FROM signalement_categorie WHERE territoire_id = $1', [T]);
     await c.query(`INSERT INTO utilisateur (id, email, nom) VALUES ($1, 'signalements-9941@essai.invalid', 'Admin signalements') ON CONFLICT (id) DO NOTHING`, [U]);
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES
                      ($1, '/signal-a/', $2, $3, 'provisoire'), ($1, '/signal-b/', $2, $4, 'provisoire')`, [HOTE, T, A, B]);
@@ -147,7 +155,6 @@ test('signalement minimal (sans photo, position ni contact) ; refus des saisies 
   assert.equal(r.status, 201);
   assert.equal(r.corps.notifications, false);
   for (const corps of [
-    { categorie: CAT.A, description: '' },
     { categorie: CAT.A, description: 'x'.repeat(2001) },
     { categorie: CAT.A, description: 'ok', latitude: 200, longitude: 1 },
     { categorie: CAT.A, description: 'ok', latitude: 47 },

@@ -131,6 +131,8 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 
 ### Signalements (T14, décision 0014)
 
+À l’identique de MAT (décision 0044) : six catégories posées à la création de la commune, e-mail de repli à l’adresse de la mairie, écran à boutons (catégorie, photo appareil / galerie, GPS).
+
 - Habitant (`routes/habitant.js`, sans compte) : `GET api/signalements/categories`, `POST api/signalements/photo` `{type, taille}` (envoi présigné, photo **privée**), `POST api/signalements` `{categorie, description, photo_cle?, latitude?, longitude?, contact?, endpoint?}` → `{jeton}`, `POST api/signalements/suivi` `{jeton}`. Le formulaire est dans la coquille (section `#signaler`) ; les jetons restent dans le navigateur.
 - Mairie (`routes/signalements.js`) : `GET /api/admin/signalements?statut=`, `GET /api/admin/signalements/:id` (historique, notes internes comprises), `POST /api/admin/signalements/:id/evenement` `{statut?, reponse?, note_interne?}`, `GET`/`PUT /api/admin/categories-signalement` (libellé, destinataires, actif ; une catégorie se désactive, elle ne se supprime pas).
 - Chaque nouveau signalement envoie un e-mail aux destinataires de sa catégorie (BF-54). Statut ou réponse ⇒ push à l’habitant ; la note interne ne sort jamais.

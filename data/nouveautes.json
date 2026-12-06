@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.10",
+    "date": "2026-12-06",
+    "points": [
+      "Signaler un problème et proposer une idée se font comme dans MAT : catégories en boutons, photo prise sur place ou choisie, position GPS, tri des idées (populaires, récentes, les miennes)."
+    ]
+  },
+  {
     "version": "0.9",
     "date": "2026-12-06",
     "points": [

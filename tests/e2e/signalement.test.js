@@ -34,6 +34,8 @@ before(async () => {
     await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut) VALUES ($1, $2, '99541', 'Signale A', 'signale-a', true, 'active')
                    ON CONFLICT (id) DO NOTHING`, [A, T]);
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ('localhost', '/signale-a/', $1, $2, 'provisoire')`, [T, A]);
+    // Les catégories par défaut (décision 0044) cèdent la place à celle du test.
+    await c.query('DELETE FROM signalement_categorie WHERE territoire_id = $1', [T]);
     await c.query(`INSERT INTO signalement_categorie (id, territoire_id, commune_id, libelle, destinataires, ordre) VALUES ($1, $2, $3, 'Voirie', '{voirie@essai.invalid}', 1)`, [CAT, T, A]);
   });
   pool = creerPool(url);
@@ -56,15 +58,18 @@ test('signaler sans compte, puis suivre son signalement', opts, async () => {
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
   await page.goto(`${base}/signale-a/#signaler`);
-  await page.getByLabel('Catégorie').waitFor();
+  await page.getByRole('group', { name: 'Catégorie' }).waitFor();
 
   await page.addScriptTag({ path: AXE });
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
-  assert.deepEqual(violations.map((v) => v.id), []);
+  assert.deepEqual(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target).join()}`), []);
   const petites = await page.locator('#signaler').evaluate((z) => [...z.querySelectorAll('button, select, textarea, input[type="text"], input[type="file"]')]
-    .filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.id || e.textContent));
+    .filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 44).map((e) => e.id || e.textContent));
   assert.deepEqual(petites, []);
 
+  await page.getByRole('button', { name: 'Envoyer le signalement' }).click();
+  assert.match(await page.locator('#signaler').innerText(), /Choisissez une catégorie/);
+  await page.getByRole('group', { name: 'Catégorie' }).getByRole('button', { name: 'Voirie' }).click();
   await page.getByLabel('Description').fill('Nid-de-poule rue des Écoles');
   await page.getByLabel(/^Contact/).fill('habitant@essai.invalid');
   await page.getByRole('button', { name: 'Envoyer le signalement' }).click();

@@ -163,6 +163,9 @@ test('jeu de données : 2 territoires, 3 communes, une ligne par table et par po
       if (d.table === 'journal_admin') await poserContexte(client, { role: 'super_admin', utilisateur: v.utilisateur_id });
       await essaiOuEchec(() => inserer(d.table, v), `${d.table} (${k})`);
     }
+    // Une commune créée reçoit les catégories de signalement de MAT (décision 0044) :
+    // le jeu ne garde que sa propre ligne par commune.
+    if (d.table === 'commune') await client.query('DELETE FROM signalement_categorie WHERE commune_id = ANY($1)', [Object.keys(COMMUNES).map((k) => COMMUNES[k].id)]);
     if (!d.support) chargees.add(d.table);
   }
   await poserContexte(client, { role: 'super_admin' });

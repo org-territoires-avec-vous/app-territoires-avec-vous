@@ -11,7 +11,7 @@ import { etatSite, heureDeParis, ordonner } from '../lib/dechetteries.js';
 import { lireSites } from './dechetteries.js';
 import { urbanisme } from '../lib/urbanisme.js';
 import { creerCache, lireQuestion, repondre } from '../lib/mel.js';
-import { CATEGORIES as CATEGORIES_IDEE, STATUTS as STATUTS_IDEE, lireIdee } from '../lib/idees.js';
+import { CATEGORIES as CATEGORIES_IDEE, ICONES as ICONES_IDEE, STATUTS as STATUTS_IDEE, lireIdee } from '../lib/idees.js';
 
 const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos, p.video_media,
   p.source_ical IS NOT NULL AS importe`;
@@ -212,7 +212,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
 
   // Signalements (T14) : sans compte, dans le contexte de cette commune.
   router.get('/api/signalements/categories', avecCommune(async (q) => ({
-    categories: (await q.query('SELECT id, libelle FROM signalement_categorie ORDER BY ordre')).rows,
+    categories: (await q.query('SELECT id, libelle, icone FROM signalement_categorie ORDER BY ordre')).rows,
   })));
 
   router.post('/api/signalements/photo', avecCommune(async (q, req, a) => {
@@ -248,7 +248,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
 
   // Boîte à idées (décision 0040) : visibles tout de suite, votées, suivies par la mairie.
   router.get('/api/idees', avecCommune(async (q) => ({
-    categories: CATEGORIES_IDEE, statuts: STATUTS_IDEE,
+    categories: CATEGORIES_IDEE, icones: ICONES_IDEE, statuts: STATUTS_IDEE,
     idees: (await q.query(`SELECT id, texte, categorie, statut, commentaire, votes, cree_le FROM idee
                             ORDER BY votes DESC, cree_le DESC LIMIT 200`)).rows,
   })));
