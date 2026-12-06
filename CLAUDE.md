@@ -33,6 +33,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | L’essentiel de l’accueil (cartes Mairie, Météo, Déchets, Prochaine manifestation), Urgences, Personnalisation, ciel météo et festif | `docs/decisions/0031-…` puis `public/essentiel.js` et `README.md` |
 | Version bureau (≥ 1024 px) : même page, colonnes équilibrées, parité des écrans, écart ≤ 25 % | `docs/decisions/0029-…` puis `README.md` (T23) |
 | Déploiement, recette (image unique, préparation au démarrage, données fictives refusées en base, Render) | `docs/decisions/0032-…` puis `docs/deploiement.md` |
+| Déchetteries : import depuis Publidata « Mes déchets » (horaires `opening_hours` → été / hiver), saisie dans la console ; console du super-admin | `docs/decisions/0038-…` puis `lib/publidata.js` et `tests/publidata.test.js` |
 | Console d’administration à onglets (commune, intercommunalité), saisie de la fiche mairie | `docs/decisions/0036-…` puis `public/gestion.js` et `tests/e2e/console-onglets.test.js` |
 | Territoire côté habitant : changer de commune, communes suivies, notifications par source (commune, intercommunalité, suivies) | `docs/decisions/0037-…` puis `db/migrations/0018_territoire_fluide.sql` et `tests/db/territoire-fluide.test.js` |
 | Formulaire d’arrivée : étapes obligatoires lues en base, passage « active », calendrier J-30 → J+30, kit QR / affiche / article | `docs/decisions/0030-…` puis `README.md` (T20) |

@@ -419,10 +419,98 @@ CHARGEURS['onglet-territoire-actualites'] = async function actusTerritoire(p) {
 };
 
 // ---------------------------------------------------------------------------
-// Territoire — Déchetteries : sites et fermetures exceptionnelles.
+// Territoire — Déchetteries : import « Mes déchets », création, modification,
+// fermetures exceptionnelles (décision 0038).
+const NOMS_JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+
+// Horaires d’une saison : un groupe par jour, deux plages (ou plus si le site en a).
+function horairesSaison(id, titre, horaires = []) {
+  const fs = elt('fieldset', { id }, elt('legend', { texte: titre }));
+  for (let jour = 1; jour <= 7; jour += 1) {
+    const plages = horaires.filter((h) => h.jour === jour).sort((a, b) => a.ouverture.localeCompare(b.ouverture));
+    const n = Math.max(2, plages.length);
+    const g = elt('fieldset', { class: 'horaire', 'data-jour': jour }, elt('legend', { texte: NOMS_JOURS[jour - 1] }));
+    for (let k = 0; k < n; k += 1) {
+      for (const [cle, lib] of [['o', 'ouverture'], ['f', 'fermeture']]) {
+        const iid = `${id}-${jour}-${cle}${k}`;
+        g.append(elt('label', { class: 'heure', for: iid }, elt('span', { texte: `${lib} ${k + 1}` }),
+          elt('input', { id: iid, type: 'time', 'data-k': `${cle}${k}`, value: plages[k]?.[lib] ?? '' })));
+      }
+    }
+    fs.append(g);
+  }
+  return fs;
+}
+const lireHorairesSaison = (fs) => [...fs.querySelectorAll('fieldset.horaire')].flatMap((g) => {
+  const jour = Number(g.dataset.jour); const sortie = [];
+  for (let k = 0; g.querySelector(`[data-k="o${k}"]`); k += 1) {
+    const o = g.querySelector(`[data-k="o${k}"]`).value; const f = g.querySelector(`[data-k="f${k}"]`).value;
+    if (o || f) sortie.push({ jour, ouverture: o, fermeture: f });
+  }
+  return sortie;
+});
+
+function formulaireSite(px, s, libelle, envoyer) {
+  const num = (v) => (v === undefined || v === null ? '' : String(v));
+  const form = elt('form', { novalidate: true },
+    champ(`${px}-nom`, 'Nom', entree(`${px}-nom`, { maxlength: 100, value: s?.nom ?? '' })),
+    champ(`${px}-adresse`, 'Adresse', entree(`${px}-adresse`, { maxlength: 300, value: s?.adresse ?? '' })),
+    champ(`${px}-lat`, 'Latitude', entree(`${px}-lat`, { inputmode: 'decimal', value: num(s?.latitude) }), 'En degrés décimaux, par exemple 47,84.'),
+    champ(`${px}-lon`, 'Longitude', entree(`${px}-lon`, { inputmode: 'decimal', value: num(s?.longitude) })),
+    champ(`${px}-be`, 'Début des horaires d’été (MM-JJ)', entree(`${px}-be`, { maxlength: 5, value: s?.bascule_ete ?? '' }), 'Par exemple 04-01 pour le 1ᵉʳ avril.'),
+    champ(`${px}-bh`, 'Début des horaires d’hiver (MM-JJ)', entree(`${px}-bh`, { maxlength: 5, value: s?.bascule_hiver ?? '' })),
+    horairesSaison(`${px}-ete`, 'Horaires d’été', s?.horaires_ete),
+    horairesSaison(`${px}-hiver`, 'Horaires d’hiver', s?.horaires_hiver),
+    champ(`${px}-dechets`, 'Déchets acceptés (un par ligne)', zoneTexte(`${px}-dechets`, { rows: 6 })),
+    interrupteur(`${px}-actif`, 'Site ouvert au public', s?.actif ?? true),
+    elt('button', { type: 'submit' }, libelle));
+  form.querySelector(`#${px}-dechets`).value = (s?.dechets_acceptes ?? []).join('\n');
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = (k) => document.getElementById(`${px}-${k}`).value.trim();
+    const nombre = (x) => (x === '' ? null : Number(x.replace(',', '.')));
+    envoyer({
+      nom: v('nom'), adresse: v('adresse'), latitude: nombre(v('lat')), longitude: nombre(v('lon')),
+      bascule_ete: v('be'), bascule_hiver: v('bh'),
+      horaires_ete: lireHorairesSaison(document.getElementById(`${px}-ete`)),
+      horaires_hiver: lireHorairesSaison(document.getElementById(`${px}-hiver`)),
+      dechets_acceptes: v('dechets').split('\n').map((x) => x.trim()).filter(Boolean),
+      actif: document.getElementById(`${px}-actif`).checked,
+    });
+  });
+  return form;
+}
+
 CHARGEURS['onglet-dechetteries'] = async function dechetteries(p) {
   const { dechetteries: sites } = await api('territoire/dechetteries');
   const st = etat('dechetteries-etat');
+  const rapport = elt('div', { id: 'import-rapport' });
+
+  const imp = elt('form', { id: 'importer-dechetteries', novalidate: true },
+    champ('imp-adresse', 'Adresse de la page « Mes déchets » (Publidata)', entree('imp-adresse', { type: 'url', maxlength: 500 }),
+      'La page qui liste les déchetteries, par exemple …/collectes/123456/equipements/. Un site de même nom est mis à jour, les fermetures sont conservées.'),
+    elt('button', { type: 'submit' }, 'Importer les déchetteries'));
+  imp.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    st.textContent = 'Import en cours…';
+    try {
+      const r = await api('territoire/dechetteries/importer', 'POST', { adresse: document.getElementById('imp-adresse').value.trim() });
+      await recharger(p);
+      const z = document.getElementById('import-rapport');
+      const ligne = (t) => elt('li', { texte: t });
+      z.replaceChildren(elt('h3', { texte: 'Résultat de l’import' }), elt('ul', {},
+        ...r.crees.map((n) => ligne(`Créée : ${n}`)), ...r.mis_a_jour.map((n) => ligne(`Mise à jour : ${n}`)),
+        ...r.refuses.map((x) => ligne(`Non importée : ${x.nom} (${x.erreur})`)),
+        ...r.avertissements.map((x) => ligne(`À vérifier — ${x.nom} : ${x.message}`))));
+      document.getElementById('dechetteries-etat').textContent = `Import terminé : ${r.crees.length} créée(s), ${r.mis_a_jour.length} mise(s) à jour.`;
+    } catch (err) {
+      st.textContent = `Impossible : ${err.message}.`;
+    }
+  });
+
+  const ajout = formulaireSite('nd', null, 'Créer la déchetterie', (corps) => agir(st, 'Déchetterie créée.',
+    () => api('territoire/dechetteries', 'POST', corps), () => recharger(p)));
+
   const ul = elt('ul', { class: 'lignes' });
   for (const s of sites) {
     const id = s.id.slice(0, 8);
@@ -443,13 +531,51 @@ CHARGEURS['onglet-dechetteries'] = async function dechetteries(p) {
       bouton('Retirer', () => agir(st, 'Fermeture retirée.', () => api(`territoire/dechetteries/${s.id}/fermetures`, 'PUT', {
         fermetures: s.fermetures.filter((_, j) => j !== i),
       }), () => recharger(p)), { 'aria-label': `Retirer la fermeture du ${f.du}` }))));
+    const modif = formulaireSite(`md-${id}`, s, 'Enregistrer la déchetterie', (corps) => agir(st, 'Déchetterie enregistrée.',
+      () => api(`territoire/dechetteries/${s.id}`, 'PUT', corps), () => recharger(p)));
     ul.append(elt('li', {},
       elt('span', { class: 'titre', texte: s.nom }),
       elt('span', { class: 'meta', texte: `${s.adresse}${s.actif === false ? ' · inactive' : ''}` }),
       s.fermetures.length ? fermetures : elt('p', { texte: 'Aucune fermeture exceptionnelle.' }),
+      elt('details', {}, elt('summary', { texte: `Modifier ${s.nom}` }), modif),
       elt('details', {}, elt('summary', { texte: 'Ajouter une fermeture exceptionnelle' }), form)));
   }
-  remplir(p, elt('h2', { texte: 'Déchetteries' }), st, sites.length ? ul : vide('Aucune déchetterie enregistrée.'));
+  remplir(p, elt('h2', { texte: 'Déchetteries' }), st,
+    elt('h3', { texte: 'Importer depuis « Mes déchets »' }), imp, rapport,
+    elt('h3', { texte: 'Sites' }), sites.length ? ul : vide('Aucune déchetterie enregistrée.'),
+    elt('details', {}, elt('summary', { texte: 'Ajouter une déchetterie à la main' }), ajout));
+};
+
+// ---------------------------------------------------------------------------
+// Plateforme (super-admin) : anomalies reçues, supervision, territoires.
+const LIB_ANOMALIE = { bug: 'Bug', amelioration: 'Demande d’amélioration' };
+
+CHARGEURS['onglet-anomalies'] = async function anomalies(p) {
+  const { anomalies: liste } = await api('plateforme/anomalies');
+  const ul = elt('ul', { class: 'lignes' });
+  for (const a of liste) {
+    ul.append(elt('li', {},
+      elt('span', { class: 'titre', texte: `${LIB_ANOMALIE[a.type] ?? a.type} · ${a.statut}` }),
+      elt('span', { class: 'meta', texte: `${date(a.cree_le)} · ${a.auteur}${a.page ? ` · ${a.page}` : ''}${a.capture_media ? ' · capture jointe' : ''}` }),
+      elt('p', { texte: a.description })));
+  }
+  remplir(p, elt('h2', { texte: 'Anomalies remontées par les admins' }),
+    elt('p', { class: 'aide', texte: 'Envoyées depuis l’onglet « Anomalie » des consoles des communes et des intercommunalités.' }),
+    liste.length ? ul : vide('Aucune anomalie.'));
+};
+
+CHARGEURS['onglet-supervision'] = async function supervision(p) {
+  const r = await api('plateforme/supervision');
+  remplir(p, elt('h2', { texte: 'Supervision' }),
+    elt('p', { class: 'aide', texte: 'Le contenu du mail quotidien, calculé maintenant.' }),
+    elt('div', { class: 'rapport' }, ...r.texte.split('\n').map((l) => (l ? elt('p', { texte: l }) : null))));
+};
+
+CHARGEURS['onglet-territoires'] = async function territoires(p) {
+  const { lignes } = await api('territoires');
+  const ul = elt('ul', { class: 'lignes' }, ...lignes.map((t) => elt('li', {},
+    elt('span', { class: 'titre', texte: t.nom }), elt('span', { class: 'meta', texte: `SIREN ${t.siren}${t.fictif ? ' · fictif' : ''}` }))));
+  remplir(p, elt('h2', { texte: 'Territoires' }), lignes.length ? ul : vide('Aucun territoire.'));
 };
 
 // Ouverture : l’onglet de l’adresse, sinon le premier.
