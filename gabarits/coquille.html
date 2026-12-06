@@ -133,6 +133,17 @@
   .carte-detail { font-size: 1rem; padding-right: 1.75rem; }
   .outils { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; margin-top: 0.75rem; }
   .outils button { font-weight: 900; color: #ffffff; border: 1.5px solid rgb(255 255 255 / 0.3); border-radius: 0.75rem; background: color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000); box-shadow: 0 2px 12px rgb(0 0 0 / 0.16); }
+  .outils .bouton-communes { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; font-weight: 900; color: #ffffff; text-decoration: none; border: 1.5px solid rgb(255 255 255 / 0.3); border-radius: 0.75rem; background: color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000); }
+  /* Communes du territoire et communes suivies (décision 0037). */
+  ul.communes { list-style: none; padding: 0; margin: 1rem 0; }
+  ul.communes li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.5rem 0; border-bottom: 1px solid #d0d0d0; }
+  ul.communes .nom { font-weight: 800; min-height: 2.75rem; display: inline-flex; align-items: center; }
+  ul.communes .ici { font-style: italic; }
+  ul.communes label.suivre { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
+  ul.communes input, .option-notif input { width: 1.5rem; height: 1.5rem; }
+  .publication .source { font-weight: 800; margin: 0; }
+  a.lien-communes { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  .option-notif { display: flex; align-items: center; min-height: 2.75rem; margin: 0; }
   .outils .bouton-urgences { background: linear-gradient(135deg, #991b1b, #b91c1c); }
   dialog { max-width: min(36rem, calc(100vw - 2rem)); box-sizing: border-box; border: 2px solid var(--carte-bord); border-radius: 1rem; padding: 1rem 1.25rem; background: var(--carte-fond); color: var(--carte-texte); }
   dialog::backdrop { background: rgb(0 0 0 / 0.6); }
@@ -286,6 +297,7 @@
 <div class="outils">
 <button type="button" class="bouton-urgences" id="ouvrir-urgences" aria-haspopup="dialog">Urgences</button>
 <button type="button" id="ouvrir-personnalisation" aria-haspopup="dialog">Personnalisation</button>
+<a class="bouton-communes" href="#communes"><span aria-hidden="true">📍 </span>Changer de commune</a>
 </div>
 </section>
 </header>
@@ -300,6 +312,7 @@
 <div class="ecrans">
 <section id="actualites" class="ecran" aria-live="off"></section>
 <section id="agenda" class="ecran"></section>
+<section id="communes" class="ecran"></section>
 <section id="mairie" class="ecran">{{mairie}}</section>
 <section id="signaler" class="ecran"></section>
 <section id="mel" class="ecran"></section>

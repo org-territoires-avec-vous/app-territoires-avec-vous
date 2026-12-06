@@ -191,6 +191,12 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - `PUT /api/admin/fiche` `{adresse_mairie?, telephone?, email?, horaires?}` : saisie de la mairie (état « saisie », jamais écrasée par le préremplissage) ; `GET /api/admin/preferences`.
 - `GET /api/admin/territoire/publications`, `POST /api/admin/territoire/publications/:id/archiver`.
 
+### Territoire côté habitant (décision 0037)
+
+- `GET /api/territoire/communes` : communes servies du territoire de l’adresse, avec leur adresse (écran « Changer de commune »).
+- `GET /api/publications?onglet=suivies&communes=<id,…>` : actualités des communes suivies (même territoire, servies).
+- `POST /api/push/abonnement` accepte `communes_suivies` (≤ 30, filtrées par la base).
+
 ### Déploiement et recette (T21, décision 0032)
 
 - Image unique (`Dockerfile`, entrée `scripts/demarrer.js`) ; `MIGRER_AU_DEMARRAGE=1` : rôle `tav_app`, migrations, environnement, super-admin (`db/preparer.js`).
