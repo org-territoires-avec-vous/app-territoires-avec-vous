@@ -19,19 +19,24 @@
   table { border-collapse: collapse; width: 100%; }
   caption { text-align: left; font-weight: 700; margin-bottom: 0.5rem; }
   th, td { border: 1px solid #767676; padding: 0.5rem; text-align: left; vertical-align: top; }
-  footer { border-top: 1px solid #767676; padding: 1rem; }
-  footer ul { list-style: none; margin: 0 auto; padding: 0; max-width: 64rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; justify-content: center; }
-  footer a { font-size: 1rem; }
+  footer { padding: 0.5rem 1rem; background: color-mix(in srgb, var(--entete, #2d6a4f) 45%, #000000); color: #d8f3dc; }
+  footer ul { list-style: none; margin: 0 auto; padding: 0; max-width: 64rem; display: flex; flex-wrap: wrap; gap: 0 1.25rem; justify-content: center; }
+  footer a { display: inline-flex; align-items: center; color: #d8f3dc; font-size: 1rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+  footer a:hover, footer a:focus-visible { text-decoration: underline; }
+  footer :focus-visible { outline-color: #ffffff; }
+  :root[data-theme="bleu"] { --entete: #1f5c99; }
+  :root[data-daltonien="oui"] { --entete: #1d4ed8; }
+  :root[data-interligne="large"] :is(p, li, dd) { line-height: 1.9; }
   :focus-visible { outline: 3px solid var(--texte, #1a1a1a); outline-offset: 2px; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) body { color: #f2f2f2; background: var(--fond, #121212); } :root:not([data-theme="clair"]) :is(th, td, footer) { border-color: #a0a0a0; } }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) body { color: #f2f2f2; background: var(--fond, #121212); } :root:not([data-theme="clair"]) :is(th, td) { border-color: #a0a0a0; } }
   :root[data-theme="sombre"] body { color: #f2f2f2; background: var(--fond, #121212); }
-  :root[data-theme="sombre"] :is(th, td, footer) { border-color: #a0a0a0; }
+  :root[data-theme="sombre"] :is(th, td) { border-color: #a0a0a0; }
   :root[data-taille="grand"] { font-size: 112.5%; }
   :root[data-taille="tres-grand"] { font-size: 125%; }
 </style>
 <script>
   /* Personnalisation de l’habitant (décision 0031), appliquée avant l’affichage : aucun éclair de mauvais thème. */
-  try { const p = JSON.parse(localStorage.getItem('tav_personnalisation') || '{}'); for (const k of ['theme', 'taille', 'animations']) if (p[k]) document.documentElement.dataset[k] = p[k]; } catch (e) { /* préférences indisponibles : réglages du téléphone */ }
+  try { const p = JSON.parse(localStorage.getItem('tav_personnalisation') || '{}'); for (const k of ['theme', 'taille', 'animations', 'contraste', 'daltonien', 'cibles', 'interligne', 'lecture', 'entete', 'encarts']) if (p[k]) document.documentElement.dataset[k] = p[k]; } catch (e) { /* préférences indisponibles : réglages du téléphone */ }
 </script>
 </head>
 <body>

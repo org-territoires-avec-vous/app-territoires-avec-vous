@@ -419,54 +419,123 @@ async function carteAgenda(maintenant) {
   return libelleJours(prochain.debut, maintenant) === 'Aujourd’hui';
 }
 
-// Le ciel : couches décoratives générées (aucun texte), positions tirées au hasard.
+// Le ciel, repris de MAT (js/mat-ambiance.js, licence MIT) : couches
+// décoratives générées, positions tirées au hasard. Un pictogramme passe par
+// data-c (affiché en CSS) : la couche ne contient aucun texte.
 const hasard = (min, max) => min + Math.random() * (max - min);
-const COULEURS_FETE = ['#e63946', '#f4a261', '#2a9d8f', '#e9c46a', '#8ecae6', '#ffffff'];
+const fixe = (n, d = 1) => n.toFixed(d);
+function goutte(couche, classe, style = {}, c = null) {
+  const g = document.createElement('i');
+  g.className = classe;
+  if (c) g.dataset.c = c;
+  Object.assign(g.style, style);
+  couche.append(g);
+  return g;
+}
+// Chute avec balancement (flocons, pétales, étincelles…).
+function chute(couche, c, n, dMin, dMax, tMin, tMax) {
+  for (let i = 0; i < n; i++) {
+    goutte(couche, 'flocon', { left: `${fixe(hasard(0, 100))}%`, fontSize: `${fixe(hasard(tMin, tMax), 2)}rem`, animationDelay: `-${fixe(hasard(0, dMax), 2)}s`, animationDuration: `${fixe(hasard(dMin, dMax), 2)}s` }, c);
+  }
+}
+function nuages(couche, n) {
+  for (let i = 0; i < n; i++) {
+    const d = hasard(25, 45);
+    goutte(couche, 'nuage', { top: `${fixe(hasard(4, 54))}%`, width: `${Math.round(hasard(140, 270))}px`, height: `${Math.round(hasard(36, 66))}px`, animationDuration: `${fixe(d)}s`, animationDelay: `-${fixe(hasard(0, d))}s` });
+  }
+}
+// Reflet d’objectif par ciel dégagé, source en haut à gauche.
+function soleil(couche) {
+  const s = goutte(couche, 'soleil');
+  const coeur = goutte(s, 'soleil-coeur');
+  for (const [angle, long, op] of [[0, 400, 0.7], [62, 230, 0.4], [118, 170, 0.28], [28, 130, 0.2]]) {
+    goutte(coeur, 'rayon', { width: `${long}px`, opacity: String(op), transform: `translate(-50%, -50%) rotate(${angle}deg)` });
+  }
+  [[30, 31, 28, 0.18], [41, 45, 16, 0.14], [52, 58, 36, 0.11], [63, 72, 20, 0.16], [74, 85, 26, 0.1]].forEach(([x, y, d, op], i) => {
+    goutte(s, 'fantome', { left: `${x}%`, top: `${y}%`, width: `${d}px`, height: `${d}px`, opacity: String(op), animationDelay: `-${fixe(i * 1.9)}s` });
+  });
+}
+function etoiles(couche, n, eclat = 1, couleur = null) {
+  for (let i = 0; i < n; i++) {
+    goutte(couche, 'etoile', {
+      left: `${fixe(hasard(2, 98))}%`, top: `${fixe(hasard(3, 58))}%`, fontSize: `${fixe(hasard(0.3, 0.7) * (eclat < 1 ? 0.85 : 1), 2)}rem`,
+      opacity: String(eclat), ...(couleur && { color: couleur }), animationDelay: `-${fixe(hasard(0, 3), 2)}s`, animationDuration: `${fixe(hasard(1.6, 4), 2)}s`,
+    }, '✦');
+  }
+}
+function feuilles(couche, n) {
+  for (let i = 0; i < n; i++) {
+    const d = hasard(11, 19);
+    goutte(couche, 'feuille', { left: `${fixe(hasard(0, 100))}%`, fontSize: `${fixe(hasard(0.55, 1), 2)}rem`, animationDuration: `${fixe(d)}s`, animationDelay: `-${fixe(hasard(0, d))}s` }, i % 2 ? '🍁' : '🍂');
+  }
+}
+function fanions(couche, couleurs, n = 17) {
+  for (let i = 0; i < n; i++) goutte(couche, 'fanion', { left: `${fixe(0.5 + i * (100 / n))}%`, color: couleurs[i % couleurs.length], animationDelay: `-${fixe(i * 0.16, 2)}s` });
+}
+function feuArtifice(couche) {
+  const c = ['rgb(255 235 140 / 0.55)', 'rgb(150 200 255 / 0.5)', 'rgb(255 160 180 / 0.5)'];
+  for (let i = 0; i < 5; i++) {
+    goutte(couche, 'feu', { left: `${fixe(hasard(18, 82))}%`, top: `${fixe(hasard(10, 40))}%`, background: `radial-gradient(circle at center, ${c[i % 3]}, rgb(255 255 255 / 0) 68%)`, animationDelay: `-${fixe(i * 0.9)}s` });
+  }
+}
+function guirlande(couche) {
+  const c = ['#f87171', '#fbbf24', '#34d399', '#60a5fa', '#f472b6'];
+  let n = 0;
+  for (let a = 0; a < 3; a++) {
+    goutte(couche, 'cordon', { left: `${fixe(a * (100 / 3), 2)}%`, width: `${fixe(100 / 3, 2)}%` });
+    for (let i = 0; i <= 5; i++) {
+      const t = i / 5;
+      goutte(couche, 'ampoule', { left: `${fixe((a + t) * (100 / 3), 2)}%`, top: `${fixe(5 + Math.sin(t * Math.PI) * 21)}px`, background: c[n % 5], color: c[n % 5], animationDelay: `-${fixe(n * 0.32, 2)}s` });
+      n++;
+    }
+  }
+}
+function confettis(couche, couleurs, n = 18) {
+  for (let i = 0; i < n; i++) goutte(couche, 'confetti', { left: `${fixe(hasard(0, 100))}%`, background: couleurs[i % couleurs.length], animationDelay: `-${fixe(hasard(0, 6), 2)}s`, animationDuration: `${fixe(hasard(5, 9), 2)}s` });
+}
 function peindre(couche, effet) {
-  const ajouter = (classe, n, style) => {
-    for (let i = 0; i < n; i++) {
-      const g = document.createElement('i');
-      g.className = classe;
-      Object.assign(g.style, style(i, n));
-      couche.append(g);
-    }
-  };
-  const chute = (min, max) => () => ({ left: `${hasard(0, 100)}%`, animationDuration: `${hasard(min, max)}s`, animationDelay: `-${hasard(0, max)}s` });
-  const couleur = (i) => COULEURS_FETE[i % COULEURS_FETE.length];
   switch (effet) {
-    case 'soleil': ajouter('soleil', 1, () => ({})); break;
-    case 'etoiles': case 'etoiles-pales':
-      ajouter(effet === 'etoiles' ? 'etoile' : 'etoile pale', effet === 'etoiles' ? 40 : 15, () => ({ left: `${hasard(0, 100)}%`, top: `${hasard(0, 100)}%`, animationDuration: `${hasard(1.5, 4)}s` }));
+    case 'pluie': case 'orage':
+      for (let i = 0; i < (effet === 'orage' ? 26 : 20); i++) goutte(couche, 'goutte', { left: `${fixe(hasard(0, 100))}%`, animationDelay: `${fixe(hasard(0, 1.2), 2)}s`, animationDuration: `${fixe(hasard(0.7, 1.3), 2)}s` });
+      if (effet === 'orage') goutte(couche, 'eclair');
       break;
-    case 'nuages': case 'couvert':
-      ajouter('nuage', effet === 'couvert' ? 6 : 3, () => ({ top: `${hasard(0, 70)}%`, animationDuration: `${hasard(40, 80)}s`, animationDelay: `-${hasard(0, 80)}s` }));
+    case 'neige': chute(couche, '❄', 14, 6, 12, 0.4, 0.9); break;
+    case 'brouillard': goutte(couche, 'brume'); goutte(couche, 'brume brume2'); break;
+    case 'nuages': nuages(couche, 3); break;
+    case 'couvert': nuages(couche, 5); break;
+    case 'soleil': soleil(couche); break;
+    case 'etoiles': etoiles(couche, 13); break;
+    case 'etoiles-pales': etoiles(couche, 6, 0.5); break;
+    case 'noel': guirlande(couche); etoiles(couche, 9, 0.85, '#ffe9a8'); break;
+    case 'hiver':
+      for (let i = 0; i < 8; i++) goutte(couche, 'givre', { left: `${fixe(i < 4 ? hasard(0, 26) : hasard(74, 98))}%`, top: `${fixe(hasard(0, 62))}%`, fontSize: `${fixe(hasard(0.5, 1.1), 2)}rem`, animationDelay: `-${fixe(hasard(0, 5), 2)}s` }, '❅');
       break;
-    case 'pluie': ajouter('goutte', 45, chute(0.6, 1.2)); break;
-    case 'orage': ajouter('goutte', 55, chute(0.5, 0.9)); ajouter('eclair', 1, () => ({})); break;
-    case 'neige': ajouter('flocon', 40, chute(5, 11)); break;
-    case 'brouillard': ajouter('brume', 3, (i) => ({ top: `${20 + i * 25}%`, animationDelay: `-${i * 12}s` })); break;
-    case 'hiver': ajouter('givre', 25, chute(8, 14)); break;
-    case 'noel': case 'nouvel-an': case 'musique':
-      ajouter('ampoule', 16, (i, n) => ({ left: `${(i + 0.5) * (100 / n)}%`, background: couleur(i), animationDelay: `${(i % 3) * 0.4}s` }));
-      if (effet === 'nouvel-an') ajouter('feu', 5, (i) => ({ left: `${hasard(10, 90)}%`, top: `${hasard(20, 60)}%`, color: couleur(i), animationDelay: `${hasard(0, 2.4)}s` }));
+    case 'ete':
+      ['🦋', '🦋', '🌼'].forEach((c, i) => goutte(couche, 'papillon', { top: `${fixe(hasard(12, 52))}%`, fontSize: `${fixe(hasard(0.75, 1.15), 2)}rem`, animationDuration: `${fixe(hasard(11, 17))}s`, animationDelay: `-${fixe(i * 3.6)}s` }, c));
       break;
-    case 'quatorze-juillet': {
-      const tricolore = ['#1d4ed8', '#ffffff', '#dc2626'];
-      ajouter('fanion', 18, (i, n) => ({ left: `${(i + 0.5) * (100 / n)}%`, borderTopColor: tricolore[i % 3] }));
-      ajouter('feu', 4, (i) => ({ left: `${hasard(10, 90)}%`, top: `${hasard(25, 60)}%`, color: tricolore[i % 3], animationDelay: `${hasard(0, 2.4)}s` }));
+    case 'nouvel-an': chute(couche, '✨', 12, 7, 12, 0.4, 0.7); break;
+    case 'printemps': chute(couche, '🌸', 10, 8, 14, 0.5, 0.8); break;
+    case 'musique': chute(couche, '🎵', 10, 7, 12, 0.5, 0.8); break;
+    case 'paques':
+      for (let i = 0; i < 10; i++) goutte(couche, 'oeuf', { left: `${fixe(hasard(0, 100))}%`, background: ['#fbcfe8', '#bfdbfe', '#fde68a', '#bbf7d0', '#ddd6fe'][i % 5], animationDelay: `-${fixe(hasard(0, 8), 2)}s`, animationDuration: `${fixe(hasard(7, 12), 2)}s` });
       break;
-    }
-    case 'fete-locale':
-      ajouter('fanion', 14, (i, n) => ({ left: `${(i + 0.5) * (100 / n)}%`, borderTopColor: couleur(i) }));
-      ajouter('confetti', 20, (i) => ({ ...chute(4, 8)(), background: couleur(i) }));
+    case 'quatorze-juillet': fanions(couche, ['#0055a4', '#f2f2f2', '#ef4135']); feuArtifice(couche); break;
+    case 'fete-locale': fanions(couche, ['#f87171', '#fbbf24', '#34d399', '#60a5fa', '#f472b6']); confettis(couche, ['#f87171', '#fbbf24', '#34d399', '#60a5fa', '#f472b6']); break;
+    case 'automne': feuilles(couche, 10); break;
+    case 'halloween':
+      for (let i = 0; i < 4; i++) goutte(couche, 'chauve-souris', { top: `${fixe(hasard(8, 53))}%`, fontSize: `${fixe(hasard(0.6, 1.1), 2)}rem`, animationDelay: `-${fixe(hasard(0, 9), 2)}s`, animationDuration: `${fixe(hasard(8, 14), 2)}s` }, '🦇');
+      feuilles(couche, 6);
       break;
-    case 'printemps': ajouter('petale', 18, (i) => ({ ...chute(6, 11)(), background: i % 2 ? '#f9a8d4' : '#fde68a' })); break;
-    case 'ete': ajouter('soleil', 1, () => ({})); break;
-    case 'automne': ajouter('feuille', 18, (i) => ({ ...chute(6, 11)(), background: ['#c2410c', '#d97706', '#a16207'][i % 3] })); break;
-    case 'paques': ajouter('oeuf', 6, (i, n) => ({ left: `${(i + 0.5) * (100 / n)}%`, background: couleur(i) })); break;
-    case 'halloween': ajouter('chauve-souris', 5, () => ({ top: `${hasard(5, 50)}%`, animationDuration: `${hasard(12, 22)}s`, animationDelay: `-${hasard(0, 22)}s` })); break;
     default: break;
   }
+}
+
+// Teinte de l’entête (MAT) : le temps d’abord, puis le moment de la journée.
+function teinte(a) {
+  if (a.famille === 'orage') return 'orage';
+  if (['couvert', 'brouillard', 'pluie', 'neige'].includes(a.famille)) return 'couvert';
+  if (['nuit', 'aube', 'crepuscule'].includes(a.moment)) return a.moment;
+  return '';
 }
 
 let dernierCiel = { meteoDuJour: null, feteLocale: false };
@@ -484,6 +553,8 @@ function dessinerCiel(meteoDuJour, feteLocale, maintenant) {
   zone.dataset.meteo = a.famille;
   zone.dataset.moment = a.moment;
   zone.dataset.effets = a.effets.join(' ');
+  const t = teinte(a);
+  if (t) couche.parentElement.dataset.teinte = t; else delete couche.parentElement.dataset.teinte;
   if (meteoDuJour) ecrire('carte-meteo-picto', pictoMeteo(meteoDuJour.actuel?.code ?? null, a.moment));
   couche.replaceChildren();
   // Rien n’est généré si l’habitant ou son téléphone demande moins d’animations.
@@ -508,6 +579,7 @@ async function essentiel() {
 
 // Fenêtres « Urgences » et « Personnalisation » : <dialog> natif (Échap, focus piégé).
 const CLE_PERSO = 'tav_personnalisation';
+const PERSO = ['taille', 'theme', 'animations', 'contraste', 'daltonien', 'cibles', 'interligne', 'lecture', 'entete', 'encarts'];
 const lirePerso = () => { try { return JSON.parse(localStorage.getItem(CLE_PERSO) ?? '{}') ?? {}; } catch { return {}; } };
 function fenetres() {
   const lier = (bouton, dialogue) => {
@@ -521,19 +593,66 @@ function fenetres() {
   lier('#ouvrir-personnalisation', '#personnalisation');
   const form = $('#personnalisation form');
   if (!form) return;
-  const perso = lirePerso();
-  for (const nom of ['taille', 'theme', 'animations']) {
-    const choisi = form.querySelector(`input[name="${nom}"][value="${perso[nom] ?? ''}"]`) ?? form.querySelector(`input[name="${nom}"][value=""]`);
-    if (choisi) choisi.checked = true;
-  }
+  const racine = document.documentElement;
+  const appliquer = (nom, valeur) => { if (valeur) racine.dataset[nom] = valeur; else delete racine.dataset[nom]; };
+  const afficher = () => {
+    const perso = lirePerso();
+    for (const r of form.querySelectorAll('input[type="radio"]')) r.checked = (perso[r.name] ?? '') === r.value;
+    // « Animations du ciel » : coché = affichées (la valeur enregistrée est « non »).
+    for (const c of form.querySelectorAll('input[type="checkbox"]')) c.checked = 'inverse' in c.dataset ? perso[c.name] !== c.value : perso[c.name] === c.value;
+  };
+  afficher();
+  if (!('speechSynthesis' in window)) $('#option-lecture')?.remove();
   form.addEventListener('change', (e) => {
-    const { name, value } = e.target;
-    if (!['taille', 'theme', 'animations'].includes(name)) return;
-    const p = { ...lirePerso(), [name]: value };
-    if (value) document.documentElement.dataset[name] = value; else delete document.documentElement.dataset[name];
+    const c = e.target;
+    if (!PERSO.includes(c.name)) return;
+    const valeur = c.type === 'checkbox' ? ((c.checked !== ('inverse' in c.dataset)) ? c.value : '') : c.value;
+    const p = { ...lirePerso(), [c.name]: valeur };
+    appliquer(c.name, valeur);
     try { localStorage.setItem(CLE_PERSO, JSON.stringify(p)); } catch { /* réglage valable pour cette visite seulement */ }
-    if (name === 'animations') dessinerCiel(dernierCiel.meteoDuJour, dernierCiel.feteLocale, new Date());
+    if (c.name === 'animations') dessinerCiel(dernierCiel.meteoDuJour, dernierCiel.feteLocale, new Date());
+    if (c.name === 'lecture') lectureVocale();
   });
+  $('#reinitialiser')?.addEventListener('click', () => {
+    for (const nom of PERSO) appliquer(nom, '');
+    try { localStorage.removeItem(CLE_PERSO); } catch { /* rien à effacer */ }
+    afficher();
+    dessinerCiel(dernierCiel.meteoDuJour, dernierCiel.feteLocale, new Date());
+    lectureVocale();
+  });
+}
+
+// Lecture vocale (MAT) : un bouton « Écouter » sous chaque actualité et chaque
+// réponse de MEL, tant que l’habitant l’a activée. Synthèse du navigateur, en français.
+const LISIBLES = '.publication, .mel-reponse';
+function lectureVocale() {
+  const active = document.documentElement.dataset.lecture === 'oui' && 'speechSynthesis' in window;
+  for (const b of document.querySelectorAll('.ecouter')) if (!active) b.remove();
+  if (!active) { window.speechSynthesis?.cancel(); return; }
+  for (const bloc of document.querySelectorAll(LISIBLES)) {
+    if (bloc.querySelector(':scope > .ecouter')) continue;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'ecouter'; b.textContent = '🔊 Écouter';
+    b.addEventListener('click', () => {
+      window.speechSynthesis.cancel();
+      const texte = [...bloc.childNodes].filter((n) => n !== b).map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
+      const u = new SpeechSynthesisUtterance(texte);
+      u.lang = 'fr-FR';
+      window.speechSynthesis.speak(u);
+    });
+    bloc.append(b);
+  }
+}
+function suivreLecture() {
+  const zone = $('#contenu');
+  if (!zone || !('MutationObserver' in window)) return;
+  let attente = false;
+  new MutationObserver(() => {
+    if (attente || document.documentElement.dataset.lecture !== 'oui') return;
+    attente = true;
+    queueMicrotask(() => { attente = false; lectureVocale(); });
+  }).observe(zone, { childList: true, subtree: true });
+  lectureVocale();
 }
 
 // Écrans (décision 0033) : l’adresse #rubrique ouvre la rubrique seule et
@@ -578,7 +697,37 @@ async function installation() {
   if (r.ok) try { localStorage.setItem(CLE_INSTALLATION, '1'); } catch { /* recompté à la prochaine ouverture */ }
 }
 
+
+// Guide « Je viens d’emménager » (MAT) : cases gardées sur le téléphone, progression.
+const CLE_GUIDE = 'tav_guide_arrivee';
+function guideArrivee() {
+  const cases = [...document.querySelectorAll('#bienvenue input[data-cle]')];
+  if (!cases.length) return;
+  const lire = () => { try { return JSON.parse(localStorage.getItem(CLE_GUIDE) ?? '{}') ?? {}; } catch { return {}; } };
+  const ecrire = (o) => { try { localStorage.setItem(CLE_GUIDE, JSON.stringify(o)); } catch { /* gardé pour cette visite */ } };
+  const compte = $('#guide-compte'); const barre = $('#guide-progression'); const raz = $('#guide-decocher');
+  const majEtat = () => {
+    const n = cases.filter((c) => c.checked).length;
+    compte.textContent = `${n} / ${cases.length} ${n > 1 ? 'démarches faites' : 'démarche faite'}`;
+    barre.style.width = `${Math.round((n / cases.length) * 100)}%`;
+    raz.hidden = n === 0;
+  };
+  const faites = lire();
+  for (const c of cases) {
+    c.checked = Boolean(faites[c.dataset.cle]);
+    c.addEventListener('change', () => {
+      const o = lire();
+      if (c.checked) o[c.dataset.cle] = 1; else delete o[c.dataset.cle];
+      ecrire(o); majEtat();
+    });
+  }
+  raz.addEventListener('click', () => { ecrire({}); for (const c of cases) c.checked = false; majEtat(); cases[0].focus(); });
+  majEtat();
+}
+
 // Une panne d’une partie n’empêche pas les autres (chacune attrape la sienne).
 ecrans();
 fenetres();
+suivreLecture();
+guideArrivee();
 for (const f of [installation, essentiel, bandeau, actualites, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, notifications]) f().catch(() => {});

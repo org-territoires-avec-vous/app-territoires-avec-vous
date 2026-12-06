@@ -45,9 +45,17 @@
     "retour": "Retour à l’accueil",
     "assistante": "assistante",
     "installations": "{n} habitants ont installé l’application",
+    "guide": {
+      "titre": "Je viens d’emménager",
+      "bienvenue": "Bienvenue à {commune}",
+      "intro": "Voici les démarches à prévoir en arrivant dans la commune. Cochez-les au fur et à mesure : la liste est gardée sur votre téléphone.",
+      "decocher": "Tout décocher",
+      "faites": "démarches faites",
+      "question": "Une question qui n’est pas dans cette liste ?",
+      "mel": "Demander à MEL"
+    },
     "nouveautes": "Nouveautés",
     "a_venir": {
-      "bienvenue": { "titre": "Je viens d’emménager", "texte": "Le guide d’arrivée de la commune n’est pas encore rédigé. La mairie vous renseigne en attendant." },
       "documents": { "titre": "Documents officiels", "texte": "Aucun document n’est encore publié par la mairie." },
       "idees": { "titre": "Vos idées", "texte": "La boîte à idées n’est pas encore ouverte dans cette commune." },
       "sondages": { "titre": "Sondage citoyen", "texte": "Aucun sondage n’est ouvert pour le moment." },
@@ -122,6 +130,7 @@
     },
     "accessibilite": {
       "titre": "Déclaration d’accessibilité",
+      "pied": "Accessibilité : non conforme",
       "engagement": "La mairie de {commune} s’engage à rendre son application accessible, conformément à l’article 47 de la loi n° 2005-102 du 11 février 2005.",
       "etat_titre": "État de conformité",
       "etat": "Cette application est non conforme au référentiel général d’amélioration de l’accessibilité (RGAA) : aucun audit n’a encore été réalisé.",

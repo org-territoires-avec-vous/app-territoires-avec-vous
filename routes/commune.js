@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { withContext } from '../db/contexte.js';
 import { Router } from 'express';
 import { grille } from '../lib/accueil.js';
-import { PAGES, P, contenuPage, grilleHtml, mairieHtml, piedHtml, urgencesHtml } from '../lib/pages.js';
+import { PAGES, P, contenuPage, grilleHtml, guideArriveeHtml, mairieHtml, piedHtml, urgencesHtml } from '../lib/pages.js';
 
 const RACINE = join(import.meta.dirname, '..');
 const COQUILLE = readFileSync(join(RACINE, 'gabarits', 'coquille.html'), 'utf8');
@@ -142,6 +142,7 @@ export function coquille(c, base, { urlPublique = null } = {}) {
     .replace('{{installations}}', c.installations > 0
       ? `<p class="installations"><span aria-hidden="true">🏘️ </span>${echapper(P.installations.replace('{n}', c.installations.toLocaleString('fr-FR')))}</p>` : '')
     .replace('{{ecrans_a_venir}}', ecransAVenir())
+    .replace('{{guide_arrivee}}', guideArriveeHtml(c))
     .replace('{{participer}}', echapper(P.participer))
     .replace('{{participer_ferme}}', echapper(P.participer_ferme))
     .replace('{{mairie}}', mairieHtml(c.fiche))

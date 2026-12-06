@@ -167,7 +167,8 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 ### L’essentiel de l’accueil, repris de MAT (décision 0031)
 
 - Bloc « L’essentiel » sous le titre : cartes Mairie (ouverte / fermée, horaires de la fiche), Météo (température, ciel, vigilance), Déchets (déchetterie la plus proche), Prochaine manifestation (agenda) ; chacune mène à sa section. Source muette : « Indisponible ».
-- Boutons « Urgences » (numéros nationaux, puis téléphone de la mairie) et « Personnalisation » (taille du texte, couleurs claires ou sombres, animations), réglages gardés sur l’appareil (`tav_personnalisation`).
+- Boutons « Urgences » (numéros nationaux, puis téléphone de la mairie) et « Personnalisation » reprise de MAT (taille, contraste élevé, daltonien, boutons plus grands, interligne, lecture vocale, thème commune / bleu / sombre, masquer l’en-tête ou les encarts, animations), réglages gardés sur l’appareil (`tav_personnalisation`, décision 0035).
+- Guide « Je viens d’emménager » (`data/guide-arrivee.json`, décision 0035) : démarches nationales cochables, gardées sur l’appareil (`tav_guide_arrivee`) ; coordonnées de la mairie lues dans sa fiche.
 - Ciel décoratif qui suit la météo réelle, le lever et le coucher du soleil (Open-Meteo), les fêtes nationales et les événements du jour de l’agenda ; rien d’animé sous « réduire les animations ».
 - Logique dans `public/essentiel.js` (`tests/essentiel.test.js`) ; rendu mesuré par `tests/e2e/essentiel.test.js`.
 
