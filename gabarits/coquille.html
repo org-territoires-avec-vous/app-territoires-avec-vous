@@ -204,7 +204,7 @@
   .ecran .aide, .aide { font-size: 0.75rem; color: var(--texte-doux); line-height: 1.45; }
   .photo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .photo-actions button { width: 100%; background: #ffffff; color: #1c2b1f; border: 2px dashed rgb(0 0 0 / 0.5); padding: 14px 12px; font-size: 0.82rem; }
-  .photo-actions button + button { background: var(--page); border-style: solid; }
+  .photo-actions button + button { background: var(--page); color: var(--texte-page); border-style: solid; border-color: var(--texte-doux); }
   .succes { text-align: center; padding: 1rem 0; }
   .succes-icone { font-size: 2.5rem; margin: 0; }
   .reponse-mairie { border-left: 4px solid var(--principale, #1f4d36); padding-left: 0.75rem; }
@@ -363,6 +363,14 @@
   .tuile:active { transform: scale(0.98); }
   @media (prefers-reduced-motion: reduce) { .tuile, .tuile:hover, .tuile:active { transition: none; transform: none; } }
   :root[data-theme="sombre"] .ecran { border-color: rgb(255 255 255 / 0.08); }
+  /* Thèmes (décision 0051) : chacun garde ses cartes distinctes de leur fond.
+     Contraste élevé : page et cartes blanches ⇒ chaque carte porte une bordure franche. */
+  :root[data-contraste="eleve"] :is(.ecran .publication, .ecran .bloc-env, .ecran .fiche-carte, .mairie-statut, #mairie .raccourcis a, .bandeau) { border: 2px solid var(--texte-page); box-shadow: none; }
+  :root[data-contraste="eleve"] #meteo { --border: var(--texte-page); }
+  /* Sombre : liens nus en bleu clair (le bleu par défaut tombe à 2:1 sur le noir) ;
+     textes de la météo posés hors des cartes (qui restent blanches) en gris clair. */
+  :root[data-theme="sombre"] :is(main a:not([class]), a.nom) { color: #a5d8ff; }
+  :root[data-theme="sombre"] :is(.meteo-days-block > .meteo-card-kicker, .meteo-source) { color: #c8d2cc; }
   /* Bureau : les trois commandes de l’entête sur une ligne (la barre pleine largeur pesait). */
   @media (min-width: 1024px) { .outils { grid-template-columns: repeat(3, 1fr); } .outils .bouton-communes { grid-column: auto; } }
   /* Personnalisation (reprise de MAT, js/mat-accessibility.js) : chaque réglage
