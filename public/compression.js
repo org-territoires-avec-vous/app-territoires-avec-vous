@@ -50,3 +50,23 @@ export async function envoyerFichier(base, blob, usage, texteAlt = null) {
   if (!put.ok) throw new Error(`envoi refusé par le stockage (HTTP ${put.status})`);
   return poster('api/admin/fichiers/confirmer', { cle: d.cle, texte_alt: texteAlt });
 }
+
+// Icône d’installation de la commune (décision 0048) : PNG carré 512 px, fond
+// blanc, logo centré dans les 60 % du milieu (zone sûre d’une icône « maskable »
+// que le téléphone découpe en cercle ou en carré arrondi).
+export async function iconeDepuis(fichier, cote = 512) {
+  const image = await createImageBitmap(fichier);
+  try {
+    const toile = document.createElement('canvas');
+    toile.width = cote; toile.height = cote;
+    const ctx = toile.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, cote, cote);
+    const echelle = (cote * 0.6) / Math.max(image.width, image.height);
+    const l = image.width * echelle; const h = image.height * echelle;
+    ctx.drawImage(image, (cote - l) / 2, (cote - h) / 2, l, h);
+    return await new Promise((resolve) => { toile.toBlob(resolve, 'image/png'); });
+  } finally {
+    image.close();
+  }
+}

@@ -67,7 +67,7 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 ### Adresses, coquille et manifest (T05)
 
 - Toute requête qui n’est ni `/sante`, ni `/tls`, ni `/api` est résolue par **(Host, début du chemin)** → `app.resoudre_domaine` (`lib/resolution.js`, cache 60 s). Adresse inconnue, commune importée ou suspendue : 404 et un message générique, sans donnée. `/commune-a` est redirigé vers `/commune-a/`.
-- Sous l’adresse de la commune : la coquille (`gabarits/coquille.html`), `manifest.webmanifest` (nom, icône, couleur de la palette ; `id`, `scope` et `start_url` = l’adresse), `sw.js` (portée = l’adresse, `no-cache`), `icone.svg`. Sans identité saisie : « [Commune] Avec Toi » et **aucune** couleur (rien d’inventé). Le logo de la commune remplacera l’icône de la plateforme avec T09/T11.
+- Sous l’adresse de la commune : la coquille (`gabarits/coquille.html`), `manifest.webmanifest` (nom, icône, couleur de la palette ; `id`, `scope` et `start_url` = l’adresse), `sw.js` (portée = l’adresse, `no-cache`), `icone.svg`, `icone.png` (icône de la commune tirée du logo, sinon générique ; `apple-touch-icon`, décision 0048). Bandeau d’installation de MAT et étapes par plateforme. Sans identité saisie : « [Commune] Avec Toi » et **aucune** couleur (rien d’inventé).
 - `GET /tls/autorise?domain=…` : 200 si l’hôte est en base, 404 sinon ; appelé par Caddy avant chaque certificat (`deploy/Caddyfile`).
 - E2E (`npm run test:e2e`, Playwright, réseau externe coupé par `tests/e2e/reseau.js`) : deux communes sur la même adresse sont deux applications installables (aucune erreur d’installabilité Chrome), deux service workers, deux `PushManager`. L’abonnement push réel exige le service push du navigateur : vérifié en recette (T21).
 

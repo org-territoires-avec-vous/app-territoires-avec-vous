@@ -10,7 +10,7 @@ self.addEventListener('push', (e) => {
   if (!d.titre) return;
   e.waitUntil(self.registration.showNotification(d.titre, {
     body: d.corps ?? '',
-    icon: new URL('icone.svg', self.registration.scope).href,
+    icon: new URL('icone.png', self.registration.scope).href,
     data: { url: new URL(`#publication-${d.id ?? ''}`, self.registration.scope).href },
   }));
 });

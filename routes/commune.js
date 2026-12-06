@@ -14,12 +14,14 @@ import { PAGES, P, contenuPage, grilleHtml, guideArriveeHtml, mairieHtml, piedHt
 const RACINE = join(import.meta.dirname, '..');
 const COQUILLE = readFileSync(join(RACINE, 'gabarits', 'coquille.html'), 'utf8');
 const INFORMATION = readFileSync(join(RACINE, 'gabarits', 'information.html'), 'utf8');
+const ICONE_GENERIQUE = readFileSync(join(RACINE, 'public', 'icone-512.png'));
 const STATIQUES = {
   'coquille.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'coquille.js')) },
   'essentiel.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'essentiel.js')) },
   'compression.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'compression.js')) },
   'sw.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'sw.js')) },
   'icone.svg': { type: 'image/svg+xml', corps: readFileSync(join(RACINE, 'public', 'icone.svg')) },
+
   // Leaflet 1.9.4 (licence BSD-2, public/vendor/leaflet/LICENSE), auto-hébergé : carte des signalements.
   'vendor/leaflet/leaflet.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'vendor', 'leaflet', 'leaflet.js')) },
   'vendor/leaflet/leaflet.css': { type: 'text/css; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'vendor', 'leaflet', 'leaflet.css')) },
@@ -59,12 +61,13 @@ async function lireCommune(pool, a, { avecPages = false } = {}) {
     const { rows } = await q.query(
       `SELECT c.nom, c.departement, i.nom_app, i.nom_court, p.jetons,
               l.cle_objet AS logo_cle, l.type_mime AS logo_type, l.texte_alt AS logo_alt,
-              ph.cle_objet AS photo_cle, ph.texte_alt AS photo_alt
+              ph.cle_objet AS photo_cle, ph.texte_alt AS photo_alt, ic.cle_objet AS icone_cle
          FROM commune c
          LEFT JOIN commune_identite i ON i.commune_id = c.id
          LEFT JOIN palette_couleur p ON p.code = i.palette
          LEFT JOIN media l ON l.id = i.logo_media
          LEFT JOIN media ph ON ph.id = i.photo_media
+         LEFT JOIN media ic ON ic.id = i.icone_media
         WHERE c.id = $1`,
       [a.commune_id],
     );
@@ -100,8 +103,12 @@ export function manifest(c, base) {
     scope: base,
     display: 'standalone',
     icons: [
-      // Le logo de la commune d’abord, s’il existe ; l’icône de la plateforme reste en repli.
-      ...(c.logo_cle ? [{ src: `${base}logo`, type: c.logo_type, purpose: 'any' }] : []),
+      // Icône de la commune (PNG 512 tiré du logo, décision 0048), sinon celle
+      // de la plateforme ; même adresse `icone.png` pour l’iPhone (apple-touch-icon).
+      { src: `${base}icone.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },
+      ...(c.icone_cle ? [{ src: `${base}icone.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' }] : []),
+      // Logo envoyé avant l’icône (pas encore de PNG) : proposé en plus.
+      ...(c.logo_cle && !c.icone_cle ? [{ src: `${base}logo`, type: c.logo_type, purpose: 'any' }] : []),
       { src: `${base}icone.svg`, sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
     ],
     ...(id.couleur && { theme_color: id.couleur }),
@@ -214,6 +221,18 @@ export function routesCommune(obtenirPool, { stockage = null } = {}) {
       const c = await lireCommune(obtenirPool(), a);
       if (!c?.logo_cle) return introuvable(res);
       res.set('Cache-Control', 'no-cache').redirect(302, urlPublique(c.logo_cle));
+    } catch (e) {
+      next(e);
+    }
+  });
+  // Icône d’installation (décision 0048) : celle de la commune, sinon la générique.
+  router.get('/icone.png', async (req, res, next) => {
+    try {
+      const a = req.adresse;
+      if (!a?.commune_id) return introuvable(res);
+      const c = urlPublique ? await lireCommune(obtenirPool(), a) : null;
+      if (c?.icone_cle) return res.set('Cache-Control', 'no-cache').redirect(302, urlPublique(c.icone_cle));
+      res.type('image/png').set('Cache-Control', 'no-cache').send(ICONE_GENERIQUE);
     } catch (e) {
       next(e);
     }
