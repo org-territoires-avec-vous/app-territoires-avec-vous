@@ -6,60 +6,114 @@
 <meta name="robots" content="noindex">
 <title>{{titre}}</title>
 <style>
+  /* Charte de l’administration de MAT (décision 0039) : fond chaud, bandeau
+     vert en dégradé, onglets soulignés, contenu en cartes blanches. Seuils de
+     la plateforme conservés : texte ≥ 16 px, cibles ≥ 44 px, contraste AA. */
+  :root { --forest: #1a3d2b; --leaf: #2d6a4f; --sage: #52b788; --mist: #d8f3dc; --warm: #f4f0ea; --card: #ffffff;
+    --text: #1c2b1f; --muted: #4f6358; --border: #d9d4cb; --red: #b91c1c; --shadow: 0 2px 12px rgb(26 61 43 / 0.08); }
   html { font-size: 100%; }
-  body { margin: 0; font-family: system-ui, sans-serif; font-size: 1rem; line-height: 1.5; color: #1a1a1a; background: #ffffff; }
-  main { max-width: 32rem; margin: 0 auto; padding: 1.5rem 1rem; }
-  h1 { font-size: 1.5rem; margin: 0 0 1rem; }
-  label { display: block; font-weight: 600; margin-bottom: .5rem; }
-  input, button { font: inherit; font-size: 1rem; min-height: 2.75rem; box-sizing: border-box; }
-  h2 { font-size: 1.25rem; margin: 2rem 0 .75rem; }
-  label { margin-top: 1rem; }
-  select, textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; min-height: 2.75rem; padding: .5rem .75rem; border: 2px solid #4a4a4a; border-radius: .375rem; background: #ffffff; color: #1a1a1a; }
-  input { width: 100%; padding: .5rem .75rem; border: 2px solid #4a4a4a; border-radius: .375rem; }
-  button { margin-top: 1rem; padding: .5rem 1.25rem; border: 0; border-radius: .375rem; background: #1d4ed8; color: #ffffff; cursor: pointer; }
-  a { color: #1d4ed8; display: inline-block; min-height: 2.75rem; line-height: 2.75rem; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 1rem; line-height: 1.5; color: var(--text); background: var(--warm); min-height: 100vh; }
+  .bandeau-admin { background: linear-gradient(135deg, var(--forest), var(--leaf)); color: #ffffff; }
+  .bandeau-admin > div { max-width: 75rem; margin: 0 auto; padding: 1rem 1.25rem; }
+  h1 { font-size: 1.375rem; font-weight: 900; margin: 0; }
+  main { max-width: 32rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+  main:not(:has(.console)) { background: var(--card); border-radius: 1.25rem; box-shadow: var(--shadow); margin-top: 2rem; }
+  h2 { font-size: 1.25rem; font-weight: 900; color: var(--forest); margin: 1.5rem 0 0.75rem; }
+  label { display: block; font-weight: 700; color: var(--muted); margin: 1rem 0 0.375rem; }
+  input, select, textarea { display: block; width: 100%; font: inherit; font-size: 1rem; min-height: 2.75rem; padding: 0.5rem 0.75rem;
+    border: 1.5px solid #8a978f; border-radius: 0.5rem; background: #ffffff; color: var(--text); }
+  input:focus, select:focus, textarea:focus { border-color: var(--leaf); outline: 2px solid var(--sage); outline-offset: 0; }
+  textarea { resize: vertical; line-height: 1.55; }
+  button { font: inherit; font-size: 1rem; font-weight: 800; min-height: 2.75rem; margin-top: 1rem; padding: 0.5rem 1.25rem; border: 0; border-radius: 0.625rem;
+    background: linear-gradient(135deg, var(--forest), var(--leaf)); color: #ffffff; cursor: pointer; }
+  button:hover { filter: brightness(1.12); }
+  button[disabled] { background: #e7e2d9; color: #5f5a52; cursor: not-allowed; filter: none; }
+  a { color: var(--leaf); font-weight: 700; display: inline-flex; align-items: center; min-height: 2.75rem; }
   ol.etapes { padding-left: 1.5rem; } ol.etapes li { margin-bottom: 1rem; }
   .qr svg { width: 12rem; height: 12rem; }
-  :focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
-  /* Console à onglets (décision 0036) : texte ≥ 16 px, cibles ≥ 44 px. */
-  main:has(.console) { max-width: 60rem; }
-  .console .role { font-weight: 700; margin: 0; }
-  .console .actions { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
-  .console .actions button, .console .actions form { margin-top: .5rem; }
-  [role="tablist"] { display: flex; flex-wrap: wrap; gap: .25rem; margin: 1.5rem 0 0; border-bottom: 2px solid #4a4a4a; }
-  [role="tab"] { margin: 0; background: #f1f1f1; color: #1a1a1a; border: 2px solid #4a4a4a; border-bottom: 0; border-radius: .375rem .375rem 0 0; }
-  [role="tab"][aria-selected="true"] { background: #1d4ed8; color: #ffffff; border-color: #1d4ed8; }
-  [role="tabpanel"] { padding: .5rem 0 2rem; }
-  [role="tabpanel"] h3 { font-size: 1.125rem; margin: 1.5rem 0 .5rem; }
-  .console .champ { margin-bottom: .5rem; }
-  .console .aide, .console .meta, .console .vide { color: #4a4a4a; margin: .25rem 0; }
+  :focus-visible { outline: 3px solid var(--forest); outline-offset: 2px; }
+
+  /* Console à onglets (décisions 0036, 0039). */
+  main:has(.console) { max-width: 75rem; padding-top: 0; }
+  .console .barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.75rem 0; }
+  .console .role { font-weight: 900; color: var(--forest); margin: 0; }
+  .console .actions { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; }
+  .console .actions button, .console .actions form { margin-top: 0; }
+  .console .barre .aide { flex-basis: 100%; }
+  [role="tablist"] { display: flex; overflow-x: auto; gap: 0; margin: 0 -1.25rem; padding: 0 1rem; background: var(--card); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  [role="tab"] { margin: 0; padding: 0.75rem 1rem; white-space: nowrap; border-radius: 0; background: none; color: var(--muted); border-bottom: 3px solid transparent; }
+  [role="tab"]:hover { color: var(--forest); filter: none; background: #f7f5f0; }
+  [role="tab"][aria-selected="true"] { color: var(--forest); border-bottom-color: var(--forest); }
+  [role="tab"][data-icone]::before { content: attr(data-icone) "\00a0" / ""; }
+  [role="tabpanel"] { padding: 0.5rem 0 2rem; }
+  [role="tabpanel"] > h2 { margin-top: 1.25rem; }
+  [role="tabpanel"] h3 { font-size: 1rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 1.75rem 0 0.75rem; }
+  /* Cartes : chaque formulaire, chaque ligne de liste. */
+  [role="tabpanel"] > form, [role="tabpanel"] > section > form, [role="tabpanel"] > details, .console .carte {
+    background: var(--card); border: 1px solid var(--border); border-radius: 0.875rem; padding: 1rem 1.25rem 1.25rem; box-shadow: var(--shadow); margin-bottom: 1rem; }
+  .console .champ { margin-bottom: 0.25rem; }
+  [role="tabpanel"] form > h3:first-child { margin-top: 0.25rem; }
+  .console .aide, .console .meta, .console .vide { color: var(--muted); margin: 0.25rem 0; }
   .console .meta { display: block; }
+  .console .vide { font-style: italic; background: var(--card); border: 1px dashed var(--border); border-radius: 0.875rem; padding: 1rem 1.25rem; }
+  /* Message d’enregistrement : toujours dans le champ visuel (bas de l’écran). */
   .console .etat:empty { display: none; }
-  .console .etat { font-weight: 700; padding: .5rem .75rem; border-left: 4px solid #1d4ed8; background: #eef2ff; }
-  .console label.option { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; margin: .25rem 0; font-weight: 400; }
-  .console input[type="checkbox"], .console input[type="radio"] { width: 1.5rem; height: 1.5rem; min-height: 0; flex: none; margin: 0; }
+  .console .etat { position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); z-index: 50; max-width: calc(100% - 2rem); margin: 0;
+    padding: 0.75rem 1.25rem; border-radius: 0.75rem; background: var(--forest); color: #ffffff; font-weight: 800; box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); }
+  .console label.option { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; margin: 0.25rem 0; padding: 0.25rem 0.75rem; font-weight: 600; color: var(--text); background: var(--warm); border-radius: 0.625rem; }
+  /* Cases de MAT : carré arrondi, bord sauge, coche blanche sur vert. */
+  .console input[type="checkbox"], .console input[type="radio"] { appearance: none; -webkit-appearance: none; flex: none; display: inline-grid; place-content: center;
+    width: 1.625rem; height: 1.625rem; min-height: 0; margin: 0; padding: 0; border: 2px solid var(--leaf); border-radius: 0.5rem; background: #ffffff; cursor: pointer; }
+  .console input[type="radio"] { border-radius: 50%; }
+  .console input[type="checkbox"]::after { content: ""; width: 0.45rem; height: 0.8rem; margin-top: -0.15rem; border: solid transparent; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+  .console input[type="radio"]::after { content: ""; width: 0.7rem; height: 0.7rem; border-radius: 50%; }
+  .console input:checked { background: var(--leaf); border-color: var(--leaf); }
+  .console input[type="checkbox"]:checked::after { border-color: #ffffff; }
+  .console input[type="radio"]:checked { background: #ffffff; }
+  .console input[type="radio"]:checked::after { background: var(--leaf); }
+  /* Interrupteurs (role="switch") : piste et curseur, comme MAT. */
+  .console input[role="switch"] { width: 3rem; height: 1.75rem; border-radius: 999px; border: 0; background: #8a978f; position: relative; display: inline-block; }
+  .console input[role="switch"]::after { content: ""; position: absolute; top: 0.1875rem; left: 0.1875rem; width: 1.375rem; height: 1.375rem; margin: 0; border: 0; border-radius: 50%; background: #ffffff; transform: none; transition: left 0.15s; }
+  .console input[role="switch"]:checked { background: var(--leaf); }
+  .console input[role="switch"]:checked::after { left: 1.4375rem; border: 0; }
   .console ul.lignes, .console ol.lignes { list-style: none; padding: 0; margin: 0; }
-  .console .lignes > li { border: 1px solid #4a4a4a; border-radius: .375rem; padding: .75rem 1rem; margin-bottom: .75rem; }
-  .console .lignes .titre { font-weight: 700; display: block; }
-  .console details { margin-top: .5rem; }
-  .console summary { min-height: 2.75rem; line-height: 2.75rem; cursor: pointer; color: #1d4ed8; font-weight: 600; }
-  .console fieldset { border: 1px solid #4a4a4a; border-radius: .375rem; margin: 1rem 0; }
-  .console legend { font-weight: 600; padding: 0 .25rem; }
-  .console fieldset.horaire { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
-  .console label.heure { margin: 0; font-weight: 400; }
+  .console .lignes > li { background: var(--card); border: 1px solid var(--border); border-radius: 0.875rem; padding: 0.875rem 1.25rem; margin-bottom: 0.75rem; box-shadow: var(--shadow); }
+  .console .lignes .titre { font-weight: 900; display: block; }
+  .console details { margin-top: 0.5rem; }
+  .console summary { min-height: 2.75rem; line-height: 2.75rem; cursor: pointer; color: var(--leaf); font-weight: 800; }
+  .console fieldset { border: 1px solid var(--border); border-radius: 0.75rem; margin: 1rem 0; padding: 0.5rem 1rem 1rem; }
+  .console legend { font-weight: 800; padding: 0 0.25rem; color: var(--forest); }
+  .console fieldset.horaire { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
+  .console label.heure { margin: 0; font-weight: 600; }
   .console label.heure span { display: block; }
   .console label.heure input, .console label.heure select { width: auto; }
-  .console .pastille { width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 1px solid #1a1a1a; flex: none; }
-  .console .encart { border: 2px solid #b45309; border-radius: .375rem; padding: .5rem 1rem; margin: 1rem 0; }
-  .console button[disabled] { background: #6b7280; cursor: not-allowed; }
-  .console .tuiles > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; padding: .25rem 1rem; }
+  .console .pastille { width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 1px solid var(--text); flex: none; }
+  .console .encart { border: 2px solid #b45309; background: #fff7ed; border-radius: 0.75rem; padding: 0.5rem 1rem; margin: 1rem 0; }
+  /* Commandes secondaires (dans une liste) : contour vert, fond blanc. */
+  .console .lignes button, .console .tuiles .actions button, .console .secondaire { background: #ffffff; color: var(--leaf); border: 1.5px solid var(--leaf); }
+  .console .lignes button[disabled], .console .tuiles .actions button[disabled] { border-color: #c9c3b8; }
+  .console .danger { color: var(--red); border-color: #e3a1a1; }
+  .console .tuiles > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.25rem 1rem; }
   .console .tuiles .actions button { margin-top: 0; }
   .console .cibles { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 1rem; }
+  .console .rapport p { margin: 0.25rem 0; }
+  /* Vue générale : cartes de chiffres, comme MAT. */
+  .console .chiffres { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.75rem; list-style: none; padding: 0; margin: 0 0 1rem; }
+  .console .chiffres > li { background: var(--card); border: 1px solid var(--border); border-radius: 0.875rem; padding: 1rem; box-shadow: var(--shadow); }
+  .console .chiffres .valeur { display: block; font-size: 1.75rem; font-weight: 900; line-height: 1.1; color: var(--forest); }
+  .console .chiffres .libelle { display: block; color: var(--muted); font-weight: 700; }
+  .console .badge { display: inline-block; padding: 0 0.625rem; border-radius: 999px; font-weight: 800; background: var(--mist); color: #1d4d33; }
+  .console .badge.orange { background: #fef3c7; color: #7c2d12; }
+  .console .badge.rouge { background: #fee2e2; color: #7f1d1d; }
+  .console .vignettes { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0.5rem 0; }
+  .console .vignettes img, .console .vignettes video { width: 7rem; height: 5rem; object-fit: cover; border-radius: 0.5rem; border: 1px solid var(--border); display: block; }
+  .console .carte-signalements { height: 24rem; border-radius: 0.875rem; border: 1px solid var(--border); overflow: hidden; margin-bottom: 1rem; background: var(--mist); }
 </style>
 </head>
 <body>
+<header class="bandeau-admin"><div><h1>{{titre}}</h1></div></header>
 <main id="contenu">
-<h1>{{titre}}</h1>
 {{contenu}}
 </main>
 </body>
