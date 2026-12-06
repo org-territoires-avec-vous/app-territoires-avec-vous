@@ -1,4 +1,4 @@
-// E2E (T12) : accueil 3 × 3 et pages obligatoires, sur mobile (375 px) et au
+// E2E (T12, décision 0033) : accueil par rubriques, écrans et pages obligatoires, sur mobile (375 px) et au
 // bureau (1280 px). Audit axe-core sans violation ; texte ≥ 16 px et cibles
 // ≥ 44 px mesurés sur le rendu. Chromium réel, réseau externe coupé.
 import { test, before, after } from 'node:test';
@@ -58,16 +58,60 @@ async function ouvrir(chemin, largeur) {
   return { page, contexte };
 }
 
-test('grille 3 × 3 sur mobile et au bureau', opts, async () => {
+// Accueil par rubriques (décision 0033) : les 9 tuiles par défaut, rangées sous
+// leur rubrique dans l’ordre fixe ; deux tuiles par rangée sur mobile, deux
+// rubriques côte à côte au bureau.
+const RUBRIQUES = ['Démarches et services', 'Actualité et calendrier', 'Participez et signalez', 'Vie pratique'];
+test('accueil par rubriques sur mobile et au bureau', opts, async () => {
   for (const largeur of LARGEURS) {
     const { page, contexte } = await ouvrir('/grille-a/', largeur);
-    const tuiles = page.locator('nav.grille a');
-    assert.equal(await tuiles.count(), 9);
-    const boites = await tuiles.evaluateAll((as) => as.map((a) => a.getBoundingClientRect()).map((r) => ({ x: Math.round(r.x), y: Math.round(r.y) })));
-    assert.equal(new Set(boites.map((b) => b.x)).size, 3, `${largeur} px : 3 colonnes`);
-    assert.equal(new Set(boites.map((b) => b.y)).size, 3, `${largeur} px : 3 lignes`);
+    const nav = page.getByRole('navigation', { name: 'Rubriques' });
+    assert.equal(await nav.getByRole('link').count(), 9);
+    assert.deepEqual(await nav.getByRole('heading', { level: 2 }).allInnerTexts(), RUBRIQUES.map((r) => r.toUpperCase()));
+    assert.deepEqual(await page.locator('#rubrique-demarches + ul a .tuile-libelle').allInnerTexts(), ['MEL', 'Ma mairie', 'Urbanisme']);
+    const x = async (sel) => new Set(await page.locator(sel).evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().x)))).size;
+    assert.equal(await x('#rubrique-demarches + ul .tuile'), largeur < 1024 ? 2 : 3, `${largeur} px : tuiles par rangée`);
+    assert.equal(await x('.rubrique'), largeur < 1024 ? 1 : 2, `${largeur} px : colonnes de rubriques`);
     await contexte.close();
   }
+});
+
+// Écrans : une tuile ouvre sa rubrique seule (l’accueil s’efface), « Retour à
+// l’accueil » le rend et le focus revient sur la tuile. Axe et mesures sur l’écran ouvert.
+test('une tuile ouvre son écran, le retour rend l’accueil', opts, async () => {
+  for (const largeur of LARGEURS) {
+    const { page, contexte } = await ouvrir('/grille-a/', largeur);
+    const ou = `${largeur} px`;
+    const ecran = page.locator('#mel');
+    assert.equal(await ecran.isVisible(), false, `${ou} : écran fermé au départ`);
+    await page.getByRole('link', { name: /^MEL/ }).click();
+    await page.getByRole('heading', { name: 'Poser une question à MEL', level: 2 }).waitFor();
+    assert.ok(await ecran.isVisible(), `${ou} : écran MEL ouvert`);
+    assert.equal(await page.getByRole('navigation', { name: 'Rubriques' }).isVisible(), false, `${ou} : accueil effacé`);
+    assert.equal(await page.locator('#meteo').isVisible(), false, `${ou} : un seul écran`);
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Poser une question à MEL', `${ou} : focus sur le titre`);
+    await page.addScriptTag({ path: AXE });
+    const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
+    assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), [], `${ou} : écran`);
+    await page.getByRole('link', { name: 'Retour à l’accueil' }).click();
+    await page.getByRole('navigation', { name: 'Rubriques' }).waitFor();
+    assert.equal(await ecran.isVisible(), false, `${ou} : écran refermé`);
+    assert.match(await page.evaluate(() => document.activeElement?.textContent), /MEL/, `${ou} : focus rendu à la tuile`);
+    // Les cartes de l’essentiel ouvrent le même écran (aucun contenu en double).
+    await page.getByRole('link', { name: /^Météo/ }).first().click();
+    await page.locator('#meteo').waitFor();
+    assert.ok(await page.locator('#meteo').isVisible(), `${ou} : carte Météo → écran Météo`);
+    await contexte.close();
+  }
+});
+
+test('fête du jour à côté de la date, calendrier national', opts, async () => {
+  const { page, contexte } = await ouvrir('/grille-a/', 375);
+  const { feteDuJour } = await import('../../public/fete-du-jour.js');
+  const attendue = feteDuJour(new Date());
+  assert.equal(await page.locator('#fete-du-jour').innerText(), attendue ? `Fête du jour : ${attendue}` : '');
+  assert.ok((await page.locator('#date-du-jour').innerText()).length > 5);
+  await contexte.close();
 });
 
 test('pied de page, axe sans violation, texte ≥ 16 px, cibles ≥ 44 px', opts, async () => {

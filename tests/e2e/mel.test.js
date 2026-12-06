@@ -56,7 +56,7 @@ test('poser une question à MEL depuis l’accueil', opts, async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 375, height: 900 } });
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
-  await page.goto(`${base}/question-a/`);
+  await page.goto(`${base}/question-a/#mel`);
   const zone = page.locator('#mel');
   await zone.getByText('Questions fréquentes').waitFor();
   assert.match(await zone.innerText(), /Ne saisissez aucune donnée personnelle/);

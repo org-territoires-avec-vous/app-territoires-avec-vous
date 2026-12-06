@@ -1,6 +1,6 @@
 # 0029 — Version bureau : la même page, deux colonnes équilibrées par le navigateur
 
-- **Statut** : accepté
+- **Statut** : accepté ; disposition remplacée par 0033 (rubriques en deux colonnes, sections en écrans)
 - **Contexte** : BF-40, avancée au pilote pour Rozières-en-Beauce (T23). Leçon de MAT (ADR-0049) : au bureau, ce qui se voit d’une colonne sans fond, c’est la hauteur de son contenu ; une répartition écrite à la main (telle section à gauche, telle à droite) laissait 600 px de blanc sous deux colonnes.
 - **Décision** :
   - Une seule page et un seul code (pas de second site) : au-delà de 1024 px, la feuille de style de la coquille change la mise en page. En haut, présentation et grille 3 × 3 côte à côte ; dessous, toutes les sections dans un conteneur en **colonnes CSS** (`columns: 2`, `break-inside: avoid`) : le navigateur répartit les sections pour équilibrer les hauteurs, quel que soit le contenu de la commune. L’ordre de lecture (clavier, lecteur d’écran) reste celui du document.

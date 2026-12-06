@@ -1,6 +1,6 @@
 # 0023 — Accueil : grille par défaut tirée du référentiel, pages obligatoires sans donnée inventée
 
-- **Statut** : accepté
+- **Statut** : accepté ; disposition de la grille remplacée par 0033 (rubriques)
 - **Contexte** : BF-26 (accueil 3 × 3 identique partout par défaut), BF-16 (la mairie réordonne, masque, ajoute des tuiles), BF-45 (plan du site, mentions légales, RGPD, déclaration d’accessibilité, obligatoires pour une collectivité). Aucun code propre à une commune, rien d’inventé.
 - **Décision** :
   - La grille par défaut est celle du référentiel `module` (`par_defaut`, `ordre_defaut`) : une commune qui n’a rien personnalisé n’a **aucune** ligne `tuile`. Dès qu’elle enregistre une grille, la liste envoyée remplace la sienne en bloc (ordre = position).

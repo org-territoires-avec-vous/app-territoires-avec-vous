@@ -60,7 +60,7 @@ test('météo en panne « indisponible », vigilance et eau affichées, axe sans
   const contexte = await navigateur.newContext({ viewport: { width: 375, height: 900 } });
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
-  await page.goto(`${base}/meteo-a/`);
+  await page.goto(`${base}/meteo-a/#meteo`);
   const zone = page.locator('#meteo');
   await zone.getByRole('heading', { name: 'Restrictions d’eau' }).waitFor();
   const texte = await zone.innerText();
@@ -72,6 +72,7 @@ test('météo en panne « indisponible », vigilance et eau affichées, axe sans
   assert.match(texte, /Inondation/);
   assert.equal(await zone.getByRole('link', { name: /vigieau\.gouv\.fr/ }).getAttribute('href'), 'https://vigieau.gouv.fr');
 
+  await page.evaluate(() => { location.hash = 'dechets'; });
   const dechets = page.locator('#dechets');
   await dechets.getByRole('heading', { name: 'Site proche' }).waitFor();
   const td = await dechets.innerText();
@@ -80,6 +81,7 @@ test('météo en panne « indisponible », vigilance et eau affichées, axe sans
   assert.match(td, /Déchets acceptés : Végétaux/);
 
   // Urbanisme (T17) : sources de la fiche hors ligne ⇒ zone indisponible, contact indisponible.
+  await page.evaluate(() => { location.hash = 'urbanisme'; });
   const urba = page.locator('#urbanisme');
   await urba.getByRole('heading', { name: 'Urbanisme' }).waitFor();
   assert.match(await urba.innerText(), /Zone : Information indisponible pour l’instant\.[\s\S]*Contact de la mairie : Information indisponible/);

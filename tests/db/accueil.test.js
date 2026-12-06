@@ -19,7 +19,8 @@ const ADMINS = {
   A: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: A },
   B: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: B },
 };
-const DEFAUT = ['Actualités', 'Agenda', 'Signaler', 'MEL', 'Je participe', 'Ma mairie', 'Météo et alertes', 'Déchets', 'Urbanisme'];
+// Rendu par rubriques (décision 0033) : l’ordre est celui des rubriques, puis celui de la grille.
+const DEFAUT = ['MEL', 'Ma mairie', 'Urbanisme', 'Actualités', 'Agenda', 'Signaler', 'Je participe', 'Météo et alertes', 'Déchets'];
 
 let pool; let serveur; let port;
 
@@ -66,10 +67,10 @@ const habitant = async (chemin) => {
 const admin = (qui, methode, corps) => fetch(`http://127.0.0.1:${port}/api/admin/accueil`, {
   method: methode, headers: { 'x-essai': qui, 'content-type': 'application/json' }, ...(corps && { body: JSON.stringify(corps) }),
 });
-const libelles = (html) => [...html.matchAll(/<li><a href="[^"]*"[^>]*>(?:<span class="icone"[^>]*>[^<]*<\/span>)?<span>([^<]*)<\/span>/g)].map((m) => m[1]);
+const libelles = (html) => [...html.matchAll(/<span class="tuile-libelle">([^<]*)<\/span>/g)].map((m) => m[1]);
 const grilleDe = async (slug) => {
   const html = await (await habitant(`/${slug}/`)).text();
-  return libelles(html.match(/<nav class="grille"[\s\S]*?<\/nav>/)[0]);
+  return libelles(html.match(/<nav class="rubriques"[\s\S]*?<\/nav>/)[0]);
 };
 
 test('grille par défaut : les mêmes 9 tuiles dans les deux communes', opts, async () => {

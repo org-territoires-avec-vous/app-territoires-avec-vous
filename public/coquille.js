@@ -11,6 +11,7 @@
 //
 // L’essentiel (décision 0031) : logique pure dans essentiel.js (testée à part).
 import { ambiance, etatMairie, fetes, heureDeParis, heureFr, libelleJours, pictoMeteo } from './essentiel.js';
+import { feteDuJour } from './fete-du-jour.js';
 
 const enregistrement = 'serviceWorker' in navigator
   ? navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => null)
@@ -493,7 +494,10 @@ function dessinerCiel(meteoDuJour, feteLocale, maintenant) {
 async function essentiel() {
   if (!$('#essentiel')) return;
   const maintenant = new Date();
-  ecrire('date-du-jour', new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(maintenant));
+  const jour = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(maintenant);
+  ecrire('date-du-jour', jour.charAt(0).toUpperCase() + jour.slice(1));
+  const fete = feteDuJour(maintenant);
+  ecrire('fete-du-jour', fete ? `Fête du jour : ${fete}` : '');
   carteMairie(heureDeParis(maintenant));
   const [m, , feteLocale] = await Promise.all([carteMeteo(), carteDechets(), carteAgenda(maintenant)]);
   dessinerCiel(m, feteLocale, maintenant);
@@ -534,6 +538,38 @@ function fenetres() {
   });
 }
 
+// Écrans (décision 0033) : l’adresse #rubrique ouvre la rubrique seule et
+// efface l’accueil ; « Retour à l’accueil » (#) le rend, le focus revient à la
+// tuile d’origine. Une ancre intérieure (#publication-…, notification) ouvre
+// l’écran qui la contient.
+let origine = null;
+function ecrans() {
+  const montrer = () => {
+    const cible = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    const nom = decodeURIComponent(location.hash.slice(1));
+    // Une publication pas encore chargée : on ouvre déjà les actualités.
+    const ecran = cible?.closest('.ecran') ?? (nom.startsWith('publication-') ? $('#actualites') : null);
+    for (const e of document.querySelectorAll('.ecran.ouvert')) if (e !== ecran) e.classList.remove('ouvert');
+    if (ecran) {
+      ecran.classList.add('ouvert');
+      document.body.dataset.ecran = ecran.id;
+      const titre = ecran.querySelector('h2');
+      if ((cible === ecran || !cible) && titre) { titre.tabIndex = -1; titre.focus({ preventScroll: true }); window.scrollTo(0, 0); } else cible.scrollIntoView();
+    } else {
+      delete document.body.dataset.ecran;
+      if (origine?.isConnected) { origine.focus(); origine.scrollIntoView({ block: 'center' }); }
+      origine = null;
+    }
+  };
+  document.addEventListener('click', (e) => {
+    const lien = e.target.closest?.('a[href*="#"]');
+    if (lien && !lien.closest('.ecran') && lien.id !== 'retour-accueil') origine = lien;
+  });
+  window.addEventListener('hashchange', montrer);
+  montrer();
+}
+
 // Une panne d’une partie n’empêche pas les autres (chacune attrape la sienne).
+ecrans();
 fenetres();
 for (const f of [essentiel, bandeau, actualites, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, notifications]) f().catch(() => {});

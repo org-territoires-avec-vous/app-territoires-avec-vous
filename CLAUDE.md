@@ -21,6 +21,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Identité de la commune, palette fermée et contrastes | `docs/decisions/0011-…`, `lib/palette.js` puis `README.md` (T09) |
 | Actualités, agenda iCal, notifications push, tâches planifiées | `docs/decisions/0022-…` puis `README.md` (T13) |
 | Accueil 3 × 3, tuiles, pied de page et pages obligatoires (plan du site, mentions, RGPD, accessibilité) | `docs/decisions/0023-…` puis `README.md` (T12) |
+| Accueil sur le modèle de MAT : rubriques, un écran par tuile (pas de doublon), fête du jour, police Nunito | `docs/decisions/0033-…` puis `lib/pages.js` et `tests/e2e/accueil.test.js` |
 | Signalements : formulaire sans compte, jeton de suivi, e-mail aux destinataires, note interne jamais envoyée | `docs/decisions/0014-…` puis `README.md` (T14) |
 | Météo, vigilance, crues, risques, restrictions d’eau (sources, cache, « indisponible ») | `docs/decisions/0024-…` puis `README.md` (T15) |
 | Déchetteries (sites du territoire, horaires été/hiver, ouverte/fermée à l’heure de Paris) | `docs/decisions/0025-…` puis `README.md` (T16) |

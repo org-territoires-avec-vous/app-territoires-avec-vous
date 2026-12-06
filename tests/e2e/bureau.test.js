@@ -1,7 +1,8 @@
 // E2E (T23) : version bureau. La même page, mise en page dédiée au-delà de
 // 1024 px ; mêmes écrans à 375 et 1280 px (liste contrôlée), axe sans violation,
 // texte ≥ 16 px, cibles ≥ 44 px, repères ; écart de hauteur entre les deux
-// colonnes plafonné à 25 % (leçon ADR-0049 de MAT). Deux communes fictives,
+// colonnes de rubriques plafonné à 25 % (leçon ADR-0049 de MAT). Chaque écran
+// s’ouvre par son adresse (#ancre, décision 0033). Deux communes fictives,
 // réseau externe coupé.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,7 +21,7 @@ const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
 const T = uid(5801); const A = uid(5811); const B = uid(5812);
 // Les écrans du pilote : à chaque largeur, chacun doit être visible.
-const ECRANS = ['Actualités', 'Agenda', 'Ma mairie', 'Signaler un problème'];
+const ECRANS = [['actualites', 'Actualités'], ['agenda', 'Agenda'], ['mairie', 'Ma mairie'], ['signaler', 'Signaler un problème']];
 const HORAIRES = [{ du: 'Lundi', au: 'Vendredi', plages: [{ debut: '08:30', fin: '12:00' }, { debut: '14:00', fin: '17:30' }], commentaire: null }];
 
 let pool; let serveur; let navigateur; let base;
@@ -70,8 +71,27 @@ async function ouvrir(chemin, largeur) {
   const page = await contexte.newPage();
   await page.goto(base + chemin);
   await page.waitForLoadState('networkidle');
-  for (const nom of ['Agenda', 'Signaler un problème']) await page.getByRole('heading', { name: nom, level: 2 }).waitFor();
+  for (const nom of ['Agenda', 'Signaler un problème']) await page.getByRole('heading', { name: nom, level: 2, includeHidden: true }).waitFor({ state: 'attached' });
   return { page, contexte };
+}
+const ouvrirEcran = async (page, ancre) => { await page.evaluate((a) => { location.hash = a; }, ancre); await page.locator(`#${ancre}`).waitFor(); };
+
+async function mesurer(page, ou) {
+  await page.addScriptTag({ path: AXE });
+  const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
+  assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), [], ou);
+  const mesures = await page.evaluate(() => {
+    const visibles = [...document.querySelectorAll('body *')].filter((e) => e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
+    return {
+      petitTexte: visibles.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.textContent.trim().slice(0, 30)),
+      petitesCibles: [...document.querySelectorAll('a, button, input, select, textarea, summary, [role="tab"]')].filter((e) => e.checkVisibility())
+        .map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.height < 44 || r.width < 24).map(([e]) => e.textContent.trim().slice(0, 30)),
+      debordement: document.documentElement.scrollWidth > window.innerWidth,
+    };
+  });
+  assert.deepEqual(mesures.petitTexte, [], `${ou} : texte < 16 px`);
+  assert.deepEqual(mesures.petitesCibles, [], `${ou} : cible < 44 px`);
+  assert.equal(mesures.debordement, false, `${ou} : défilement horizontal`);
 }
 
 test('mêmes écrans à 375 et 1280 px, mesurés', opts, async () => {
@@ -79,24 +99,14 @@ test('mêmes écrans à 375 et 1280 px, mesurés', opts, async () => {
     for (const largeur of [375, 1280]) {
       const { page, contexte } = await ouvrir(`/${commune}/`, largeur);
       const ou = `${commune}, ${largeur} px`;
-      for (const nom of ECRANS) assert.ok(await page.getByRole('heading', { name: nom, level: 2 }).isVisible(), `${ou} : « ${nom} »`);
       for (const role of ['banner', 'main', 'contentinfo']) assert.equal(await page.getByRole(role).count(), 1, `${ou} : repère ${role}`);
       assert.ok(await page.getByRole('contentinfo').getByRole('link', { name: 'Plan du site' }).isVisible(), `${ou} : pied de page`);
-      await page.addScriptTag({ path: AXE });
-      const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
-      assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), [], ou);
-      const mesures = await page.evaluate(() => {
-        const visibles = [...document.querySelectorAll('body *')].filter((e) => e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
-        return {
-          petitTexte: visibles.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.textContent.trim().slice(0, 30)),
-          petitesCibles: [...document.querySelectorAll('a, button, input, select, textarea, summary, [role="tab"]')].filter((e) => e.checkVisibility())
-            .map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.height < 44 || r.width < 24).map(([e]) => e.textContent.trim().slice(0, 30)),
-          debordement: document.documentElement.scrollWidth > window.innerWidth,
-        };
-      });
-      assert.deepEqual(mesures.petitTexte, [], `${ou} : texte < 16 px`);
-      assert.deepEqual(mesures.petitesCibles, [], `${ou} : cible < 44 px`);
-      assert.equal(mesures.debordement, false, `${ou} : défilement horizontal`);
+      await mesurer(page, `${ou}, accueil`);
+      for (const [ancre, nom] of ECRANS) {
+        await ouvrirEcran(page, ancre);
+        assert.ok(await page.getByRole('heading', { name: nom, level: 2 }).isVisible(), `${ou} : « ${nom} »`);
+        await mesurer(page, `${ou}, ${nom}`);
+      }
       await contexte.close();
     }
   }
@@ -104,6 +114,7 @@ test('mêmes écrans à 375 et 1280 px, mesurés', opts, async () => {
 
 test('fiche mairie : coordonnées et horaires ; absentes, « indisponible »', opts, async () => {
   let { page, contexte } = await ouvrir('/bureau-a/', 1280);
+  await ouvrirEcran(page, 'mairie');
   const mairie = page.locator('#mairie');
   assert.ok(await mairie.getByRole('link', { name: '01 02 03 04 05' }).isVisible());
   assert.match(await mairie.innerText(), /Lundi au Vendredi : 08 h 30 – 12 h 00, 14 h 00 – 17 h 30/);
@@ -113,31 +124,30 @@ test('fiche mairie : coordonnées et horaires ; absentes, « indisponible »', o
   await contexte.close();
 });
 
-test('bureau : deux colonnes, écart de hauteur ≤ 25 %', opts, async () => {
+test('bureau : deux colonnes de rubriques, écart de hauteur ≤ 25 %', opts, async () => {
+  // On mesure le bas de la dernière tuile de chaque colonne, jamais la hauteur
+  // d’une colonne (la grille les étire à l’identique : ADR-0049 de MAT).
+  const colonnes = (page) => page.evaluate(() => {
+    const nav = document.querySelector('nav.rubriques');
+    const haut = nav.getBoundingClientRect().top;
+    const c = new Map();
+    for (const r of nav.querySelectorAll('.rubrique')) {
+      const x = Math.round(r.getBoundingClientRect().left);
+      const tuiles = r.querySelectorAll('.tuile');
+      c.set(x, Math.max(c.get(x) ?? 0, tuiles[tuiles.length - 1].getBoundingClientRect().bottom - haut));
+    }
+    return [...c.values()];
+  });
   for (const commune of ['bureau-a', 'bureau-b']) {
     const { page, contexte } = await ouvrir(`/${commune}/`, 1280);
-    const r = await page.evaluate(() => {
-      const conteneur = document.querySelector('.colonnes');
-      const haut = conteneur.getBoundingClientRect().top;
-      const colonnes = new Map();
-      for (const s of conteneur.children) {
-        if (!s.checkVisibility()) continue;
-        const b = s.getBoundingClientRect();
-        const x = Math.round(b.left);
-        colonnes.set(x, Math.max(colonnes.get(x) ?? 0, b.bottom - haut));
-      }
-      const grille = document.querySelectorAll('nav.grille a');
-      return { hauteurs: [...colonnes.values()], grilleADroite: grille[0].getBoundingClientRect().left > window.innerWidth / 2 - 100 };
-    });
-    assert.equal(r.hauteurs.length, 2, `${commune} : deux colonnes`);
-    const [h1, h2] = r.hauteurs;
+    const hauteurs = await colonnes(page);
+    assert.equal(hauteurs.length, 2, `${commune} : deux colonnes`);
+    const [h1, h2] = hauteurs;
     assert.ok(Math.abs(h1 - h2) / Math.max(h1, h2) <= 0.25, `${commune} : écart ${h1} / ${h2}`);
-    assert.ok(r.grilleADroite, `${commune} : présentation et grille côte à côte`);
     await contexte.close();
   }
   // Mobile : une seule colonne.
   const { page, contexte } = await ouvrir('/bureau-a/', 375);
-  const xs = await page.evaluate(() => new Set([...document.querySelector('.colonnes').children].filter((s) => s.checkVisibility()).map((s) => Math.round(s.getBoundingClientRect().left))).size);
-  assert.equal(xs, 1);
+  assert.equal((await colonnes(page)).length, 1);
   await contexte.close();
 });
