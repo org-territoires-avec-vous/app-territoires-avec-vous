@@ -70,6 +70,7 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 | `TRUST_PROXY` | Proxy devant le serveur : vide = local (Caddy) ; `true`, nombre de sauts ou adresses (Render : `true`) |
 | `REDIS_URL` | Facultatif |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Fichiers |
+| `S3_CORS_ORIGINES` | Adresses autorisées à envoyer des fichiers, en plus de `PLATFORM_ADMIN_HOST` (règle CORS posée au démarrage) |
 | `MISTRAL_API_KEY`, `MISTRAL_MODEL`, `MISTRAL_BUDGET_MENSUEL_EUR`, `MISTRAL_PRIX_ENTREE_EUR`, `MISTRAL_PRIX_SORTIE_EUR` | MEL (sans l’un d’eux, MEL répond sans IA : FAQ et arbre) |
 | `SMTP_URL`, `MAIL_FROM` | E-mails |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Notifications |

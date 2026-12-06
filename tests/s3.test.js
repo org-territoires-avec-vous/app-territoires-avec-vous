@@ -2,7 +2,8 @@
 // contre le faux stockage (envoi, relecture, suppression, expiration, visibilité).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { presigner, creerStockage, configS3 } from '../lib/s3.js';
+import { createHash } from 'node:crypto';
+import { presigner, creerStockage, configS3, originesCors, regleCors } from '../lib/s3.js';
 import { demarrerFauxS3 } from './fixtures/faux-s3.js';
 
 test('vecteur officiel AWS (« Authenticating Requests: Using Query Parameters »)', () => {
@@ -46,4 +47,20 @@ test('aller-retour : envoi signé, relecture, ACL, expiration, suppression', asy
   } finally {
     await s3.fermer();
   }
+});
+
+test('règle CORS : origines https lues de l’environnement, posée par un PUT ?cors signé avec Content-MD5', async () => {
+  assert.deepEqual(originesCors({ PLATFORM_ADMIN_HOST: 'Tav.exemple.invalid', S3_CORS_ORIGINES: ' https://a.exemple.invalid/, b.exemple.invalid ,, https://x/chemin' }),
+    ['https://tav.exemple.invalid', 'https://a.exemple.invalid', 'https://b.exemple.invalid']);
+  assert.deepEqual(originesCors({}), []);
+  assert.match(regleCors(['https://a.invalid']), /<AllowedOrigin>https:\/\/a\.invalid<\/AllowedOrigin>.*<AllowedHeader>x-amz-acl<\/AllowedHeader>/);
+  const appels = [];
+  const st = creerStockage({ endpoint: 'https://s3.essai.invalid', region: 'fr-par', bucket: 'b', cle: 'k', secret: 's' },
+    { fetch: async (u, o) => { appels.push({ u, o }); return new Response(''); } });
+  await st.configurerCors(['https://a.invalid']);
+  const { u, o } = appels[0];
+  assert.equal(o.method, 'PUT');
+  assert.match(u, /^https:\/\/s3\.essai\.invalid\/b\?.*cors=/);
+  assert.match(new URL(u).searchParams.get('X-Amz-SignedHeaders'), /content-md5/);
+  assert.equal(o.headers['content-md5'], createHash('md5').update(o.body).digest('base64'));
 });
