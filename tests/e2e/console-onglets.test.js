@@ -83,8 +83,11 @@ test('console de la commune : onglets, publication, fiche de la mairie', opts, a
   const page = await contexte.newPage();
   await page.goto(`${base}/gestion-a/admin`);
   const tabs = page.getByRole('tab');
-  assert.deepEqual(await tabs.allInnerTexts(), ['Actualités', 'Signalements', 'Fiche mairie', 'Apparence', 'MEL', 'Arrivée', 'Anomalie']);
+  assert.deepEqual(await tabs.allInnerTexts(), ['Vue générale', 'Actualités', 'Signalements', 'Idées', 'Fiche mairie', 'Apparence', 'MEL', 'Arrivée', 'Anomalie']);
   assert.equal(await page.getByRole('tab', { name: 'Communes' }).count(), 0, 'pas d’onglet du territoire');
+  await page.getByRole('heading', { name: 'Vue générale' }).waitFor();
+  await mesurer(page);
+  await page.getByRole('tab', { name: 'Actualités' }).click();
   await page.getByRole('heading', { name: 'Actualités et agenda' }).waitFor();
   await mesurer(page);
 

@@ -116,6 +116,10 @@ export const TABLES = [
     ligne: (k) => ({ publication_id: uid(510 + Number(COMMUNES[k].territoire.slice(1))), territoire_id: t(k), commune_id: c(k) }),
   },
   {
+    table: 'idee', portee: 'commune',
+    ligne: (k) => ({ id: id(1500, k), territoire_id: t(k), commune_id: c(k), texte: `Idée ${k}`, categorie: 'autre' }),
+  },
+  {
     table: 'commune_preference', portee: 'commune',
     ligne: (k) => ({ commune_id: c(k), territoire_id: t(k) }),
   },

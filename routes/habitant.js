@@ -11,6 +11,7 @@ import { etatSite, heureDeParis, ordonner } from '../lib/dechetteries.js';
 import { lireSites } from './dechetteries.js';
 import { urbanisme } from '../lib/urbanisme.js';
 import { creerCache, lireQuestion, repondre } from '../lib/mel.js';
+import { CATEGORIES as CATEGORIES_IDEE, STATUTS as STATUTS_IDEE, lireIdee } from '../lib/idees.js';
 
 const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos,
   p.source_ical IS NOT NULL AS importe`;
@@ -23,6 +24,8 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   const limite = creerLimite(limiteSignalements);
   const trop = (req) => !limite(`${req.ip}|${req.adresse?.commune_id}`);
   const limiteQuestions = creerLimite(limiteMel);
+  const limiteVotes = creerLimite({ max: 60, fenetreMs: 3600_000 });
+  const limiteStats = creerLimite({ max: 300, fenetreMs: 3600_000 });
   const cacheMel = creerCache();
   const avecCommune = (fn) => async (req, res, next) => {
     const a = req.adresse;
@@ -206,6 +209,41 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
       next(e);
     }
   });
+
+  // Carte des signalements (décision 0040, comme MAT) : position, catégorie,
+  // statut et date — rien qui désigne l’auteur ni ne décrive le lieu.
+  router.get('/api/signalements/carte', avecCommune(async (q) => ({
+    points: (await q.query('SELECT latitude, longitude, categorie, statut, cree_le::text AS cree_le FROM app.signalements_carte()')).rows,
+  })));
+
+  // Boîte à idées (décision 0040) : visibles tout de suite, votées, suivies par la mairie.
+  router.get('/api/idees', avecCommune(async (q) => ({
+    categories: CATEGORIES_IDEE, statuts: STATUTS_IDEE,
+    idees: (await q.query(`SELECT id, texte, categorie, statut, commentaire, votes, cree_le FROM idee
+                            ORDER BY votes DESC, cree_le DESC LIMIT 200`)).rows,
+  })));
+  router.post('/api/idees', avecCommune(async (q, req, a) => {
+    const l = lireIdee(req.body);
+    if (l.erreur) return { statut: 400, corps: { erreur: l.erreur } };
+    if (trop(req)) return { statut: 429, corps: { erreur: 'trop d’envois, réessayez plus tard' } };
+    const { rows: [r] } = await q.query('INSERT INTO idee (territoire_id, commune_id, texte, categorie) VALUES ($1, $2, $3, $4) RETURNING id',
+      [a.territoire_id, a.commune_id, l.idee.texte, l.idee.categorie]);
+    return { statut: 201, corps: { id: r.id } };
+  }));
+  router.post('/api/idees/:id/vote', avecCommune(async (q, req) => {
+    if (!UUID.test(req.params.id)) return { statut: 404, corps: { erreur: 'introuvable' } };
+    if (!limiteVotes(`${req.ip}|${req.adresse.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de votes, réessayez plus tard' } };
+    const { rows: [r] } = await q.query('SELECT app.voter_idee($1) AS votes', [req.params.id]);
+    return r.votes === null ? { statut: 404, corps: { erreur: 'introuvable' } } : { statut: 200, corps: { votes: r.votes } };
+  }));
+
+  // Fréquentation (décision 0040) : un compteur du jour, sans identifiant.
+  router.post('/api/stats', avecCommune(async (q, req) => {
+    if (typeof req.body?.cle !== 'string') return { statut: 400, corps: { erreur: 'clé attendue' } };
+    if (!limiteStats(`${req.ip}|${req.adresse.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+    const { rows: [r] } = await q.query('SELECT app.compter($1) AS ok', [req.body.cle]);
+    return r.ok ? { statut: 204, corps: {} } : { statut: 400, corps: { erreur: 'clé inconnue' } };
+  }));
 
   // Suivi par jeton (dans le corps, jamais dans l’adresse) : vaut sur l’adresse
   // de la commune du signalement, et nulle part ailleurs.

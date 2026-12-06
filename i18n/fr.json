@@ -36,7 +36,7 @@
     },
     "onglets": {
       "titre": "Rubriques de la console",
-      "actualites": "Actualités", "signalements": "Signalements", "mairie": "Fiche mairie", "apparence": "Apparence", "mel": "MEL",
+      "tableau": "Vue générale", "actualites": "Actualités", "signalements": "Signalements", "idees": "Idées", "mairie": "Fiche mairie", "apparence": "Apparence", "mel": "MEL",
       "arrivee": "Arrivée", "anomalie": "Anomalie",
       "communes": "Communes", "territoire-actualites": "Actualités du territoire", "dechetteries": "Déchetteries",
       "anomalies": "Anomalies", "supervision": "Supervision", "territoires": "Territoires"
@@ -71,13 +71,14 @@
     "nouveautes": "Nouveautés",
     "a_venir": {
       "documents": { "titre": "Documents officiels", "texte": "Aucun document n’est encore publié par la mairie." },
-      "idees": { "titre": "Vos idées", "texte": "La boîte à idées n’est pas encore ouverte dans cette commune." },
       "sondages": { "titre": "Sondage citoyen", "texte": "Aucun sondage n’est ouvert pour le moment." },
       "associations": { "titre": "Associations", "texte": "L’annuaire des associations n’est pas encore renseigné." },
       "entreprises": { "titre": "Entreprises et services", "texte": "L’annuaire des entreprises et services n’est pas encore renseigné." }
     },
     "participer": "Je participe",
-    "participer_ferme": "La boîte à idées et les sondages ne sont pas encore ouverts dans cette commune.",
+    "participer_idees": "Proposez une idée à la mairie, ou soutenez celles des autres habitants :",
+    "participer_boite": "Ouvrir la boîte à idées",
+    "participer_ferme": "Aucun sondage n’est ouvert pour le moment.",
     "pied": "Informations légales",
     "accueil": "Accueil",
     "nouvelle_fenetre": "(nouvelle fenêtre)",

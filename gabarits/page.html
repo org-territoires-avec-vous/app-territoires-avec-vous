@@ -108,6 +108,20 @@
   .console .badge.rouge { background: #fee2e2; color: #7f1d1d; }
   .console .vignettes { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0.5rem 0; }
   .console .vignettes img, .console .vignettes video { width: 7rem; height: 5rem; object-fit: cover; border-radius: 0.5rem; border: 1px solid var(--border); display: block; }
+  .console .histogramme { display: flex; align-items: flex-end; gap: 2px; height: 6rem; margin-top: 0.5rem; }
+  .console .histogramme span { flex: 1; background: var(--sage); border-radius: 2px 2px 0 0; min-height: 2px; }
+  .console .a-faire { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+  .console .a-faire button { margin-top: 0; }
+  .console fieldset.categorie legend { font-weight: 900; }
+  .console .legende-carte { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; list-style: none; padding: 0; margin: 0 0 1rem; }
+  .console .legende-carte li { display: flex; align-items: center; gap: 0.5rem; }
+  .console .pastille-carte { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid #ffffff; box-shadow: 0 0 0 1px var(--text); }
+  /* Commandes de Leaflet aux seuils de la plateforme (cibles 44 px, texte 16 px). */
+  .leaflet-container { font: inherit; font-size: 1rem; }
+  .leaflet-control-zoom a { width: 2.75rem !important; height: 2.75rem !important; line-height: 2.75rem !important; min-height: 0; display: block; }
+  .leaflet-control-attribution { font-size: 1rem !important; }
+  .leaflet-control-attribution a { min-height: 2.75rem; }
+  .leaflet-popup-content { font-size: 1rem; }
   .console .carte-signalements { height: 24rem; border-radius: 0.875rem; border: 1px solid var(--border); overflow: hidden; margin-bottom: 1rem; background: var(--mist); }
 </style>
 </head>

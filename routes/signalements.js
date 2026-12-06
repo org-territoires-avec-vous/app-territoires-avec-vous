@@ -36,7 +36,8 @@ export const ROUTES_SIGNALEMENTS = [
       const statut = STATUTS.includes(req.query.statut) ? req.query.statut : null;
       const { rows } = await q.query(
         `SELECT s.id, s.statut, s.description, s.cree_le, s.clos_le, c.libelle AS categorie,
-                s.photo_media IS NOT NULL AS photo, s.latitude IS NOT NULL AS position
+                s.photo_media IS NOT NULL AS photo, s.latitude IS NOT NULL AS position,
+                s.latitude::float8 AS latitude, s.longitude::float8 AS longitude
            FROM signalement s JOIN signalement_categorie c ON c.id = s.categorie_id
           WHERE s.commune_id = $1 AND ($2::statut_signalement IS NULL OR s.statut = $2)
           ORDER BY s.cree_le DESC LIMIT 200`, [req.admin.commune_id, statut],
