@@ -18,8 +18,8 @@ import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
 const AXE = createRequire(import.meta.url).resolve('axe-core');
 const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
-const T = uid(6501); const A = uid(6511);
-const M = [uid(6521), uid(6522), uid(6523), uid(6524), uid(6525)];
+const T = uid(6601); const A = uid(6611);
+const M = [uid(6621), uid(6622), uid(6623), uid(6624), uid(6625)];
 const stockage = creerStockage({ endpoint: 'https://s3.essai.invalid', region: 'fr-par', bucket: 'b', cle: 'k', secret: 's' });
 
 let pool; let serveur; let navigateur; let base;
@@ -31,14 +31,14 @@ async function nettoyer(c) {
 before(async () => {
   if (!url) return;
   await enSuperAdmin(url, async (c) => {
-    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000651', 'Territoire fictif médias', true) ON CONFLICT (id) DO NOTHING`, [T]);
-    await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut) VALUES ($1, $2, '99651', 'Medias A', 'medias-a', true, 'active') ON CONFLICT (id) DO NOTHING`, [A, T]);
+    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000661', 'Territoire fictif médias', true) ON CONFLICT (id) DO NOTHING`, [T]);
+    await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut) VALUES ($1, $2, '99661', 'Medias A', 'medias-a', true, 'active') ON CONFLICT (id) DO NOTHING`, [A, T]);
     await nettoyer(c);
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ('localhost', '/medias-a/', $1, $2, 'provisoire')`, [T, A]);
     for (const [i, id] of M.entries()) {
       const video = i === 4;
       await c.query(`INSERT INTO media (id, territoire_id, commune_id, cle_objet, type_mime, taille_octets, texte_alt) VALUES ($1, $2, $3, $4, $5, 100, $6)`,
-        [id, T, A, `t/999000651/c/99651/${video ? 'video' : 'publication'}/${id}.${video ? 'mp4' : 'webp'}`, video ? 'video/mp4' : 'image/webp', video ? null : `Photo ${i + 1}`]);
+        [id, T, A, `t/999000661/c/99661/${video ? 'video' : 'publication'}/${id}.${video ? 'mp4' : 'webp'}`, video ? 'video/mp4' : 'image/webp', video ? null : `Photo ${i + 1}`]);
     }
     await c.query(`INSERT INTO publication (territoire_id, commune_id, canal, type, titre, corps, statut, publie_le, photos, video_media, video_accessible) VALUES
                      ($1, $2, 'commune', 'actualite', 'Fête du village', 'En images.', 'publiee', now(), $3, $4, true),
