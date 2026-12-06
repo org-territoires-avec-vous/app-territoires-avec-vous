@@ -186,7 +186,8 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     };
   }));
 
-  // Déchetteries du territoire (T16) : la plus proche de la mairie d’abord,
+  // Déchetteries du territoire (T16) : la plus proche de la mairie d’abord (la
+  // page met en tête celle de l’habitant, sinon celle de la mairie),
   // « ouverte » ou « fermée » à l’heure de Paris.
   router.get('/api/dechetteries', avecCommune(async (q, _req, a) => {
     const { rows: [c] } = await q.query('SELECT latitude::float8 AS latitude, longitude::float8 AS longitude FROM commune WHERE id = $1', [a.commune_id]);
@@ -194,7 +195,10 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     const aujourdhui = heureDeParis(maintenant).date;
     const sites = (await lireSites(q)).filter((s) => s.actif)
       .map(({ fermetures, ...s }) => ({ ...s, etat: etatSite(s, fermetures, maintenant), fermetures: fermetures.filter((f) => f.au >= aujourdhui) }));
-    return { calcule_le: maintenant.toISOString(), dechetteries: ordonner(sites, c) };
+    // Celle choisie par la mairie (décision 0047) ; null = la plus proche.
+    const { rows: [pref] } = await q.query('SELECT dechetterie_defaut FROM commune_preference WHERE commune_id = $1', [a.commune_id]);
+    const defaut = sites.some((s) => s.id === pref?.dechetterie_defaut) ? pref.dechetterie_defaut : null;
+    return { calcule_le: maintenant.toISOString(), defaut, dechetteries: ordonner(sites, c) };
   }));
 
   // Urbanisme (T17) : zone au point demandé (la mairie par défaut), document

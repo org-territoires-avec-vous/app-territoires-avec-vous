@@ -143,9 +143,11 @@ export const ROUTES_PUBLICATIONS = [
     roles: ['admin_commune'],
     traiter: async (q, req) => {
       const { rows: [p] } = await q.query(
-        'SELECT bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat FROM commune_preference WHERE commune_id = $1', [req.admin.commune_id],
+        'SELECT bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat, dechetterie_defaut FROM commune_preference WHERE commune_id = $1', [req.admin.commune_id],
       );
-      return p ?? { bandeau_territoire: true, agenda_ical_url: null, agenda_ical_le: null, agenda_ical_etat: null };
+      // Déchetteries du territoire, pour choisir celle par défaut (décision 0047).
+      const { rows: dechetteries } = await q.query('SELECT id, nom FROM dechetterie WHERE actif ORDER BY nom');
+      return { ...(p ?? { bandeau_territoire: true, agenda_ical_url: null, agenda_ical_le: null, agenda_ical_etat: null, dechetterie_defaut: null }), dechetteries };
     },
   },
   {
@@ -157,12 +159,20 @@ export const ROUTES_PUBLICATIONS = [
       const b = req.body;
       const bandeau = b.bandeau_territoire;
       const ical = b.agenda_ical_url;
+      const dech = b.dechetterie_defaut;
+      if (dech !== undefined && dech !== null && !(typeof dech === 'string' && /^[0-9a-f-]{36}$/i.test(dech))) {
+        return { statut: 400, corps: { erreur: 'dechetterie_defaut : identifiant ou null attendu' } };
+      }
       if ((bandeau !== undefined && typeof bandeau !== 'boolean')
           || (ical !== undefined && ical !== null && !(typeof ical === 'string' && /^https:\/\/\S{1,500}$/.test(ical)))) {
         return { statut: 400, corps: { erreur: 'bandeau_territoire (oui/non), agenda_ical_url (https) attendus' } };
       }
       const a = req.admin;
       return withContext(pool, contexteAdmin(a), async (q) => {
+        // La RLS ne montre que les déchetteries du territoire : une autre est « inconnue ».
+        if (dech && !(await q.query('SELECT 1 FROM dechetterie WHERE id = $1 AND actif', [dech])).rows.length) {
+          return { statut: 400, corps: { erreur: 'déchetterie inconnue sur ce territoire' } };
+        }
         await q.query(
           'INSERT INTO commune_preference (commune_id, territoire_id) VALUES ($1, $2) ON CONFLICT (commune_id) DO NOTHING',
           [a.commune_id, a.territoire_id],
@@ -170,9 +180,10 @@ export const ROUTES_PUBLICATIONS = [
         const { rows: [p] } = await q.query(
           `UPDATE commune_preference SET
              bandeau_territoire = CASE WHEN $2::boolean IS NULL THEN bandeau_territoire ELSE $2 END,
-             agenda_ical_url = CASE WHEN $3 THEN $4 ELSE agenda_ical_url END
-           WHERE commune_id = $1 RETURNING bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat`,
-          [a.commune_id, bandeau ?? null, ical !== undefined, ical ?? null],
+             agenda_ical_url = CASE WHEN $3 THEN $4 ELSE agenda_ical_url END,
+             dechetterie_defaut = CASE WHEN $5 THEN $6::uuid ELSE dechetterie_defaut END
+           WHERE commune_id = $1 RETURNING bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat, dechetterie_defaut`,
+          [a.commune_id, bandeau ?? null, ical !== undefined, ical ?? null, dech !== undefined, dech ?? null],
         );
         await journaliser(q, a, a.commune_id, { action: 'preferences.modifier', detail: { bandeau_territoire: p.bandeau_territoire } });
         return { statut: 200, corps: p };

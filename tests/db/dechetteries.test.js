@@ -28,6 +28,7 @@ const site = (nom, latitude, longitude) => ({
 
 let pool; let serveur; let port;
 async function nettoyer(c) {
+  await c.query('DELETE FROM commune_preference WHERE territoire_id = $1', [T]);
   await c.query('DELETE FROM dechetterie WHERE territoire_id = ANY($1)', [[T, T2]]);
   await c.query('DELETE FROM domaine WHERE territoire_id = $1', [T]);
 }
@@ -81,6 +82,24 @@ test('la comcom crée ses sites ; l’habitant voit d’abord le plus proche de 
   assert.deepEqual(b.dechetteries.map((d) => d.nom), ['Est', 'Ouest']);
 });
 
+test('déchetterie par défaut : choisie par la mairie, jamais celle d’un autre territoire', opts, async () => {
+  const p = await admin('communeA', '/api/admin/preferences');
+  assert.equal(p.corps.dechetterie_defaut, null);
+  assert.deepEqual(p.corps.dechetteries.map((d) => d.nom), ['Est', 'Ouest']);
+  assert.equal((await admin('communeA', '/api/admin/preferences', { dechetterie_defaut: est }, 'PUT')).status, 200);
+  const a = await habitant('dechets-a');
+  assert.equal(a.defaut, est, 'la page met en tête celle de la mairie');
+  assert.deepEqual(a.dechetteries.map((d) => d.nom), ['Ouest', 'Est'], 'l’ordre reste celui de la distance');
+  assert.equal((await habitant('dechets-b')).defaut, null, 'le choix de A ne vaut pas pour B');
+  // Une déchetterie d’un autre territoire est « inconnue » (RLS), un texte quelconque refusé.
+  const { corps: { id: ailleurs } } = await admin('territoire2', '/api/admin/territoire/dechetteries', site('Ailleurs', 47, 1));
+  assert.equal((await admin('communeA', '/api/admin/preferences', { dechetterie_defaut: ailleurs }, 'PUT')).status, 400);
+  assert.equal((await admin('communeA', '/api/admin/preferences', { dechetterie_defaut: 'x' }, 'PUT')).status, 400);
+  // La base refuse aussi une FK hors territoire, même en contournant la route.
+  await assert.rejects(enSuperAdmin(url, (c) => c.query('UPDATE commune_preference SET dechetterie_defaut = $1 WHERE commune_id = $2', [ailleurs, A])), /foreign key/);
+  assert.equal((await admin('communeA', '/api/admin/preferences', { dechetterie_defaut: null }, 'PUT')).corps.dechetterie_defaut, null);
+});
+
 test('fermeture exceptionnelle : le site passe « fermée » avec son motif', opts, async () => {
   const aujourdhui = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const r = await admin('territoire', `/api/admin/territoire/dechetteries/${ouest}/fermetures`, { fermetures: [{ du: aujourdhui, au: aujourdhui, motif: 'Inventaire annuel' }] }, 'PUT');
@@ -110,6 +129,6 @@ test('cloisonnement : une mairie n’écrit pas, un autre territoire ne voit ni 
     `UPDATE dechetterie SET nom = 'Pirate' WHERE id = $1`, [ouest]).then((x) => x.rowCount));
   assert.equal(n, 0);
   const autre = await admin('territoire2', '/api/admin/territoire/dechetteries');
-  assert.deepEqual(autre.corps.dechetteries, []);
+  assert.deepEqual(autre.corps.dechetteries.map((d) => d.nom), ['Ailleurs'], 'seulement les siens');
   assert.equal((await admin('territoire2', `/api/admin/territoire/dechetteries/${ouest}`, site('Pirate', 47, 1), 'PUT')).status, 404);
 });

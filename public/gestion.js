@@ -415,6 +415,7 @@ function lireHoraires(zone) {
 
 CHARGEURS['onglet-mairie'] = async function mairie(p) {
   const f = await api('fiche');
+  const prefs = await api('preferences');
   const st = etat('mairie-etat');
   const c = f.champs;
   const provenance = (k) => {
@@ -445,8 +446,19 @@ CHARGEURS['onglet-mairie'] = async function mairie(p) {
     aVerifier.length ? elt('div', { class: 'encart' },
       elt('p', { texte: `À vérifier (préremplis depuis les sources publiques) : ${aVerifier.map((k) => LIBELLES_FICHE[k] ?? k).join(', ')}.` }),
       bouton('Je confirme ces informations', () => agir(st, 'Informations confirmées.', () => api('fiche/valider', 'POST', { champs: aVerifier }), () => recharger(p)))) : null,
-    form);
+    form, dechetterieDefaut(prefs, st));
 };
+
+// Déchetterie par défaut (décision 0047) : en tête de l’écran Déchets et de la
+// carte de l’accueil ; l’habitant peut en choisir une autre sur son téléphone.
+function dechetterieDefaut(prefs, st) {
+  const choix = choixListe('pref-dechetterie', [['', 'La plus proche de la mairie'], ...prefs.dechetteries.map((d) => [d.id, d.nom])], prefs.dechetterie_defaut ?? '');
+  choix.addEventListener('change', () => agir(st, 'Déchetterie par défaut enregistrée.', () => api('preferences', 'PUT', { dechetterie_defaut: choix.value || null })));
+  return elt('div', { class: 'carte' }, elt('h3', { texte: 'Déchetterie par défaut' }),
+    prefs.dechetteries.length
+      ? champ('pref-dechetterie', 'Déchetterie proposée aux habitants', choix, 'Affichée en premier dans l’écran Déchets et sur l’accueil. Chaque habitant peut en choisir une autre.')
+      : vide('Aucune déchetterie renseignée par l’intercommunalité.'));
+}
 
 // ---------------------------------------------------------------------------
 // Commune — Apparence : nom de l’application, couleur (palette fermée), tuiles de l’accueil.
