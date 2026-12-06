@@ -1,0 +1,12 @@
+# 0038 — Déchetteries importées de Publidata, et une console propre au super-admin
+
+- **Statut** : accepté
+- **Contexte** : l’onglet « Déchetteries » de la console du territoire ne savait que poser des fermetures : aucun site ne pouvait être créé, alors que l’API existait (T16). Les intercommunalités publient déjà leurs déchetteries dans un widget Publidata « Mes déchets » (nom, adresse, coordonnées, horaires au format OpenStreetMap `opening_hours`, déchets acceptés) ; la page de la comcom n’en donne qu’un lien. Par ailleurs, le super-admin arrivait sur une console réduite à l’onglet « Anomalie », qui sert à **lui** écrire ; et un admin de l’intercommunalité connecté à l’adresse d’une commune s’étonnait de ne pas pouvoir la configurer.
+- **Décision** :
+  - Import : l’admin du territoire colle l’adresse du widget ; on lit l’API publique `api.publidata.io` (service de collecte, déchetteries ouvertes) et on convertit vers notre modèle. Un site de même nom est mis à jour (fermetures et état actif conservés), sinon créé ; l’action est journalisée.
+  - Horaires : seules les règles permanentes sont lues (`[mois] jours plages`). Été = la règle saisonnière qui contient juillet, hiver = celle qui contient janvier ; bascule = 1ᵉʳ jour du premier mois de chaque saison. Pour un même jour, la règle la plus tardive l’emporte (sémantique OSM).
+  - **Rien d’approximé** : jours fériés, aménagements datés à venir (canicule, travaux) et règles illisibles ne sont pas importés ; ils sont **nommés** dans le rapport (« à vérifier »). Un site sans horaire lisible est refusé, nommé.
+  - Saisie : formulaire de création et de modification complet (adresse, coordonnées, horaires jour par jour pour chaque saison, bascules, déchets acceptés, actif). Libellé de déchet jusqu’à 200 caractères (les libellés officiels dépassent 60).
+  - Super-admin : onglets Anomalies (reçues), Supervision (le mail quotidien, calculé à la demande), Territoires ; pas d’onglet « Anomalie ».
+  - Admin de l’intercommunalité : la règle de la décision 0020 tient (il ne configure pas une commune) ; la console le **dit**, et indique le chemin : s’inviter administrateur de la commune.
+- **Conséquences** : la production doit joindre `api.publidata.io`. Le format `opening_hours` couvert est le sous-ensemble utilisé par Publidata ; une nouvelle forme apparaît en avertissement, jamais en horaire faux. Les jours fériés restent à saisir en fermetures exceptionnelles.

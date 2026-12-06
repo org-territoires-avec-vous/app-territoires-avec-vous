@@ -13,6 +13,7 @@ import { creerPool } from '../../db/contexte.js';
 import { couperReseauExterne } from './reseau.js';
 import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
+import { REPONSE as PUBLIDATA } from '../fixtures/publidata-dechetteries.js';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core');
 const url = urlBase('DATABASE_URL');
@@ -21,6 +22,7 @@ const T = uid(6301); const A = uid(6311); const B = uid(6312); const U = uid(634
 const ADMINS = {
   commune: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: A },
   territoire: { utilisateur_id: U, role: 'admin_territoire', territoire_id: T, commune_id: null },
+  plateforme: { utilisateur_id: U, role: 'super_admin', territoire_id: null, commune_id: null },
 };
 
 let pool; let serveur; let navigateur; let base;
@@ -28,6 +30,7 @@ async function nettoyer(c) {
   await c.query('DELETE FROM publication WHERE territoire_id = $1', [T]);
   for (const t of ['commune_fiche', 'commune_preference']) await c.query(`DELETE FROM ${t} WHERE territoire_id = $1`, [T]);
   await c.query('DELETE FROM domaine WHERE territoire_id = $1', [T]);
+  await c.query('DELETE FROM dechetterie WHERE territoire_id = $1', [T]);
 }
 
 before(async () => {
@@ -42,10 +45,10 @@ before(async () => {
                      ('localhost', '/gestion-a/', $1, $2, 'provisoire'), ('localhost', '/gestion-b/', $1, $3, 'provisoire')`, [T, A, B]);
   });
   pool = creerPool(url);
-  // L’admin dépend du préfixe de l’adresse : /gestion-a/ = commune, /gestion-b/ = territoire.
+  // L’admin dépend de l’adresse : /gestion-a/ = commune, /gestion-b/ = territoire, 127.0.0.1 = plateforme.
   serveur = construireApp({
-    pool, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerMail: async () => {}, envoyerPush: null,
-    authentifier: async (req) => (req.originalUrl.startsWith('/gestion-b/') ? ADMINS.territoire : ADMINS.commune),
+    pool, hotePlateforme: '127.0.0.1', sourceDechetteries: async () => PUBLIDATA, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerMail: async () => {}, envoyerPush: null,
+    authentifier: async (req) => (req.hostname === '127.0.0.1' ? ADMINS.plateforme : req.originalUrl.startsWith('/gestion-b/') ? ADMINS.territoire : ADMINS.commune),
   }).listen(0);
   base = `http://localhost:${serveur.address().port}`;
   navigateur = await chromium.launch();
@@ -145,7 +148,55 @@ test('console de l’intercommunalité : communes, publication ciblée, archivag
   await p.getByRole('button', { name: 'Archiver « Collecte des sapins »' }).click();
   await page.getByText('Publication archivée.').waitFor();
   assert.match(await p.locator('.lignes').innerText(), /archivée/);
+
+  // Déchetteries : import « Mes déchets », puis création à la main.
+  await page.getByRole('tab', { name: 'Déchetteries' }).click();
+  const d = page.locator('#onglet-dechetteries');
+  await d.getByLabel('Adresse de la page « Mes déchets » (Publidata)').fill('https://mesdechets.exemple.invalid/AbC/collectes/123/equipements/');
+  await d.getByRole('button', { name: 'Importer les déchetteries' }).click();
+  await page.getByText('Import terminé : 2 créée(s), 0 mise(s) à jour.').waitFor();
+  const rapport = await d.locator('#import-rapport').innerText();
+  assert.match(rapport, /Non importée : Déchetterie fictive C/);
+  assert.match(rapport, /À vérifier — Déchetterie fictive B : aménagement daté non importé/);
+  await mesurer(page);
+  await d.getByText('Ajouter une déchetterie à la main').click();
+  await d.getByLabel('Nom').last().fill('Déchetterie fictive D');
+  await page.locator('#nd-adresse').fill('1 rue fictive');
+  await page.locator('#nd-lat').fill('47,85');
+  await page.locator('#nd-lon').fill('1,7');
+  await page.locator('#nd-be').fill('04-01');
+  await page.locator('#nd-bh').fill('10-01');
+  await page.locator('#nd-ete-2-o0').fill('09:00');
+  await page.locator('#nd-ete-2-f0').fill('12:00');
+  await page.locator('#nd-hiver-2-o0').fill('10:00');
+  await page.locator('#nd-hiver-2-f0').fill('12:00');
+  await page.locator('#nd-dechets').fill('Gravats\nCartons');
+  await d.getByRole('button', { name: 'Créer la déchetterie' }).click();
+  await page.getByText('Déchetterie créée.').waitFor();
+  await mesurer(page);
+  const sites = await enSuperAdmin(url, (c) => c.query('SELECT nom, horaires_ete, dechets_acceptes, latitude::float8 AS lat FROM dechetterie WHERE territoire_id = $1 ORDER BY nom', [T]).then((r) => r.rows));
+  assert.deepEqual(sites.map((x) => x.nom), ['Déchetterie fictive A', 'Déchetterie fictive B', 'Déchetterie fictive D']);
+  assert.deepEqual(sites[2].horaires_ete, [{ jour: 2, ouverture: '09:00', fermeture: '12:00' }]);
+  assert.deepEqual(sites[2].dechets_acceptes, ['Gravats', 'Cartons']);
+  assert.equal(sites[2].lat, 47.85);
+
   const journal = await enSuperAdmin(url, (c) => c.query(`SELECT action FROM journal_admin WHERE territoire_id = $1 AND role = 'admin_territoire' ORDER BY le`, [T]).then((r) => r.rows.map((x) => x.action)));
   assert.ok(journal.includes('publication.archiver'));
+  assert.ok(journal.includes('dechetterie.importer'));
+  await contexte.close();
+});
+
+test('console du super-admin : anomalies, supervision, territoires, pas d’onglet « Anomalie »', opts, async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 1280, height: 900 } });
+  await couperReseauExterne(contexte);
+  const page = await contexte.newPage();
+  await page.goto(`http://127.0.0.1:${serveur.address().port}/admin`);
+  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Anomalies', 'Supervision', 'Territoires']);
+  await page.getByRole('heading', { name: 'Anomalies remontées par les admins' }).waitFor();
+  await page.getByRole('tab', { name: 'Supervision' }).click();
+  await page.locator('#onglet-supervision .rapport p').first().waitFor();
+  await page.getByRole('tab', { name: 'Territoires' }).click();
+  await page.locator('#onglet-territoires').getByText('Territoire fictif onglets').waitFor();
+  await mesurer(page);
   await contexte.close();
 });

@@ -30,11 +30,16 @@
     "voir_application": "Voir l’application",
     "chargement": "Chargement…",
     "roles": { "admin_commune": "Administration de la commune", "admin_territoire": "Administration de l’intercommunalité", "super_admin": "Super-administration" },
+    "roles_aide": {
+      "admin_territoire": "Vous administrez l’intercommunalité : communes, actualités du territoire, déchetteries. La fiche, les actualités et l’accueil d’une commune relèvent de son administrateur : pour les gérer vous-même, invitez votre adresse comme administrateur de la commune (onglet « Communes »), puis reconnectez-vous à l’adresse de la commune.",
+      "super_admin": "Vous administrez la plateforme : anomalies remontées par les admins, supervision, territoires."
+    },
     "onglets": {
       "titre": "Rubriques de la console",
       "actualites": "Actualités", "signalements": "Signalements", "mairie": "Fiche mairie", "apparence": "Apparence", "mel": "MEL",
       "arrivee": "Arrivée", "anomalie": "Anomalie",
-      "communes": "Communes", "territoire-actualites": "Actualités du territoire", "dechetteries": "Déchetteries"
+      "communes": "Communes", "territoire-actualites": "Actualités du territoire", "dechetteries": "Déchetteries",
+      "anomalies": "Anomalies", "supervision": "Supervision", "territoires": "Territoires"
     }
   },
   "invitation": {

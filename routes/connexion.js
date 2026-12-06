@@ -24,6 +24,7 @@ const SCRIPT_GESTION = readFileSync(join(RACINE, 'public', 'gestion.js'));
 const ONGLETS = {
   admin_commune: ['actualites', 'signalements', 'mairie', 'apparence', 'mel'].map((id) => [id, M.onglets[id]]),
   admin_territoire: ['communes', 'territoire-actualites', 'dechetteries'].map((id) => [id, M.onglets[id]]),
+  super_admin: ['anomalies', 'supervision', 'territoires'].map((id) => [id, M.onglets[id]]),
 };
 
 // Bouton d’anomalie (T19, BF-50) : dans chaque espace admin. La capture
@@ -134,12 +135,14 @@ export function routesConnexion(obtenirPool, { envoyerMail, limites = { email: 5
     const liste = [
       ...(ONGLETS[a.role] ?? []),
       ...(a.role === 'admin_commune' ? [['arrivee', M.onglets.arrivee, '<section id="arrivee" aria-labelledby="arrivee-titre"></section>']] : []),
-      ['anomalie', M.onglets.anomalie, formulaireAnomalie(a)],
+      // Le super-admin reçoit les anomalies : il ne s’en envoie pas (onglet « Anomalies »).
+      ...(a.role === 'super_admin' ? [] : [['anomalie', M.onglets.anomalie, formulaireAnomalie(a)]]),
     ];
     const onglets = liste.map(([id, libelle], i) => `<button type="button" role="tab" id="tab-${id}" aria-controls="onglet-${id}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ''}>${echapper(libelle)}</button>`).join('');
     const panneaux = liste.map(([id, , contenu], i) => `<section id="onglet-${id}" role="tabpanel" aria-labelledby="tab-${id}"${i ? ' hidden' : ''}>${contenu ?? `<p>${echapper(M.chargement)}</p>`}</section>`).join('\n');
     page(res, 200, M.console_titre, `<div class="console">
 <p class="role">${echapper(M.roles[a.role] ?? a.role)}</p>
+${M.roles_aide[a.role] ? `<p class="aide">${echapper(M.roles_aide[a.role])}</p>` : ''}
 <div class="actions"><a href="${echapper(base)}">${echapper(M.voir_application)}</a>
 <form method="post" action="${echapper(base)}connexion/fin"><button type="submit">${echapper(M.deconnexion)}</button></form></div>
 <div role="tablist" aria-label="${echapper(M.onglets.titre)}">${onglets}</div>
