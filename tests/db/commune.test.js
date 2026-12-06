@@ -92,7 +92,8 @@ test('le manifest porte le nom, l’icône, la couleur ; sa portée est l’adre
   const a = JSON.parse((await get(PARTAGE, '/commune-a/manifest.webmanifest')).corps);
   assert.deepEqual({ id: a.id, scope: a.scope, start_url: a.start_url, name: a.name, short_name: a.short_name, theme_color: a.theme_color },
     { id: '/commune-a/', scope: '/commune-a/', start_url: '/commune-a/', name: 'A <Avec> Toi', short_name: 'A Avec Toi', theme_color: '#0b5d1e' });
-  assert.equal(a.icons[0].src, '/commune-a/icone.svg');
+  assert.equal(a.icons[0].src, '/commune-a/icone.png');
+  assert.equal((await get(PARTAGE, '/commune-a/icone.png')).status, 200);
   assert.equal((await get(PARTAGE, '/commune-a/icone.svg')).status, 200);
   const p = JSON.parse((await get(PROPRE, '/manifest.webmanifest')).corps);
   assert.equal(p.scope, '/');

@@ -117,7 +117,12 @@ test('nom, logo, photo et couleurs dans la PWA et le manifest, sans redéploieme
   assert.equal(m.name, 'Identité A Avec Toi');
   assert.equal(m.short_name, 'Identité A');
   assert.equal(m.theme_color, '#0f766e');
-  assert.deepEqual(m.icons[0], { src: '/identite-a/logo', type: 'image/png', purpose: 'any' });
+  assert.deepEqual(m.icons[0], { src: '/identite-a/icone.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, 'PNG d’abord (iPhone, Android)');
+  assert.deepEqual(m.icons[1], { src: '/identite-a/logo', type: 'image/png', purpose: 'any' }, 'logo sans icône : proposé en plus');
+  const generique = await appeler(port, { hote: HOTE, chemin: '/identite-a/icone.png' });
+  assert.equal(generique.status, 200, 'sans icône de la commune : l’icône générique');
+  assert.match(generique.headers['content-type'], /image\/png/);
+  assert.ok(page.corps.includes('<link rel="apple-touch-icon" href="/identite-a/icone.png">'));
   const logo = await appeler(port, { hote: HOTE, chemin: '/identite-a/logo' });
   assert.equal(logo.status, 302);
   assert.equal(logo.headers.location, 'https://s3.essai.invalid/b/t/999000961/c/99961/identite/logo.png');
@@ -127,7 +132,7 @@ test('nom, logo, photo et couleurs dans la PWA et le manifest, sans redéploieme
   const m2 = JSON.parse((await appeler(port, { hote: HOTE, chemin: '/identite-a/manifest.webmanifest' })).corps);
   assert.equal(m2.name, 'Nouveau nom');
   assert.equal(m2.theme_color, '#9f1239');
-  assert.equal(m2.icons.length, 1, 'plus de logo : l’icône de la plateforme seule');
+  assert.deepEqual(m2.icons.map((i) => i.src), ['/identite-a/icone.png', '/identite-a/icone.svg'], 'plus de logo : les icônes de la plateforme seules');
   assert.equal((await appeler(port, { hote: HOTE, chemin: '/identite-a/logo' })).status, 404);
 });
 
@@ -136,4 +141,16 @@ test('cloisonnement : l’admin de B ne touche que l’identité de B', opts, as
   const r = await (await fetch(`http://127.0.0.1:${port}/api/admin/identite`, { headers: { 'x-essai': 'A' } })).json();
   assert.equal(r.identite.nom_app, 'Nouveau nom', 'A inchangée');
   assert.equal(r.palettes.length >= PALETTE.length, true);
+});
+
+test('icône d’installation (décision 0048) : un PNG de la commune, servi au manifest et à l’iPhone', opts, async () => {
+  assert.equal((await mettre('A', { ...VALIDE, icone_media: PHOTO })).status, 400, 'pas un PNG');
+  assert.equal((await mettre('A', { ...VALIDE, icone_media: LOGO_B })).status, 400, 'PNG d’une autre commune');
+  assert.equal((await mettre('A', { ...VALIDE, icone_media: LOGO })).status, 200);
+  const m = JSON.parse((await appeler(port, { hote: HOTE, chemin: '/identite-a/manifest.webmanifest' })).corps);
+  assert.deepEqual(m.icons.map((i) => `${i.src} ${i.purpose}`), ['/identite-a/icone.png any', '/identite-a/icone.png maskable', '/identite-a/icone.svg any']);
+  const r = await appeler(port, { hote: HOTE, chemin: '/identite-a/icone.png' });
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.location, 'https://s3.essai.invalid/b/t/999000961/c/99961/identite/logo.png');
+  assert.equal((await mettre('A', { ...VALIDE, icone_media: null })).status, 200);
 });

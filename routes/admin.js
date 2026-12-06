@@ -178,7 +178,7 @@ export const ROUTES_ADMIN = [
     roles: ['admin_commune'],
     traiter: async (q, req) => {
       const { rows: [i] } = await q.query(
-        'SELECT nom_app, nom_court, palette, logo_media, photo_media, maj_le FROM commune_identite WHERE commune_id = $1', [req.admin.commune_id],
+        'SELECT nom_app, nom_court, palette, logo_media, photo_media, icone_media, maj_le FROM commune_identite WHERE commune_id = $1', [req.admin.commune_id],
       );
       const { rows: palettes } = await q.query('SELECT code, libelle, jetons FROM palette_couleur ORDER BY code');
       return { identite: i ?? null, palettes };
@@ -193,7 +193,7 @@ export const ROUTES_ADMIN = [
       const b = req.body;
       const nomApp = typeof b.nom_app === 'string' ? b.nom_app.trim() : '';
       const nomCourt = typeof b.nom_court === 'string' ? b.nom_court.trim() : '';
-      const medias = [b.logo_media ?? null, b.photo_media ?? null];
+      const medias = [b.logo_media ?? null, b.photo_media ?? null, b.icone_media ?? null];
       if (!nomApp || nomApp.length > 60 || !nomCourt || nomCourt.length > 12 || typeof b.palette !== 'string'
           || !medias.every((m) => m === null || UUID.test(m))) {
         return { statut: 400, corps: { erreur: 'nom_app (60), nom_court (12), palette (code) attendus' } };
@@ -209,15 +209,20 @@ export const ROUTES_ADMIN = [
           );
           if (rows.length !== new Set(ids).size) return { statut: 400, corps: { erreur: 'image inconnue ou non publique' } };
         }
+        // L’icône d’installation est un PNG (l’iPhone n’en lit pas d’autre).
+        if (medias[2] && !(await q.query(`SELECT 1 FROM media WHERE id = $1 AND type_mime = 'image/png'`, [medias[2]])).rowCount) {
+          return { statut: 400, corps: { erreur: 'icône : PNG attendu' } };
+        }
         await q.query(
-          `INSERT INTO commune_identite (commune_id, territoire_id, nom_app, nom_court, palette, logo_media, photo_media)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
+          `INSERT INTO commune_identite (commune_id, territoire_id, nom_app, nom_court, palette, logo_media, photo_media, icone_media)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
            ON CONFLICT (commune_id) DO UPDATE SET nom_app = EXCLUDED.nom_app, nom_court = EXCLUDED.nom_court,
-             palette = EXCLUDED.palette, logo_media = EXCLUDED.logo_media, photo_media = EXCLUDED.photo_media, maj_le = now()`,
-          [req.admin.commune_id, req.admin.territoire_id, nomApp, nomCourt, b.palette, medias[0], medias[1]],
+             palette = EXCLUDED.palette, logo_media = EXCLUDED.logo_media, photo_media = EXCLUDED.photo_media,
+             icone_media = EXCLUDED.icone_media, maj_le = now()`,
+          [req.admin.commune_id, req.admin.territoire_id, nomApp, nomCourt, b.palette, medias[0], medias[1], medias[2]],
         );
         await journaliser(q, req.admin, req.admin.commune_id, { action: 'identite.modifier', detail: { palette: b.palette } });
-        return { statut: 200, corps: { nom_app: nomApp, nom_court: nomCourt, palette: b.palette, logo_media: medias[0], photo_media: medias[1] } };
+        return { statut: 200, corps: { nom_app: nomApp, nom_court: nomCourt, palette: b.palette, logo_media: medias[0], photo_media: medias[1], icone_media: medias[2] } };
       });
     },
   },

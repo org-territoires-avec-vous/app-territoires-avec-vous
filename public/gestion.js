@@ -476,19 +476,21 @@ CHARGEURS['onglet-apparence'] = async function apparence(p) {
   }
   // Logo de la commune (décision 0041) : affiché dans l’entête de l’application.
   let logo = identite?.logo_media ?? null;
+  let icone = identite?.icone_media ?? null;
   const apercu = elt('div', { class: 'logo-apercu' });
   const montrerLogo = async () => {
     if (!logo) { apercu.replaceChildren(elt('p', { class: 'meta', texte: 'Aucun logo : l’entête affiche le nom de l’application.' })); return; }
     try { const { url } = await api(`fichiers/${logo}/url`); apercu.replaceChildren(elt('img', { src: url, alt: 'Logo actuel' })); } catch { apercu.replaceChildren(elt('p', { class: 'meta', texte: 'Logo enregistré (aperçu indisponible).' })); }
   };
   const fichierLogo = elt('input', { id: 'id-logo', name: 'id-logo', type: 'file', accept: 'image/png,image/jpeg,image/webp' });
-  const retirer = bouton('Retirer le logo', () => { logo = null; montrerLogo(); ident.dispatchEvent(new Event('change')); }, { class: 'secondaire danger' });
+  const retirer = bouton('Retirer le logo', () => { logo = null; icone = null; montrerLogo(); ident.dispatchEvent(new Event('change')); }, { class: 'secondaire danger' });
   const ident = elt('form', { id: 'identite', novalidate: true },
     champ('id-nom', 'Nom de l’application', entree('id-nom', { maxlength: 60, value: identite?.nom_app ?? '' })),
     champ('id-court', 'Nom court (écran d’accueil du téléphone, 12 caractères)', entree('id-court', { maxlength: 12, value: identite?.nom_court ?? '' })),
     couleurs,
     elt('fieldset', {}, elt('legend', { texte: 'Logo de la commune' }), apercu,
-      champ('id-logo', 'Envoyer un logo (PNG, JPEG ou WebP)', fichierLogo, 'Fond transparent de préférence ; il est réduit dans le navigateur avant l’envoi.'),
+      champ('id-logo', 'Envoyer un logo (PNG, JPEG ou WebP)', fichierLogo, 'Fond transparent de préférence ; il est réduit dans le navigateur avant l’envoi. Il sert aussi d’icône quand un habitant installe l’application sur son téléphone.'),
+      logo && !icone ? elt('p', { class: 'aide', texte: 'Renvoyez le logo pour créer l’icône d’installation : en attendant, le téléphone affiche l’icône générique.' }) : null,
       retirer),
     elt('button', { type: 'submit' }, 'Enregistrer l’identité'));
   ident.addEventListener('submit', (e) => {
@@ -497,12 +499,15 @@ CHARGEURS['onglet-apparence'] = async function apparence(p) {
     agir(st, 'Identité enregistrée.', async () => {
       if (fichierLogo.files[0]) {
         st.textContent = 'Envoi du logo…';
-        const { envoyerPhoto } = await import('./compression.js');
-        logo = (await envoyerPhoto('', fichierLogo.files[0], 'identite', `Logo de ${document.getElementById('id-nom').value || 'la commune'}`)).id;
+        const { envoyerPhoto, envoyerFichier, iconeDepuis } = await import('./compression.js');
+        const nom = document.getElementById('id-nom').value || 'la commune';
+        logo = (await envoyerPhoto('', fichierLogo.files[0], 'identite', `Logo de ${nom}`)).id;
+        // Icône d’installation tirée du même logo (décision 0048).
+        icone = (await envoyerFichier('', await iconeDepuis(fichierLogo.files[0]), 'identite', `Icône de ${nom}`)).id;
       }
       return api('identite', 'PUT', {
         nom_app: document.getElementById('id-nom').value, nom_court: document.getElementById('id-court').value, palette,
-        logo_media: logo, photo_media: identite?.photo_media ?? null,
+        logo_media: logo, photo_media: identite?.photo_media ?? null, icone_media: icone,
       });
     }, () => recharger(p));
   });

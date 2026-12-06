@@ -978,6 +978,49 @@ function ecrans() {
 // Installation (décision 0033) : comptée une fois par appareil, à la première
 // ouverture de l’application installée (comme MAT) ; rien d’autre n’est envoyé.
 const CLE_INSTALLATION = 'tav_installation';
+// Bandeau d’installation, celui de MAT : visible tant que l’application n’est ni
+// installée ni écartée ; « Installer » ouvre l’invite du navigateur s’il en a
+// une (Android, ordinateur), sinon les étapes (iPhone). Clé en chaîne brute.
+const CLE_BANDEAU_INSTALLATION = 'tav_installation_bandeau';
+let invite = null;
+function bandeauInstallation() {
+  const bandeau = $('#bandeau-installation');
+  const aide = $('#aide-installation');
+  if (!bandeau) return;
+  const installee = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+  let etat = null;
+  try { etat = localStorage.getItem(CLE_BANDEAU_INSTALLATION); } catch { /* stockage indisponible */ }
+  const ua = navigator.userAgent || '';
+  const plateforme = /iPhone|iPad|iPod/i.test(ua) ? 'ios' : /Android/i.test(ua) ? 'android' : 'pc';
+  const nom = $('#ib-titre').textContent.replace(/^Installez (.*) sur votre téléphone !$/, '$1');
+  $('#ib-titre').textContent = { ios: `Installez ${nom} sur votre iPhone / iPad`, android: `Installez ${nom} sur votre téléphone`, pc: `Installez ${nom} sur votre ordinateur` }[plateforme];
+  $('#ib-sous-titre').textContent = { ios: 'Touchez pour voir les étapes d’installation dans Safari', android: 'Touchez pour voir les étapes Android', pc: 'Touchez pour voir les étapes PC' }[plateforme];
+  for (const s of aide?.querySelectorAll('[data-plateforme]') ?? []) s.hidden = s.dataset.plateforme !== plateforme;
+  const cacher = (valeur) => {
+    bandeau.hidden = true;
+    try { localStorage.setItem(CLE_BANDEAU_INSTALLATION, valeur); } catch { /* reviendra à la prochaine visite */ }
+  };
+  bandeau.hidden = installee || etat === 'installee' || etat === 'ecarte';
+  const installer = () => {
+    if (invite) {
+      invite.prompt();
+      invite.userChoice.then((r) => { if (r.outcome === 'accepted') cacher('installee'); invite = null; }).catch(() => {});
+    } else if (aide?.showModal) {
+      aide.showModal();
+    }
+  };
+  bandeau.addEventListener('click', installer);
+  $('#ib-installer').addEventListener('click', (e) => { e.stopPropagation(); installer(); });
+  $('#ib-fermer').addEventListener('click', (e) => { e.stopPropagation(); cacher('ecarte'); });
+  aide?.querySelector('.fermer')?.addEventListener('click', () => aide.close());
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    invite = e;
+    if (!installee && etat !== 'ecarte') bandeau.hidden = false;
+  });
+  window.addEventListener('appinstalled', () => cacher('installee'));
+}
+
 async function installation() {
   const installee = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
   if (!installee) return;
@@ -1017,6 +1060,7 @@ function guideArrivee() {
 // Une panne d’une partie n’empêche pas les autres (chacune attrape la sienne).
 ecrans();
 fenetres();
+bandeauInstallation();
 suivreLecture();
 guideArrivee();
 for (const f of [installation, essentiel, bandeau, actualites, communes, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});

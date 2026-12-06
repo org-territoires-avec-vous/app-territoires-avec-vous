@@ -6,6 +6,7 @@
 <title>{{nom_app}}</title>
 <link rel="manifest" href="{{base}}manifest.webmanifest">
 <link rel="icon" href="{{base}}icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{base}}icone.png">
 {{meta_couleur}}
 {{variables}}
 <style>
@@ -178,6 +179,16 @@
   /* Signalements et idées à l’identique de MAT (décision 0044). */
   .champ-choix { margin: 0 0 1rem; }
   .champ-dechetterie { margin: 0 0 1rem; }
+  /* Bandeau d’installation, celui de MAT (#install-banner, .ib-*). */
+  #bandeau-installation { display: flex; align-items: center; gap: 10px; padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top, 0px)); background: #d4a843 linear-gradient(135deg, #d4a843, #f4a261); cursor: pointer; }
+  #bandeau-installation[hidden] { display: none; }
+  .ib-ico { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px; font-size: 20px; background: rgb(255 255 255 / 0.3); }
+  .ib-t { flex: 1; }
+  .ib-title { margin: 0; font-size: 0.82rem; font-weight: 900; color: #3d2000; }
+  .ib-sub { margin: 0; font-size: 0.75rem; color: #3d2000; }
+  .ib-btn { flex-shrink: 0; min-height: 0; padding: 7px 12px; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.9); color: #3d2000; font: inherit; font-size: 0.75rem; font-weight: 900; }
+  .ib-x { flex-shrink: 0; min-width: 24px; min-height: 0; padding: 4px 6px; border: 0; background: none; color: #3d2000; font-size: 1rem; }
+  #aide-installation ol { margin: 0; padding-left: 1.25rem; font-size: 0.84rem; line-height: 1.65; }
   .champ-dechetterie label { display: block; margin-bottom: 4px; font-weight: 700; }
   .libelle-choix { font-size: 0.78rem; font-weight: 800; margin: 0 0 6px; }
   .choix-boutons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.5rem; }
@@ -349,6 +360,12 @@
 </script>
 </head>
 <body>
+<aside id="bandeau-installation" aria-label="Installer l’application" hidden>
+<span class="ib-ico" aria-hidden="true">📲</span>
+<div class="ib-t"><p class="ib-title" id="ib-titre">Installez {{nom_court}} sur votre téléphone !</p><p class="ib-sub" id="ib-sous-titre">Accès rapide · Fonctionne hors ligne</p></div>
+<button type="button" class="ib-btn" id="ib-installer">Installer</button>
+<button type="button" class="ib-x" id="ib-fermer" aria-label="Fermer le bandeau d’installation">✕</button>
+</aside>
 <header class="entete">
 <div class="ciel" aria-hidden="true"></div>
 <div class="entete-haut">
@@ -404,6 +421,14 @@
 <div class="panneau-entete"><span class="panneau-icone" aria-hidden="true">📞</span><h2 id="titre-urgences">Numéros d’urgence</h2><button type="button" class="fermer panneau-fermer" aria-label="Fermer">✕</button></div>
 <div class="panneau-corps">
 {{urgences}}
+</div>
+</dialog>
+<dialog id="aide-installation" class="panneau" aria-labelledby="titre-installation">
+<div class="panneau-entete"><span class="panneau-icone" aria-hidden="true">📲</span><h2 id="titre-installation">Installer {{nom_court}}</h2><button type="button" class="fermer panneau-fermer" aria-label="Fermer">✕</button></div>
+<div class="panneau-corps">
+<section class="urg-bloc" data-plateforme="ios"><h3>iPhone, iPad</h3><ol><li>Touchez le bouton <strong>Partager</strong> dans Safari.</li><li>Faites défiler puis touchez <strong>Sur l’écran d’accueil</strong>.</li><li>Confirmez avec <strong>Ajouter</strong>.</li></ol></section>
+<section class="urg-bloc" data-plateforme="android"><h3>Android</h3><ol><li>Ouvrez le menu du navigateur.</li><li>Touchez <strong>Ajouter à l’écran d’accueil</strong> ou <strong>Installer l’application</strong>.</li><li>Confirmez l’installation.</li></ol></section>
+<section class="urg-bloc" data-plateforme="pc"><h3>Ordinateur</h3><ol><li>Dans <strong>Chrome</strong> ou <strong>Edge</strong>, cliquez sur l’icône d’installation dans la barre d’adresse.</li><li>Ou ouvrez le menu du navigateur puis cliquez sur <strong>Installer l’application</strong>.</li><li>Validez pour ajouter {{nom_court}} sur le bureau.</li></ol><p class="urg-detail"><strong>Firefox</strong> ne propose généralement pas l’installation.</p></section>
 </div>
 </dialog>
 <dialog id="personnalisation" aria-labelledby="titre-personnalisation">

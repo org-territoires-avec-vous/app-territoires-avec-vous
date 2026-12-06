@@ -1,14 +1,9 @@
-// E2E (T05) : deux communes sur la même adresse partagée s’installent comme deux
-// applications distinctes. Navigateur Chromium réel, réseau externe coupé.
-//
-// Vérifié : deux manifests sans erreur d’installabilité (Chrome), aux id et
-// portées distincts ; deux service workers, un par portée. Chaque
-// enregistrement de service worker porte son propre PushManager, donc ses
-// propres abonnements : l’abonnement réel exige le service push du navigateur
-// (réseau), il est vérifié en recette (T21).
+// E2E : bandeau d’installation de MAT (décision 0048) — visible tant que
+// l’application n’est ni installée ni écartée, étapes selon le téléphone.
+// Chromium réel, réseau externe coupé.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
 import { urlBase } from '../db/aide.js';
 import { enSuperAdmin, uid } from '../db/aide-seed.js';
 import { construireApp } from '../../app.js';
@@ -19,23 +14,21 @@ import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
 
 const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
-const T = uid(5001); const A = uid(5011); const B = uid(5012);
+const T = uid(5701); const A = uid(5711);
+const AXE = new URL('../../node_modules/axe-core/axe.min.js', import.meta.url).pathname;
 
 let pool; let serveur; let navigateur; let base;
-
-const nettoyer = (c) => c.query(`DELETE FROM domaine WHERE hote = 'localhost' AND territoire_id = $1`, [T]);
+async function nettoyer(c) {
+  await c.query(`DELETE FROM domaine WHERE hote = 'localhost' AND territoire_id = $1`, [T]);
+}
 
 before(async () => {
   if (!url) return;
   await enSuperAdmin(url, async (c) => {
     await nettoyer(c);
-    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000501', 'E2E', true) ON CONFLICT (id) DO NOTHING`, [T]);
-    await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut) VALUES
-                     ($1, $3, '99501', 'Rozières E2E', 'rozieres-e2e', true, 'active'),
-                     ($2, $3, '99502', 'Meung E2E', 'meung-e2e', true, 'active') ON CONFLICT (id) DO NOTHING`, [A, B, T]);
-    await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES
-                     ('localhost', '/rozieres-e2e/', $1, $2, 'provisoire'),
-                     ('localhost', '/meung-e2e/', $1, $3, 'provisoire')`, [T, A, B]);
+    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000571', 'Territoire installation', true) ON CONFLICT (id) DO NOTHING`, [T]);
+    await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut) VALUES ($1, $2, '99571', 'Installa', 'installa', true, 'active') ON CONFLICT (id) DO NOTHING`, [A, T]);
+    await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ('localhost', '/installa/', $1, $2, 'provisoire')`, [T, A]);
   });
   pool = creerPool(url);
   serveur = construireApp({ sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, pool }).listen(0);
@@ -52,43 +45,54 @@ after(async () => {
   await enSuperAdmin(url, nettoyer);
 });
 
-async function ouvrir(contexte, chemin) {
+async function ouvrir(options = {}) {
+  const contexte = await navigateur.newContext(options);
+  await couperReseauExterne(contexte);
   const page = await contexte.newPage();
-  await page.goto(base + chemin);
-  const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
-  const cdp = await contexte.newCDPSession(page);
-  const { errors: erreursManifest } = await cdp.send('Page.getAppManifest');
-  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
-  const manifest = await page.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
-  return { page, scope, erreursManifest, installabilityErrors, manifest };
+  await page.goto(`${base}/installa/`);
+  return { page, contexte };
 }
 
-test('deux communes sur la même adresse : deux applications installables distinctes', opts, async () => {
-  const contexte = await navigateur.newContext();
-  await couperReseauExterne(contexte);
-  try {
-    const a = await ouvrir(contexte, '/rozieres-e2e/');
-    const b = await ouvrir(contexte, '/meung-e2e/');
+test('ordinateur : bandeau, étapes PC sans invite du navigateur, ✕ retenu sur l’appareil', opts, async () => {
+  const { page, contexte } = await ouvrir();
+  const bandeau = page.locator('#bandeau-installation');
+  await bandeau.waitFor();
+  assert.equal(await page.locator('#ib-titre').innerText(), 'Installez Installa sur votre ordinateur');
+  await page.addScriptTag({ path: AXE });
+  const { violations } = await page.evaluate(() => window.axe.run(document.querySelector('#bandeau-installation'), { resultTypes: ['violations'] }));
+  assert.deepEqual(violations.map((v) => v.id), []);
+  const croix = await page.locator('#ib-fermer').boundingBox();
+  assert.ok(croix.width >= 24 && croix.height >= 24, `croix ${croix.width}×${croix.height}`);
 
-    for (const x of [a, b]) {
-      assert.deepEqual(x.erreursManifest, [], 'manifest sans erreur');
-      assert.deepEqual(x.installabilityErrors.map((e) => e.errorId), [], 'installable');
-    }
-    assert.equal(a.scope, `${base}/rozieres-e2e/`);
-    assert.equal(b.scope, `${base}/meung-e2e/`);
-    assert.equal(a.manifest.name, 'Rozières E2E Avec Toi');
-    assert.equal(b.manifest.name, 'Meung E2E Avec Toi');
-    assert.notEqual(a.manifest.id, b.manifest.id);
+  await page.getByRole('button', { name: 'Installer', exact: true }).click();
+  const aide = page.getByRole('dialog', { name: 'Installer Installa' });
+  await aide.waitFor();
+  assert.ok(await aide.getByRole('heading', { name: 'Ordinateur' }).isVisible());
+  assert.ok(await aide.getByRole('heading', { name: 'iPhone, iPad' }).isHidden());
+  await page.keyboard.press('Escape');
 
-    // Deux enregistrements, donc deux PushManager et deux jeux d’abonnements.
-    const portees = await a.page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope).sort());
-    assert.deepEqual(portees, [`${base}/meung-e2e/`, `${base}/rozieres-e2e/`]);
-    const distincts = await a.page.evaluate(async () => {
-      const [r1, r2] = await navigator.serviceWorker.getRegistrations();
-      return r1.pushManager !== r2.pushManager;
-    });
-    assert.ok(distincts);
-  } finally {
-    await contexte.close();
-  }
+  await page.getByRole('button', { name: 'Fermer le bandeau d’installation' }).click();
+  assert.ok(await bandeau.isHidden());
+  await page.reload();
+  await page.locator('#ib-titre').waitFor({ state: 'attached' });
+  assert.ok(await bandeau.isHidden(), 'écarté : ne revient pas');
+  await contexte.close();
+});
+
+test('iPhone : texte et étapes de Safari ; application installée : pas de bandeau', opts, async () => {
+  const { page, contexte } = await ouvrir({ ...devices['iPhone 13'] });
+  await page.locator('#bandeau-installation').waitFor();
+  assert.equal(await page.locator('#ib-titre').innerText(), 'Installez Installa sur votre iPhone / iPad');
+  await page.locator('#bandeau-installation').click();
+  assert.ok(await page.getByRole('heading', { name: 'iPhone, iPad' }).isVisible());
+  await contexte.close();
+
+  const installee = await navigateur.newContext();
+  await couperReseauExterne(installee);
+  const p = await installee.newPage();
+  await p.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); });
+  await p.goto(`${base}/installa/`);
+  await p.locator('#ib-titre').waitFor({ state: 'attached' });
+  assert.ok(await p.locator('#bandeau-installation').isHidden());
+  await installee.close();
 });
