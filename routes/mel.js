@@ -5,6 +5,19 @@ import { lireCorrection } from '../lib/mel-correction.js';
 import { journaliser } from '../lib/intervention.js';
 import { withContext } from '../db/contexte.js';
 import { contexteAdmin } from '../lib/acces.js';
+import { creerLimite } from '../lib/limite.js';
+import { RefusScan, lireAdresseSite, proposer } from '../lib/scan-site.js';
+
+// FAQ saisie par la mairie (décision 0042) : question 300, réponse 2000 caractères.
+function lireEntree(b = {}) {
+  const question = typeof b.question === 'string' ? b.question.trim() : '';
+  const reponse = typeof b.reponse === 'string' ? b.reponse.trim() : '';
+  if (!question || question.length > 300 || !reponse || reponse.length > 2000) return { erreur: 'question (300 caractères) et réponse (2000) attendues' };
+  if (b.active !== undefined && typeof b.active !== 'boolean') return { erreur: 'active : oui ou non' };
+  return { entree: { question, reponse, active: b.active ?? true } };
+}
+// Lecture du site : 5 par heure et par commune (chaque lecture coûte jusqu’à 15 pages).
+const limiteScan = creerLimite({ max: 5, fenetreMs: 3600_000 });
 
 // Ordre du mail de correction : sans réponse, IA à vérifier, arbre, le reste.
 const RANG = `CASE WHEN origine = 'aucune' THEN 1 WHEN origine IN ('ia', 'cache') AND a_verifier THEN 2 WHEN origine = 'arbre' THEN 3 ELSE 4 END`;
@@ -92,6 +105,56 @@ export const ROUTES_MEL = [
            FROM faq_entree ORDER BY (commune_id IS NULL), (territoire_id IS NULL), priorite, question`,
       )).rows,
     }),
+  },
+  {
+    // Ajouter une question à la FAQ de la commune (MEL y répond sans IA).
+    methode: 'post', chemin: '/api/admin/mel/faq',
+    roles: ['admin_commune'],
+    executer: async (req, { pool }) => {
+      const l = lireEntree(req.body);
+      if (l.erreur) return { statut: 400, corps: { erreur: l.erreur } };
+      return withContext(pool, contexteAdmin(req.admin), async (q) => {
+        const { rows: [r] } = await q.query(
+          `INSERT INTO faq_entree (territoire_id, commune_id, question, reponse, priorite, source, active) VALUES ($1, $2, $3, $4, 50, 'saisie', $5) RETURNING id`,
+          [req.admin.territoire_id, req.admin.commune_id, l.entree.question, l.entree.reponse, l.entree.active],
+        );
+        await journaliser(q, req.admin, req.admin.commune_id, { action: 'mel.faq', cible: r.id });
+        return { statut: 201, corps: { id: r.id } };
+      });
+    },
+  },
+  {
+    // Modifier ou désactiver une entrée de la commune (celles du territoire et de la plateforme ne se touchent pas ici).
+    methode: 'put', chemin: '/api/admin/mel/faq/:id', ressource: 'faq_entree',
+    roles: ['admin_commune'],
+    executer: async (req, { pool }) => withContext(pool, contexteAdmin(req.admin), async (q) => {
+      const { rows: [e] } = await q.query('SELECT id FROM faq_entree WHERE id = $1 AND commune_id = $2', [req.params.id, req.admin.commune_id]);
+      if (!e) return { statut: 404, corps: { erreur: 'introuvable' } };
+      const l = lireEntree(req.body);
+      if (l.erreur) return { statut: 400, corps: { erreur: l.erreur } };
+      await q.query('UPDATE faq_entree SET question = $2, reponse = $3, active = $4, maj_le = now() WHERE id = $1',
+        [e.id, l.entree.question, l.entree.reponse, l.entree.active]);
+      await journaliser(q, req.admin, req.admin.commune_id, { action: 'mel.faq', cible: e.id, detail: { active: l.entree.active } });
+      return { statut: 200, corps: { id: e.id, ...l.entree } };
+    }),
+  },
+  {
+    // Lire le site de la commune : propositions mot pour mot, à relire (rien n’est enregistré ici).
+    methode: 'post', chemin: '/api/admin/mel/scanner',
+    roles: ['admin_commune'],
+    executer: async (req, { scannerSite }) => {
+      const a = lireAdresseSite(req.body?.url);
+      if (a.erreur) return { statut: 400, corps: { erreur: a.erreur } };
+      if (!scannerSite) return { statut: 503, corps: { erreur: 'lecture de site non configurée' } };
+      if (!limiteScan(req.admin.commune_id)) return { statut: 429, corps: { erreur: 'cinq lectures par heure au plus, réessayez plus tard' } };
+      try {
+        const { pages, erreurs } = await scannerSite(a.url);
+        return { statut: 200, corps: { pages: pages.length, erreurs: erreurs.length, suggestions: proposer(pages) } };
+      } catch (e) {
+        if (e instanceof RefusScan) return { statut: 400, corps: { erreur: e.message } };
+        return { statut: 502, corps: { erreur: 'site injoignable pour le moment' } };
+      }
+    },
   },
   {
     methode: 'get', chemin: '/api/admin/mel/arbre',

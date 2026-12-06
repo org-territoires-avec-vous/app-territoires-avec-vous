@@ -11,6 +11,7 @@
 //   • fetchAgenda : lecture des agendas iCal ;
 //   • sourcesFiche : sources du préremplissage de la fiche (lib/sources-fiche.js) ;
 //   • sourceDechetteries : import des déchetteries depuis Publidata (lib/publidata.js) ;
+//   • scannerSite : lecture du site de la commune pour proposer une FAQ (lib/scan-site.js) ;
 //   • sourcesEnvironnement : météo, vigilance, risques, eau (lib/environnement.js) ;
 //   • hotePlateforme : adresse de la console du super-admin (PLATFORM_ADMIN_HOST).
 import express from 'express';
@@ -22,6 +23,7 @@ import { creerEnvoyeur } from './lib/mail.js';
 import { creerResolveur } from './lib/resolution.js';
 import { recupererEpci as recupererEpciGeo } from './lib/geo.js';
 import { creerSources } from './lib/sources-fiche.js';
+import { creerScanner } from './lib/scan-site.js';
 import { creerSourceDechetteries } from './lib/publidata.js';
 import { configS3, creerStockage } from './lib/s3.js';
 import { creerEnvoyeurPush } from './lib/push.js';
@@ -48,6 +50,7 @@ export function construireApp({
   recupererEpci = recupererEpciGeo,
   sourcesFiche = creerSources(),
   sourceDechetteries = creerSourceDechetteries(),
+  scannerSite = creerScanner(),
   stockage = configS3() && creerStockage(configS3()),
   envoyerPush = creerEnvoyeurPush(),
   clePush = process.env.VAPID_PUBLIC_KEY || null,
@@ -81,7 +84,7 @@ export function construireApp({
   app.use(identifier(authentifier ?? authentifierSession(obtenirPool)));
   app.use(express.json({ limit: '100kb' }));
   app.use(routesConnexion(obtenirPool, { envoyerMail, ...(limitesConnexion && { limites: limitesConnexion }) }));
-  app.use(routesAdmin(obtenirPool, { recupererEpci, envoyerMail, sourcesFiche, sourceDechetteries, stockage, envoyerPush, fetchAgenda }));
+  app.use(routesAdmin(obtenirPool, { recupererEpci, envoyerMail, sourcesFiche, sourceDechetteries, scannerSite, stockage, envoyerPush, fetchAgenda }));
   app.use(routesHabitant(obtenirPool, { stockage, clePush, envoyerMail, sourcesEnvironnement, sourcesFiche, ia, ...(limiteSignalements && { limiteSignalements }), ...(limiteMel && { limiteMel }) }));
   app.use(routesCommune(obtenirPool, { stockage }));
   app.use((_req, res) => introuvable(res));

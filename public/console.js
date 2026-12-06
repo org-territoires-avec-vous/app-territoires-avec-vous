@@ -55,6 +55,17 @@ const envoyer = async (chemin, methode, corps) => {
 const jour = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }).format(new Date(d));
 const jourCalendrier = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
 const STATUTS = { importee: 'importée', en_arrivee: 'en arrivée', active: 'active', suspendue: 'suspendue' };
+const OU = {
+  identite: { onglet: 'apparence', libelle: 'Apparence' },
+  adresse: { texte: 'Fait par l’intercommunalité (adresse de l’application).' },
+  admins: { texte: 'Les administrateurs sont invités par l’intercommunalité (onglet Communes de sa console).' },
+  fiche: { onglet: 'mairie', libelle: 'Fiche mairie' },
+  faq: { onglet: 'mel', libelle: 'MEL' },
+  signalements: { onglet: 'signalements', libelle: 'Signalements' },
+  tuiles: { onglet: 'apparence', libelle: 'Apparence' },
+  documents: { texte: 'Les documents officiels arrivent dans une prochaine version : validez si rien n’est à publier.' },
+  salles_services: { onglet: 'mairie', libelle: 'Fiche mairie' },
+};
 
 async function arrivee(message = '') {
   let e;
@@ -68,11 +79,18 @@ async function arrivee(message = '') {
     try { await arrivee(await fn()); } catch (err) { etat.textContent = `Impossible : ${err.message}.`; }
   };
   const etapes = elt('ol', { class: 'etapes' }, ...e.etapes.map((x) => {
-    const li = elt('li', {}, elt('strong', { texte: x.libelle }), x.obligatoire ? ' (obligatoire)' : ' (facultative)');
+    const li = elt('li', { class: 'carte' }, elt('strong', { texte: x.libelle }), x.obligatoire ? ' (obligatoire)' : ' (facultative)');
     const lignes = [x.faite_le ? `Validée le ${jour(x.faite_le)}.` : 'À faire.'];
     if (x.manque) lignes.push(`Ce qui manque : ${x.manque}.`);
     if (x.code === 'faq') lignes.push(`${x.nombre} question(s) sur ${x.attendu}.`);
     li.append(elt('p', { texte: lignes.join(' ') }));
+    // Où cela se fait : l’onglet de la console, ou l’intercommunalité.
+    const ou = OU[x.code];
+    if (ou?.onglet && document.getElementById(`tab-${ou.onglet}`)) {
+      const aller = elt('button', { type: 'button', class: 'secondaire', texte: `Ouvrir « ${ou.libelle} »` });
+      aller.addEventListener('click', () => document.getElementById(`tab-${ou.onglet}`).click());
+      li.append(aller, ' ');
+    } else if (ou?.texte) li.append(elt('p', { class: 'meta', texte: ou.texte }));
     if (!x.faite_le || x.manque) {
       const b = elt('button', { type: 'button', texte: 'Valider cette étape' });
       b.addEventListener('click', agir(async () => { await envoyer('api/admin/arrivee/valider', 'POST', { etape: x.code }); return 'Étape validée.'; }));
@@ -103,9 +121,14 @@ async function arrivee(message = '') {
       kit.replaceChildren(elt('p', { texte: 'Kit indisponible : la commune doit d’abord avoir une adresse.' }));
     }
   });
+  const obligatoires = e.etapes.filter((x) => x.obligatoire);
+  const faites = obligatoires.filter((x) => x.faite_le && !x.manque).length;
   zoneArrivee.replaceChildren(
-    elt('h2', { id: 'arrivee-titre', texte: 'Arrivée de la commune' }),
-    elt('p', { texte: `Statut de la commune : ${STATUTS[e.statut] ?? e.statut}.` }),
+    elt('h2', { id: 'arrivee-titre', texte: 'Mise en service de l’application' }),
+    elt('div', { class: 'carte' },
+      elt('p', { texte: 'C’est la liste de ce qu’il faut préparer avant d’annoncer l’application aux habitants. Chaque étape se fait dans l’onglet indiqué ; revenez ici la valider : la console vérifie elle-même que c’est fait.' }),
+      elt('p', { texte: 'Si elle n’est pas terminée, l’application fonctionne quand même pour les habitants, mais la commune reste « en arrivée » : l’intercommunalité voit qu’elle n’est pas prête, et la surveillance quotidienne de la plateforme ne la suit pas encore. Une fois les étapes obligatoires faites, « Terminer » la passe « active ».' })),
+    elt('p', { class: 'role', texte: `Statut : ${STATUTS[e.statut] ?? e.statut} · étapes obligatoires faites : ${faites} / ${obligatoires.length}` }),
     etapes,
     elt('h3', { texte: 'Calendrier' }), elt('label', { for: 'arrivee-lancement', texte: 'Date de lancement auprès des habitants' }), date, enregistrer, calendrier,
     ...(e.statut === 'en_arrivee' ? [elt('h3', { texte: 'Fin du parcours' }),

@@ -60,8 +60,8 @@ test('parcours d’arrivée dans la console, jusqu’à l’activation et au kit
   const page = await contexte.newPage();
   await page.goto(`${base}/parcours-a/admin#onglet-arrivee`);
   const zone = page.locator('#arrivee');
-  await zone.getByRole('heading', { name: 'Arrivée de la commune' }).waitFor();
-  assert.match(await zone.innerText(), /Statut de la commune : en arrivée/);
+  await zone.getByRole('heading', { name: 'Mise en service de l’application' }).waitFor();
+  assert.match(await zone.innerText(), /Statut : en arrivée/);
   assert.match(await zone.innerText(), /Étapes obligatoires restantes : 5/);
 
   await page.addScriptTag({ path: AXE });
@@ -98,7 +98,7 @@ test('parcours d’arrivée dans la console, jusqu’à l’activation et au kit
 
   await zone.getByRole('button', { name: 'Terminer l’arrivée' }).click();
   await zone.getByText('Arrivée terminée : l’application est active.').waitFor();
-  assert.match(await zone.innerText(), /Statut de la commune : active/);
+  assert.match(await zone.innerText(), /Statut : active/);
 
   await zone.getByRole('button', { name: 'Préparer le kit de lancement' }).click();
   await zone.getByRole('img', { name: /QR code de l’adresse/ }).waitFor();

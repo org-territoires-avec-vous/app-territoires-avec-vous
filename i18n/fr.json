@@ -37,7 +37,7 @@
     "onglets": {
       "titre": "Rubriques de la console",
       "tableau": "Vue générale", "actualites": "Actualités", "signalements": "Signalements", "idees": "Idées", "mairie": "Fiche mairie", "apparence": "Apparence", "mel": "MEL",
-      "arrivee": "Arrivée", "anomalie": "Anomalie",
+      "arrivee": "Mise en service", "anomalie": "Anomalie",
       "communes": "Communes", "territoire-actualites": "Actualités du territoire", "dechetteries": "Déchetteries",
       "anomalies": "Anomalies", "supervision": "Supervision", "territoires": "Territoires"
     }
