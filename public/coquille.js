@@ -268,56 +268,114 @@ async function suivi(zone) {
   if (visibles.length) zone.append(el('h3', { texte: 'Mes signalements' }), el('ul', {}, ...visibles));
 }
 
+// Choix d’une catégorie par boutons, comme MAT : un groupe nommé, un seul
+// bouton pressé (aria-pressed), le choix suit le clavier comme la souris.
+function choixParBoutons(id, libelle, options, classe) {
+  let valeur = null;
+  const boutons = options.map((o) => {
+    const b = el('button', { type: 'button', class: classe, 'aria-pressed': 'false', 'data-valeur': o.valeur },
+      ...(o.icone ? [el('span', { 'aria-hidden': 'true', texte: `${o.icone} ` })] : []), o.libelle);
+    b.addEventListener('click', () => {
+      valeur = o.valeur;
+      for (const x of boutons) x.setAttribute('aria-pressed', String(x === b));
+    });
+    return b;
+  });
+  const groupe = el('div', { class: 'choix-boutons', role: 'group', 'aria-labelledby': `${id}-titre` }, ...boutons);
+  return {
+    noeud: el('div', { class: 'champ-choix' }, el('p', { id: `${id}-titre`, class: 'libelle-choix', texte: libelle }), groupe),
+    valeur: () => valeur,
+    vider: () => { valeur = null; for (const x of boutons) x.setAttribute('aria-pressed', 'false'); },
+    focus: () => boutons[0]?.focus(),
+  };
+}
+
+// Signalement à l’identique de MAT (décision 0044) : catégorie par boutons,
+// description facultative, photo prise sur place ou choisie, position GPS.
 async function signaler() {
   const zone = $('#signaler');
   if (!zone) return;
+  const titre = el('h2', { texte: 'Signalement citoyen' });
   let categories;
   try { ({ categories } = await json('api/signalements/categories')); } catch {
-    zone.replaceChildren(el('h2', { texte: 'Signaler un problème' }), el('p', { texte: INDISPONIBLE }));
+    zone.replaceChildren(titre, el('p', { texte: INDISPONIBLE }));
     return;
   }
   if (!categories.length) {
-    zone.replaceChildren(el('h2', { texte: 'Signaler un problème' }), el('p', { texte: 'Les signalements ne sont pas encore ouverts dans cette commune.' }));
+    zone.replaceChildren(titre, el('p', { texte: 'Les signalements ne sont pas encore ouverts dans cette commune.' }));
     return;
   }
-  const select = el('select', { id: 'sig-categorie', name: 'categorie', required: '' }, ...categories.map((c) => el('option', { value: c.id, texte: c.libelle })));
-  const description = el('textarea', { id: 'sig-description', name: 'description', required: '', maxlength: '2000', rows: '4' });
-  const photo = el('input', { id: 'sig-photo', name: 'photo', type: 'file', accept: 'image/*' });
-  const position = el('input', { id: 'sig-position', type: 'checkbox' });
+  const choix = choixParBoutons('sig-categorie', 'Catégorie', categories.map((c) => ({ valeur: c.id, libelle: c.libelle, icone: c.icone })), 'cat-btn');
+  const description = el('textarea', { id: 'sig-description', name: 'description', maxlength: '2000', rows: '4', placeholder: 'Décrivez le problème en quelques mots…' });
+  const camera = el('input', { id: 'sig-photo-camera', type: 'file', accept: 'image/*', capture: 'environment', hidden: '', 'aria-label': 'Prendre une photo' });
+  const galerie = el('input', { id: 'sig-photo', type: 'file', accept: 'image/*', hidden: '', 'aria-label': 'Choisir une photo dans la galerie' });
+  const apercu = el('img', { class: 'apercu-photo', alt: 'Aperçu de la photo jointe au signalement', hidden: '' });
+  const retirer = el('button', { type: 'button', hidden: '', texte: '🗑️ Retirer l’image' });
+  let fichier = null;
+  const montrer = (f) => {
+    fichier = f ?? null;
+    if (apercu.src) URL.revokeObjectURL(apercu.src);
+    if (fichier) apercu.src = URL.createObjectURL(fichier); else apercu.removeAttribute('src');
+    apercu.hidden = !fichier; retirer.hidden = !fichier;
+  };
+  for (const entree of [camera, galerie]) entree.addEventListener('change', () => montrer(entree.files[0]));
+  retirer.addEventListener('click', () => { camera.value = ''; galerie.value = ''; montrer(null); });
+  const boutonCamera = el('button', { type: 'button', texte: '📷 Prendre une photo' });
+  const boutonGalerie = el('button', { type: 'button', texte: '🖼️ Choisir dans la galerie' });
+  boutonCamera.addEventListener('click', () => camera.click());
+  boutonGalerie.addEventListener('click', () => galerie.click());
+  let coords = null;
+  const etatPosition = el('p', { class: 'aide', role: 'status' });
+  const boutonPosition = el('button', { type: 'button', class: 'cat-btn', texte: '📍 Utiliser ma position GPS' });
+  boutonPosition.addEventListener('click', () => {
+    if (!navigator.geolocation) { etatPosition.textContent = 'La localisation n’est pas disponible sur cet appareil.'; return; }
+    etatPosition.textContent = 'Recherche de votre position…';
+    navigator.geolocation.getCurrentPosition(
+      (p) => { coords = { latitude: p.coords.latitude, longitude: p.coords.longitude }; etatPosition.textContent = '✅ Position ajoutée au signalement.'; },
+      () => { coords = null; etatPosition.textContent = 'Position introuvable : vérifiez l’autorisation de localisation.'; },
+      { timeout: 10_000 });
+  });
   const contact = el('input', { id: 'sig-contact', name: 'contact', type: 'text', maxlength: '200', autocomplete: 'email' });
   const etat = el('p', { role: 'status' });
   const form = el('form', { novalidate: '' },
-    champ('sig-categorie', 'Catégorie', select),
-    champ('sig-description', 'Description', description),
-    champ('sig-photo', 'Photo (facultative)', photo),
-    el('p', {}, position, el('label', { for: 'sig-position', texte: ' Joindre ma position' })),
+    choix.noeud,
+    champ('sig-description', 'Description (facultatif)', description),
+    el('div', { class: 'champ-choix' }, el('p', { class: 'libelle-choix', texte: 'Photo (facultatif)' }), camera, galerie,
+      el('div', { class: 'choix-boutons' }, boutonCamera, boutonGalerie),
+      el('p', { class: 'aide', texte: 'Astuce : vous pouvez envoyer une photo prise sur place ou une image déjà enregistrée.' }),
+      apercu, retirer),
+    el('div', { class: 'champ-choix' }, el('p', { class: 'libelle-choix', texte: 'Localisation (facultatif)' }), boutonPosition, etatPosition),
     champ('sig-contact', 'Contact (facultatif : e-mail ou téléphone, si la mairie doit vous joindre)', contact),
-    el('button', { type: 'submit', texte: 'Envoyer le signalement' }), etat);
+    el('button', { type: 'submit', class: 'envoyer', texte: '📤 Envoyer le signalement' }), etat);
+  const succes = el('div', { class: 'succes', hidden: '', tabindex: '-1' },
+    el('p', { class: 'succes-icone', 'aria-hidden': 'true', texte: '✅' }),
+    el('h3', { texte: 'Signalement envoyé !' }),
+    el('p', { texte: 'La mairie a bien reçu votre signalement. Merci de votre contribution !' }));
+  const autre = el('button', { type: 'button', class: 'envoyer', texte: 'Faire un autre signalement' });
+  succes.append(autre);
+  autre.addEventListener('click', () => { succes.hidden = true; form.hidden = false; choix.focus(); });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!description.value.trim()) { etat.textContent = 'Décrivez le problème avant d’envoyer.'; description.focus(); return; }
+    if (!choix.valeur()) { etat.textContent = 'Choisissez une catégorie avant d’envoyer.'; choix.focus(); return; }
     etat.textContent = 'Envoi en cours…';
     try {
-      const corps = { categorie: select.value, description: description.value };
+      const corps = { categorie: choix.valeur(), description: description.value };
       if (contact.value.trim()) corps.contact = contact.value.trim();
-      if (photo.files[0]) corps.photo_cle = await envoyerPhotoSignalement(photo.files[0]);
-      if (position.checked && navigator.geolocation) {
-        const p = await new Promise((ok, ko) => navigator.geolocation.getCurrentPosition(ok, ko, { timeout: 10_000 }));
-        corps.latitude = p.coords.latitude; corps.longitude = p.coords.longitude;
-      }
+      if (fichier) corps.photo_cle = await envoyerPhotoSignalement(fichier);
+      if (coords) Object.assign(corps, coords);
       const sub = await (await enregistrement)?.pushManager?.getSubscription();
       if (sub) corps.endpoint = sub.endpoint;
       const r = await json('api/signalements', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps) });
       localStorage.setItem(CLE_SUIVI, JSON.stringify([...jetons(), { jeton: r.jeton, le: new Date().toISOString() }]));
-      form.reset();
-      etat.textContent = 'Signalement envoyé. Merci : la mairie en est informée.';
+      form.reset(); choix.vider(); montrer(null); coords = null; etatPosition.textContent = ''; etat.textContent = '';
+      form.hidden = true; succes.hidden = false; succes.focus();
     } catch {
       etat.textContent = 'Envoi impossible pour le moment. Réessayez plus tard.';
     }
   });
   const carteZone = el('section', { class: 'bloc-carte', 'aria-labelledby': 'titre-carte-signalements' },
     el('h3', { id: 'titre-carte-signalements', texte: 'Signalements dans la commune' }), el('p', { texte: 'Chargement…' }));
-  zone.replaceChildren(el('h2', { texte: 'Signaler un problème' }), form, carteZone);
+  zone.replaceChildren(titre, form, succes, carteZone);
   await Promise.all([suivi(zone), carteSignalements(carteZone)]);
 }
 
@@ -340,23 +398,36 @@ async function carteSignalements(zone) {
 // de suite, soutenue une fois par appareil ; la mairie y répond.
 const CLE_VOTES = `tav_idees_soutenues:${new URL('.', location.href).pathname}`;
 const soutenues = () => { try { const v = JSON.parse(localStorage.getItem(CLE_VOTES) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+const CLE_MES_IDEES = `tav_mes_idees:${new URL('.', location.href).pathname}`;
+const mesIdees = () => { try { const v = JSON.parse(localStorage.getItem(CLE_MES_IDEES) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+// Boîte à idées à l’identique de MAT (décision 0044) : thème par boutons, tri
+// « Populaires », « Récentes », « Mes idées » (celles déposées depuis cet appareil).
 async function idees() {
   const zone = $('#idees');
   if (!zone) return;
   const titre = el('h2', { texte: 'Vos idées' });
   let d;
   try { d = await json('api/idees'); } catch { zone.replaceChildren(titre, el('p', { texte: INDISPONIBLE })); return; }
-  const select = el('select', { id: 'idee-categorie', name: 'categorie', required: '' }, ...Object.entries(d.categories).map(([v, l]) => el('option', { value: v, texte: l })));
-  const texte = el('textarea', { id: 'idee-texte', name: 'texte', required: '', minlength: '5', maxlength: '500', rows: '4' });
+  const icones = d.icones ?? {};
+  const choix = choixParBoutons('idee-categorie', 'Thème', Object.entries(d.categories).map(([v, l]) => ({ valeur: v, libelle: l, icone: icones[v] })), 'cat-btn');
+  const texte = el('textarea', { id: 'idee-texte', name: 'texte', required: '', minlength: '5', maxlength: '500', rows: '4', placeholder: 'Décrivez votre idée pour la commune…' });
   const etat = el('p', { role: 'status' });
   const form = el('form', { novalidate: '' },
-    champ('idee-categorie', 'Thème', select),
+    choix.noeud,
     champ('idee-texte', 'Votre idée (500 caractères au plus)', texte),
     el('p', { class: 'aide', texte: 'Votre idée est publiée tout de suite, sans votre nom. La mairie peut la masquer si elle ne respecte pas la charte.' }),
-    el('button', { type: 'submit', texte: 'Proposer mon idée' }), etat);
+    el('button', { type: 'submit', texte: '💡 Proposer mon idée' }), etat);
   const liste = el('div', { class: 'liste-idees' });
-  const rendre = (items) => {
+  let tri = 'populaires';
+  let toutes = d.idees;
+  const rendre = () => {
     const deja = new Set(soutenues());
+    const miennes = new Set(mesIdees());
+    let items = [...toutes];
+    if (tri === 'recentes') items.sort((a, b) => String(b.cree_le).localeCompare(String(a.cree_le)));
+    else if (tri === 'miennes') items = items.filter((i) => miennes.has(i.id));
+    else items.sort((a, b) => b.votes - a.votes || String(b.cree_le).localeCompare(String(a.cree_le)));
+    const vide = tri === 'miennes' ? 'Vous n’avez pas encore proposé d’idée depuis cet appareil.' : 'Aucune idée pour le moment : soyez le premier à en proposer une.';
     liste.replaceChildren(...(items.length ? items.map((i) => {
       const bouton = el('button', { type: 'button', class: 'soutien', 'aria-pressed': String(deja.has(i.id)) }, `👍 Je soutiens (${i.votes})`);
       if (deja.has(i.id)) bouton.disabled = true;
@@ -365,33 +436,43 @@ async function idees() {
         try {
           const r = await json(`api/idees/${i.id}/vote`, { method: 'POST' });
           try { localStorage.setItem(CLE_VOTES, JSON.stringify([...soutenues(), i.id])); } catch { /* compté quand même */ }
+          i.votes = r.votes;
           bouton.textContent = `👍 Je soutiens (${r.votes})`; bouton.setAttribute('aria-pressed', 'true');
         } catch { bouton.disabled = false; etat.textContent = 'Soutien impossible pour le moment. Réessayez plus tard.'; }
       });
       return el('article', { class: 'publication idee' },
-        el('p', { class: 'source', texte: d.categories[i.categorie] ?? '' }),
+        el('p', { class: 'source' }, ...(icones[i.categorie] ? [el('span', { 'aria-hidden': 'true', texte: `${icones[i.categorie]} ` })] : []), d.categories[i.categorie] ?? ''),
         el('p', { texte: i.texte }),
         el('p', { class: 'date', texte: `Proposée le ${dateFr(i.cree_le)}` }),
         ...(i.statut ? [el('p', { class: `statut-idee statut-${i.statut}`, texte: d.statuts[i.statut] })] : []),
         ...(i.commentaire ? [el('p', { class: 'reponse-mairie' }, el('strong', { texte: 'Réponse de la mairie : ' }), i.commentaire)] : []),
         bouton);
-    }) : [el('p', { texte: 'Aucune idée pour le moment : soyez le premier à en proposer une.' })]));
+    }) : [el('p', { texte: vide })]));
   };
+  const onglets = [['populaires', '🔥 Populaires'], ['recentes', '🕐 Récentes'], ['miennes', '👤 Mes idées']].map(([v, l]) => {
+    const b = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': String(v === tri), texte: l });
+    b.addEventListener('click', () => { tri = v; for (const x of onglets) x.setAttribute('aria-pressed', String(x === b)); rendre(); });
+    return b;
+  });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!choix.valeur()) { etat.textContent = 'Choisissez un thème avant d’envoyer.'; choix.focus(); return; }
     if (texte.value.trim().length < 5) { etat.textContent = 'Décrivez votre idée en quelques mots (5 caractères au moins).'; texte.focus(); return; }
     etat.textContent = 'Envoi en cours…';
     try {
-      await json('api/idees', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ categorie: select.value, texte: texte.value }) });
-      form.reset();
+      const r = await json('api/idees', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ categorie: choix.valeur(), texte: texte.value }) });
+      try { localStorage.setItem(CLE_MES_IDEES, JSON.stringify([...mesIdees(), r.id])); } catch { /* idée publiée quand même */ }
+      form.reset(); choix.vider();
       etat.textContent = 'Merci : votre idée est publiée.';
-      rendre((await json('api/idees', { cache: 'no-store' })).idees);
+      toutes = (await json('api/idees', { cache: 'no-store' })).idees;
+      rendre();
     } catch {
       etat.textContent = 'Envoi impossible pour le moment. Réessayez plus tard.';
     }
   });
-  rendre(d.idees);
-  zone.replaceChildren(titre, form, el('h3', { texte: 'Les idées des habitants' }), liste);
+  rendre();
+  zone.replaceChildren(titre, form, el('h3', { texte: 'Les idées des habitants' }),
+    el('div', { class: 'choix-boutons', role: 'group', 'aria-label': 'Trier les idées' }, ...onglets), liste);
 }
 
 // Fréquentation (décision 0040) : une visite par appareil et par jour, et

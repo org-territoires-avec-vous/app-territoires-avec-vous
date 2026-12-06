@@ -56,15 +56,18 @@ test('signaler sans compte, puis suivre son signalement', opts, async () => {
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
   await page.goto(`${base}/signale-a/#signaler`);
-  await page.getByLabel('Catégorie').waitFor();
+  await page.getByRole('group', { name: 'Catégorie' }).waitFor();
 
   await page.addScriptTag({ path: AXE });
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
-  assert.deepEqual(violations.map((v) => v.id), []);
+  assert.deepEqual(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target).join()}`), []);
   const petites = await page.locator('#signaler').evaluate((z) => [...z.querySelectorAll('button, select, textarea, input[type="text"], input[type="file"]')]
-    .filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.id || e.textContent));
+    .filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 44).map((e) => e.id || e.textContent));
   assert.deepEqual(petites, []);
 
+  await page.getByRole('button', { name: 'Envoyer le signalement' }).click();
+  assert.match(await page.locator('#signaler').innerText(), /Choisissez une catégorie/);
+  await page.getByRole('group', { name: 'Catégorie' }).getByRole('button', { name: 'Voirie' }).click();
   await page.getByLabel('Description').fill('Nid-de-poule rue des Écoles');
   await page.getByLabel(/^Contact/).fill('habitant@essai.invalid');
   await page.getByRole('button', { name: 'Envoyer le signalement' }).click();

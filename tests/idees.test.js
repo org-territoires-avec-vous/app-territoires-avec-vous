@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { lireIdee, lireSuiteIdee } from '../lib/idees.js';
 
 test('une idée : 5 à 500 caractères, catégorie connue', () => {
-  assert.deepEqual(lireIdee({ texte: '  Un abri vélo  ', categorie: 'mobilite' }), { idee: { texte: 'Un abri vélo', categorie: 'mobilite' } });
+  assert.deepEqual(lireIdee({ texte: '  Un abri vélo  ', categorie: 'voirie' }), { idee: { texte: 'Un abri vélo', categorie: 'voirie' } });
   assert.ok(lireIdee({ texte: 'abc', categorie: 'autre' }).erreur);
   assert.ok(lireIdee({ texte: 'x'.repeat(501), categorie: 'autre' }).erreur);
   assert.ok(lireIdee({ texte: 'Une idée valable', categorie: 'toString' }).erreur, 'pas de clé héritée');

@@ -21,7 +21,7 @@ const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
 const T = uid(5801); const A = uid(5811); const B = uid(5812);
 // Les écrans du pilote : à chaque largeur, chacun doit être visible.
-const ECRANS = [['actualites', 'Actualités'], ['agenda', 'Agenda'], ['mairie', 'Ma mairie'], ['signaler', 'Signaler un problème']];
+const ECRANS = [['actualites', 'Actualités'], ['agenda', 'Agenda'], ['mairie', 'Ma mairie'], ['signaler', 'Signalement citoyen']];
 const HORAIRES = [{ du: 'Lundi', au: 'Vendredi', plages: [{ debut: '08:30', fin: '12:00' }, { debut: '14:00', fin: '17:30' }], commentaire: null }];
 
 let pool; let serveur; let navigateur; let base;
@@ -71,7 +71,7 @@ async function ouvrir(chemin, largeur) {
   const page = await contexte.newPage();
   await page.goto(base + chemin);
   await page.waitForLoadState('networkidle');
-  for (const nom of ['Agenda', 'Signaler un problème']) await page.getByRole('heading', { name: nom, level: 2, includeHidden: true }).waitFor({ state: 'attached' });
+  for (const nom of ['Agenda', 'Signalement citoyen']) await page.getByRole('heading', { name: nom, level: 2, includeHidden: true }).waitFor({ state: 'attached' });
   return { page, contexte };
 }
 const ouvrirEcran = async (page, ancre) => { await page.evaluate((a) => { location.hash = a; }, ancre); await page.locator(`#${ancre}`).waitFor(); };

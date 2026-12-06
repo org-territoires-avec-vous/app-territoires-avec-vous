@@ -352,7 +352,7 @@ CHARGEURS['onglet-tableau'] = async function tableau(p) {
 // Commune — Boîte à idées (décision 0040), comme MAT : statut, réponse publique, masquage.
 const STATUTS_IDEE = [['', 'Sans statut'], ['etude', 'En cours d’étude'], ['retenue', 'Retenue'], ['non_retenue', 'Non retenue']];
 const LIB_IDEE = Object.fromEntries(STATUTS_IDEE);
-const CATEGORIES_IDEE = { cadre_de_vie: 'Cadre de vie', environnement: 'Environnement', mobilite: 'Mobilité', culture_loisirs: 'Culture et loisirs', solidarite: 'Solidarité', autre: 'Autre' };
+const CATEGORIES_IDEE = { voirie: 'Voirie', environnement: 'Environnement', animations: 'Animations', services: 'Services', enfance: 'Enfance', application: 'L’application', autre: 'Autre' };
 
 CHARGEURS['onglet-idees'] = async function idees(p) {
   const { idees } = await api('idees');

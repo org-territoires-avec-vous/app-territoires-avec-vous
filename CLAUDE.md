@@ -41,9 +41,14 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Photos et vidéo des actualités (engagement d’accessibilité exigé par la base), logo de la commune, liens externes (pictogramme ou logo), tuiles non proposées | `docs/decisions/0041-…` puis `db/migrations/0020_tuiles_liens_video.sql` et `tests/e2e/actu-medias.test.js` |
 | MEL : FAQ saisie par la mairie, lecture du site de la commune (mot pour mot, sans IA, garde-fous SSRF) ; onglet « Mise en service » | `docs/decisions/0042-…` puis `lib/scan-site.js` et `tests/scan-site.test.js` |
 | Fenêtre météo de MAT (`/api/meteo`, vigilance du département, air et pollens), cache de la prévision et repli daté sur un 429 | `docs/decisions/0043-…` puis `public/meteo-mat.js` et `tests/e2e/meteo.test.js` |
+| Signalements et idées à l’identique de MAT : six catégories par défaut à la création d’une commune, e-mail de repli à la mairie, catégorie par boutons, photo appareil / galerie, GPS, écran de succès ; thèmes et tris des idées de MAT | `docs/decisions/0044-…` puis `db/migrations/0021_signalements_idees_mat.sql` et `tests/e2e/signalement.test.js` |
 | Formulaire d’arrivée : étapes obligatoires lues en base, passage « active », calendrier J-30 → J+30, kit QR / affiche / article | `docs/decisions/0030-…` puis `README.md` (T20) |
 
 Règle d’or : vérifier qu’une fonctionnalité n’existe pas déjà (code, doc, MAT) avant de la construire.
+
+## ⛔ On calque MAT — on ne réinvente pas (demande du porteur, 6 décembre 2026)
+
+TAV **recopie** MAT : écrans, libellés, pictogrammes, ordre, **tailles** (polices, boutons, marges, pied de page), comportements. Avant d’écrire un écran, ouvrir son équivalent dans `mairie-mezieres/app-mezieres` (`index.html`, `css/mat.css`, `js/mat-*.js`) et le reprendre tel quel, en remplaçant seulement ce qui est propre à Mézières par des données lues en base. Les écarts (multi-communes, nouveautés) se décident **au cas par cas avec le porteur**, jamais de notre propre chef ; un écart retenu se note dans la décision de l’écran.
 
 ## Règles non négociables
 

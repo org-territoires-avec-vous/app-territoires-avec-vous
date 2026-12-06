@@ -18,7 +18,7 @@ import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
 const AXE = createRequire(import.meta.url).resolve('axe-core');
 const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
-const T = uid(6401); const A = uid(6411); const B = uid(6412); const U = uid(6441); const CAT = uid(6421);
+const T = uid(6801); const A = uid(6811); const B = uid(6812); const U = uid(6841); const CAT = uid(6821);
 const ADMIN = { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: A };
 
 let pool; let serveur; let navigateur; let base;
@@ -30,10 +30,10 @@ async function nettoyer(c) {
 before(async () => {
   if (!url) return;
   await enSuperAdmin(url, async (c) => {
-    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000641', 'Territoire fictif idées', true) ON CONFLICT (id) DO NOTHING`, [T]);
+    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000681', 'Territoire fictif idées', true) ON CONFLICT (id) DO NOTHING`, [T]);
     await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut) VALUES
-                     ($1, $3, '99641', 'Idees A', 'idees-a', true, 'active'), ($2, $3, '99642', 'Idees B', 'idees-b', true, 'active') ON CONFLICT (id) DO NOTHING`, [A, B, T]);
-    await c.query(`INSERT INTO utilisateur (id, email, nom) VALUES ($1, 'idees-6441@essai.invalid', 'Admin idées') ON CONFLICT (id) DO NOTHING`, [U]);
+                     ($1, $3, '99681', 'Idees A', 'idees-a', true, 'active'), ($2, $3, '99682', 'Idees B', 'idees-b', true, 'active') ON CONFLICT (id) DO NOTHING`, [A, B, T]);
+    await c.query(`INSERT INTO utilisateur (id, email, nom) VALUES ($1, 'idees-6841@essai.invalid', 'Admin idées') ON CONFLICT (id) DO NOTHING`, [U]);
     await nettoyer(c);
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES
                      ('localhost', '/idees-a/', $1, $2, 'provisoire'), ('localhost', '/idees-b/', $1, $3, 'provisoire')`, [T, A, B]);
@@ -71,7 +71,7 @@ test('idées, carte des signalements et vue générale', opts, async () => {
   const page = await contexte.newPage();
   await page.goto(`${base}/idees-a/#idees`);
   await page.getByRole('heading', { name: 'Vos idées' }).waitFor();
-  await page.getByLabel('Thème').selectOption('mobilite');
+  await page.getByRole('group', { name: 'Thème' }).getByRole('button', { name: 'Voirie' }).click();
   await page.getByLabel('Votre idée').fill('Un abri vélo devant la mairie');
   await page.getByRole('button', { name: 'Proposer mon idée' }).click();
   await page.getByText('Merci : votre idée est publiée.').waitFor();
@@ -81,6 +81,9 @@ test('idées, carte des signalements et vue générale', opts, async () => {
   assert.equal(await soutien.getAttribute('aria-pressed'), 'true');
   assert.ok(await soutien.isDisabled(), 'un seul soutien par appareil');
   await mesurer(page, '#idees');
+  // Tri comme MAT : « Mes idées » ne garde que celles déposées depuis cet appareil.
+  await page.getByRole('button', { name: 'Mes idées' }).click();
+  assert.match(await page.locator('#idees .liste-idees').innerText(), /Un abri vélo/);
 
   // Carte : le signalement localisé est dessiné, sans son contact.
   await page.evaluate(() => { location.hash = 'signaler'; });
