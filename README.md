@@ -156,6 +156,7 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 
 - Habitant : `GET api/urbanisme?latitude=&longitude=` (point facultatif, la mairie par défaut) → zone du Géoportail (`ok`, `hors_commune`, `aucune`, `indisponible`), document officiel, contact de la mairie, règles de la zone si saisies ; commune au RNU ⇒ `sans_plu: true`. Section `#urbanisme` de l’accueil.
 - Super-admin : `POST /api/admin/plateforme/plu` `{commune_id, zone, regles: [{titre, texte}], document_url, approuve_le}`. Personne d’autre n’écrit dans `plu_regle` (RLS).
+- « Mon village en 3D » (décision 0049, carte de MAT) : montée à la première ouverture de l’écran Urbanisme (`public/carte3d.js`, `carte3d.css`, MapLibre auto-hébergé dans `public/vendor/maplibre/`). `GET api/carte3d` → `{nom, insee, latitude, longitude, document, territoire, communes: [{nom, latitude, longitude}]}` (toutes les communes du territoire, par `app.communes_du_territoire_carte()`) ; `GET api/plu/regles` → `{zones: {code: {regles, document_url}}}` (dernière version approuvée par zone). Sources appelées par le navigateur : `apicarto.ign.fr`, `data.geopf.fr`, `overpass-api.de` (en dev, seul `data.geopf.fr` passe le proxy).
 
 ### MEL (T18, décisions 0008 et 0027)
 

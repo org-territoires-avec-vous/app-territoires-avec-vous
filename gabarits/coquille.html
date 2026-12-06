@@ -411,7 +411,53 @@
 <section id="idees" class="ecran"></section>
 <section id="meteo" class="ecran"></section>
 <section id="dechets" class="ecran"></section>
-<section id="urbanisme" class="ecran"></section>
+<section id="urbanisme" class="ecran"><div id="urbanisme-infos"></div>
+<!-- « Mon village en 3D », recopié de MAT (index.html, #ov-carte3d — décision
+     0049) : monté à la première ouverture de l’écran (public/carte3d.js). -->
+<template id="gabarit-carte3d">
+<h3 class="c3d-titre">🏘️ Mon village en 3D</h3>
+<div class="c3d-wrap">
+<div id="c3d-map" role="application" aria-label="Vue en trois dimensions de la commune avec le zonage du plan local d’urbanisme"></div>
+<div id="c3d-map-temps" class="c3d-map-temps" aria-hidden="true" hidden></div>
+<div id="c3d-rideau" class="c3d-rideau" role="slider" tabindex="0" aria-label="Rideau entre la carte ancienne, à gauche, et aujourd’hui, à droite" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden><span class="c3d-rideau-bouton" id="c3d-rideau-bouton" aria-hidden="true">◀▶</span></div>
+<p id="c3d-statut" class="c3d-statut" aria-live="polite">Chargement…</p>
+<section class="c3d-temps" id="c3d-temps" aria-labelledby="c3d-temps-titre" hidden>
+<h3 class="c3d-temps-titre" id="c3d-temps-titre">🕰️ Remonter le temps</h3>
+<p class="c3d-temps-lu" id="c3d-temps-lu" aria-live="polite"></p>
+<ol class="c3d-temps-reperes" id="c3d-temps-reperes"></ol>
+<p class="c3d-temps-etat" id="c3d-temps-etat"></p>
+<p class="c3d-temps-etat" id="c3d-temps-zoom" hidden>Rapprochez-vous : cette carte ne s’affiche qu’à partir d’un zoom plus fort.</p>
+</section>
+<div class="c3d-outils">
+<button type="button" class="c3d-btn" id="c3d-btn-zones" aria-pressed="true">🗺️ <span>Zonage du PLU</span></button>
+<button type="button" class="c3d-btn" id="c3d-btn-bati" aria-pressed="true">🏠 <span>Bâtiments</span></button>
+<button type="button" class="c3d-btn" id="c3d-btn-terr" aria-pressed="false">🗺️ <span>Le territoire</span></button>
+<button type="button" class="c3d-btn" id="c3d-btn-fond" aria-pressed="true">🛰️ <span>Vue aérienne</span></button>
+<button type="button" class="c3d-btn" id="c3d-btn-temps" aria-pressed="false" aria-controls="c3d-temps">🕰️ <span>Remonter le temps</span></button>
+<button type="button" class="c3d-btn" id="c3d-btn-ici">📍 <span>Où suis-je</span></button>
+<button type="button" class="c3d-btn" id="c3d-btn-diag" hidden>🔎 <span>Détail des sources</span></button>
+</div>
+<details class="c3d-legende" id="c3d-legende" hidden>
+<summary>Zones du PLU</summary>
+<ul id="c3d-legende-liste"></ul>
+</details>
+<details class="c3d-legende c3d-terr" id="c3d-terr" hidden>
+<summary id="c3d-terr-titre">Les communes du territoire</summary>
+<p class="c3d-terr-avert">Chaque commune a <b>son propre PLU</b>, avec ses propres règles. Les couleurs montrent les <b>quatre grandes familles de zones</b>, communes à tous les PLU. Les règles de construction affichées par l’application sont celles de <b id="c3d-terr-moi">la commune</b> uniquement.</p>
+<ul id="c3d-terr-legende"></ul>
+<ul id="c3d-terr-liste" class="c3d-terr-liste"></ul>
+</details>
+<section class="c3d-fiche" id="c3d-fiche" aria-live="polite">
+<div class="c3d-fiche-hdr">
+<span class="c3d-fiche-zone" id="c3d-fiche-zone">—</span>
+<div class="c3d-fiche-t"><span id="c3d-fiche-titre">—</span><small id="c3d-fiche-sous"></small></div>
+<button type="button" class="c3d-fiche-x" id="c3d-fiche-fermer" aria-label="Fermer la fiche">✕</button>
+</div>
+<div class="c3d-fiche-bd" id="c3d-fiche-corps"></div>
+</section>
+</div>
+</template>
+</section>
 <section id="nouveautes" class="ecran"><h2>{{libelle_nouveautes}}</h2>{{nouveautes}}</section>
 {{guide_arrivee}}
 {{ecrans_a_venir}}

@@ -29,6 +29,12 @@ const STATIQUES = {
   // Fenêtre météo reprise de MAT (licence MIT), décision 0043.
   'meteo-mat.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'meteo-mat.js')) },
   'meteo-mat.css': { type: 'text/css; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'meteo-mat.css')) },
+  // « Mon village en 3D » repris de MAT (licence MIT), décision 0049 ; MapLibre GL JS 5.24.0
+  // (licence BSD-3, public/vendor/maplibre/LICENSE), auto-hébergé comme dans MAT.
+  'carte3d.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'carte3d.js')) },
+  'carte3d.css': { type: 'text/css; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'carte3d.css')) },
+  'vendor/maplibre/maplibre-gl.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'vendor', 'maplibre', 'maplibre-gl.js')) },
+  'vendor/maplibre/maplibre-gl.css': { type: 'text/css; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'vendor', 'maplibre', 'maplibre-gl.css')) },
   'fete-du-jour.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'fete-du-jour.js')) },
   // Nunito (police variable, licence SIL OFL), auto-hébergée comme dans MAT : aucune requête vers un tiers.
   'polices/nunito-latin.woff2': { type: 'font/woff2', corps: readFileSync(join(RACINE, 'public', 'polices', 'nunito-variable-latin.woff2')) },

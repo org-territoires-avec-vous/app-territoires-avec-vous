@@ -214,6 +214,30 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     return r ?? { statut: 404, corps: { erreur: 'adresse inconnue' } };
   }));
 
+  // « Mon village en 3D » (décision 0049, carte de MAT) : ce que MAT écrivait
+  // en dur pour Mézières — centre, code INSEE, communes du territoire — lu ici.
+  router.get('/api/carte3d', avecCommune(async (q, _req, a) => {
+    const { rows: [c] } = await q.query(
+      `SELECT c.nom, c.code_insee, c.latitude::float8 AS latitude, c.longitude::float8 AS longitude, f.plu_lien
+         FROM commune c LEFT JOIN commune_fiche f ON f.commune_id = c.id WHERE c.id = $1`, [a.commune_id]);
+    if (!c) return { statut: 404, corps: { erreur: 'adresse inconnue' } };
+    const { rows: [t] } = await q.query('SELECT nom FROM territoire WHERE id = $1', [a.territoire_id]);
+    const { rows: communes } = await q.query('SELECT nom, latitude, longitude FROM app.communes_du_territoire_carte()');
+    return {
+      nom: c.nom, insee: c.code_insee, latitude: c.latitude, longitude: c.longitude,
+      document: c.plu_lien ?? null, territoire: t?.nom ?? null, communes,
+    };
+  }));
+
+  // Règles du PLU par zone, pour la fiche de la carte 3D : la version la plus
+  // récemment approuvée de chaque zone, telle que le super-admin l’a saisie.
+  router.get('/api/plu/regles', avecCommune(async (q, _req, a) => {
+    const { rows } = await q.query(
+      `SELECT DISTINCT ON (zone) zone, regles, document_url FROM plu_regle
+        WHERE commune_id = $1 ORDER BY zone, approuve_le DESC`, [a.commune_id]);
+    return { zones: Object.fromEntries(rows.map((r) => [r.zone, { label: null, regles: r.regles, document_url: r.document_url }])) };
+  }));
+
   // Signalements (T14) : sans compte, dans le contexte de cette commune.
   router.get('/api/signalements/categories', avecCommune(async (q) => ({
     categories: (await q.query('SELECT id, libelle, icone FROM signalement_categorie ORDER BY ordre')).rows,
