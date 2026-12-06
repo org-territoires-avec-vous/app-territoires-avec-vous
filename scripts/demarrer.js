@@ -4,7 +4,8 @@
 //      (rôle tav_app, migrations, environnement, super-admin) ;
 //   2. DATABASE_URL absente : déduite de DATABASE_MIGRATOR_URL et DATABASE_APP_PASSWORD ;
 //   3. recette : amorçage (territoire fictif, adresses, admin du territoire) ;
-//   4. le serveur.
+//   4. stockage : règle CORS du bucket (envoi des fichiers depuis le navigateur) ;
+//   5. le serveur.
 import { preparerBase, urlApplicative } from '../db/preparer.js';
 
 const env = process.env;
@@ -31,6 +32,19 @@ if (recette) {
     console.error(`recette : amorçage incomplet (${e.message})`);
   } finally {
     await pool.fermer();
+  }
+}
+// 4. Stockage : règle CORS du bucket posée par l’application (sans elle, le
+// navigateur refuse l’envoi des fichiers). Un échec n’empêche pas de démarrer.
+const { configS3, creerStockage, originesCors } = await import('../lib/s3.js');
+const s3 = configS3(env);
+const origines = originesCors(env);
+if (s3 && origines.length) {
+  try {
+    await creerStockage(s3).configurerCors(origines);
+    console.log(`stockage : règle CORS posée pour ${origines.join(', ')}`);
+  } catch (e) {
+    console.error(`stockage : règle CORS non posée (${e.message})`);
   }
 }
 await import('../server.js');

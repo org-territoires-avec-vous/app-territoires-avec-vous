@@ -106,6 +106,7 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - `POST /api/admin/fichiers/confirmer` `{cle, texte_alt}` : le serveur relit l’objet (taille, type, premiers octets) ; trop lourd, type refusé ou contenu incohérent ⇒ **objet supprimé** et refus (413/415). Sinon ligne `media`.
 - `GET /api/admin/fichiers/:id/url` : URL présignée (5 min) pour un média privé, adresse publique sinon. Le compartiment doit refuser la lecture anonyme des objets `private` (comportement par défaut de S3).
 - `public/compression.js` (servi à l’adresse de chaque commune) : redimensionne à 1600 px, réencode en WebP (JPEG à défaut), sans métadonnées ; une photo de 8 Mo part à moins de 1 Mo (`tests/e2e/compression.test.js`).
+- Règle CORS du compartiment posée **par l’application au démarrage** (`scripts/demarrer.js`, PUT `?cors` signé) pour `PLATFORM_ADMIN_HOST` et `S3_CORS_ORIGINES` : sans elle, le navigateur refuse l’envoi (« Failed to fetch »). Un échec est journalisé, le service démarre quand même.
 - Tests sans service externe : faux S3 local qui exige et vérifie les signatures (`tests/fixtures/faux-s3.js`).
 
 ### Identité de la commune (T09, décision 0011)
