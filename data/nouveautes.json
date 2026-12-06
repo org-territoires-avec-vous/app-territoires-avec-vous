@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.14",
+    "date": "2026-12-06",
+    "points": [
+      "Déchets : choisissez « Ma déchetterie » ; elle s’affiche en premier et sur l’accueil. Par défaut, celle proposée par votre mairie."
+    ]
+  },
+  {
     "version": "0.13",
     "date": "2026-12-06",
     "points": [

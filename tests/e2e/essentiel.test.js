@@ -28,6 +28,7 @@ let pool; let serveur; let navigateur; let base;
 async function nettoyer(c) {
   await c.query(`DELETE FROM domaine WHERE hote = 'localhost' AND territoire_id = $1`, [T]);
   await c.query('DELETE FROM publication WHERE territoire_id = $1', [T]);
+  await c.query('DELETE FROM commune_preference WHERE territoire_id = $1', [T]);
   await c.query('DELETE FROM dechetterie WHERE territoire_id = $1', [T]);
 }
 
@@ -45,6 +46,10 @@ before(async () => {
                    ON CONFLICT (commune_id) DO UPDATE SET telephone = EXCLUDED.telephone, horaires = EXCLUDED.horaires`, [A, T, TOUJOURS]);
     await c.query(`INSERT INTO dechetterie (territoire_id, nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver, dechets_acceptes)
                    VALUES ($1, 'Site du bandeau', 'Route', 47.81, 1.79, '[]', '[]', '04-01', '10-01', '{}')`, [T]);
+    // B : la mairie a choisi une déchetterie éloignée par défaut (décision 0047).
+    const { rows: [loin] } = await c.query(`INSERT INTO dechetterie (territoire_id, nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver, dechets_acceptes)
+                   VALUES ($1, 'Site lointain', 'Chemin', 48.5, 2.5, '[]', '[]', '04-01', '10-01', '{}') RETURNING id`, [T]);
+    await c.query('INSERT INTO commune_preference (commune_id, territoire_id, dechetterie_defaut) VALUES ($1, $2, $3)', [B, T, loin.id]);
     // Un événement qui commence dans une minute : « Aujourd’hui », donc fête locale dans le ciel.
     await c.query(`INSERT INTO publication (territoire_id, commune_id, canal, type, titre, corps, statut, publie_le, debut, fin)
                    VALUES ($1, $2, 'commune', 'evenement', 'Fête du village', 'Sur la place', 'publiee', now(), now() + interval '1 minute', now() + interval '3 hours')`, [T, A]);
@@ -201,4 +206,23 @@ test('Personnalisation : thème sombre et grand texte retenus sur l’appareil ;
   const r = await ouvrir('/essentiel-a/', { mouvement: 'reduce' });
   assert.equal(await r.page.locator('.ciel i').count(), 0);
   await r.contexte.close();
+});
+
+test('Ma déchetterie : celle de la mairie d’abord, puis celle choisie sur le téléphone', opts, async () => {
+  const { page, contexte } = await ouvrir('/essentiel-b/');
+  await page.locator('#carte-dechets-detail').filter({ hasText: 'Site lointain' }).waitFor();
+  await page.goto(`${base}/essentiel-b/#dechets`);
+  const choix = page.getByLabel('Ma déchetterie');
+  assert.equal(await choix.locator('option:checked').innerText(), 'Site lointain');
+  assert.equal(await page.locator('#dechets h3').first().innerText(), 'Site lointain');
+  await choix.selectOption({ label: 'Site du bandeau' });
+  await page.locator('#dechets h3').first().filter({ hasText: 'Site du bandeau' }).waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem('tav_dechetterie')) !== null, true);
+  await page.goto(`${base}/essentiel-b/`);
+  await page.locator('#carte-dechets-detail').filter({ hasText: 'Site du bandeau' }).waitFor();
+  // A n’a pas de choix de mairie : la plus proche.
+  const a = await ouvrir('/essentiel-a/');
+  await a.page.locator('#carte-dechets-detail').filter({ hasText: 'Site du bandeau' }).waitFor();
+  await a.contexte.close();
+  await contexte.close();
 });

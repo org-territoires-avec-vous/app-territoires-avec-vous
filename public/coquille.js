@@ -550,6 +550,17 @@ function site(d, premier) {
     ...(d.dechets_acceptes.length ? [el('p', { texte: `Déchets acceptés : ${d.dechets_acceptes.join(', ')}` })] : []));
 }
 
+// Ma déchetterie (décision 0047) : celle choisie sur ce téléphone, sinon celle
+// de la mairie, sinon la plus proche. Le choix reste sur l’appareil (chaîne brute).
+const CLE_DECHETTERIE = 'tav_dechetterie';
+function maDechetterie(r) {
+  let choisie = null;
+  try { choisie = localStorage.getItem(CLE_DECHETTERIE); } catch { /* stockage indisponible */ }
+  const ids = r.dechetteries.map((d) => d.id);
+  const id = ids.includes(choisie) ? choisie : ids.includes(r.defaut) ? r.defaut : ids[0];
+  return [r.dechetteries.find((d) => d.id === id), ...r.dechetteries.filter((d) => d.id !== id)];
+}
+
 async function dechets() {
   const zone = $('#dechets');
   if (!zone) return;
@@ -559,8 +570,16 @@ async function dechets() {
     return;
   }
   if (!r.dechetteries.length) { zone.replaceChildren(el('h2', { texte: 'Déchetteries' }), el('p', { texte: 'Aucune déchetterie renseignée par le territoire.' })); return; }
-  const [premier, ...autres] = r.dechetteries;
-  zone.replaceChildren(el('h2', { texte: 'Déchetteries' }), site(premier, true),
+  const [premier, ...autres] = maDechetterie(r);
+  const choix = el('select', { id: 'ma-dechetterie' }, ...r.dechetteries.map((d) => el('option', { value: d.id, texte: d.nom })));
+  choix.value = premier.id;
+  choix.addEventListener('change', () => {
+    try { localStorage.setItem(CLE_DECHETTERIE, choix.value); } catch { /* stockage indisponible */ }
+    dechets(); carteDechets();
+  });
+  zone.replaceChildren(el('h2', { texte: 'Déchetteries' }),
+    ...(r.dechetteries.length > 1 ? [el('p', { class: 'champ-dechetterie' }, el('label', { for: 'ma-dechetterie', texte: 'Ma déchetterie' }), choix)] : []),
+    site(premier, true),
     ...(autres.length ? [el('h3', { texte: 'Autres déchetteries' }), ...autres.map((d) => site(d, false))] : []));
 }
 
@@ -670,7 +689,7 @@ async function carteMeteo() {
 async function carteDechets() {
   let r;
   try { r = await json('api/dechetteries'); } catch { r = null; }
-  const d = r?.dechetteries?.[0];
+  const d = r?.dechetteries?.length ? maDechetterie(r)[0] : null;
   if (!d) { ecrire('carte-dechets', INDISPO_COURT); ecrire('carte-dechets-detail', r ? 'Aucune déchetterie renseignée' : ''); return; }
   const e = d.etat;
   ecrire('carte-dechets', e.fermeture ? 'Déchetterie fermée' : e.ouverte ? 'Déchetterie ouverte' : 'Déchetterie fermée');

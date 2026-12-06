@@ -149,7 +149,8 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 
 - Comcom (`routes/dechetteries.js`, admin du territoire) : `GET`/`POST /api/admin/territoire/dechetteries`, `PUT …/:id` `{nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver, dechets_acceptes, actif}` (horaires `[{jour 1–7, ouverture, fermeture}]`, bascules `MM-JJ`), `PUT …/:id/fermetures` `{fermetures: [{du, au, motif}]}`.
 - Import (décision 0038) : `POST /api/admin/territoire/dechetteries/importer` `{adresse}` — adresse du widget Publidata « Mes déchets » de l’intercommunalité (`…/collectes/<numéro>/…`). Lit l’API publique `api.publidata.io`, convertit les horaires `opening_hours` en été / hiver, crée ou met à jour par nom (fermetures et état actif conservés), renvoie `{crees, mis_a_jour, refuses, avertissements}` : jours fériés et aménagements datés à venir ne sont pas importés, ils sont nommés. Console : onglet Déchetteries (import, création, modification, fermetures).
-- Habitant : `GET api/dechetteries` — sites actifs, le plus proche de la mairie d’abord, avec `etat` (`ouverte`, saison, plages du jour, fermeture exceptionnelle) calculé à l’heure de Paris (`lib/dechetteries.js`). Section `#dechets` de l’accueil.
+- Habitant : `GET api/dechetteries` — sites actifs, le plus proche de la mairie d’abord, avec `etat` (`ouverte`, saison, plages du jour, fermeture exceptionnelle) calculé à l’heure de Paris (`lib/dechetteries.js`), et `defaut` : la déchetterie choisie par la mairie. Section `#dechets` de l’accueil, avec « Ma déchetterie » (choix de l’habitant, `tav_dechetterie`).
+- Déchetterie par défaut (décision 0047) : `GET`/`PUT /api/admin/preferences` `{dechetterie_defaut}` (id ou `null` = la plus proche), console onglet Mairie.
 
 ### Urbanisme (T17, décisions 0013 et 0026)
 
