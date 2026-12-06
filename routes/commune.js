@@ -57,7 +57,7 @@ export function introuvable(res) {
 async function lireCommune(pool, a, { avecPages = false } = {}) {
   return withContext(pool, { role: 'public', territoire: a.territoire_id, commune: a.commune_id }, async (q) => {
     const { rows } = await q.query(
-      `SELECT c.nom, i.nom_app, i.nom_court, p.jetons,
+      `SELECT c.nom, c.departement, i.nom_app, i.nom_court, p.jetons,
               l.cle_objet AS logo_cle, l.type_mime AS logo_type, l.texte_alt AS logo_alt,
               ph.cle_objet AS photo_cle, ph.texte_alt AS photo_alt
          FROM commune c
@@ -157,7 +157,7 @@ export function coquille(c, base, { urlPublique = null } = {}) {
     .replace('{{participer_boite}}', echapper(P.participer_boite))
     .replace('{{mairie}}', mairieHtml(c.fiche))
     .replace('{{horaires_mairie}}', horairesJson(c.fiche))
-    .replace('{{urgences}}', urgencesHtml(c.fiche))
+    .replace('{{urgences}}', urgencesHtml(c.fiche, c.departement))
     .replace('{{pied}}', piedHtml(base))
     .replace('{{meta_couleur}}', id.couleur ? `<meta name="theme-color" content="${id.couleur}">` : '');
 }

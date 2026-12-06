@@ -199,9 +199,29 @@
   dialog { max-width: min(36rem, calc(100vw - 2rem)); box-sizing: border-box; border: 2px solid var(--carte-bord); border-radius: 1rem; padding: 1rem 1.25rem; background: var(--carte-fond); color: var(--carte-texte); }
   dialog::backdrop { background: rgb(0 0 0 / 0.6); }
   dialog h2 { margin-top: 0; }
-  .numeros { list-style: none; margin: 0; padding: 0; }
-  .numeros li { display: flex; align-items: center; gap: 0.75rem; padding: 0.25rem 0; border-bottom: 1px solid var(--carte-bord); }
-  .appel { display: inline-flex; align-items: center; justify-content: center; min-width: 4.5rem; min-height: 2.75rem; padding: 0 0.5rem; border-radius: 0.5rem; background: #b91c1c; color: #ffffff; font-weight: 700; font-size: 1.125rem; text-decoration: none; }
+  /* Fenêtre en panneau, au format de MAT (.panel, .panel-hdr) : feuille montante,
+     entête en dégradé, corps qui défile. Tailles de MAT, plancher de 12 px (0045). */
+  dialog.panneau { width: 100%; max-width: 520px; max-height: min(92vh, 100dvh - 8px); margin: auto auto 0; padding: 0; border: 0; border-radius: 24px 24px 0 0; overflow: hidden; display: none; flex-direction: column; background: var(--page); color: var(--texte-page); box-shadow: 0 -8px 40px rgb(26 61 43 / 0.25); }
+  dialog.panneau[open] { display: flex; }
+  .panneau-entete { display: flex; align-items: center; gap: 10px; flex-shrink: 0; padding: 14px 18px; background: linear-gradient(135deg, color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000) 0%, var(--entete, #2d6a4f) 100%); }
+  .panneau-entete h2 { flex: 1; margin: 0; color: #ffffff; font-size: 0.9rem; font-weight: 900; letter-spacing: 0.01em; }
+  .panneau-icone { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px; font-size: 20px; background: rgb(255 255 255 / 0.2); }
+  .panneau-fermer { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / 0.18); color: #ffffff; font-size: 0.95rem; }
+  .panneau-corps { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .urg-bloc { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--carte-bord); background: var(--tuile-fond); }
+  .urg-bloc h3 { margin: 0 0 8px; font-size: 0.75rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; color: var(--texte-doux); }
+  .urg-urgences { padding: 14px; border-radius: 16px; border-color: rgb(255 255 255 / 0.12); background: #991b1b linear-gradient(135deg, #7f1d1d, #b91c1c); box-shadow: 0 10px 24px rgb(127 29 29 / 0.22); }
+  .urg-urgences h3 { color: #ffffff; margin-bottom: 10px; }
+  .urg-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .urg-tuile { display: block; padding: 10px 8px; border-radius: 12px; color: #ffffff; text-align: center; text-decoration: none; font-weight: 900; font-size: 0.82rem; line-height: 1.3; }
+  .urg-num { font-size: 1rem; }
+  .urg-ligne { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .urg-ligne + .urg-ligne { margin-top: 8px; }
+  .urg-nom { margin: 0; font-size: 0.82rem; font-weight: 800; }
+  .urg-detail { margin: 0; font-size: 0.75rem; color: var(--texte-doux); }
+  .urg-appel { flex-shrink: 0; padding: 7px 12px; border-radius: 10px; color: #ffffff; font-size: 0.75rem; font-weight: 900; text-decoration: none; background: color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000) linear-gradient(135deg, color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000), var(--entete, #2d6a4f)); }
+  .urg-rouge { background: #dc2626; }
+  .urg-note { margin: 8px 0 0; text-align: center; font-size: 0.75rem; color: var(--texte-doux); }
   fieldset { border: 1px solid var(--carte-bord); border-radius: 0.5rem; margin: 0 0 1rem; }
   legend { font-weight: 700; padding: 0 0.25rem; }
   input[type="radio"] { width: 1.5rem; height: 2.75rem; margin: 0 0.25rem 0 0; vertical-align: middle; }
@@ -378,11 +398,11 @@
 {{ecrans_a_venir}}
 </div>
 </main>
-<dialog id="urgences" aria-labelledby="titre-urgences">
-<h2 id="titre-urgences">Numéros d’urgence</h2>
-<p>Appels gratuits, depuis tout téléphone, même sans crédit (sauf mention).</p>
+<dialog id="urgences" class="panneau" aria-labelledby="titre-urgences">
+<div class="panneau-entete"><span class="panneau-icone" aria-hidden="true">📞</span><h2 id="titre-urgences">Numéros d’urgence</h2><button type="button" class="fermer panneau-fermer" aria-label="Fermer">✕</button></div>
+<div class="panneau-corps">
 {{urgences}}
-<p><button type="button" class="fermer">Fermer</button></p>
+</div>
 </dialog>
 <dialog id="personnalisation" aria-labelledby="titre-personnalisation">
 <h2 id="titre-personnalisation">Personnalisation</h2>
