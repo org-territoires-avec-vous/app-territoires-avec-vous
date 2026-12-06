@@ -110,7 +110,7 @@ test('nom, logo, photo et couleurs dans la PWA et le manifest, sans redéploieme
   assert.ok(page.corps.includes('src="https://s3.essai.invalid/b/t/999000961/c/99961/identite/logo.png" alt=""'));
   assert.ok(page.corps.includes('alt="Le lavoir au printemps"'));
   assert.ok(page.corps.includes('--principale: #0f766e;'));
-  assert.ok(page.corps.includes('@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) { --principale: #5eead4;'));
+  assert.ok(!page.corps.includes('prefers-color-scheme'), 'thème sombre seulement sur choix, comme MAT');
   assert.ok(page.corps.includes(':root[data-theme="sombre"] { --principale: #5eead4;'), 'thème sombre choisi par l’habitant');
 
   const m = JSON.parse((await appeler(port, { hote: HOTE, chemin: '/identite-a/manifest.webmanifest' })).corps);

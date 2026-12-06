@@ -115,10 +115,11 @@ function variables(j) {
   const clair = decl(j);
   const sombre = decl(j.sombre);
   // Thème choisi par l’habitant (Personnalisation, décision 0031) : `data-theme`
-  // sur <html> force le clair ou le sombre ; sans choix, on suit le téléphone.
+  // sur <html> force le clair ou le sombre ; sans choix, clair (comme MAT : le
+  // mode sombre du téléphone ne s’impose pas).
   const entete = COULEUR.test(j.principale ?? '') ? ` --entete: ${j.principale};` : '';
   return `<style>:root { ${clair}${entete} }${sombre
-    ? ` @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) { ${sombre} } } :root[data-theme="sombre"] { ${sombre} }` : ''}</style>`;
+    ? ` :root[data-theme="sombre"] { ${sombre} }` : ''}</style>`;
 }
 
 // Horaires de la mairie pour la carte « Mairie » (ouverte ou fermée, calculé
