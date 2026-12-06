@@ -112,10 +112,11 @@ test('auto-contrôle : le détecteur voit un blanc sur blanc, un champ pâle, un
   await contexte.close();
 });
 
-test('habitant : accueil, chaque écran, chaque fenêtre, pages du pied de page', opts, async () => {
-  for (const ecran of ECRANS) {
+// Un parcours de l’application de l’habitant ; `perso` = réglages de Personnalisation.
+async function parcourir(ecran, perso = null) {
     const { contexte, page } = await ouvrir(ecran);
-    const lieu = (x) => `habitant ${ecran.width} px, ${x}`;
+    if (perso) await page.addInitScript((p) => localStorage.setItem('tav_personnalisation', JSON.stringify(p)), perso);
+    const lieu = (x) => `habitant ${ecran.width} px${perso ? ` ${JSON.stringify(perso)}` : ''}, ${x}`;
     await page.goto(`${base}/contraste-a/`);
     await page.waitForLoadState('networkidle');
     await relever(page, lieu('accueil'), 'body');
@@ -141,7 +142,17 @@ test('habitant : accueil, chaque écran, chaque fenêtre, pages du pied de page'
       await relever(page, lieu(`page ${chemin}`), 'body');
     }
     await contexte.close();
-  }
+}
+
+test('habitant : accueil, chaque écran, chaque fenêtre, pages du pied de page', opts, async () => {
+  for (const ecran of ECRANS) await parcourir(ecran);
+  assert.deepEqual(defauts.splice(0), []);
+});
+
+// Les thèmes redéfinissent les fonds : un réglage peut recréer un ton sur ton (leçon MAT,
+// contraste-global.spec.js mesure ses cinq rendus).
+test('habitant, thèmes : sombre, bleu, contraste élevé (clair et sombre), daltonien', opts, async () => {
+  for (const perso of [{ theme: 'sombre' }, { theme: 'bleu' }, { contraste: 'eleve' }, { contraste: 'eleve', theme: 'sombre' }, { daltonien: 'oui' }]) await parcourir(ECRANS[0], perso);
   assert.deepEqual(defauts.splice(0), []);
 });
 
