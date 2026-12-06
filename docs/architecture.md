@@ -65,6 +65,9 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 | --- | --- |
 | `DATABASE_URL` | Connexion du rôle applicatif `tav_app` |
 | `DATABASE_MIGRATOR_URL` | Rôle propriétaire, migrations seulement |
+| `MIGRER_AU_DEMARRAGE`, `DATABASE_APP_PASSWORD`, `SUPER_ADMIN_EMAIL` | Démarrage de l’image (décision 0032) : préparation de la base par le rôle propriétaire, mot de passe de `tav_app` (`DATABASE_URL` en est déduite si vide), super-admin |
+| `RECETTE_SIREN`, `RECETTE_COMMUNES`, `RECETTE_ADMIN_TERRITOIRE` | Recette seulement : territoire fictif importé, communes ouvertes, admin du territoire |
+| `TRUST_PROXY` | Proxy devant le serveur : vide = local (Caddy) ; `true`, nombre de sauts ou adresses (Render : `true`) |
 | `REDIS_URL` | Facultatif |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Fichiers |
 | `MISTRAL_API_KEY`, `MISTRAL_MODEL`, `MISTRAL_BUDGET_MENSUEL_EUR`, `MISTRAL_PRIX_ENTREE_EUR`, `MISTRAL_PRIX_SORTIE_EUR` | MEL (sans l’un d’eux, MEL répond sans IA : FAQ et arbre) |

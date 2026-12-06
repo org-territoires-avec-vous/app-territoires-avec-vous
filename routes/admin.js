@@ -70,7 +70,9 @@ export const ROUTES_ADMIN = [
       } catch (e) {
         return { statut: 502, corps: { erreur: 'référentiel indisponible', detail: e.message } };
       }
-      return { statut: 200, corps: await importerEpci(pool, donnees, { utilisateur: req.admin.utilisateur_id }) };
+      // En recette, tout import est fictif (la base refuserait le reste, migration 0015).
+      const fictif = req.body.fictif === true || process.env.APP_ENV === 'recette';
+      return { statut: 200, corps: await importerEpci(pool, donnees, { utilisateur: req.admin.utilisateur_id, fictif }) };
     },
   },
   {
