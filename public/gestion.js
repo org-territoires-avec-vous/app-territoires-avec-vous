@@ -35,7 +35,26 @@ const interrupteur = (id, libelle, coche) => elt('label', { class: 'option', for
 const bouton = (texte, onclick, attrs = {}) => elt('button', { type: 'button', onclick, ...attrs }, texte);
 const etat = (id) => elt('p', { id, role: 'status', class: 'etat' });
 const vide = (texte) => elt('p', { class: 'vide', texte });
-const remplir = (p, ...enfants) => p.replaceChildren(...enfants.filter((x) => x !== null && x !== undefined && x !== false));
+// Un formulaire n’est enregistrable qu’une fois modifié : son bouton reste grisé
+// tant que rien n’a changé (et le redevient au rechargement de l’onglet).
+function suivreModifs(form) {
+  const b = form.querySelector('button[type="submit"]');
+  if (!b || form.dataset.libre !== undefined) return;
+  b.disabled = true;
+  const activer = () => { b.disabled = false; };
+  form.addEventListener('input', activer);
+  form.addEventListener('change', activer);
+}
+const remplir = (p, ...enfants) => {
+  p.replaceChildren(...enfants.filter((x) => x !== null && x !== undefined && x !== false));
+  for (const f of p.querySelectorAll('form')) suivreModifs(f);
+};
+
+// Le message de confirmation (bandeau fixe en bas d’écran) s’efface après 6 s,
+// s’il n’a pas été remplacé entre-temps. Une erreur, elle, reste affichée.
+function effacerPlusTard(z, message) {
+  setTimeout(() => { if (z.textContent === message) z.textContent = ''; }, 6000);
+}
 
 // Exécute une action, affiche son résultat dans la zone d’état, recharge l’onglet.
 async function agir(zone, message, fn, recharger) {
@@ -45,6 +64,7 @@ async function agir(zone, message, fn, recharger) {
     if (recharger) await recharger();
     const z = document.getElementById(zone.id) ?? zone;
     z.textContent = message;
+    effacerPlusTard(z, message);
   } catch (e) {
     zone.textContent = `Impossible : ${e.message}.`;
   }
@@ -150,11 +170,12 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
     elt('p', { class: 'aide', texte: 'Les habitants les voient dans l’onglet « Intercommunalité » des actualités. Relayer les ajoute aussi à votre fil.' }),
     d.territoire.length ? relais : vide('Aucune publication de l’intercommunalité.'),
     elt('h3', { texte: 'Réglages' }),
+    elt('div', { class: 'carte' },
     elt('label', { class: 'option', for: 'pref-bandeau' }, bandeau, elt('span', { texte: 'Afficher le bandeau de l’intercommunalité sur l’accueil' })),
     champ('pref-ical', 'Agenda iCal de la commune (adresse https)', ical, prefs.agenda_ical_le ? `Dernier import : ${date(prefs.agenda_ical_le)} (${prefs.agenda_ical_etat ?? 'état inconnu'}).` : 'Aucun import pour le moment.'),
     elt('div', { class: 'actions' },
       bouton('Enregistrer l’agenda', () => agir(st, 'Agenda enregistré.', () => api('preferences', 'PUT', { agenda_ical_url: ical.value.trim() || null }))),
-      bouton('Importer maintenant', () => agir(st, 'Agenda importé.', () => api('agenda/importer', 'POST', {}), () => recharger(p)))));
+      bouton('Importer maintenant', () => agir(st, 'Agenda importé.', () => api('agenda/importer', 'POST', {}), () => recharger(p))))));
 };
 
 async function recharger(p) {
