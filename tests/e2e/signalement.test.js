@@ -34,6 +34,8 @@ before(async () => {
     await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut) VALUES ($1, $2, '99541', 'Signale A', 'signale-a', true, 'active')
                    ON CONFLICT (id) DO NOTHING`, [A, T]);
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ('localhost', '/signale-a/', $1, $2, 'provisoire')`, [T, A]);
+    // Les catégories par défaut (décision 0044) cèdent la place à celle du test.
+    await c.query('DELETE FROM signalement_categorie WHERE territoire_id = $1', [T]);
     await c.query(`INSERT INTO signalement_categorie (id, territoire_id, commune_id, libelle, destinataires, ordre) VALUES ($1, $2, $3, 'Voirie', '{voirie@essai.invalid}', 1)`, [CAT, T, A]);
   });
   pool = creerPool(url);

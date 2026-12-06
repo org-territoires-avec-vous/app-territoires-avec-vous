@@ -37,6 +37,7 @@ before(async () => {
     await nettoyer(c);
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES
                      ('localhost', '/idees-a/', $1, $2, 'provisoire'), ('localhost', '/idees-b/', $1, $3, 'provisoire')`, [T, A, B]);
+    await c.query('DELETE FROM signalement_categorie WHERE territoire_id = $1', [T]);
     await c.query(`INSERT INTO signalement_categorie (id, territoire_id, commune_id, libelle, ordre) VALUES ($1, $2, $3, 'Voirie', 1)`, [CAT, T, A]);
     await c.query(`INSERT INTO signalement (territoire_id, commune_id, categorie_id, description, latitude, longitude, contact)
                    VALUES ($1, $2, $3, 'Nid de poule', 47.86, 1.78, 'secret@essai.invalid')`, [T, A, CAT]);
