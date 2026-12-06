@@ -36,7 +36,11 @@ export async function compresser(fichier, { maxOctets = 1_000_000, maxCote = 160
 
 // Envoi complet depuis la console : demande, envoi direct au stockage, confirmation.
 export async function envoyerPhoto(base, fichier, usage, texteAlt = null) {
-  const blob = await compresser(fichier);
+  return envoyerFichier(base, await compresser(fichier), usage, texteAlt);
+}
+
+// Même chemin sans compression (vidéo MP4 : envoyée telle quelle, décision 0041).
+export async function envoyerFichier(base, blob, usage, texteAlt = null) {
   const json = (r) => r.json().then((corps) => { if (!r.ok) throw new Error(corps.erreur ?? `HTTP ${r.status}`); return corps; });
   const poster = (chemin, corps) => fetch(base + chemin, {
     method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps),

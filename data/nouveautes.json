@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.6",
+    "date": "2026-12-06",
+    "points": [
+      "Actualités avec plusieurs photos (à faire défiler) et courte vidéo sous-titrée.",
+      "Liens vers d’autres sites sur l’accueil, avec leur pictogramme ou leur logo.",
+      "Logo de la commune dans l’entête de l’application."
+    ]
+  },
+  {
     "version": "0.5",
     "date": "2026-12-06",
     "points": [

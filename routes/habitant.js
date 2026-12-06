@@ -13,7 +13,7 @@ import { urbanisme } from '../lib/urbanisme.js';
 import { creerCache, lireQuestion, repondre } from '../lib/mel.js';
 import { CATEGORIES as CATEGORIES_IDEE, STATUTS as STATUTS_IDEE, lireIdee } from '../lib/idees.js';
 
-const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos,
+const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos, p.video_media,
   p.source_ical IS NOT NULL AS importe`;
 const B64URL = /^[A-Za-z0-9_-]{1,200}={0,2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,13 +41,13 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
 
   // Les photos : adresses publiques des médias publics (la RLS cache les privés).
   async function photos(q, lignes) {
-    const ids = [...new Set(lignes.flatMap((l) => l.photos))];
+    const ids = [...new Set(lignes.flatMap((l) => [...l.photos, ...(l.video_media ? [l.video_media] : [])]))];
     const urls = new Map();
     if (ids.length && stockage) {
       const { rows } = await q.query('SELECT id, cle_objet, texte_alt FROM media WHERE id = ANY($1)', [ids]);
       for (const m of rows) urls.set(m.id, { url: stockage.urlPublique(m.cle_objet), alt: m.texte_alt ?? '' });
     }
-    return lignes.map((l) => ({ ...l, photos: l.photos.map((id) => urls.get(id)).filter(Boolean) }));
+    return lignes.map(({ video_media: v, ...l }) => ({ ...l, photos: l.photos.map((id) => urls.get(id)).filter(Boolean), video: (v && urls.get(v)?.url) ?? null }));
   }
 
   // Deux onglets distincts : « Ma commune » (son fil et les relais qu’elle a
