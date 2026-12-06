@@ -198,6 +198,12 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Admin commune : `GET /api/admin/tableau` (vue générale), `GET /api/admin/idees`, `PUT /api/admin/idees/:id` `{statut, commentaire, masquee}` ; catégories de signalement dans l’onglet Signalements (`PUT /api/admin/categories-signalement`).
 - Leaflet 1.9.4 auto-hébergé (`public/vendor/leaflet`), fond Plan IGN.
 
+### Photos, vidéo, logo, liens externes (décision 0041)
+
+- `POST /api/admin/publications` accepte `photos` (≤ 10 images publiques), `video` (média MP4, usage `video`, 50 Mo) et `video_accessible: true` (obligatoire avec une vidéo).
+- `PUT /api/admin/accueil` : un lien externe porte `icone` (liste `icones_liens` de `GET /api/admin/accueil`) ou `image_media` (image publique de la commune). Météo, déchets et « Je participe » ne sont pas proposés (`module.ajoutable`).
+- Logo : envoyé en usage `identite`, enregistré par `PUT /api/admin/identite` (`logo_media`).
+
 ### Territoire côté habitant (décision 0037)
 
 - `GET /api/territoire/communes` : communes servies du territoire de l’adresse, avec leur adresse (écran « Changer de commune »).

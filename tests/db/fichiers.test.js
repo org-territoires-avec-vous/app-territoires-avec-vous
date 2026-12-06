@@ -23,6 +23,7 @@ const ADMINS = {
 const PREFIXE_A = 't/999000951/c/99951/';
 
 const WEBP = Buffer.concat([Buffer.from('RIFF\0\0\0\0WEBPVP8 '), Buffer.alloc(100, 1)]);
+const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 0x20]), Buffer.from('ftypisom'), Buffer.alloc(200, 3)]);
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(100, 2)]);
 
 let pool; let s3; let base;
@@ -31,11 +32,12 @@ const serveurs = [];
 before(async () => {
   if (opts.skip) return;
   await enSuperAdmin(url, async (c) => {
-    await c.query('DELETE FROM media WHERE territoire_id = $1', [T]);
+    for (const t of ['publication', 'tuile', 'media']) await c.query(`DELETE FROM ${t} WHERE territoire_id = $1`, [T]);
     await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000951', 'Fichiers', true) ON CONFLICT (id) DO NOTHING`, [T]);
     await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive) VALUES
                      ($1, $3, '99951', 'Fichiers A', 'fichiers-a', true), ($2, $3, '99952', 'Fichiers B', 'fichiers-b', true)
                    ON CONFLICT (id) DO NOTHING`, [A, B, T]);
+    await c.query(`INSERT INTO utilisateur (id, email, nom) VALUES ($1, 'fichiers@essai.invalid', 'Admin fichiers') ON CONFLICT (id) DO NOTHING`, [U]);
   });
   s3 = await demarrerFauxS3();
   pool = creerPool(url);
@@ -57,7 +59,9 @@ after(async () => {
   for (const s of serveurs) { s.closeAllConnections(); s.close(); }
   await pool?.fermer();
   await s3?.fermer();
-  await enSuperAdmin(url, (c) => c.query('DELETE FROM media WHERE territoire_id = $1', [T]));
+  await enSuperAdmin(url, async (c) => {
+    for (const t of ['publication', 'tuile', 'media']) await c.query(`DELETE FROM ${t} WHERE territoire_id = $1`, [T]);
+  });
 });
 
 const api = async (qui, chemin, corps = null) => {
@@ -162,4 +166,42 @@ test('sans stockage configuré : 503, jamais une URL inventée', opts, async () 
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ usage: 'publication', type: 'image/webp', taille: 10 }),
   });
   assert.equal(r.status, 503);
+});
+
+// Décision 0041 : vidéo d’une actualité (MP4, engagement d’accessibilité exigé)
+// et logo d’un lien externe (image publique de la commune, jamais d’une autre).
+const envoyerJson = (qui, methode, chemin, corps) => fetch(base + chemin, {
+  method: methode, headers: { 'x-essai': qui, 'content-type': 'application/json' }, body: JSON.stringify(corps),
+}).then(async (r) => ({ status: r.status, corps: await r.json() }));
+
+test('vidéo MP4 : acceptée seulement si c’en est une, publiée seulement avec l’engagement', opts, async () => {
+  const faux = await envoyer('A', { usage: 'video', type: 'video/mp4', octets: PNG });
+  assert.equal(faux.confirme.status, 415, 'contenu qui n’est pas un MP4');
+  const { confirme } = await envoyer('A', { usage: 'video', type: 'video/mp4', octets: MP4 });
+  assert.equal(confirme.status, 201);
+  const video = confirme.corps.id;
+  const pub = { titre: 'Fête', corps: 'En images.', video };
+  assert.equal((await envoyerJson('A', 'POST', '/api/admin/publications', pub)).status, 400, 'sans engagement');
+  assert.equal((await envoyerJson('A', 'POST', '/api/admin/publications', { ...pub, photos: [video], video: null })).status, 400, 'une vidéo n’est pas une photo');
+  assert.equal((await envoyerJson('B', 'POST', '/api/admin/publications', { ...pub, video_accessible: true })).status, 400, 'vidéo d’une autre commune');
+  const r = await envoyerJson('A', 'POST', '/api/admin/publications', { ...pub, video_accessible: true });
+  assert.equal(r.status, 201);
+  const ligne = await enSuperAdmin(url, (c) => c.query('SELECT video_media, video_accessible FROM publication WHERE id = $1', [r.corps.id]).then((x) => x.rows[0]));
+  assert.deepEqual(ligne, { video_media: video, video_accessible: true });
+  await assert.rejects(enSuperAdmin(url, (c) => c.query('UPDATE publication SET video_accessible = false WHERE id = $1', [r.corps.id])), /publication_video_engagement/);
+});
+
+test('lien externe : pictogramme de la liste, logo de la commune seulement', opts, async () => {
+  const { confirme } = await envoyer('A', { usage: 'identite', type: 'image/png', octets: PNG });
+  const logo = confirme.corps.id;
+  const lien = (extra) => ({ tuiles: [{ module: 'actualites' }, { libelle: 'École', url: 'https://ecole.essai.invalid', ...extra }] });
+  assert.equal((await envoyerJson('A', 'PUT', '/api/admin/accueil', lien({ icone: '💣' }))).status, 400, 'pictogramme hors liste');
+  assert.equal((await envoyerJson('B', 'PUT', '/api/admin/accueil', lien({ image_media: logo }))).status, 400, 'logo d’une autre commune');
+  const r = await envoyerJson('A', 'PUT', '/api/admin/accueil', lien({ image_media: logo }));
+  assert.equal(r.status, 200, JSON.stringify(r.corps));
+  assert.equal(r.corps.tuiles[1].image_media, logo);
+  assert.equal((await envoyerJson('A', 'PUT', '/api/admin/accueil', lien({ icone: '🏫' }))).corps.tuiles[1].icone, '🏫');
+  const g = await (await fetch(`${base}/api/admin/accueil`, { headers: { 'x-essai': 'A' } })).json();
+  assert.ok(!g.modules.some((m) => ['meteo', 'dechets', 'participer'].includes(m.code)), 'déjà présents ailleurs sur l’accueil');
+  assert.ok(g.icones_liens.includes('🏫'));
 });

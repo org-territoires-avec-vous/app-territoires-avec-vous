@@ -28,6 +28,7 @@ const ADMINS = {
 let pool; let serveur; let navigateur; let base;
 async function nettoyer(c) {
   await c.query('DELETE FROM publication WHERE territoire_id = $1', [T]);
+  await c.query('DELETE FROM tuile WHERE territoire_id = $1', [T]);
   for (const t of ['commune_fiche', 'commune_preference']) await c.query(`DELETE FROM ${t} WHERE territoire_id = $1`, [T]);
   await c.query('DELETE FROM domaine WHERE territoire_id = $1', [T]);
   await c.query('DELETE FROM dechetterie WHERE territoire_id = $1', [T]);
@@ -100,7 +101,7 @@ test('console de la commune : onglets, publication, fiche de la mairie', opts, a
 
   // Publier une actualité.
   await page.getByRole('tab', { name: 'Actualités' }).click();
-  await page.getByLabel('Titre').fill('Marché de Noël');
+  await page.getByLabel('Titre', { exact: true }).fill('Marché de Noël');
   await page.getByLabel('Texte', { exact: true }).fill('Samedi sur la place.');
   await page.getByRole('button', { name: 'Publier', exact: true }).click();
   await page.getByText('Publication enregistrée.').waitFor();
@@ -125,6 +126,28 @@ test('console de la commune : onglets, publication, fiche de la mairie', opts, a
   const accueil = await contexte.newPage();
   await accueil.goto(`${base}/gestion-a/`);
   assert.ok(await accueil.locator('a[href="tel:0102030405"]').count());
+
+  // Apparence (décision 0041) : « Enregistrer l’accueil » grisé sans modification,
+  // modules déjà présents ailleurs non proposés, lien externe avec pictogramme.
+  await page.getByRole('tab', { name: 'Apparence' }).click();
+  const enregistrer = page.getByRole('button', { name: 'Enregistrer l’accueil' });
+  await enregistrer.waitFor();
+  assert.ok(await enregistrer.isDisabled());
+  const proposes = await page.locator('#tuile-ajout option').allInnerTexts();
+  for (const absent of ['Météo et alertes', 'Déchets', 'Je participe']) assert.ok(!proposes.includes(absent), absent);
+  await mesurer(page);
+  await page.getByLabel('Libellé de la tuile').fill('Site de l’école');
+  await page.getByLabel('Adresse (https)').fill('https://ecole.essai.invalid/');
+  await page.locator('input[name="lien-icone"][value="🏫"]').check();
+  await page.getByRole('button', { name: 'Ajouter le lien' }).click();
+  assert.ok(!(await enregistrer.isDisabled()), 'actif après une modification');
+  await enregistrer.click();
+  await page.getByText('Accueil enregistré.').waitFor();
+  await accueil.reload();
+  const tuile = accueil.locator('a.tuile[href="https://ecole.essai.invalid/"]');
+  assert.match(await tuile.innerText(), /Site de l’école/);
+  assert.match(await tuile.locator('.tuile-icone').innerText(), /🏫/);
+  await enSuperAdmin(url, (c) => c.query('DELETE FROM tuile WHERE commune_id = $1', [A]));
   await contexte.close();
 });
 
@@ -141,7 +164,7 @@ test('console de l’intercommunalité : communes, publication ciblée, archivag
 
   await page.getByRole('tab', { name: 'Actualités du territoire' }).click();
   const p = page.locator('#onglet-territoire-actualites');
-  await p.getByLabel('Titre').fill('Collecte des sapins');
+  await p.getByLabel('Titre', { exact: true }).fill('Collecte des sapins');
   await p.getByLabel('Texte', { exact: true }).fill('Du 2 au 15 janvier.');
   await p.getByLabel('Gestion B').check();
   await p.getByRole('button', { name: 'Publier', exact: true }).click();

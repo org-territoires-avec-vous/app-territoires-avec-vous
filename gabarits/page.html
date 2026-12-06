@@ -33,6 +33,9 @@
   ol.etapes { padding-left: 1.5rem; } ol.etapes li { margin-bottom: 1rem; }
   .qr svg { width: 12rem; height: 12rem; }
   :focus-visible { outline: 3px solid var(--forest); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  input[type="file"] { padding: 0.5rem; background: var(--warm); }
 
   /* Console à onglets (décisions 0036, 0039). */
   main:has(.console) { max-width: 75rem; padding-top: 0; }
@@ -122,6 +125,10 @@
   .leaflet-control-attribution { font-size: 1rem !important; }
   .leaflet-control-attribution a { min-height: 2.75rem; }
   .leaflet-popup-content { font-size: 1rem; }
+  .console .logo-apercu img { max-width: 12rem; max-height: 6rem; object-fit: contain; display: block; margin: 0.5rem 0; }
+  .console fieldset.pictos { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
+  .console fieldset.pictos label.option { padding: 0.25rem 0.5rem; }
+  .console .picto { font-size: 1.5rem; line-height: 1; }
   .console .carte-signalements { height: 24rem; border-radius: 0.875rem; border: 1px solid var(--border); overflow: hidden; margin-bottom: 1rem; background: var(--mist); }
 </style>
 </head>

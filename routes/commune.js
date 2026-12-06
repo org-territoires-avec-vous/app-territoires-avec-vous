@@ -138,7 +138,7 @@ export function coquille(c, base, { urlPublique = null } = {}) {
     .replace('{{logo}}', image(c.logo_cle, c.logo_alt, 'logo'))
     .replace('{{photo}}', image(c.photo_cle, c.photo_alt, 'photo'))
     .replace('{{variables}}', variables(c.jetons))
-    .replace('{{grille}}', grilleHtml(c.tuiles ?? [], base))
+    .replace('{{grille}}', grilleHtml((c.tuiles ?? []).map((t) => ({ ...t, image_url: t.image_cle && urlPublique ? urlPublique(t.image_cle) : null })), base))
     .replace('{{retour}}', echapper(P.retour))
     .replace('{{version}}', echapper(NOUVEAUTES[0]?.version ?? ''))
     .replaceAll('{{libelle_nouveautes}}', echapper(P.nouveautes))

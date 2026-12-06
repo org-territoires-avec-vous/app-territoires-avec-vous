@@ -37,11 +37,31 @@ const json = (chemin, options) => {
 };
 const dateFr = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }).format(new Date(d));
 
+// Photos d’une actualité (décision 0041, comme MAT) : une seule = une image ;
+// plusieurs = galerie balayable (défilement natif) et barre ◀ « 2 / 5 » ▶ dessous.
+function galerie(photos) {
+  const img = (ph) => el('img', { src: ph.url, alt: ph.alt ?? '', loading: 'lazy' });
+  if (photos.length === 1) return [img(photos[0])];
+  const bande = el('div', { class: 'galerie', tabindex: '0', role: 'region', 'aria-label': `${photos.length} photos` }, ...photos.map(img));
+  const compte = el('span', { 'aria-live': 'polite', texte: `1 / ${photos.length}` });
+  bande.addEventListener('scroll', () => { compte.textContent = `${Math.round(bande.scrollLeft / Math.max(1, bande.clientWidth)) + 1} / ${photos.length}`; }, { passive: true });
+  return [bande, el('p', { class: 'galerie-barre' },
+    el('button', { type: 'button', 'aria-label': 'Photo précédente' }, '◀'), compte, el('button', { type: 'button', 'aria-label': 'Photo suivante' }, '▶'))];
+}
 function carte(p) {
+  const medias = p.photos?.length ? galerie(p.photos) : [];
+  if (medias.length > 1) {
+    const [precedent, suivant] = medias[1].querySelectorAll('button');
+    precedent.addEventListener('click', () => medias[0].scrollBy({ left: -medias[0].clientWidth, behavior: 'smooth' }));
+    suivant.addEventListener('click', () => medias[0].scrollBy({ left: medias[0].clientWidth, behavior: 'smooth' }));
+  }
+  // Vidéo : jamais en lecture automatique, rien de chargé avant le clic.
+  const video = p.video ? [el('video', { src: p.video, controls: '', preload: 'none', playsinline: '' })] : [];
   return el('article', { class: 'publication' },
     ...(p.commune ? [el('p', { class: 'source', texte: p.commune })] : []),
     el('h3', { texte: p.titre }),
     el('p', { class: 'date', texte: p.publie_le ? `Publié le ${dateFr(p.publie_le)}` : '' }),
+    ...medias, ...video,
     el('p', { texte: p.corps }));
 }
 

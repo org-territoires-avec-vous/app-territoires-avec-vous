@@ -17,7 +17,7 @@ import { ROUTES_MEL } from './mel.js';
 import { ROUTES_SUPERVISION } from './supervision.js';
 import { ROUTES_ARRIVEE } from './arrivee.js';
 import { lireRegle } from '../lib/urbanisme.js';
-import { grille, lireGrille, remplacerGrille } from '../lib/accueil.js';
+import { ICONES_LIENS, grille, lireGrille, remplacerGrille } from '../lib/accueil.js';
 import { journaliser } from '../lib/intervention.js';
 import { presenterFiche, validerChamps, CHAMPS, lireSaisie, saisirFiche } from '../lib/preremplissage.js';
 import { prefixeCommune, demanderEnvoi, verifierEnvoi, RefusFichier } from '../lib/fichiers.js';
@@ -227,8 +227,9 @@ export const ROUTES_ADMIN = [
     roles: ['admin_commune'],
     traiter: async (q, req) => {
       const g = await grille(q, req.admin.commune_id);
-      const { rows: modules } = await q.query('SELECT code, libelle, icone FROM module WHERE ancre IS NOT NULL ORDER BY ordre_defaut NULLS LAST, code');
-      return { ...g, modules };
+      // Modules déjà présents ailleurs sur l’accueil (météo, déchets, « Je participe ») : non proposés.
+      const { rows: modules } = await q.query('SELECT code, libelle, icone FROM module WHERE ancre IS NOT NULL AND ajoutable ORDER BY ordre_defaut NULLS LAST, code');
+      return { ...g, modules, icones_liens: ICONES_LIENS };
     },
   },
   {
@@ -239,6 +240,12 @@ export const ROUTES_ADMIN = [
       const { rows } = await q.query('SELECT code FROM module WHERE ancre IS NOT NULL');
       const g = lireGrille(req.body.tuiles, new Set(rows.map((r) => r.code)));
       if (g.erreur) return { statut: 400, corps: { erreur: g.erreur } };
+      // Logo d’un lien : une image publique de la commune (la RLS cache les autres).
+      const images = [...new Set(g.tuiles.map((t) => t.image_media).filter(Boolean))];
+      if (images.length) {
+        const { rowCount } = await q.query(`SELECT 1 FROM media WHERE id = ANY($1) AND commune_id = $2 AND NOT prive AND type_mime LIKE 'image/%'`, [images, req.admin.commune_id]);
+        if (rowCount !== images.length) return { statut: 400, corps: { erreur: 'logo inconnu ou privé' } };
+      }
       await remplacerGrille(q, req.admin, g.tuiles);
       await journaliser(q, req.admin, req.admin.commune_id, { action: 'accueil.modifier', detail: { tuiles: g.tuiles.length } });
       return { statut: 200, corps: await grille(q, req.admin.commune_id) };

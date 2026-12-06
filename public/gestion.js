@@ -115,6 +115,13 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
   const d = await api('publications');
   const prefs = await api('preferences');
   const st = etat('actualites-etat');
+  const photos = elt('input', { id: 'pub-photos', name: 'pub-photos', type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true });
+  const descriptions = elt('div', {});
+  const video = elt('input', { id: 'pub-video', name: 'pub-video', type: 'file', accept: 'video/mp4' });
+  // Comme MAT : pas de vidéo sans l’engagement (le serveur et la base le revérifient).
+  const engagement = elt('label', { class: 'option', for: 'pub-engagement', hidden: true },
+    elt('input', { id: 'pub-engagement', type: 'checkbox' }),
+    elt('span', { texte: 'Je m’engage : la vidéo porte des sous-titres incrustés et tout l’essentiel y est dit à l’oral.' }));
   const form = elt('form', { id: 'publier', novalidate: true },
     elt('h3', { texte: 'Publier' }),
     champ('pub-type', 'Type', choixListe('pub-type', TYPES, 'actualite')),
@@ -123,12 +130,26 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
     champ('pub-debut', 'Date et heure de l’événement', entree('pub-debut', { type: 'datetime-local' }), 'Obligatoire pour un événement.'),
     champ('pub-lieu', 'Lieu', entree('pub-lieu', { maxlength: 300 })),
     champ('pub-le', 'Publier plus tard (facultatif)', entree('pub-le', { type: 'datetime-local' }), 'Vide : publiée tout de suite.'),
+    champ('pub-photos', 'Photos (10 au plus)', photos, 'Compressées dans le navigateur avant l’envoi. La première sert de couverture.'),
+    descriptions,
+    champ('pub-video', 'Courte vidéo (facultative, MP4, 50 Mo au plus)', video, 'Jamais lue automatiquement.'),
+    engagement,
     interrupteur('pub-notifier', 'Envoyer une notification aux abonnés « Ma commune »', false),
     interrupteur('pub-brouillon', 'Garder en brouillon', false),
     elt('button', { type: 'submit' }, 'Publier'));
-  form.addEventListener('submit', (e) => {
+  // Une description par photo (texte alternatif, lu par la synthèse vocale).
+  photos.addEventListener('change', () => {
+    descriptions.replaceChildren(...[...photos.files].slice(0, 10).map((f, i) => champ(`pub-alt-${i}`, `Description de la photo ${i + 1} (${f.name})`,
+      entree(`pub-alt-${i}`, { maxlength: 300 }), i ? null : 'Ce que montre la photo, en une phrase. Vide si elle est décorative.')));
+  });
+  video.addEventListener('change', () => { engagement.hidden = !video.files.length; });
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = (id) => document.getElementById(id).value.trim();
+    if (photos.files.length > 10) { st.textContent = '10 photos au plus.'; return; }
+    if (video.files.length && !document.getElementById('pub-engagement').checked) {
+      st.textContent = 'Cochez l’engagement d’accessibilité pour publier une vidéo.'; document.getElementById('pub-engagement').focus(); return;
+    }
     const corps = {
       type: v('pub-type'), titre: v('pub-titre'), corps: v('pub-corps'),
       debut: v('pub-debut') ? new Date(v('pub-debut')).toISOString() : null,
@@ -138,7 +159,20 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
       brouillon: document.getElementById('pub-brouillon').checked,
     };
     if (!corps.titre || !corps.corps) { st.textContent = 'Indiquez un titre et un texte.'; return; }
-    agir(st, 'Publication enregistrée.', () => api('publications', 'POST', corps), () => recharger(p));
+    agir(st, 'Publication enregistrée.', async () => {
+      const { envoyerPhoto, envoyerFichier } = await import('./compression.js');
+      corps.photos = [];
+      for (const [i, f] of [...photos.files].entries()) {
+        st.textContent = `Envoi de la photo ${i + 1} sur ${photos.files.length}…`;
+        corps.photos.push((await envoyerPhoto('', f, 'publication', v(`pub-alt-${i}`) || null)).id);
+      }
+      if (video.files.length) {
+        st.textContent = 'Envoi de la vidéo…';
+        corps.video = (await envoyerFichier('', video.files[0], 'video')).id;
+        corps.video_accessible = true;
+      }
+      return api('publications', 'POST', corps);
+    }, () => recharger(p));
   });
 
   const fil = elt('ul', { class: 'lignes' });
@@ -428,45 +462,106 @@ CHARGEURS['onglet-apparence'] = async function apparence(p) {
       fond ? elt('span', { class: 'pastille', style: `background:${fond}`, 'aria-hidden': 'true' }) : null,
       elt('span', { texte: pa.libelle })));
   }
+  // Logo de la commune (décision 0041) : affiché dans l’entête de l’application.
+  let logo = identite?.logo_media ?? null;
+  const apercu = elt('div', { class: 'logo-apercu' });
+  const montrerLogo = async () => {
+    if (!logo) { apercu.replaceChildren(elt('p', { class: 'meta', texte: 'Aucun logo : l’entête affiche le nom de l’application.' })); return; }
+    try { const { url } = await api(`fichiers/${logo}/url`); apercu.replaceChildren(elt('img', { src: url, alt: 'Logo actuel' })); } catch { apercu.replaceChildren(elt('p', { class: 'meta', texte: 'Logo enregistré (aperçu indisponible).' })); }
+  };
+  const fichierLogo = elt('input', { id: 'id-logo', name: 'id-logo', type: 'file', accept: 'image/png,image/jpeg,image/webp' });
+  const retirer = bouton('Retirer le logo', () => { logo = null; montrerLogo(); ident.dispatchEvent(new Event('change')); }, { class: 'secondaire danger' });
   const ident = elt('form', { id: 'identite', novalidate: true },
     champ('id-nom', 'Nom de l’application', entree('id-nom', { maxlength: 60, value: identite?.nom_app ?? '' })),
     champ('id-court', 'Nom court (écran d’accueil du téléphone, 12 caractères)', entree('id-court', { maxlength: 12, value: identite?.nom_court ?? '' })),
-    couleurs, elt('button', { type: 'submit' }, 'Enregistrer l’identité'));
+    couleurs,
+    elt('fieldset', {}, elt('legend', { texte: 'Logo de la commune' }), apercu,
+      champ('id-logo', 'Envoyer un logo (PNG, JPEG ou WebP)', fichierLogo, 'Fond transparent de préférence ; il est réduit dans le navigateur avant l’envoi.'),
+      retirer),
+    elt('button', { type: 'submit' }, 'Enregistrer l’identité'));
   ident.addEventListener('submit', (e) => {
     e.preventDefault();
     const palette = ident.querySelector('input[name="palette"]:checked')?.value;
-    agir(st, 'Identité enregistrée.', () => api('identite', 'PUT', {
-      nom_app: document.getElementById('id-nom').value, nom_court: document.getElementById('id-court').value, palette,
-      logo_media: identite?.logo_media ?? null, photo_media: identite?.photo_media ?? null,
-    }));
+    agir(st, 'Identité enregistrée.', async () => {
+      if (fichierLogo.files[0]) {
+        st.textContent = 'Envoi du logo…';
+        const { envoyerPhoto } = await import('./compression.js');
+        logo = (await envoyerPhoto('', fichierLogo.files[0], 'identite', `Logo de ${document.getElementById('id-nom').value || 'la commune'}`)).id;
+      }
+      return api('identite', 'PUT', {
+        nom_app: document.getElementById('id-nom').value, nom_court: document.getElementById('id-court').value, palette,
+        logo_media: logo, photo_media: identite?.photo_media ?? null,
+      });
+    }, () => recharger(p));
   });
 
+  // Tuiles de l’accueil : visibles, ordre, ajout d’un module ou d’un lien externe.
   const tuiles = g.tuiles.map((t) => ({ ...t }));
   const ul = elt('ol', { class: 'lignes tuiles' });
+  const enregistrer = bouton('Enregistrer l’accueil', () => agir(st, 'Accueil enregistré.', () => api('accueil', 'PUT', {
+    tuiles: tuiles.map((t) => (t.module ? { module: t.module, visible: t.visible }
+      : { libelle: t.libelle, url: t.url, icone: t.image_media ? null : t.icone ?? null, image_media: t.image_media ?? null, visible: t.visible })),
+  }), () => recharger(p)), { disabled: true });
+  // Grisé tant que rien n’a changé (comme les formulaires, décision 0039).
+  const modifie = () => { enregistrer.disabled = false; };
   const dessiner = () => {
     ul.replaceChildren(...tuiles.map((t, i) => {
       const id = `tuile-${i}`;
       const c = elt('input', { id, type: 'checkbox', role: 'switch', checked: t.visible });
-      c.addEventListener('change', () => { t.visible = c.checked; });
-      const deplacer = (d) => () => { const j = i + d; [tuiles[i], tuiles[j]] = [tuiles[j], tuiles[i]]; dessiner(); ul.querySelectorAll('li')[j].querySelector(`button[data-sens="${d}"]`)?.focus(); };
+      c.addEventListener('change', () => { t.visible = c.checked; modifie(); });
+      const deplacer = (d) => () => { const j = i + d; [tuiles[i], tuiles[j]] = [tuiles[j], tuiles[i]]; modifie(); dessiner(); ul.querySelectorAll('li')[j].querySelector(`button[data-sens="${d}"]`)?.focus(); };
       return elt('li', {},
-        elt('label', { class: 'option', for: id }, c, elt('span', { texte: `${t.icone ?? ''} ${t.libelle}`.trim() })),
+        elt('label', { class: 'option', for: id }, c, elt('span', { texte: `${t.image_media ? '🖼️' : t.icone ?? ''} ${t.libelle}`.trim() }),
+          t.url ? elt('span', { class: 'meta', texte: ' · lien externe' }) : null),
         elt('div', { class: 'actions' },
           bouton('Monter', deplacer(-1), { disabled: i === 0, 'data-sens': -1, 'aria-label': `Monter « ${t.libelle} »` }),
-          bouton('Descendre', deplacer(1), { disabled: i === tuiles.length - 1, 'data-sens': 1, 'aria-label': `Descendre « ${t.libelle} »` })));
+          bouton('Descendre', deplacer(1), { disabled: i === tuiles.length - 1, 'data-sens': 1, 'aria-label': `Descendre « ${t.libelle} »` }),
+          t.url ? bouton('Retirer', () => { tuiles.splice(i, 1); modifie(); dessiner(); }, { class: 'danger', 'aria-label': `Retirer le lien « ${t.libelle} »` }) : null));
     }));
   };
   dessiner();
+  // Seuls les modules absents de la grille et absents ailleurs sur l’accueil (le serveur filtre).
   const absents = g.modules.filter((m) => !tuiles.some((t) => t.module === m.code));
   const ajout = absents.length ? choixListe('tuile-ajout', absents.map((m) => [m.code, m.libelle]), absents[0].code) : null;
+
+  // Lien externe : libellé, adresse, pictogramme de la liste ou logo envoyé.
+  const pictos = elt('fieldset', { class: 'pictos' }, elt('legend', { texte: 'Pictogramme' }));
+  g.icones_liens.forEach((ic, i) => pictos.append(elt('label', { class: 'option' },
+    elt('input', { type: 'radio', name: 'lien-icone', value: ic, checked: i === 0 }), elt('span', { class: 'picto', texte: ic, 'aria-hidden': 'true' }),
+    elt('span', { class: 'visually-hidden', texte: `Pictogramme ${i + 1}` }))));
+  const lienLogo = elt('input', { id: 'lien-logo', name: 'lien-logo', type: 'file', accept: 'image/png,image/jpeg,image/webp' });
+  const lien = elt('form', { id: 'ajout-lien', novalidate: true },
+    elt('h3', { texte: 'Ajouter un lien externe' }),
+    elt('p', { class: 'aide', texte: 'Site de l’école, page Facebook, réservation… Il s’ouvre dans une nouvelle fenêtre.' }),
+    champ('lien-libelle', 'Libellé de la tuile (40 caractères)', entree('lien-libelle', { maxlength: 40 })),
+    champ('lien-url', 'Adresse (https)', entree('lien-url', { type: 'url', maxlength: 500, placeholder: 'https://' })),
+    pictos,
+    champ('lien-logo', 'Ou un logo (remplace le pictogramme)', lienLogo),
+    elt('button', { type: 'submit' }, 'Ajouter le lien'));
+  lien.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const libelle = document.getElementById('lien-libelle').value.trim();
+    const url = document.getElementById('lien-url').value.trim();
+    if (!libelle || !/^https:\/\/\S+$/.test(url)) { st.textContent = 'Indiquez un libellé et une adresse commençant par https://.'; return; }
+    agir(st, 'Lien ajouté : enregistrez l’accueil pour le publier.', async () => {
+      let image = null;
+      if (lienLogo.files[0]) {
+        st.textContent = 'Envoi du logo…';
+        const { envoyerPhoto } = await import('./compression.js');
+        image = (await envoyerPhoto('', lienLogo.files[0], 'identite', null)).id;
+      }
+      tuiles.push({ module: null, libelle, url, icone: lien.querySelector('input[name="lien-icone"]:checked')?.value ?? null, image_media: image, visible: true });
+      lien.reset(); modifie(); dessiner();
+    });
+  });
+
   remplir(p, elt('h2', { texte: 'Apparence' }), st, ident,
     elt('h3', { texte: 'Tuiles de l’accueil' }),
-    elt('p', { class: 'aide', texte: 'Cochez les tuiles à afficher et choisissez leur ordre.' }), ul,
+    elt('p', { class: 'aide', texte: 'Cochez les tuiles à afficher et choisissez leur ordre. La météo, les déchets et la prochaine manifestation sont déjà sur l’accueil (« L’essentiel ») : ils ne se proposent pas en tuile.' }), ul,
     ajout ? elt('div', { class: 'actions' }, champ('tuile-ajout', 'Ajouter une tuile', ajout),
-      bouton('Ajouter', () => { const m = g.modules.find((x) => x.code === ajout.value); tuiles.push({ module: m.code, libelle: m.libelle, icone: m.icone, visible: true }); ajout.querySelector(`option[value="${m.code}"]`).remove(); dessiner(); })) : null,
-    bouton('Enregistrer l’accueil', () => agir(st, 'Accueil enregistré.', () => api('accueil', 'PUT', {
-      tuiles: tuiles.map((t) => (t.module ? { module: t.module, visible: t.visible } : { libelle: t.libelle, url: t.url, visible: t.visible })),
-    }))));
+      bouton('Ajouter', () => { const m = g.modules.find((x) => x.code === ajout.value); tuiles.push({ module: m.code, libelle: m.libelle, icone: m.icone, visible: true }); ajout.querySelector(`option[value="${m.code}"]`).remove(); modifie(); dessiner(); }, { class: 'secondaire' })) : null,
+    enregistrer, lien);
+  await montrerLogo();
 };
 
 // ---------------------------------------------------------------------------

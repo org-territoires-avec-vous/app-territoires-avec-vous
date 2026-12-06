@@ -28,10 +28,14 @@ export function lirePublication(b) {
   if (debut && fin && fin < debut) erreurs.push('la fin précède le début');
   if (b.lieu && !lieu) erreurs.push('lieu trop long');
   if (!Array.isArray(photos) || photos.length > 10 || !photos.every((x) => UUID.test(x))) erreurs.push('photos : identifiants de médias');
+  // Vidéo (décision 0041) : une seule, et jamais sans l’engagement d’accessibilité.
+  const video = b.video ?? null;
+  if (video !== null && !UUID.test(String(video))) erreurs.push('vidéo : identifiant de média');
+  if (video !== null && b.video_accessible !== true) erreurs.push('vidéo : engagement d’accessibilité requis (sous-titres incrustés, l’essentiel dit à l’oral)');
   if (erreurs.length) return { erreur: erreurs.join(' ; ') };
   const statut = b.brouillon === true ? 'brouillon' : publieLe && publieLe > new Date() ? 'programmee' : 'publiee';
   return {
-    titre, corps, type, debut, fin, lieu, photos, statut,
+    titre, corps, type, debut, fin, lieu, photos, video, statut,
     publie_le: statut === 'brouillon' ? null : statut === 'programmee' ? publieLe : new Date(),
     notifier: b.notifier === true,
   };
@@ -71,18 +75,24 @@ export const ROUTES_PUBLICATIONS = [
       const a = req.admin;
       const cree = await withContext(pool, contexteAdmin(a), async (q) => {
         if (p.photos.length) {
-          const { rowCount } = await q.query('SELECT 1 FROM media WHERE id = ANY($1) AND NOT prive', [p.photos]);
+          const { rowCount } = await q.query(`SELECT 1 FROM media WHERE id = ANY($1) AND NOT prive AND type_mime LIKE 'image/%'`, [p.photos]);
           if (rowCount !== new Set(p.photos).size) return null;
         }
+        if (p.video) {
+          const { rowCount } = await q.query(`SELECT 1 FROM media WHERE id = $1 AND NOT prive AND type_mime = 'video/mp4'`, [p.video]);
+          if (!rowCount) return null;
+        }
         const { rows: [r] } = await q.query(
-          `INSERT INTO publication (territoire_id, commune_id, canal, type, titre, corps, debut, fin, lieu, photos, statut, publie_le, notifier, auteur_id)
-           VALUES ($1, $2, 'commune', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
-          [a.territoire_id, a.commune_id, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.photos, p.statut, p.publie_le, p.notifier, a.utilisateur_id],
+          `INSERT INTO publication (territoire_id, commune_id, canal, type, titre, corps, debut, fin, lieu, photos, statut, publie_le, notifier, auteur_id,
+                                    video_media, video_accessible)
+           VALUES ($1, $2, 'commune', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
+          [a.territoire_id, a.commune_id, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.photos, p.statut, p.publie_le, p.notifier, a.utilisateur_id,
+            p.video, p.video !== null],
         );
         await journaliser(q, a, a.commune_id, { action: 'publication.creer', cible: r.id, detail: { statut: p.statut } });
         return r;
       });
-      if (!cree) return { statut: 400, corps: { erreur: 'photo inconnue ou privée' } };
+      if (!cree) return { statut: 400, corps: { erreur: 'photo ou vidéo inconnue ou privée' } };
       const notification = await notifierSiPublie(pool, envoyerPush, {
         ...p, id: cree.id, canal: 'commune', territoire_id: a.territoire_id, commune_id: a.commune_id,
       });
