@@ -34,6 +34,16 @@
   },
   "pages": {
     "grille": "Rubriques",
+    "rubriques": {
+      "demarches": "Démarches et services",
+      "actualite": "Actualité et calendrier",
+      "participer": "Participez et signalez",
+      "pratique": "Vie pratique",
+      "liens": "Liens utiles"
+    },
+    "retour": "Retour à l’accueil",
+    "participer": "Je participe",
+    "participer_ferme": "La boîte à idées et les sondages ne sont pas encore ouverts dans cette commune.",
     "pied": "Informations légales",
     "accueil": "Accueil",
     "nouvelle_fenetre": "(nouvelle fenêtre)",

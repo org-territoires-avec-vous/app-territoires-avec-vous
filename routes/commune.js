@@ -20,6 +20,10 @@ const STATIQUES = {
   'compression.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'compression.js')) },
   'sw.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'sw.js')) },
   'icone.svg': { type: 'image/svg+xml', corps: readFileSync(join(RACINE, 'public', 'icone.svg')) },
+  'fete-du-jour.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'fete-du-jour.js')) },
+  // Nunito (police variable, licence SIL OFL), auto-hébergée comme dans MAT : aucune requête vers un tiers.
+  'polices/nunito-latin.woff2': { type: 'font/woff2', corps: readFileSync(join(RACINE, 'public', 'polices', 'nunito-variable-latin.woff2')) },
+  'polices/nunito-latin-ext.woff2': { type: 'font/woff2', corps: readFileSync(join(RACINE, 'public', 'polices', 'nunito-variable-latin-ext.woff2')) },
 };
 const MESSAGES = JSON.parse(readFileSync(join(RACINE, 'i18n', 'fr.json'), 'utf8'));
 
@@ -116,6 +120,9 @@ export function coquille(c, base, { urlPublique = null } = {}) {
     .replace('{{photo}}', image(c.photo_cle, c.photo_alt, 'photo'))
     .replace('{{variables}}', variables(c.jetons))
     .replace('{{grille}}', grilleHtml(c.tuiles ?? [], base))
+    .replace('{{retour}}', echapper(P.retour))
+    .replace('{{participer}}', echapper(P.participer))
+    .replace('{{participer_ferme}}', echapper(P.participer_ferme))
     .replace('{{mairie}}', mairieHtml(c.fiche))
     .replace('{{horaires_mairie}}', horairesJson(c.fiche))
     .replace('{{urgences}}', urgencesHtml(c.fiche))

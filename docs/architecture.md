@@ -45,7 +45,7 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 - **Coquille unique**, rendue par le serveur avec la configuration de la commune injectée : nom, couleurs (variables CSS), tuiles, modules. Aucun texte propre à une commune dans le code.
 - **Manifest par commune** : `GET /manifest.webmanifest` généré (nom « [Commune] Avec Toi », icônes depuis le logo, `theme_color`).
 - **Service worker par origine** (une origine = une commune) : précache des fichiers hachés, réseau d’abord pour l’API, consultation hors ligne des dernières pages vues.
-- Bureau (≥ 1024 px, décision 0029) : même coquille, présentation et grille côte à côte, sections en deux colonnes CSS équilibrées.
+- Accueil (décision 0033) : bandeau de la commune (date, fête du jour, essentiel), rubriques de tuiles ; chaque tuile ouvre un écran. Bureau (≥ 1024 px, décision 0029) : même coquille, rubriques en deux colonnes.
 - Accessibilité : texte ≥ 16 px, cibles ≥ 44 px, palette contrôlée (AA vérifié en CI), mode simplifié senior, apostrophe typographique ’ dans tous les libellés (contrôle en CI).
 - Console admin : même dépôt, entrée `/admin`, chargée seulement après connexion. Trois vues selon le rôle : commune, territoire, plateforme.
 

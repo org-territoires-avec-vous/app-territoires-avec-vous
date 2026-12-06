@@ -123,7 +123,7 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 
 ### Accueil et pages obligatoires (T12, décision 0023)
 
-- Grille d’accueil 3 × 3 rendue par le serveur dans la coquille (`lib/accueil.js`, `lib/pages.js`) : par défaut les 9 modules du référentiel (migration 0010), identiques dans toutes les communes ; sinon les tuiles visibles de la commune.
+- Accueil par rubriques rendu par le serveur dans la coquille (`lib/accueil.js`, `lib/pages.js`, décision 0033) : par défaut les 9 modules du référentiel (migrations 0010 et 0016), rangés sous leur rubrique ; sinon les tuiles visibles de la commune. Chaque tuile ouvre son écran (`#ancre`).
 - `GET`/`PUT /api/admin/accueil` (mairie) : `{tuiles: [{module, visible} | {libelle, url, visible}]}`, dans l’ordre voulu ; modules connus et sans doublon, tuile externe en `https://`, 18 au plus, au moins une visible. L’habitant voit le changement au rechargement.
 - Pages obligatoires à l’adresse de chaque commune : `plan-du-site`, `mentions-legales`, `donnees-personnelles`, `accessibilite`, liées par le pied de page de toutes les pages. Textes dans `i18n/fr.json` ; coordonnées lues dans la fiche commune, hébergeur dans `HEBERGEUR_NOM` / `HEBERGEUR_ADRESSE` ; absent = « indisponible ».
 - `tests/e2e/accueil.test.js` : axe-core sans violation, texte ≥ 16 px et cibles ≥ 44 px, à 375 et 1280 px.
@@ -173,9 +173,9 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 
 ### Version bureau (T23, décision 0029)
 
-- Au-delà de 1024 px, même coquille : présentation et grille côte à côte, puis les sections en deux colonnes CSS équilibrées par le navigateur.
+- Au-delà de 1024 px, même coquille : cartes de l’essentiel sur une ligne, rubriques en deux colonnes (décision 0033).
 - Sections « Agenda » (`GET api/agenda`) et « Ma mairie » (fiche : adresse, téléphone, e-mail, horaires ; « indisponible » sinon) sur l’accueil, aux deux largeurs.
-- `tests/e2e/bureau.test.js` : mêmes écrans à 375 et 1280 px, axe, texte ≥ 16 px, cibles ≥ 44 px, repères, écart de hauteur des colonnes ≤ 25 %.
+- `tests/e2e/bureau.test.js` : mêmes écrans à 375 et 1280 px, axe, texte ≥ 16 px, cibles ≥ 44 px, repères, écart de hauteur des colonnes de rubriques ≤ 25 % ; chaque écran mesuré.
 
 ### Supervision (T19, décision 0028)
 

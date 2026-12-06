@@ -55,7 +55,7 @@ test('signaler sans compte, puis suivre son signalement', opts, async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 375, height: 900 } });
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
-  await page.goto(`${base}/signale-a/`);
+  await page.goto(`${base}/signale-a/#signaler`);
   await page.getByLabel('Catégorie').waitFor();
 
   await page.addScriptTag({ path: AXE });
