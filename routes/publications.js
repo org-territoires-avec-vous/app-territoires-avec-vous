@@ -129,6 +129,16 @@ export const ROUTES_PUBLICATIONS = [
     },
   },
   {
+    methode: 'get', chemin: '/api/admin/preferences',
+    roles: ['admin_commune'],
+    traiter: async (q, req) => {
+      const { rows: [p] } = await q.query(
+        'SELECT bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat FROM commune_preference WHERE commune_id = $1', [req.admin.commune_id],
+      );
+      return p ?? { bandeau_territoire: true, agenda_ical_url: null, agenda_ical_le: null, agenda_ical_etat: null };
+    },
+  },
+  {
     // Le bandeau du territoire sur l’accueil : au choix de la mairie (BF-06).
     // L’agenda iCal (lecture seule, pendant la transition).
     methode: 'put', chemin: '/api/admin/preferences',

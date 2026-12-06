@@ -185,6 +185,12 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Tâches : mail quotidien à partir de 7 h (Paris) ; toutes les 5 min, alertes (10 erreurs en 5 min, Mistral 80 %, base 90 %, base injoignable), une seule fois par clé (`alerte_envoyee`).
 - Variables : `SUPERVISION_BASE_LIMITE_MO`, `SUPERVISION_EMAIL`, `SUPERVISION_DEPOT`, `GITHUB_TOKEN` ; vides ⇒ « non configuré ».
 
+### Console à onglets (décision 0036)
+
+- `/admin` : onglets selon le rôle (`public/gestion.js`). Commune : Actualités, Signalements, Fiche mairie, Apparence, MEL, Arrivée, Anomalie. Intercommunalité : Communes, Actualités du territoire, Déchetteries, Anomalie.
+- `PUT /api/admin/fiche` `{adresse_mairie?, telephone?, email?, horaires?}` : saisie de la mairie (état « saisie », jamais écrasée par le préremplissage) ; `GET /api/admin/preferences`.
+- `GET /api/admin/territoire/publications`, `POST /api/admin/territoire/publications/:id/archiver`.
+
 ### Déploiement et recette (T21, décision 0032)
 
 - Image unique (`Dockerfile`, entrée `scripts/demarrer.js`) ; `MIGRER_AU_DEMARRAGE=1` : rôle `tav_app`, migrations, environnement, super-admin (`db/preparer.js`).

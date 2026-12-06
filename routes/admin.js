@@ -18,7 +18,7 @@ import { ROUTES_ARRIVEE } from './arrivee.js';
 import { lireRegle } from '../lib/urbanisme.js';
 import { grille, lireGrille, remplacerGrille } from '../lib/accueil.js';
 import { journaliser } from '../lib/intervention.js';
-import { presenterFiche, validerChamps, CHAMPS } from '../lib/preremplissage.js';
+import { presenterFiche, validerChamps, CHAMPS, lireSaisie, saisirFiche } from '../lib/preremplissage.js';
 import { prefixeCommune, demanderEnvoi, verifierEnvoi, RefusFichier } from '../lib/fichiers.js';
 
 const SANS_STOCKAGE = { statut: 503, corps: { erreur: 'stockage des fichiers non configuré' } };
@@ -88,6 +88,21 @@ export const ROUTES_ADMIN = [
     traiter: async (q, req) => {
       const { rows: [f] } = await q.query('SELECT * FROM commune_fiche WHERE commune_id = $1', [req.admin.commune_id]);
       return presenterFiche(f ?? { commune_id: req.admin.commune_id, provenance: {}, sources: [] });
+    },
+  },
+  {
+    // La mairie corrige ou complète sa fiche (adresse, téléphone, e-mail, horaires).
+    methode: 'put', chemin: '/api/admin/fiche',
+    roles: ['admin_commune'],
+    executer: async (req, { pool }) => {
+      const s = lireSaisie(req.body);
+      if (s.erreur) return { statut: 400, corps: { erreur: s.erreur } };
+      const a = req.admin;
+      return withContext(pool, contexteAdmin(a), async (q) => {
+        const fiche = await saisirFiche(q, { id: a.commune_id, territoire_id: a.territoire_id }, s.valeurs);
+        await journaliser(q, a, a.commune_id, { action: 'fiche.saisir', detail: { champs: Object.keys(s.valeurs) } });
+        return { statut: 200, corps: fiche };
+      });
     },
   },
   {

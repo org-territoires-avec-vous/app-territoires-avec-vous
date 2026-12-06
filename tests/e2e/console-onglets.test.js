@@ -1,0 +1,151 @@
+// E2E (décision 0036) : console à onglets, côté commune puis côté
+// intercommunalité. Onglets au clavier, publication, fiche de la mairie saisie
+// (puis protégée du préremplissage), publication du territoire ciblée puis
+// archivée, axe sans violation, texte ≥ 16 px, cibles ≥ 44 px.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { chromium } from 'playwright';
+import { urlBase } from '../db/aide.js';
+import { enSuperAdmin, uid } from '../db/aide-seed.js';
+import { construireApp } from '../../app.js';
+import { creerPool } from '../../db/contexte.js';
+import { couperReseauExterne } from './reseau.js';
+import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
+import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
+
+const AXE = createRequire(import.meta.url).resolve('axe-core');
+const url = urlBase('DATABASE_URL');
+const opts = { skip: url ? false : 'DATABASE_URL absente' };
+const T = uid(6301); const A = uid(6311); const B = uid(6312); const U = uid(6341);
+const ADMINS = {
+  commune: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: A },
+  territoire: { utilisateur_id: U, role: 'admin_territoire', territoire_id: T, commune_id: null },
+};
+
+let pool; let serveur; let navigateur; let base;
+async function nettoyer(c) {
+  await c.query('DELETE FROM publication WHERE territoire_id = $1', [T]);
+  for (const t of ['commune_fiche', 'commune_preference']) await c.query(`DELETE FROM ${t} WHERE territoire_id = $1`, [T]);
+  await c.query('DELETE FROM domaine WHERE territoire_id = $1', [T]);
+}
+
+before(async () => {
+  if (!url) return;
+  await enSuperAdmin(url, async (c) => {
+    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000631', 'Territoire fictif onglets', true) ON CONFLICT (id) DO NOTHING`, [T]);
+    await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut) VALUES
+                     ($1, $3, '99631', 'Gestion A', 'gestion-a', true, 'active'), ($2, $3, '99632', 'Gestion B', 'gestion-b', true, 'active') ON CONFLICT (id) DO NOTHING`, [A, B, T]);
+    await c.query(`INSERT INTO utilisateur (id, email, nom) VALUES ($1, 'onglets-6341@essai.invalid', 'Admin onglets') ON CONFLICT (id) DO NOTHING`, [U]);
+    await nettoyer(c);
+    await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES
+                     ('localhost', '/gestion-a/', $1, $2, 'provisoire'), ('localhost', '/gestion-b/', $1, $3, 'provisoire')`, [T, A, B]);
+  });
+  pool = creerPool(url);
+  // L’admin dépend du préfixe de l’adresse : /gestion-a/ = commune, /gestion-b/ = territoire.
+  serveur = construireApp({
+    pool, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerMail: async () => {}, envoyerPush: null,
+    authentifier: async (req) => (req.originalUrl.startsWith('/gestion-b/') ? ADMINS.territoire : ADMINS.commune),
+  }).listen(0);
+  base = `http://localhost:${serveur.address().port}`;
+  navigateur = await chromium.launch();
+});
+
+after(async () => {
+  if (!url) return;
+  await navigateur?.close();
+  serveur?.closeAllConnections();
+  serveur?.close();
+  await pool?.fermer();
+  await enSuperAdmin(url, nettoyer);
+});
+
+async function mesurer(page) {
+  const m = await page.evaluate(() => ({
+    petitTexte: [...document.querySelectorAll('main *')].filter((e) => e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+      && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.textContent.trim().slice(0, 30)),
+    petitesCibles: [...document.querySelectorAll('main a, main button, main select, main textarea, main input:not([type=checkbox]):not([type=radio]), main summary, main label.option')]
+      .filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 44).map((e) => e.outerHTML.slice(0, 80)),
+  }));
+  assert.deepEqual(m.petitTexte, []);
+  assert.deepEqual(m.petitesCibles, []);
+  await page.addScriptTag({ path: AXE });
+  const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
+  assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), []);
+}
+
+test('console de la commune : onglets, publication, fiche de la mairie', opts, async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 390, height: 900 } });
+  await couperReseauExterne(contexte);
+  const page = await contexte.newPage();
+  await page.goto(`${base}/gestion-a/admin`);
+  const tabs = page.getByRole('tab');
+  assert.deepEqual(await tabs.allInnerTexts(), ['Actualités', 'Signalements', 'Fiche mairie', 'Apparence', 'MEL', 'Arrivée', 'Anomalie']);
+  assert.equal(await page.getByRole('tab', { name: 'Communes' }).count(), 0, 'pas d’onglet du territoire');
+  await page.getByRole('heading', { name: 'Actualités et agenda' }).waitFor();
+  await mesurer(page);
+
+  // Clavier : flèche droite → Signalements.
+  await page.getByRole('tab', { name: 'Actualités' }).focus();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.getByRole('tab', { name: 'Signalements' }).getAttribute('aria-selected'), 'true');
+  await page.getByRole('heading', { name: 'Signalements' }).waitFor();
+  assert.match(page.url(), /#onglet-signalements$/);
+
+  // Publier une actualité.
+  await page.getByRole('tab', { name: 'Actualités' }).click();
+  await page.getByLabel('Titre').fill('Marché de Noël');
+  await page.getByLabel('Texte', { exact: true }).fill('Samedi sur la place.');
+  await page.getByRole('button', { name: 'Publier', exact: true }).click();
+  await page.getByText('Publication enregistrée.').waitFor();
+  assert.ok(await page.locator('#onglet-actualites .lignes').getByText('Marché de Noël').isVisible());
+
+  // Fiche : saisie, puis préremplissage qui ne l’écrase pas.
+  await page.getByRole('tab', { name: 'Fiche mairie' }).click();
+  await page.getByLabel('Téléphone').fill('01 02 03 04 05');
+  await page.locator('#h-du-0').selectOption('lundi');
+  await page.locator('#h-au-0').selectOption('vendredi');
+  await page.locator('#horaires fieldset').first().locator('[data-k="d1"]').fill('09:00');
+  await page.locator('#horaires fieldset').first().locator('[data-k="f1"]').fill('12:00');
+  await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
+  await page.getByText('Fiche enregistrée').waitFor();
+  assert.match(await page.locator('#onglet-mairie').innerText(), /saisi par la mairie/);
+  await mesurer(page);
+  const f = await enSuperAdmin(url, (c) => c.query('SELECT telephone, horaires, provenance FROM commune_fiche WHERE commune_id = $1', [A]).then((r) => r.rows[0]));
+  assert.equal(f.telephone, '01 02 03 04 05');
+  assert.deepEqual(f.horaires, [{ du: 'lundi', au: 'vendredi', plages: [{ debut: '09:00', fin: '12:00' }] }]);
+  assert.equal(f.provenance.telephone.etat, 'saisie');
+  // Sur l’accueil, la carte Mairie lit la fiche.
+  const accueil = await contexte.newPage();
+  await accueil.goto(`${base}/gestion-a/`);
+  assert.ok(await accueil.locator('a[href="tel:0102030405"]').count());
+  await contexte.close();
+});
+
+test('console de l’intercommunalité : communes, publication ciblée, archivage', opts, async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 1280, height: 900 } });
+  await couperReseauExterne(contexte);
+  const page = await contexte.newPage();
+  await page.goto(`${base}/gestion-b/admin`);
+  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Communes', 'Actualités du territoire', 'Déchetteries', 'Anomalie']);
+  const communes = page.locator('#onglet-communes');
+  await communes.getByRole('heading', { name: 'Communes du territoire' }).waitFor();
+  assert.equal(await communes.getByRole('link', { name: 'Ouvrir l’application de Gestion A' }).getAttribute('href'), '/gestion-a/');
+  await mesurer(page);
+
+  await page.getByRole('tab', { name: 'Actualités du territoire' }).click();
+  const p = page.locator('#onglet-territoire-actualites');
+  await p.getByLabel('Titre').fill('Collecte des sapins');
+  await p.getByLabel('Texte', { exact: true }).fill('Du 2 au 15 janvier.');
+  await p.getByLabel('Gestion B').check();
+  await p.getByRole('button', { name: 'Publier', exact: true }).click();
+  await page.getByText('Publication de l’intercommunalité enregistrée.').waitFor();
+  assert.match(await p.locator('.lignes').innerText(), /Collecte des sapins[\s\S]*1 commune\(s\) ciblée\(s\)/);
+  await mesurer(page);
+  await p.getByRole('button', { name: 'Archiver « Collecte des sapins »' }).click();
+  await page.getByText('Publication archivée.').waitFor();
+  assert.match(await p.locator('.lignes').innerText(), /archivée/);
+  const journal = await enSuperAdmin(url, (c) => c.query(`SELECT action FROM journal_admin WHERE territoire_id = $1 AND role = 'admin_territoire' ORDER BY le`, [T]).then((r) => r.rows.map((x) => x.action)));
+  assert.ok(journal.includes('publication.archiver'));
+  await contexte.close();
+});

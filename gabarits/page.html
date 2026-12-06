@@ -21,6 +21,40 @@
   ol.etapes { padding-left: 1.5rem; } ol.etapes li { margin-bottom: 1rem; }
   .qr svg { width: 12rem; height: 12rem; }
   :focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+  /* Console à onglets (décision 0036) : texte ≥ 16 px, cibles ≥ 44 px. */
+  main:has(.console) { max-width: 60rem; }
+  .console .role { font-weight: 700; margin: 0; }
+  .console .actions { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+  .console .actions button, .console .actions form { margin-top: .5rem; }
+  [role="tablist"] { display: flex; flex-wrap: wrap; gap: .25rem; margin: 1.5rem 0 0; border-bottom: 2px solid #4a4a4a; }
+  [role="tab"] { margin: 0; background: #f1f1f1; color: #1a1a1a; border: 2px solid #4a4a4a; border-bottom: 0; border-radius: .375rem .375rem 0 0; }
+  [role="tab"][aria-selected="true"] { background: #1d4ed8; color: #ffffff; border-color: #1d4ed8; }
+  [role="tabpanel"] { padding: .5rem 0 2rem; }
+  [role="tabpanel"] h3 { font-size: 1.125rem; margin: 1.5rem 0 .5rem; }
+  .console .champ { margin-bottom: .5rem; }
+  .console .aide, .console .meta, .console .vide { color: #4a4a4a; margin: .25rem 0; }
+  .console .meta { display: block; }
+  .console .etat:empty { display: none; }
+  .console .etat { font-weight: 700; padding: .5rem .75rem; border-left: 4px solid #1d4ed8; background: #eef2ff; }
+  .console label.option { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; margin: .25rem 0; font-weight: 400; }
+  .console input[type="checkbox"], .console input[type="radio"] { width: 1.5rem; height: 1.5rem; min-height: 0; flex: none; margin: 0; }
+  .console ul.lignes, .console ol.lignes { list-style: none; padding: 0; margin: 0; }
+  .console .lignes > li { border: 1px solid #4a4a4a; border-radius: .375rem; padding: .75rem 1rem; margin-bottom: .75rem; }
+  .console .lignes .titre { font-weight: 700; display: block; }
+  .console details { margin-top: .5rem; }
+  .console summary { min-height: 2.75rem; line-height: 2.75rem; cursor: pointer; color: #1d4ed8; font-weight: 600; }
+  .console fieldset { border: 1px solid #4a4a4a; border-radius: .375rem; margin: 1rem 0; }
+  .console legend { font-weight: 600; padding: 0 .25rem; }
+  .console fieldset.horaire { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+  .console label.heure { margin: 0; font-weight: 400; }
+  .console label.heure span { display: block; }
+  .console label.heure input, .console label.heure select { width: auto; }
+  .console .pastille { width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 1px solid #1a1a1a; flex: none; }
+  .console .encart { border: 2px solid #b45309; border-radius: .375rem; padding: .5rem 1rem; margin: 1rem 0; }
+  .console button[disabled] { background: #6b7280; cursor: not-allowed; }
+  .console .tuiles > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; padding: .25rem 1rem; }
+  .console .tuiles .actions button { margin-top: 0; }
+  .console .cibles { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 1rem; }
 </style>
 </head>
 <body>
