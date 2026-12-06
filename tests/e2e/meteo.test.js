@@ -13,14 +13,17 @@ import { couperReseauExterne } from './reseau.js';
 import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { sourcesFictives } from '../fixtures/environnement.js';
 import { NonConfiguree } from '../../lib/environnement.js';
+import { metNorwayVersOpenMeteo } from '../../lib/met-norway.js';
+import { MET } from '../fixtures/met-norway.js';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core');
 const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
-const T = uid(5501); const A = uid(5511); const B = uid(5512);
+const T = uid(5501); const A = uid(5511); const B = uid(5512); const C = uid(5513);
 const sources = sourcesFictives({
   99551: { eau: () => ({ niveau: null, libelle: null, plusieurs_zones: true, lien: 'https://vigieau.gouv.fr' }) },
   99552: { prevision: new Error('HTTP 429'), vigilanceMat: new NonConfiguree('absente') },
+  99553: { prevision: () => ({ donnees: metNorwayVersOpenMeteo(MET, '47.8', '1.8'), lu_le: new Date().toISOString(), stale: false }) },
 });
 
 let pool; let serveur; let navigateur; let base;
@@ -36,8 +39,9 @@ before(async () => {
     await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000551', 'Territoire fictif météo', true) ON CONFLICT (id) DO NOTHING`, [T]);
     await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut, latitude, longitude, departement)
                    VALUES ($1, $2, '99551', 'Meteo A', 'meteo-a', true, 'active', 47.8, 1.8, '99'),
-                          ($3, $2, '99552', 'Meteo B', 'meteo-b', true, 'active', 47.8, 1.8, '99') ON CONFLICT (id) DO NOTHING`, [A, T, B]);
-    await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ('localhost', '/meteo-a/', $1, $2, 'provisoire'), ('localhost', '/meteo-b/', $1, $3, 'provisoire')`, [T, A, B]);
+                          ($3, $2, '99552', 'Meteo B', 'meteo-b', true, 'active', 47.8, 1.8, '99'),
+                          ($4, $2, '99553', 'Meteo C', 'meteo-c', true, 'active', 47.8, 1.8, '99') ON CONFLICT (id) DO NOTHING`, [A, T, B, C]);
+    await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ('localhost', '/meteo-a/', $1, $2, 'provisoire'), ('localhost', '/meteo-b/', $1, $3, 'provisoire'), ('localhost', '/meteo-c/', $1, $4, 'provisoire')`, [T, A, B, C]);
     // Déchetteries (T16) : jamais ouvertes (aucune plage) ⇒ « Fermée », quelle que soit l’heure du test.
     await c.query(`INSERT INTO dechetterie (territoire_id, nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver, dechets_acceptes) VALUES
                      ($1, 'Site proche', 'Route proche', 47.81, 1.79, '[]', '[]', '04-01', '10-01', '{Végétaux}'),
@@ -115,5 +119,20 @@ test('Open-Meteo en panne (429) et vigilance non configurée : « indisponible �
   assert.doesNotMatch(texte, /°/, 'aucune température inventée');
   const r = await page.evaluate(() => fetch('api/meteo').then((x) => x.status));
   assert.equal(r, 503);
+  await contexte.close();
+});
+
+test('repli MET Norway : la fenêtre de MAT s’affiche, source nommée, champs absents en « – »', opts, async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 375, height: 900 } });
+  await couperReseauExterne(contexte);
+  const page = await contexte.newPage();
+  const erreurs = [];
+  page.on('pageerror', (e) => erreurs.push(e.message));
+  await page.goto(`${base}/meteo-c/#meteo`);
+  await page.locator('#meteo-detail').waitFor();
+  const texte = await page.locator('#meteo').innerText();
+  assert.match(texte, /MET Norway \(CC BY 4\.0\)/);
+  assert.match(texte, /RESSENTI/i);
+  assert.deepEqual(erreurs, []);
   await contexte.close();
 });

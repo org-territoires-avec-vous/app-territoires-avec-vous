@@ -1,9 +1,16 @@
 [
   {
-    "version": "0.11",
+    "version": "0.12",
     "date": "2026-12-06",
     "points": [
       "Textes, boutons, tuiles et pied de page reprennent les tailles de MAT. Pour agrandir, « Personnalisation » > taille du texte."
+    ]
+  },
+  {
+    "version": "0.11",
+    "date": "2026-12-06",
+    "points": [
+      "Météo : si le service habituel ne répond pas, les prévisions viennent du service météo public norvégien (MET Norway)."
     ]
   },
   {
