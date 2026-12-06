@@ -84,7 +84,7 @@ export function construireApp({
   app.use(identifier(authentifier ?? authentifierSession(obtenirPool)));
   app.use(express.json({ limit: '100kb' }));
   app.use(routesConnexion(obtenirPool, { envoyerMail, ...(limitesConnexion && { limites: limitesConnexion }) }));
-  app.use(routesAdmin(obtenirPool, { recupererEpci, envoyerMail, sourcesFiche, sourceDechetteries, scannerSite, stockage, envoyerPush, fetchAgenda }));
+  app.use(routesAdmin(obtenirPool, { hotePlateforme, recupererEpci, envoyerMail, sourcesFiche, sourceDechetteries, scannerSite, stockage, envoyerPush, fetchAgenda }));
   app.use(routesHabitant(obtenirPool, { stockage, clePush, envoyerMail, sourcesEnvironnement, sourcesFiche, ia, ...(limiteSignalements && { limiteSignalements }), ...(limiteMel && { limiteMel }) }));
   app.use(routesCommune(obtenirPool, { stockage }));
   app.use((_req, res) => introuvable(res));

@@ -136,8 +136,9 @@ for (const r of ROUTES_ADMIN) {
     assert.equal((await appel(concret(r), null, r.methode)).status, 401);
     for (const role of ROLES_ADMIN) {
       const s = (await appel(concret(r), role, r.methode)).status;
-      // Autorisé : la route s’exécute (200, ou 502 quand elle dépend d’un référentiel coupé ici).
-      if (r.roles.includes(role)) assert.ok(![401, 403, 404].includes(s), `${role} autorisé (${s})`);
+      // Autorisé : la route s’exécute (200, ou 502/503 quand elle dépend d’un service coupé ici),
+      // jamais 500 — une 500 passait : la route du budget de l’IA y répondait depuis l’origine.
+      if (r.roles.includes(role)) assert.ok(![401, 403, 404, 500].includes(s), `${role} autorisé (${s})`);
       else assert.equal(s, 403, `${role} non autorisé`);
     }
   });

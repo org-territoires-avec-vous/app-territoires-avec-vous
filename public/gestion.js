@@ -716,10 +716,39 @@ CHARGEURS['onglet-communes'] = async function communes(p) {
         ['importee', 'suspendue'].includes(c.statut)
           ? bouton('Activer', () => agir(st, `${c.nom} activée.`, () => api(`territoire/communes/${c.id}/activer`, 'POST', {}), () => recharger(p)), { 'aria-label': `Activer ${c.nom}` }) : null,
         bouton('Préremplir la fiche', () => agir(st, `Fiche de ${c.nom} préremplie.`, () => api(`territoire/communes/${c.id}/preremplir`, 'POST', {})), { 'aria-label': `Préremplir la fiche de ${c.nom}` })),
+      ficheCommune(c),
       elt('details', {}, elt('summary', { texte: 'Inviter un administrateur' }), invit)));
   }
   remplir(p, elt('h2', { texte: 'Communes du territoire' }), st, lignes.length ? ul : vide('Aucune commune.'));
 };
+
+// La fiche d’une commune, en lecture : c’est la mairie qui la saisit (onglet
+// « Fiche mairie ») ; l’intercommunalité voit ce qui est prérempli, à vérifier
+// ou manquant, pour relancer la mairie ou préremplir à nouveau.
+function ficheCommune(c) {
+  const corps = elt('div', {}, elt('p', { texte: 'Chargement…' }));
+  const d = elt('details', {}, elt('summary', { texte: 'Voir la fiche' }), corps);
+  d.addEventListener('toggle', async () => {
+    if (!d.open || d.dataset.charge) return;
+    d.dataset.charge = '1';
+    try {
+      const f = await api(`territoire/communes/${c.id}/fiche`);
+      const valeur = (k, v) => {
+        if (v === null || v === undefined) return 'indisponible';
+        if (k !== 'horaires') return String(v);
+        return v.map((h) => `${h.du}${h.au && h.au !== h.du ? ` au ${h.au}` : ''} : ${(h.plages ?? []).map((x) => `${x.debut}–${x.fin}`).join(', ')}${h.commentaire ? ` (${h.commentaire})` : ''}`).join(' ; ') || 'indisponible';
+      };
+      corps.replaceChildren(elt('dl', { class: 'fiche-lecture' }, ...Object.entries(LIBELLES_FICHE).flatMap(([k, l]) => {
+        const x = f.champs[k];
+        return [elt('dt', { texte: l }), elt('dd', { texte: `${valeur(k, x.valeur)} — ${ETATS[x.etat] ?? x.etat}${x.source ? `, source : ${x.source}` : ''}${x.lu_le ? ` (${date(x.lu_le)})` : ''}` })];
+      })), elt('p', { class: 'aide', texte: `La mairie de ${c.nom} la corrige et la valide depuis sa console (onglet « Fiche mairie »).` }));
+    } catch (e) {
+      delete d.dataset.charge;
+      corps.replaceChildren(elt('p', { role: 'alert', texte: `Fiche indisponible : ${e.message}.` }));
+    }
+  });
+  return d;
+}
 
 // ---------------------------------------------------------------------------
 // Territoire — Actualités de l’intercommunalité : publier (toutes les communes
@@ -907,19 +936,171 @@ CHARGEURS['onglet-anomalies'] = async function anomalies(p) {
 };
 
 CHARGEURS['onglet-supervision'] = async function supervision(p) {
-  const r = await api('plateforme/supervision');
+  const [r, ia] = await Promise.all([api('plateforme/supervision'), api('plateforme/mel/consommation')]);
+  // Consommation de Mistral par mois face au budget (MISTRAL_BUDGET_MENSUEL_EUR) :
+  // au-delà, MEL cesse d’appeler l’IA jusqu’au mois suivant (décision 0027).
+  const euros = (v) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }).format(v);
+  const mois = (m) => new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${m.slice(0, 10)}T00:00:00Z`));
+  const nb = (v) => new Intl.NumberFormat('fr-FR').format(v);
+  const courant = ia.mois[0] && ia.mois[0].mois.slice(0, 7) === new Date().toISOString().slice(0, 7) ? ia.mois[0] : null;
+  const budget = ia.budget_mensuel_eur;
+  const table = elt('table', { class: 'tableau' },
+    elt('caption', { texte: 'Consommation de l’IA (Mistral), 12 derniers mois' }),
+    elt('thead', {}, elt('tr', {}, ...['Mois', 'Appels', 'Jetons envoyés', 'Jetons reçus', 'Coût'].map((t) => elt('th', { scope: 'col', texte: t })))),
+    elt('tbody', {}, ...ia.mois.map((m) => elt('tr', {},
+      elt('th', { scope: 'row', texte: mois(m.mois) }), elt('td', { texte: nb(m.appels) }), elt('td', { texte: nb(m.jetons_entree) }),
+      elt('td', { texte: nb(m.jetons_sortie) }), elt('td', { texte: euros(m.cout_eur) })))));
   remplir(p, elt('h2', { texte: 'Supervision' }),
+    elt('h3', { texte: 'Budget de l’IA' }),
+    elt('p', { texte: !ia.ia_configuree || budget === null
+      ? 'L’IA n’est pas configurée (clé, modèle, budget et prix Mistral requis) : MEL répond avec la FAQ et l’arbre seulement.'
+      : `Ce mois-ci : ${euros(courant?.cout_eur ?? 0)} dépensés sur ${euros(budget)} (${Math.round(((courant?.cout_eur ?? 0) / budget) * 100)} %). Au-delà du budget, MEL n’appelle plus l’IA jusqu’au mois suivant.` }),
+    ia.mois.length ? table : vide('Aucun appel à l’IA pour l’instant.'),
+    elt('h3', { texte: 'Mail quotidien' }),
     elt('p', { class: 'aide', texte: 'Le contenu du mail quotidien, calculé maintenant.' }),
     elt('div', { class: 'rapport' }, ...r.texte.split('\n').map((l) => (l ? elt('p', { texte: l }) : null))));
 };
 
 CHARGEURS['onglet-territoires'] = async function territoires(p) {
   const { lignes } = await api('territoires');
-  const ul = elt('ul', { class: 'lignes' }, ...lignes.map((t) => elt('li', {},
-    elt('span', { class: 'titre', texte: t.nom }), elt('span', { class: 'meta', texte: `SIREN ${t.siren}${t.fictif ? ' · fictif' : ''}` }))));
-  remplir(p, elt('h2', { texte: 'Territoires' }), lignes.length ? ul : vide('Aucun territoire.'));
+  const st = etat('territoires-etat');
+  const recharger = () => { charges.delete('onglet-territoires'); return CHARGEURS['onglet-territoires'](p); };
+  // Ouvrir un territoire : 1. importer ses communes (référentiel officiel par
+  // SIREN), 2. leur donner une adresse provisoire, 3. inviter son admin.
+  const ul = elt('ul', { class: 'lignes' }, ...lignes.map((t) => {
+    const id = t.id.slice(0, 8);
+    const invit = elt('form', { novalidate: true },
+      champ(`ti-nom-${id}`, 'Nom de l’admin du territoire', entree(`ti-nom-${id}`, { maxlength: 200, autocomplete: 'off' })),
+      champ(`ti-mel-${id}`, 'Son e-mail', entree(`ti-mel-${id}`, { type: 'email', maxlength: 254, autocomplete: 'off' })),
+      elt('button', { type: 'submit' }, 'Inviter'));
+    invit.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById(`ti-mel-${id}`).value.trim();
+      agir(st, `Invitation envoyée à ${email}.`, () => api('plateforme/territoires/admins', 'POST', {
+        territoire_id: t.id, email, nom: document.getElementById(`ti-nom-${id}`).value.trim(),
+      }), recharger);
+    });
+    return elt('li', {},
+      elt('span', { class: 'titre', texte: t.nom }),
+      elt('span', { class: 'meta', texte: `SIREN ${t.siren}${t.fictif ? ' · fictif' : ''} · ${t.communes} commune${t.communes > 1 ? 's' : ''} · ${t.adresses} avec une adresse` }),
+      elt('p', { texte: t.admins.length ? `Admin${t.admins.length > 1 ? 's' : ''} : ${t.admins.join(', ')}` : 'Aucun admin du territoire.' }),
+      elt('div', { class: 'actions' },
+        t.adresses < t.communes ? bouton('Créer les adresses provisoires', () => agir(st, `Adresses créées pour ${t.nom}.`, () => api('plateforme/territoires/adresses', 'POST', { territoire_id: t.id }), recharger), { 'aria-label': `Créer les adresses provisoires de ${t.nom}` }) : null,
+        bouton('Mettre à jour les communes', () => agir(st, `Communes de ${t.nom} mises à jour.`, () => api(`referentiel/epci/${t.siren}`, 'POST', {}), recharger), { class: 'secondaire', 'aria-label': `Mettre à jour les communes de ${t.nom}` })),
+      elt('details', {}, elt('summary', { texte: 'Inviter un admin du territoire' }), invit));
+  }));
+  const ajout = elt('form', { id: 'territoire-nouveau', novalidate: true },
+    elt('h3', { texte: 'Ajouter un territoire' }),
+    champ('territoire-siren', 'SIREN de l’intercommunalité', entree('territoire-siren', { inputmode: 'numeric', maxlength: 11, autocomplete: 'off' }),
+      'Neuf chiffres. Le nom et les communes viennent du référentiel officiel (geo.api.gouv.fr) ; rien n’est saisi à la main.'),
+    interrupteur('territoire-fictif', 'Territoire d’essai (données fictives, refusées en production ; toujours le cas en recette)', false),
+    elt('button', { type: 'submit' }, 'Importer'));
+  ajout.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const siren = document.getElementById('territoire-siren').value.replace(/\s/g, '');
+    let bilan = '';
+    agir(st, 'Territoire importé.', async () => {
+      const b = await api(`referentiel/epci/${encodeURIComponent(siren)}`, 'POST', { fictif: document.getElementById('territoire-fictif').checked });
+      bilan = `${b.creees.length} commune(s) créée(s), ${b.mises_a_jour.length} mise(s) à jour${b.conflits.length ? `, ${b.conflits.length} déjà dans un autre territoire (${b.conflits.join(', ')})` : ''}`;
+    }, recharger).then(() => { if (bilan) document.getElementById('territoires-etat').textContent = `Territoire importé : ${bilan}.`; });
+  });
+  remplir(p, elt('h2', { texte: 'Territoires' }),
+    elt('p', { class: 'aide', texte: 'Ouvrir un territoire : l’importer par son SIREN, créer les adresses provisoires de ses communes, puis inviter son admin, qui invitera les mairies.' }),
+    st,
+    lignes.length ? ul : vide('Aucun territoire.'),
+    ajout);
 };
 
+
+// Plateforme — Règles du PLU par zone (décisions 0013, 0026, 0049) : le
+// super-admin seul les saisit (la base refuse tout autre rôle). Elles
+// alimentent l’écran Urbanisme et la fiche de « Mon village en 3D ». Une
+// nouvelle date d’approbation ajoute une version ; la même date la remplace.
+let pluCommune = '';
+CHARGEURS['onglet-plu'] = async function plu(p) {
+  const { communes } = await api('plateforme/communes');
+  const st = etat('plu-etat');
+  const choix = elt('select', { id: 'plu-commune' }, elt('option', { value: '', texte: '— Choisir une commune —' }));
+  const groupes = new Map();
+  for (const c of communes) {
+    if (!groupes.has(c.territoire)) { groupes.set(c.territoire, elt('optgroup', { label: c.territoire })); choix.append(groupes.get(c.territoire)); }
+    groupes.get(c.territoire).append(elt('option', { value: c.id, selected: c.id === pluCommune, texte: `${c.nom} (${c.code_insee})` }));
+  }
+  const zone = elt('div', { id: 'plu-zone' });
+  const afficher = async () => {
+    pluCommune = choix.value;
+    if (!pluCommune) { zone.replaceChildren(); return; }
+    const { zones } = await api(`plateforme/plu?commune=${encodeURIComponent(pluCommune)}`);
+    const nom = choix.selectedOptions[0].textContent;
+    const form = formulairePlu(st, pluCommune, nom, () => afficher());
+    const ul = elt('ul', { class: 'lignes' }, ...zones.map((z) => elt('li', {},
+      elt('span', { class: 'titre', texte: `Zone ${z.zone}` }),
+      elt('span', { class: 'meta', texte: `${z.regles.length} règle${z.regles.length > 1 ? 's' : ''} · approuvée le ${new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long' }).format(new Date(`${z.approuve_le}T12:00:00Z`))}${z.versions > 1 ? ` · ${z.versions} versions` : ''}` }),
+      elt('div', { class: 'actions' }, bouton('Modifier', () => { remplirPlu(form, z); form.querySelector('input').focus(); }, { 'aria-label': `Modifier la zone ${z.zone}` })))));
+    zone.replaceChildren(
+      elt('h3', { texte: `Zones saisies pour ${nom} (${zones.length})` }),
+      zones.length ? ul : vide('Aucune règle saisie : l’écran Urbanisme et la carte 3D n’affichent que la zone, sans règle.'),
+      form);
+  };
+  choix.addEventListener('change', () => afficher().catch((e) => { st.textContent = `Impossible : ${e.message}.`; }));
+  remplir(p, elt('h2', { texte: 'Règles du PLU' }),
+    elt('p', { class: 'aide', texte: 'Les règles de chaque zone, recopiées du règlement approuvé (rien d’autre : ce que l’habitant lit doit pouvoir se retrouver dans le document). Le code de zone s’écrit comme le Géoportail de l’Urbanisme le donne. Une nouvelle date d’approbation ajoute une version ; la même date remplace la version existante.' }),
+    st,
+    champ('plu-commune', 'Commune', choix));
+  p.append(zone);
+  if (pluCommune) await afficher();
+};
+
+function ligneRegle(r = {}) {
+  const n = `plu-r-${Math.random().toString(36).slice(2, 8)}`;
+  const f = elt('fieldset', { class: 'regle' },
+    elt('legend', { texte: 'Règle' }),
+    champ(`${n}-t`, 'Titre (ex. Hauteur maximale)', entree(`${n}-t`, { maxlength: 100, value: r.titre ?? '', 'data-role': 'titre' })),
+    champ(`${n}-x`, 'Texte de la règle', zoneTexte(`${n}-x`, { rows: 3, maxlength: 4000, 'data-role': 'texte' })));
+  f.querySelector('textarea').value = r.texte ?? '';
+  f.append(bouton('Retirer cette règle', () => { const form = f.closest('form'); f.remove(); form?.dispatchEvent(new Event('input')); }, { class: 'secondaire' }));
+  return f;
+}
+
+function remplirPlu(form, z) {
+  form.querySelector('#plu-code').value = z.zone;
+  form.querySelector('#plu-date').value = z.approuve_le;
+  form.querySelector('#plu-doc').value = z.document_url;
+  const regles = form.querySelector('.regles');
+  regles.replaceChildren(...z.regles.map((r) => ligneRegle(r)));
+  form.querySelector('h3').textContent = `Modifier la zone ${z.zone}`;
+  form.dispatchEvent(new Event('input'));
+}
+
+function formulairePlu(st, commune, nom, recharger) {
+  const regles = elt('div', { class: 'regles' }, ligneRegle());
+  const form = elt('form', { id: 'plu-form', novalidate: true },
+    elt('h3', { texte: 'Saisir une zone' }),
+    champ('plu-code', 'Code de la zone', entree('plu-code', { maxlength: 20 }), 'Tel que le Géoportail le donne (ex. Ub, 1AU, N).'),
+    champ('plu-date', 'Date d’approbation du règlement', entree('plu-date', { type: 'date' })),
+    champ('plu-doc', 'Adresse du règlement (https)', entree('plu-doc', { type: 'url', maxlength: 500 })),
+    regles,
+    bouton('Ajouter une règle', () => { regles.append(ligneRegle()); regles.lastChild.querySelector('input').focus(); }, { class: 'secondaire' }),
+    elt('button', { type: 'submit' }, 'Enregistrer la zone'));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = {
+      commune_id: commune,
+      zone: form.querySelector('#plu-code').value.trim(),
+      approuve_le: form.querySelector('#plu-date').value,
+      document_url: form.querySelector('#plu-doc').value.trim(),
+      regles: [...regles.querySelectorAll('fieldset')].map((f) => ({
+        titre: f.querySelector('[data-role="titre"]').value.trim(), texte: f.querySelector('[data-role="texte"]').value.trim(),
+      })).filter((r) => r.titre || r.texte),
+    };
+    agir(st, `Zone ${v.zone} enregistrée pour ${nom}.`, () => api('plateforme/plu', 'POST', v), recharger);
+  });
+  suivreModifs(form);
+  return form;
+}
+
+// Ouverture : l’onglet de l’adresse, sinon le premier. En fin de fichier :
+// tous les chargeurs doivent être déclarés avant.
 // Ouverture : l’onglet de l’adresse, sinon le premier.
 if (onglets.length) {
   const demande = onglets.find((o) => `#${o.getAttribute('aria-controls')}` === location.hash);

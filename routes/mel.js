@@ -1,6 +1,6 @@
 // MEL, côté mairie (BF-55 ; T18). Routes déclarées dans le registre
 // ROUTES_ADMIN (testées par rôle et par commune).
-import { lireArbre } from '../lib/mel.js';
+import { creerMistral, lireArbre } from '../lib/mel.js';
 import { lireCorrection } from '../lib/mel-correction.js';
 import { journaliser } from '../lib/intervention.js';
 import { withContext } from '../db/contexte.js';
@@ -187,6 +187,8 @@ export const ROUTES_MEL = [
       mois: (await q.query('SELECT mois::text, appels, jetons_entree, jetons_sortie, cout_eur::float8 FROM mel_consommation ORDER BY mois DESC LIMIT 12')).rows,
       budget_mensuel_eur: Number.isFinite(Number(process.env.MISTRAL_BUDGET_MENSUEL_EUR)) && process.env.MISTRAL_BUDGET_MENSUEL_EUR !== ''
         ? Number(process.env.MISTRAL_BUDGET_MENSUEL_EUR) : null,
+      // Clé, modèle, budget et prix tous présents : sinon MEL n’appelle pas l’IA.
+      ia_configuree: creerMistral() !== null,
     }),
   },
 ];

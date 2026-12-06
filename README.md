@@ -155,14 +155,14 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 ### Urbanisme (T17, décisions 0013 et 0026)
 
 - Habitant : `GET api/urbanisme?latitude=&longitude=` (point facultatif, la mairie par défaut) → zone du Géoportail (`ok`, `hors_commune`, `aucune`, `indisponible`), document officiel, contact de la mairie, règles de la zone si saisies ; commune au RNU ⇒ `sans_plu: true`. Section `#urbanisme` de l’accueil.
-- Super-admin : `POST /api/admin/plateforme/plu` `{commune_id, zone, regles: [{titre, texte}], document_url, approuve_le}`. Personne d’autre n’écrit dans `plu_regle` (RLS).
+- Super-admin : `POST /api/admin/plateforme/plu` `{commune_id, zone, regles: [{titre, texte}], document_url, approuve_le}` ; `GET /api/admin/plateforme/plu?commune=` (version en vigueur de chaque zone, nombre de versions) ; `GET /api/admin/plateforme/communes`. Personne d’autre n’écrit dans `plu_regle` (RLS). Écran : onglet « Règles du PLU » de la console de la plateforme (décision 0050).
 - « Mon village en 3D » (décision 0049, carte de MAT) : montée à la première ouverture de l’écran Urbanisme (`public/carte3d.js`, `carte3d.css`, MapLibre auto-hébergé dans `public/vendor/maplibre/`). `GET api/carte3d` → `{nom, insee, latitude, longitude, document, territoire, communes: [{nom, latitude, longitude}]}` (toutes les communes du territoire, par `app.communes_du_territoire_carte()`) ; `GET api/plu/regles` → `{zones: {code: {regles, document_url}}}` (dernière version approuvée par zone). Sources appelées par le navigateur : `apicarto.ign.fr`, `data.geopf.fr`, `overpass-api.de` (en dev, seul `data.geopf.fr` passe le proxy).
 
 ### MEL (T18, décisions 0008 et 0027)
 
 - Habitant : `POST api/mel` `{question}` → `{reponse, origine, a_verifier}` ; `origine` : `faq`, `arbre`, `cache`, `ia`, `aucune` ou `refus` (injection). `GET api/mel/arbre`. Section `#mel` de l’accueil, avec l’avertissement « aucune donnée personnelle ».
 - Mairie (`admin_commune`) : `GET /api/admin/mel/questions` (sans réponse, IA à vérifier, arbre, puis le reste), `POST /api/admin/mel/questions/:id/valider`, `…/corriger` `{reponse, question?}` (crée l’entrée de FAQ de la commune), `…/supprimer` (efface le texte de l’habitant), `GET /api/admin/mel/faq`, `GET`/`PUT /api/admin/mel/arbre` `{arbre: {noeuds: [{titre, reponse | enfants}]}}`.
-- Super-admin : `GET /api/admin/plateforme/mel/consommation` (coût par mois, budget).
+- Super-admin : `GET /api/admin/plateforme/mel/consommation` (coût par mois, budget, `ia_configuree`) ; écran « Budget de l’IA » de l’onglet Supervision. Droit de lecture accordé en migration 0025 (la route répondait 500 depuis l’origine).
 - Mistral : `MISTRAL_API_KEY`, `MISTRAL_MODEL`, `MISTRAL_BUDGET_MENSUEL_EUR`, `MISTRAL_PRIX_ENTREE_EUR`, `MISTRAL_PRIX_SORTIE_EUR` ; un seul manquant ⇒ pas d’IA. Tests sans réseau : IA simulée (`tests/db/mel.test.js`).
 - Tâche horaire : purge des questions de plus de 30 jours ; à partir de 7 h (Paris), mail de correction des questions de la veille aux admins de la commune.
 
@@ -195,7 +195,7 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 
 ### Console à onglets (décision 0036)
 
-- `/admin` : onglets selon le rôle (`public/gestion.js`). Commune : Vue générale, Actualités, Signalements, Idées, Fiche mairie, Apparence, MEL, Arrivée, Anomalie. Intercommunalité : Communes, Actualités du territoire, Déchetteries, Anomalie. Plateforme (super-admin, `PLATFORM_ADMIN_HOST`) : Anomalies reçues, Supervision (le mail quotidien, à la demande), Territoires — pas d’onglet « Anomalie » (c’est lui qui les reçoit).
+- `/admin` : onglets selon le rôle (`public/gestion.js`). Commune : Vue générale, Actualités, Signalements, Idées, Fiche mairie, Apparence, MEL, Arrivée, Anomalie. Intercommunalité : Communes, Actualités du territoire, Déchetteries, Anomalie. Plateforme (super-admin, `PLATFORM_ADMIN_HOST`) : Anomalies reçues, Supervision (budget de l’IA, le mail quotidien à la demande), Territoires (import par SIREN, adresses provisoires `POST /api/admin/plateforme/territoires/adresses` `{territoire_id}`, invitation de l’admin du territoire `POST /api/admin/plateforme/territoires/admins` `{territoire_id, email, nom}`), Règles du PLU — pas d’onglet « Anomalie » (c’est lui qui les reçoit). L’intercommunalité consulte la fiche de chaque commune (« Voir la fiche », lecture seule). Aucun « ton sur ton » : `tests/e2e/ton-sur-ton.test.js` mesure chaque écran et chaque onglet (décision 0050).
 - `PUT /api/admin/fiche` `{adresse_mairie?, telephone?, email?, horaires?}` : saisie de la mairie (état « saisie », jamais écrasée par le préremplissage) ; `GET /api/admin/preferences`.
 - `GET /api/admin/territoire/publications`, `POST /api/admin/territoire/publications/:id/archiver`.
 

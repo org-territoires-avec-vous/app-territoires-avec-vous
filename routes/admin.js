@@ -3,6 +3,8 @@
 // pour chacune, 401 sans session, 403 pour tout autre rôle, 404 pour une
 // ressource d’une autre commune. Une route admin montée hors du registre n’est
 // pas testée : ne jamais appeler router.get() directement ici.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Router } from 'express';
 import { withContext } from '../db/contexte.js';
 import { exigerRole, contexteAdmin, UUID } from '../lib/acces.js';
@@ -22,6 +24,8 @@ import { journaliser } from '../lib/intervention.js';
 import { presenterFiche, validerChamps, CHAMPS, lireSaisie, saisirFiche } from '../lib/preremplissage.js';
 import { prefixeCommune, demanderEnvoi, verifierEnvoi, RefusFichier } from '../lib/fichiers.js';
 
+const INVITATION = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'i18n', 'fr.json'), 'utf8')).invitation;
+const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,253}\.[^\s@]+$/;
 const SANS_STOCKAGE = { statut: 503, corps: { erreur: 'stockage des fichiers non configuré' } };
 const refus = (e) => (e instanceof RefusFichier ? { statut: e.statut, corps: { erreur: e.message } } : Promise.reject(e));
 
@@ -79,8 +83,76 @@ export const ROUTES_ADMIN = [
   {
     methode: 'get', chemin: '/api/admin/territoires',
     roles: ['super_admin'],
-    traiter: (q) => q.query('SELECT id, siren, nom, fictif FROM territoire ORDER BY nom')
-      .then((r) => ({ lignes: r.rows })),
+    // Avec ce qu’il faut pour ouvrir un territoire : communes, adresses, admins.
+    traiter: (q) => q.query(
+      `SELECT t.id, t.siren, t.nom, t.fictif,
+              (SELECT count(*)::int FROM commune c WHERE c.territoire_id = t.id) AS communes,
+              (SELECT count(DISTINCT d.commune_id)::int FROM domaine d WHERE d.territoire_id = t.id AND d.commune_id IS NOT NULL) AS adresses,
+              (SELECT coalesce(array_agg(u.email ORDER BY u.email), '{}') FROM role_attribution r JOIN utilisateur u ON u.id = r.utilisateur_id
+                WHERE r.territoire_id = t.id AND r.role = 'admin_territoire') AS admins
+         FROM territoire t ORDER BY t.nom`,
+    ).then((r) => ({ lignes: r.rows })),
+  },
+  {
+    // Adresses provisoires (décision 0019) : <hôte de la plateforme>/<slug>/
+    // pour chaque commune du territoire qui n’en a pas encore — comme la recette.
+    methode: 'post', chemin: '/api/admin/plateforme/territoires/adresses',
+    roles: ['super_admin'],
+    executer: async (req, { pool, hotePlateforme }) => {
+      const t = String(req.body.territoire_id ?? '');
+      if (!UUID.test(t)) return { statut: 400, corps: { erreur: 'territoire attendu' } };
+      if (!hotePlateforme) return { statut: 409, corps: { erreur: 'hôte de la plateforme non configuré (PLATFORM_ADMIN_HOST)' } };
+      return withContext(pool, contexteAdmin(req.admin), async (q) => {
+        const { rows: [x] } = await q.query('SELECT id FROM territoire WHERE id = $1', [t]);
+        if (!x) return { statut: 404, corps: { erreur: 'territoire inconnu' } };
+        const { rowCount } = await q.query(
+          `INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type)
+           SELECT $1, '/' || c.slug || '/', c.territoire_id, c.id, 'provisoire' FROM commune c
+            WHERE c.territoire_id = $2 AND NOT EXISTS (SELECT 1 FROM domaine d WHERE d.commune_id = c.id)
+           ON CONFLICT DO NOTHING`, [hotePlateforme.toLowerCase(), t],
+        );
+        await journaliser(q, req.admin, null, { action: 'territoire.adresses', cible: t, detail: { creees: rowCount } });
+        return { statut: 200, corps: { creees: rowCount } };
+      });
+    },
+  },
+  {
+    // Inviter l’admin d’un territoire : compte créé s’il n’existe pas, rôle
+    // admin_territoire ; il se connecte sur l’adresse d’une commune du territoire.
+    methode: 'post', chemin: '/api/admin/plateforme/territoires/admins',
+    roles: ['super_admin'],
+    executer: async (req, { pool, envoyerMail }) => {
+      const t = String(req.body.territoire_id ?? '');
+      const email = String(req.body.email ?? '').trim().toLowerCase();
+      const nom = String(req.body.nom ?? '').trim().slice(0, 200);
+      if (!UUID.test(t) || !EMAIL.test(email) || email.length > 254 || !nom) return { statut: 400, corps: { erreur: 'territoire, e-mail et nom requis' } };
+      const r = await withContext(pool, contexteAdmin(req.admin), async (q) => {
+        const { rows: [x] } = await q.query('SELECT id, nom FROM territoire WHERE id = $1', [t]);
+        if (!x) return { statut: 404, corps: { erreur: 'territoire inconnu' } };
+        const { rows: [d] } = await q.query(
+          `SELECT hote, chemin FROM domaine WHERE territoire_id = $1 AND commune_id IS NOT NULL ORDER BY (type = 'propre') DESC, cree_le LIMIT 1`, [t],
+        );
+        if (!d) return { statut: 409, corps: { erreur: 'aucune commune du territoire n’a d’adresse : créez d’abord les adresses' } };
+        const { rows: [u] } = await q.query(
+          `INSERT INTO utilisateur (email, nom) VALUES ($1, $2)
+           ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email RETURNING id`, [email, nom],
+        );
+        await q.query(
+          `INSERT INTO role_attribution (utilisateur_id, role, territoire_id, invite_par)
+           VALUES ($1, 'admin_territoire', $2, $3) ON CONFLICT DO NOTHING`, [u.id, t, req.admin.utilisateur_id],
+        );
+        await journaliser(q, req.admin, null, { action: 'territoire.admin.inviter', cible: email, detail: { territoire_id: t } });
+        return { statut: 201, corps: { utilisateur_id: u.id }, mail: { territoire: x.nom, adresse: `https://${d.hote}${d.chemin}connexion` } };
+      });
+      if (r.mail) {
+        const remplacer = (s) => s.replaceAll('{territoire}', r.mail.territoire).replaceAll('{nom}', nom)
+          .replaceAll('{email}', email).replaceAll('{adresse}', r.mail.adresse);
+        // Après validation : l’invitation existe même si l’envoi échoue (renvoyable).
+        await envoyerMail({ a: email, sujet: remplacer(INVITATION.territoire_sujet), texte: remplacer(INVITATION.territoire_texte) })
+          .catch((e) => console.error(`invitation du territoire : envoi impossible (${e.message})`));
+      }
+      return { statut: r.statut, corps: r.corps };
+    },
   },
   {
     // Fiche de sa commune (T10) : chaque champ avec sa source et son état.
@@ -255,6 +327,36 @@ export const ROUTES_ADMIN = [
       await journaliser(q, req.admin, req.admin.commune_id, { action: 'accueil.modifier', detail: { tuiles: g.tuiles.length } });
       return { statut: 200, corps: await grille(q, req.admin.commune_id) };
     }),
+  },
+  {
+    // Les communes de tous les territoires, pour les écrans du super-admin
+    // (règles du PLU) : le super-admin lit tout (RLS), il ne voit que ceci.
+    methode: 'get', chemin: '/api/admin/plateforme/communes',
+    roles: ['super_admin'],
+    traiter: async (q) => ({
+      communes: (await q.query(
+        `SELECT c.id, c.nom, c.code_insee, c.statut, t.nom AS territoire
+           FROM commune c JOIN territoire t ON t.id = c.territoire_id ORDER BY t.nom, c.nom`,
+      )).rows,
+    }),
+  },
+  {
+    // Règles du PLU saisies pour une commune : la version en vigueur de chaque
+    // zone (la plus récemment approuvée), et le nombre de versions gardées.
+    methode: 'get', chemin: '/api/admin/plateforme/plu',
+    roles: ['super_admin'],
+    traiter: async (q, req) => {
+      const commune = String(req.query.commune ?? '');
+      if (!commune) return { zones: [] };
+      if (!UUID.test(commune)) return null;
+      const { rows: [c] } = await q.query('SELECT id FROM commune WHERE id = $1', [commune]);
+      if (!c) return null;
+      const { rows } = await q.query(
+        `SELECT DISTINCT ON (zone) zone, regles, document_url, approuve_le::text,
+                count(*) OVER (PARTITION BY zone)::int AS versions
+           FROM plu_regle WHERE commune_id = $1 ORDER BY zone, approuve_le DESC`, [commune]);
+      return { zones: rows };
+    },
   },
   {
     // Règles du PLU par zone (T17, décision 0013) : super-admin seul (la base

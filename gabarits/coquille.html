@@ -193,7 +193,9 @@
   .libelle-choix { font-size: 0.78rem; font-weight: 800; margin: 0 0 6px; }
   .choix-boutons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.5rem; }
   .cat-btn { background: #ffffff; color: #5a7065; border: 2px solid rgb(0 0 0 / 0.5); white-space: nowrap; }
-  .cat-btn[aria-pressed="true"] { background: #d8f3dc; border-color: #52b788; color: #2d6a4f; }
+  /* Écart avec MAT (décision 0050) : la bordure du tri actif passe de #52b788 (2,47:1, sous le seuil
+     RGAA 3.3) à #2d6a4f ; fond et texte de MAT inchangés. */
+  .cat-btn[aria-pressed="true"] { background: #d8f3dc; border-color: #2d6a4f; color: #2d6a4f; }
   .apercu-photo { display: block; max-width: 100%; max-height: 16rem; border-radius: 0.75rem; margin: 0.5rem 0; }
   .apercu-photo[hidden], .champ-choix input[hidden], .champ-choix button[hidden] { display: none; }
   button.envoyer { width: 100%; border: none; border-radius: 14px; padding: 14px; font-size: 0.9rem; font-weight: 900; margin-top: 6px; background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); }
@@ -208,7 +210,8 @@
   .reponse-mairie { border-left: 4px solid var(--principale, #1f4d36); padding-left: 0.75rem; }
   a.lien-communes { display: inline-flex; align-items: center; min-height: 2.75rem; }
   .option-notif { display: flex; align-items: center; min-height: 2.75rem; margin: 0; }
-  .outils .bouton-urgences { background: linear-gradient(135deg, #991b1b, #b91c1c); }
+  /* Rouge de MAT (.header-tool-btn.urgent, index.html : #b91c1c → #dc2626, ombre rouge). */
+  .outils .bouton-urgences { background: linear-gradient(135deg, #b91c1c, #dc2626); border-color: rgb(255 255 255 / 0.18); box-shadow: 0 3px 10px rgb(185 28 28 / 0.45); }
   dialog { max-width: min(36rem, calc(100vw - 2rem)); box-sizing: border-box; border: 2px solid var(--carte-bord); border-radius: 1rem; padding: 1rem 1.25rem; background: var(--carte-fond); color: var(--carte-texte); }
   dialog::backdrop { background: rgb(0 0 0 / 0.6); }
   dialog h2 { margin-top: 0; }
@@ -386,8 +389,8 @@
 <li><a class="carte carte-agenda" href="#agenda"><span class="carte-titre">Prochaine manifestation</span><span class="carte-principal" id="carte-agenda">Chargement…</span><span class="carte-detail" id="carte-agenda-detail"></span><span class="carte-picto" aria-hidden="true">📅</span></a></li>
 </ul>
 <div class="outils">
-<button type="button" class="bouton-urgences" id="ouvrir-urgences" aria-haspopup="dialog">Urgences</button>
-<button type="button" id="ouvrir-personnalisation" aria-haspopup="dialog">Personnalisation</button>
+<button type="button" class="bouton-urgences" id="ouvrir-urgences" aria-haspopup="dialog"><span aria-hidden="true">📞 </span>Urgences</button>
+<button type="button" id="ouvrir-personnalisation" aria-haspopup="dialog"><span aria-hidden="true">♿ </span>Personnalisation</button>
 <a class="bouton-communes" href="#communes"><span aria-hidden="true">📍 </span>Changer de commune</a>
 </div>
 </section>
