@@ -131,7 +131,12 @@ test('Urgences : numéros nationaux et téléphone de la mairie, Échap rend le 
   await bouton.click();
   const d = page.getByRole('dialog', { name: 'Numéros d’urgence' });
   await d.waitFor();
-  for (const n of ['112', '15', '17', '18', '114']) assert.equal(await d.getByRole('link', { name: n, exact: true }).getAttribute('href'), `tel:${n}`);
+  for (const [nom, n] of [['SAMU 15', '15'], ['Police 17', '17'], ['Pompiers 18', '18'], ['Européen 112', '112'], ['Urgence par SMS 114', '114']]) {
+    assert.equal(await d.getByRole('link', { name: nom, exact: true }).getAttribute('href'), `tel:${n}`);
+  }
+  // Format de MAT : bloc « Urgences » en tête, lignes d’aide, services publics (Enedis suit le département).
+  assert.deepEqual(await d.locator('h3').allInnerTexts(), ['🚨 URGENCES', '🏥 SANTÉ', '🆘 LIGNES D’AIDE SPÉCIALISÉES', '🏛️ MA MAIRIE', '🏢 SERVICES PUBLICS']);
+  assert.equal(await d.getByRole('link', { name: '0800 47 33 33' }).getAttribute('href'), 'tel:0800473333');
   assert.equal(await d.getByRole('link', { name: '01 02 03 04 05' }).getAttribute('href'), 'tel:0102030405');
   await page.addScriptTag({ path: AXE });
   const { violations } = await page.evaluate(() => window.axe.run(document.querySelector('#urgences'), { resultTypes: ['violations'] }));

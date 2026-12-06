@@ -153,15 +153,20 @@ export function pictoMeteo(code, moment) {
 // ── Numéros d’urgence nationaux ────────────────────────────────
 // Identiques dans toute la France : aucun numéro local ici (le téléphone de la
 // mairie vient de sa fiche). Gratuits sauf mention.
+// Fenêtre « Urgences » au format de MAT (décision 0046) : quatre numéros
+// d’urgence en tuiles, puis les lignes d’aide. Numéros nationaux seulement :
+// ce qui est propre à une commune vient de la base, jamais d’ici.
 export const URGENCES = [
-  { numero: '112', libelle: 'Numéro d’urgence européen' },
-  { numero: '15', libelle: 'SAMU — urgence médicale' },
-  { numero: '17', libelle: 'Police ou gendarmerie' },
-  { numero: '18', libelle: 'Pompiers' },
-  { numero: '114', libelle: 'Urgence par SMS (personnes sourdes, malentendantes ou ne pouvant pas parler)' },
-  { numero: '3114', libelle: 'Prévention du suicide' },
-  { numero: '119', libelle: 'Enfance en danger' },
-  { numero: '3919', libelle: 'Violences faites aux femmes' },
-  { numero: '115', libelle: 'Hébergement d’urgence (SAMU social)' },
-  { numero: '3237', libelle: 'Pharmacie de garde (service payant)' },
+  { numero: '15', groupe: 'urgence', picto: '🚑', court: 'SAMU', libelle: 'SAMU — urgence médicale', couleur: '#dc2626' },
+  { numero: '17', groupe: 'urgence', picto: '👮', court: 'Police', libelle: 'Police ou gendarmerie', couleur: '#1d4ed8' },
+  { numero: '18', groupe: 'urgence', picto: '🔥', court: 'Pompiers', libelle: 'Pompiers', couleur: '#c2410c' },
+  { numero: '112', groupe: 'urgence', picto: '🆘', court: 'Européen', libelle: 'Numéro d’urgence européen', couleur: '#7c3aed' },
+  { numero: '3114', groupe: 'aide', picto: '🧠', court: 'Prévention suicide', libelle: 'Prévention du suicide', couleur: '#7c3aed' },
+  { numero: '3919', groupe: 'aide', picto: '💜', court: 'Violences femmes', libelle: 'Violences faites aux femmes', couleur: '#be185d' },
+  { numero: '119', groupe: 'aide', picto: '🧒', court: 'Enfance en danger', libelle: 'Enfance en danger', couleur: '#0369a1' },
+  { numero: '3977', groupe: 'aide', picto: '👴', court: 'Maltraitance âgés', libelle: 'Maltraitance des personnes âgées ou handicapées', couleur: '#b45309' },
+  { numero: '114', groupe: 'aide', picto: '🤟', court: 'Urgence par SMS', libelle: 'Urgence par SMS (personnes sourdes, malentendantes ou ne pouvant pas parler)', couleur: '#166534' },
+  { numero: '115', groupe: 'aide', picto: '🏠', court: 'Hébergement d’urgence', libelle: 'Hébergement d’urgence (SAMU social)', couleur: '#dc2626' },
+  { numero: '3237', groupe: 'sante', picto: '💊', court: 'Pharmacie de garde', libelle: 'Service payant', couleur: null },
+  { numero: '0800473333', groupe: 'service', picto: '🔥', court: 'Gaz — urgence fuite (GRDF)', libelle: '0800 47 33 33', couleur: '#dc2626' },
 ];

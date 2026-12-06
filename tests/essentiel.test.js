@@ -106,6 +106,6 @@ test('heure insécable ; pictogramme météo selon le temps et la nuit', () => {
 test('numéros d’urgence : nationaux, uniques, chiffres seulement', () => {
   const numeros = URGENCES.map((u) => u.numero);
   assert.equal(new Set(numeros).size, numeros.length);
-  for (const u of URGENCES) assert.match(u.numero, /^\d{2,4}$/);
+  for (const u of URGENCES) assert.match(u.numero, /^(\d{2,4}|0800\d{6})$/);
   for (const n of ['112', '15', '17', '18', '114']) assert.ok(numeros.includes(n), n);
 });
