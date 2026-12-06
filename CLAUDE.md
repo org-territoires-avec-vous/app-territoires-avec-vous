@@ -42,6 +42,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | MEL : FAQ saisie par la mairie, lecture du site de la commune (mot pour mot, sans IA, garde-fous SSRF) ; onglet « Mise en service » | `docs/decisions/0042-…` puis `lib/scan-site.js` et `tests/scan-site.test.js` |
 | Fenêtre météo de MAT (`/api/meteo`, vigilance du département, air et pollens), cache de la prévision et repli daté sur un 429 | `docs/decisions/0043-…` puis `public/meteo-mat.js` et `tests/e2e/meteo.test.js` |
 | Signalements et idées à l’identique de MAT : six catégories par défaut à la création d’une commune, e-mail de repli à la mairie, catégorie par boutons, photo appareil / galerie, GPS, écran de succès ; thèmes et tris des idées de MAT | `docs/decisions/0044-…` puis `db/migrations/0021_signalements_idees_mat.sql` et `tests/e2e/signalement.test.js` |
+| Tailles (polices, boutons, tuiles, pied de page) recopiées de MAT ; seuils mesurés : texte ≥ 12 px, cibles ≥ 24 px | `docs/decisions/0045-…` puis `gabarits/coquille.html` |
 | Formulaire d’arrivée : étapes obligatoires lues en base, passage « active », calendrier J-30 → J+30, kit QR / affiche / article | `docs/decisions/0030-…` puis `README.md` (T20) |
 
 Règle d’or : vérifier qu’une fonctionnalité n’existe pas déjà (code, doc, MAT) avant de la construire.
@@ -59,7 +60,7 @@ TAV **recopie** MAT : écrans, libellés, pictogrammes, ordre, **tailles** (poli
 5. **Souveraineté.** IA : Mistral uniquement. Hébergement, base, fichiers, e-mails en France ou dans l’UE.
 6. **Aucun secret dans le dépôt**, ni dans un exemple, un test ou un commentaire.
 7. **Libellés** : apostrophe typographique ’ (U+2019), jamais `'`. Contrôlé en CI.
-8. **Accessibilité senior** : texte ≥ 16 px, cibles ≥ 44 px, contraste AA (palette fermée, décision 0011), RGAA. Mesurer sur le rendu, pas sur la déclaration CSS.
+8. **Accessibilité, aux seuils de MAT** (décision 0045) : tailles recopiées de MAT, plancher de texte 12 px (MAT ADR-0017), cibles ≥ 24 px (WCAG 2.5.8, comme MAT), la loupe « Personnalisation » pour agrandir ; contraste AA (palette fermée, décision 0011), RGAA. Mesurer sur le rendu, pas sur la déclaration CSS.
 9. **Tests de cloisonnement d’abord** : toute nouvelle table ou route arrive avec son test « A ne voit ni ne modifie B ».
 10. **Ne rien inventer** : une donnée absente s’affiche « indisponible », jamais une valeur par défaut (leçon MAT).
 

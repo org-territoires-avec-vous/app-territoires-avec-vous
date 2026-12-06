@@ -1,6 +1,6 @@
 // E2E (T23) : version bureau. La même page, mise en page dédiée au-delà de
 // 1024 px ; mêmes écrans à 375 et 1280 px (liste contrôlée), axe sans violation,
-// texte ≥ 16 px, cibles ≥ 44 px, repères ; écart de hauteur entre les deux
+// texte ≥ 12 px, cibles ≥ 24 px, repères ; écart de hauteur entre les deux
 // trois colonnes de rubriques plafonné à 25 % (leçon ADR-0049 de MAT). Chaque écran
 // s’ouvre par son adresse (#ancre, décision 0033). Deux communes fictives,
 // réseau externe coupé.
@@ -83,14 +83,14 @@ async function mesurer(page, ou) {
   const mesures = await page.evaluate(() => {
     const visibles = [...document.querySelectorAll('body *')].filter((e) => e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
     return {
-      petitTexte: visibles.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.textContent.trim().slice(0, 30)),
+      petitTexte: visibles.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 12).map((e) => e.textContent.trim().slice(0, 30)),
       petitesCibles: [...document.querySelectorAll('a, button, input, select, textarea, summary, [role="tab"]')].filter((e) => e.checkVisibility())
-        .map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.height < 44 || r.width < 24).map(([e]) => e.textContent.trim().slice(0, 30)),
+        .map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.height < 24 || r.width < 24).map(([e]) => e.textContent.trim().slice(0, 30)),
       debordement: document.documentElement.scrollWidth > window.innerWidth,
     };
   });
-  assert.deepEqual(mesures.petitTexte, [], `${ou} : texte < 16 px`);
-  assert.deepEqual(mesures.petitesCibles, [], `${ou} : cible < 44 px`);
+  assert.deepEqual(mesures.petitTexte, [], `${ou} : texte < 12 px`);
+  assert.deepEqual(mesures.petitesCibles, [], `${ou} : cible < 24 px`);
   assert.equal(mesures.debordement, false, `${ou} : défilement horizontal`);
 }
 

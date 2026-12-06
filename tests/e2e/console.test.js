@@ -1,6 +1,6 @@
 // E2E (T19) : bouton d’anomalie de la console. La page concernée est
 // préremplie, l’envoi part au super-admin ; axe-core sans violation, cibles
-// ≥ 44 px. Chromium réel, réseau externe coupé, session simulée.
+// ≥ 24 px. Chromium réel, réseau externe coupé, session simulée.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -63,7 +63,7 @@ test('signaler une anomalie depuis la console', opts, async () => {
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => v.id), []);
   const petites = await page.evaluate(() => [...document.querySelectorAll('button, input, select, textarea')]
-    .filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 44).map((e) => e.id || e.textContent));
+    .filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 24).map((e) => e.id || e.textContent));
   assert.deepEqual(petites, []);
 
   await page.getByLabel('Type').selectOption('amelioration');

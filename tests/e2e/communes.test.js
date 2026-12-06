@@ -1,6 +1,6 @@
 // E2E (décision 0037) : passer d’une commune à l’autre et suivre les
 // actualités d’autres communes du territoire. Rien d’un autre territoire ;
-// axe sans violation, texte ≥ 16 px, cibles ≥ 44 px.
+// axe sans violation, texte ≥ 12 px, cibles ≥ 24 px.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -58,8 +58,8 @@ after(async () => {
 async function mesurer(page, zone) {
   const m = await page.evaluate((z) => ({
     petitTexte: [...document.querySelectorAll(`${z} *`)].filter((e) => e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
-      && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.textContent.trim().slice(0, 30)),
-    petitesCibles: [...document.querySelectorAll(`${z} a, ${z} button, ${z} label`)].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 44).map((e) => e.outerHTML.slice(0, 80)),
+      && parseFloat(getComputedStyle(e).fontSize) < 12).map((e) => e.textContent.trim().slice(0, 30)),
+    petitesCibles: [...document.querySelectorAll(`${z} a, ${z} button, ${z} label`)].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 24).map((e) => e.outerHTML.slice(0, 80)),
   }), zone);
   assert.deepEqual(m.petitTexte, []);
   assert.deepEqual(m.petitesCibles, []);

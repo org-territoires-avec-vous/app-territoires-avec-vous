@@ -1,6 +1,6 @@
 // E2E (T12, décision 0033) : accueil par rubriques, écrans et pages obligatoires, sur mobile (375 px) et au
-// bureau (1280 px). Audit axe-core sans violation ; texte ≥ 16 px et cibles
-// ≥ 44 px mesurés sur le rendu. Chromium réel, réseau externe coupé.
+// bureau (1280 px). Audit axe-core sans violation ; texte ≥ 12 px et cibles
+// ≥ 24 px mesurés sur le rendu. Chromium réel, réseau externe coupé.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -113,7 +113,7 @@ test('fête du jour à côté de la date, calendrier national', opts, async () =
   await contexte.close();
 });
 
-test('pied de page, axe sans violation, texte ≥ 16 px, cibles ≥ 44 px', opts, async () => {
+test('pied de page, axe sans violation, texte ≥ 12 px, cibles ≥ 24 px', opts, async () => {
   for (const largeur of LARGEURS) {
     for (const p of PAGES) {
       const { page, contexte } = await ouvrir(`/grille-a/${p}`, largeur);
@@ -127,13 +127,13 @@ test('pied de page, axe sans violation, texte ≥ 16 px, cibles ≥ 44 px', opts
       assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), [], ou);
       const mesures = await page.evaluate(() => {
         const visibles = [...document.querySelectorAll('body *')].filter((e) => e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
-        const petitTexte = visibles.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.textContent.trim().slice(0, 30));
+        const petitTexte = visibles.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 12).map((e) => e.textContent.trim().slice(0, 30));
         const petitesCibles = [...document.querySelectorAll('a, button, input, [role="tab"]')].filter((e) => e.checkVisibility())
-          .map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.height < 44 || r.width < 24).map(([e]) => e.textContent.trim().slice(0, 30));
+          .map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.height < 24 || r.width < 24).map(([e]) => e.textContent.trim().slice(0, 30));
         return { petitTexte, petitesCibles };
       });
-      assert.deepEqual(mesures.petitTexte, [], `${ou} : texte < 16 px`);
-      assert.deepEqual(mesures.petitesCibles, [], `${ou} : cible < 44 px de haut`);
+      assert.deepEqual(mesures.petitTexte, [], `${ou} : texte < 12 px`);
+      assert.deepEqual(mesures.petitesCibles, [], `${ou} : cible < 24 px de haut`);
       await contexte.close();
     }
   }

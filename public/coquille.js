@@ -341,7 +341,7 @@ async function signaler() {
     choix.noeud,
     champ('sig-description', 'Description (facultatif)', description),
     el('div', { class: 'champ-choix' }, el('p', { class: 'libelle-choix', texte: 'Photo (facultatif)' }), camera, galerie,
-      el('div', { class: 'choix-boutons' }, boutonCamera, boutonGalerie),
+      el('div', { class: 'photo-actions' }, boutonCamera, boutonGalerie),
       el('p', { class: 'aide', texte: 'Astuce : vous pouvez envoyer une photo prise sur place ou une image déjà enregistrée.' }),
       apercu, retirer),
     el('div', { class: 'champ-choix' }, el('p', { class: 'libelle-choix', texte: 'Localisation (facultatif)' }), boutonPosition, etatPosition),

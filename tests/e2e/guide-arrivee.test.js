@@ -1,6 +1,6 @@
 // E2E (décision 0035) : guide « Je viens d’emménager » repris de MAT — étapes,
 // cases gardées sur le téléphone, progression, coordonnées de la mairie lues dans
-// sa fiche (absentes : pas de lien), axe, texte ≥ 16 px, cibles ≥ 44 px.
+// sa fiche (absentes : pas de lien), axe, texte ≥ 12 px, cibles ≥ 24 px.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -78,8 +78,8 @@ test('la tuile ouvre le guide ; les cases restent cochées ; tout décocher', op
   assert.match(await page.locator('#guide-compte').innerText(), new RegExp(`^2 / ${total} démarches faites`));
   // Mesures sur le guide ouvert.
   const m = await page.evaluate(() => ({
-    petitTexte: [...document.querySelectorAll('#bienvenue *')].filter((e) => e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.textContent.slice(0, 30)),
-    petitesCibles: [...document.querySelectorAll('#bienvenue a, #bienvenue button, #bienvenue input')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 44).map((e) => e.outerHTML.slice(0, 60)),
+    petitTexte: [...document.querySelectorAll('#bienvenue *')].filter((e) => e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12).map((e) => e.textContent.slice(0, 30)),
+    petitesCibles: [...document.querySelectorAll('#bienvenue a, #bienvenue button, #bienvenue input')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 24).map((e) => e.outerHTML.slice(0, 60)),
   }));
   assert.deepEqual(m.petitTexte, []);
   assert.deepEqual(m.petitesCibles, []);

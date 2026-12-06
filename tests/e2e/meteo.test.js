@@ -58,7 +58,7 @@ after(async () => {
   await enSuperAdmin(url, nettoyer);
 });
 
-test('fenêtre météo de MAT au point de la commune : vigilance, maintenant, air, eau ; axe ; texte ≥ 16 px', opts, async () => {
+test('fenêtre météo de MAT au point de la commune : vigilance, maintenant, air, eau ; axe ; texte ≥ 12 px', opts, async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 375, height: 900 } });
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
@@ -76,10 +76,10 @@ test('fenêtre météo de MAT au point de la commune : vigilance, maintenant, ai
   assert.match(texte, /IQA 32/);
   assert.match(texte, /Vigilance crues : jaune/);
   assert.match(texte, /Inondation/);
-  // Plancher de 16 px mesuré sur le rendu (règle 8).
+  // Plancher de 12 px de MAT mesuré sur le rendu (règle 8).
   const petits = await zone.evaluate((z) => [...z.querySelectorAll('*')]
     .filter((n) => [...n.childNodes].some((t) => t.nodeType === 3 && t.textContent.trim()) && n.getClientRects().length)
-    .filter((n) => parseFloat(getComputedStyle(n).fontSize) < 16).map((n) => `${n.className}:${getComputedStyle(n).fontSize}`));
+    .filter((n) => parseFloat(getComputedStyle(n).fontSize) < 12).map((n) => `${n.className}:${getComputedStyle(n).fontSize}`));
   assert.deepEqual(petits, []);
   assert.equal(await zone.getByRole('link', { name: /vigieau\.gouv\.fr/ }).getAttribute('href'), 'https://vigieau.gouv.fr');
 

@@ -1,5 +1,5 @@
 // E2E (T20) : le parcours d’arrivée dans la console, du premier écran à
-// l’activation, puis le kit de lancement. axe sans violation, cibles ≥ 44 px.
+// l’activation, puis le kit de lancement. axe sans violation, cibles ≥ 24 px.
 // Chromium réel, réseau externe coupé, session simulée.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -68,7 +68,7 @@ test('parcours d’arrivée dans la console, jusqu’à l’activation et au kit
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => v.id), []);
   const petites = await page.evaluate(() => [...document.querySelectorAll('button, input, select, textarea, a')]
-    .filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 44).map((e) => e.textContent.trim().slice(0, 30)));
+    .filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 24).map((e) => e.textContent.trim().slice(0, 30)));
   assert.deepEqual(petites, []);
 
   // Refus lisible quand la condition manque.

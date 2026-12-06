@@ -2,7 +2,7 @@
 // L’habitant propose une idée et la soutient (une fois par appareil) ; la
 // mairie lui donne un statut et une réponse publique ; la carte montre le
 // signalement localisé ; la vue générale compte la visite. Une autre commune
-// ne voit rien de tout cela. axe sans violation, cibles ≥ 44 px.
+// ne voit rien de tout cela. axe sans violation, cibles ≥ 24 px.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -59,7 +59,7 @@ after(async () => {
 
 async function mesurer(page, racine) {
   const m = await page.evaluate((r) => [...document.querySelectorAll(`${r} a, ${r} button, ${r} select, ${r} textarea, ${r} summary`)]
-    .filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 44).map((e) => e.outerHTML.slice(0, 80)), racine);
+    .filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 24).map((e) => e.outerHTML.slice(0, 80)), racine);
   assert.deepEqual(m, []);
   await page.addScriptTag({ path: AXE });
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
