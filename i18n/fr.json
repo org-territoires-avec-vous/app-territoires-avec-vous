@@ -26,7 +26,16 @@
     "anomalie_description": "Description",
     "anomalie_capture": "Capture d’écran (facultative)",
     "anomalie_envoyer": "Envoyer au super-admin",
-    "deconnexion": "Se déconnecter"
+    "deconnexion": "Se déconnecter",
+    "voir_application": "Voir l’application",
+    "chargement": "Chargement…",
+    "roles": { "admin_commune": "Administration de la commune", "admin_territoire": "Administration de l’intercommunalité", "super_admin": "Super-administration" },
+    "onglets": {
+      "titre": "Rubriques de la console",
+      "actualites": "Actualités", "signalements": "Signalements", "mairie": "Fiche mairie", "apparence": "Apparence", "mel": "MEL",
+      "arrivee": "Arrivée", "anomalie": "Anomalie",
+      "communes": "Communes", "territoire-actualites": "Actualités du territoire", "dechetteries": "Déchetteries"
+    }
   },
   "invitation": {
     "mail_sujet": "Invitation à administrer l’application de {commune}",

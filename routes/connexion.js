@@ -20,6 +20,11 @@ const RACINE = join(import.meta.dirname, '..');
 const PAGE = readFileSync(join(RACINE, 'gabarits', 'page.html'), 'utf8');
 const M = JSON.parse(readFileSync(join(RACINE, 'i18n', 'fr.json'), 'utf8')).connexion;
 const SCRIPT_CONSOLE = readFileSync(join(RACINE, 'public', 'console.js'));
+const SCRIPT_GESTION = readFileSync(join(RACINE, 'public', 'gestion.js'));
+const ONGLETS = {
+  admin_commune: ['actualites', 'signalements', 'mairie', 'apparence', 'mel'].map((id) => [id, M.onglets[id]]),
+  admin_territoire: ['communes', 'territoire-actualites', 'dechetteries'].map((id) => [id, M.onglets[id]]),
+};
 
 // Bouton d’anomalie (T19, BF-50) : dans chaque espace admin. La capture
 // passe par le stockage de la commune : proposée dans un espace communal.
@@ -124,14 +129,30 @@ export function routesConnexion(obtenirPool, { envoyerMail, limites = { email: 5
   router.get('/admin', (req, res) => {
     const base = req.adresse.base;
     if (!req.admin) return res.redirect(303, `${base}connexion`);
-    page(res, 200, M.console_titre, `<p>${echapper(M.console_texte)}</p>
-<form method="post" action="${echapper(base)}connexion/fin"><button type="submit">${echapper(M.deconnexion)}</button></form>
-${req.admin.role === 'admin_commune' ? '<section id="arrivee" aria-labelledby="arrivee-titre"></section>' : ''}
-${formulaireAnomalie(req.admin)}`);
+    const a = req.admin;
+    // Onglets selon le rôle (décision 0036) ; le serveur et la base revérifient tout.
+    const liste = [
+      ...(ONGLETS[a.role] ?? []),
+      ...(a.role === 'admin_commune' ? [['arrivee', M.onglets.arrivee, '<section id="arrivee" aria-labelledby="arrivee-titre"></section>']] : []),
+      ['anomalie', M.onglets.anomalie, formulaireAnomalie(a)],
+    ];
+    const onglets = liste.map(([id, libelle], i) => `<button type="button" role="tab" id="tab-${id}" aria-controls="onglet-${id}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ''}>${echapper(libelle)}</button>`).join('');
+    const panneaux = liste.map(([id, , contenu], i) => `<section id="onglet-${id}" role="tabpanel" aria-labelledby="tab-${id}"${i ? ' hidden' : ''}>${contenu ?? `<p>${echapper(M.chargement)}</p>`}</section>`).join('\n');
+    page(res, 200, M.console_titre, `<div class="console">
+<p class="role">${echapper(M.roles[a.role] ?? a.role)}</p>
+<div class="actions"><a href="${echapper(base)}">${echapper(M.voir_application)}</a>
+<form method="post" action="${echapper(base)}connexion/fin"><button type="submit">${echapper(M.deconnexion)}</button></form></div>
+<div role="tablist" aria-label="${echapper(M.onglets.titre)}">${onglets}</div>
+${panneaux}
+</div>
+<script type="module" src="gestion.js"></script>`);
   });
 
   router.get('/console.js', (_req, res) => {
     res.type('text/javascript; charset=utf-8').set('Cache-Control', 'no-cache').send(SCRIPT_CONSOLE);
+  });
+  router.get('/gestion.js', (_req, res) => {
+    res.type('text/javascript; charset=utf-8').set('Cache-Control', 'no-cache').send(SCRIPT_GESTION);
   });
 
   return router;

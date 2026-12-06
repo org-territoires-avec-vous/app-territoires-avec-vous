@@ -54,7 +54,7 @@ test('signaler une anomalie depuis la console', opts, async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 375, height: 900 } });
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
-  await page.goto(`${base}/console-anomalie/admin`);
+  await page.goto(`${base}/console-anomalie/admin#onglet-anomalie`);
   await page.getByRole('heading', { name: 'Signaler une anomalie' }).waitFor();
   assert.match(await page.getByLabel('Page concernée').inputValue(), /\/console-anomalie\/admin/);
   assert.ok(await page.getByLabel('Capture d’écran (facultative)').isVisible(), 'capture proposée dans un espace communal');
@@ -63,7 +63,7 @@ test('signaler une anomalie depuis la console', opts, async () => {
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => v.id), []);
   const petites = await page.evaluate(() => [...document.querySelectorAll('button, input, select, textarea')]
-    .filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.id || e.textContent));
+    .filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 44).map((e) => e.id || e.textContent));
   assert.deepEqual(petites, []);
 
   await page.getByLabel('Type').selectOption('amelioration');

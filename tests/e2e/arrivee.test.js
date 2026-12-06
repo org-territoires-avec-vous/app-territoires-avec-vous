@@ -58,7 +58,7 @@ test('parcours d’arrivée dans la console, jusqu’à l’activation et au kit
   const contexte = await navigateur.newContext({ viewport: { width: 375, height: 900 } });
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
-  await page.goto(`${base}/parcours-a/admin`);
+  await page.goto(`${base}/parcours-a/admin#onglet-arrivee`);
   const zone = page.locator('#arrivee');
   await zone.getByRole('heading', { name: 'Arrivée de la commune' }).waitFor();
   assert.match(await zone.innerText(), /Statut de la commune : en arrivée/);

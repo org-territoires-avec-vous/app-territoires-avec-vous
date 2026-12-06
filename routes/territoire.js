@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withContext } from '../db/contexte.js';
-import { intervenir } from '../lib/intervention.js';
+import { intervenir, journaliser } from '../lib/intervention.js';
 import { UUID } from '../lib/acces.js';
 import { interroger, ecrireFiche, presenterFiche } from '../lib/preremplissage.js';
 import { notifierPublication } from '../lib/push.js';
@@ -32,7 +32,13 @@ export const ROUTES_TERRITOIRE = [
   {
     methode: 'get', chemin: '/api/admin/territoire/communes',
     roles: ['admin_territoire'],
-    traiter: (q) => q.query('SELECT id, code_insee, nom, slug, statut, population FROM commune ORDER BY nom')
+    traiter: (q) => q.query(
+      `SELECT c.id, c.code_insee, c.nom, c.slug, c.statut, c.population, d.hote, d.chemin
+         FROM commune c
+         LEFT JOIN LATERAL (SELECT hote, chemin FROM domaine WHERE commune_id = c.id
+                             ORDER BY (type = 'propre') DESC, cree_le LIMIT 1) d ON true
+        ORDER BY c.nom`,
+    )
       .then((r) => ({ lignes: r.rows })),
   },
   {
@@ -157,6 +163,33 @@ export const ROUTES_TERRITOIRE = [
         }).catch((e) => ({ erreur: e.message }));
       }
       return r;
+    },
+  },
+  {
+    // Les publications du territoire, avec le nombre de communes ciblées et de relais.
+    methode: 'get', chemin: '/api/admin/territoire/publications',
+    roles: ['admin_territoire'],
+    traiter: (q) => q.query(
+      `SELECT p.id, p.type, p.titre, p.statut, p.publie_le, p.notifier,
+              (SELECT count(*)::int FROM publication_cible c WHERE c.publication_id = p.id) AS cibles,
+              (SELECT count(*)::int FROM publication_relai r WHERE r.publication_id = p.id) AS relais
+         FROM publication p WHERE p.canal = 'territoire' ORDER BY p.publie_le DESC NULLS LAST LIMIT 200`,
+    ).then((r) => ({ publications: r.rows })),
+  },
+  {
+    methode: 'post', chemin: '/api/admin/territoire/publications/:id/archiver', ressource: 'publication_territoire',
+    roles: ['admin_territoire'],
+    executer: async (req, { pool }) => {
+      if (!UUID.test(req.params.id)) return { statut: 404, corps: { erreur: 'introuvable' } };
+      return withContext(pool, contexteTerritoire(req.admin), async (q) => {
+        const { rowCount } = await q.query(
+          `UPDATE publication SET statut = 'archivee' WHERE id = $1 AND canal = 'territoire' AND territoire_id = $2`,
+          [req.params.id, req.admin.territoire_id],
+        );
+        if (!rowCount) return { statut: 404, corps: { erreur: 'introuvable' } };
+        await journaliser(q, req.admin, null, { action: 'publication.archiver', cible: req.params.id });
+        return { statut: 200, corps: { id: req.params.id, statut: 'archivee' } };
+      });
     },
   },
   {
