@@ -70,6 +70,10 @@ before(async () => {
     sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne,
     envoyerMail: async (m) => { mails.push(m); },
     limiteMel: { max: 1000, fenetreMs: 3600_000 },
+    scannerSite: async (u) => {
+      if (u.includes('prive')) { const { RefusScan } = await import('../../lib/scan-site.js'); throw new RefusScan('prive.example : adresse non publique'); }
+      return { pages: [{ url: u, titre: 'Démarches', sections: [{ intertitre: 'Déchets verts', texte: 'Le brûlage des déchets verts est interdit toute l’année ; apportez-les en déchetterie.' }] }], erreurs: [] };
+    },
   }).listen(0);
   port = serveur.address().port;
 });
@@ -264,4 +268,29 @@ test('purge : questions de plus de 30 jours effacées', opts, async () => {
   assert.ok(await purgerQuestions(pool) >= 1);
   assert.ok(!(await questions(A)).some((q) => q.id === ancienne));
   assert.ok((await questions(A)).length > 0, 'les récentes restent');
+});
+
+test('FAQ saisie par la mairie (décision 0042) : ajout, modification, désactivation ; B ne touche pas A', opts, async () => {
+  assert.equal((await admin('communeA', '/api/admin/mel/faq', { question: 'Q' })).status, 400);
+  const c = await admin('communeA', '/api/admin/mel/faq', { question: 'Où promener mon chien ?', reponse: 'Au parc des Saules, tenu en laisse.' });
+  assert.equal(c.status, 201);
+  assert.equal((await demander('a', 'Où promener mon chien ?')).reponse, 'Au parc des Saules, tenu en laisse.');
+  assert.notEqual((await demander('b', 'Où promener mon chien ?')).origine, 'faq');
+  assert.equal((await admin('communeB', `/api/admin/mel/faq/${c.corps.id}`, { question: 'x', reponse: 'y' }, 'PUT')).status, 404);
+  const m = await admin('communeA', `/api/admin/mel/faq/${c.corps.id}`, { question: 'Où promener mon chien ?', reponse: 'Au parc.', active: false }, 'PUT');
+  assert.equal(m.status, 200);
+  assert.notEqual((await demander('a', 'Où promener mon chien ?')).origine, 'faq', 'désactivée : plus utilisée');
+  const faq = (await admin('communeA', '/api/admin/mel/faq')).corps.entrees;
+  assert.ok(faq.some((e) => e.id === c.corps.id && e.source === 'saisie' && e.active === false));
+});
+
+test('lecture du site : propositions mot pour mot, rien d’enregistré ; adresse refusée', opts, async () => {
+  const avant = (await admin('communeA', '/api/admin/mel/faq')).corps.entrees.length;
+  const r = await admin('communeA', '/api/admin/mel/scanner', { url: 'https://mairie.example/' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.corps.suggestions.map((x) => x.question), ['Déchets verts']);
+  assert.equal(r.corps.suggestions[0].source, 'https://mairie.example/');
+  assert.equal((await admin('communeA', '/api/admin/mel/faq')).corps.entrees.length, avant);
+  assert.equal((await admin('communeA', '/api/admin/mel/scanner', { url: 'http://mairie.example/' })).status, 400);
+  assert.equal((await admin('communeA', '/api/admin/mel/scanner', { url: 'https://prive.example/' })).status, 400);
 });

@@ -39,6 +39,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Territoire côté habitant : changer de commune, communes suivies, notifications par source (commune, intercommunalité, suivies) | `docs/decisions/0037-…` puis `db/migrations/0018_territoire_fluide.sql` et `tests/db/territoire-fluide.test.js` |
 | Boîte à idées, vue générale (fréquentation sans identifiant, à traiter, activité), carte des signalements (Leaflet auto-hébergé, Plan IGN), catégories de signalement | `docs/decisions/0040-…` puis `db/migrations/0019_idees_statistiques_carte.sql` et `tests/e2e/idees.test.js` |
 | Photos et vidéo des actualités (engagement d’accessibilité exigé par la base), logo de la commune, liens externes (pictogramme ou logo), tuiles non proposées | `docs/decisions/0041-…` puis `db/migrations/0020_tuiles_liens_video.sql` et `tests/e2e/actu-medias.test.js` |
+| MEL : FAQ saisie par la mairie, lecture du site de la commune (mot pour mot, sans IA, garde-fous SSRF) ; onglet « Mise en service » | `docs/decisions/0042-…` puis `lib/scan-site.js` et `tests/scan-site.test.js` |
 | Formulaire d’arrivée : étapes obligatoires lues en base, passage « active », calendrier J-30 → J+30, kit QR / affiche / article | `docs/decisions/0030-…` puis `README.md` (T20) |
 
 Règle d’or : vérifier qu’une fonctionnalité n’existe pas déjà (code, doc, MAT) avant de la construire.

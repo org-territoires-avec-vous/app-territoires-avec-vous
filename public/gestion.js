@@ -589,9 +589,84 @@ CHARGEURS['onglet-mel'] = async function mel(p) {
         bouton('Supprimer', () => agir(st, 'Question supprimée.', () => api(`mel/questions/${q.id}/supprimer`, 'POST', {}), () => recharger(p)), { 'aria-label': `Supprimer « ${q.question} »` })),
       elt('details', {}, elt('summary', { texte: 'Corriger la réponse' }), corr)));
   }
-  remplir(p, elt('h2', { texte: 'Questions posées à MEL' }), st,
-    ouvertes.length ? ul : vide('Aucune question à relire.'));
+  const { entrees } = await api('mel/faq');
+  const miennes = entrees.filter((e) => e.niveau === 'commune');
+  const communes = entrees.length - miennes.length;
+  const faq = elt('ul', { class: 'lignes' });
+  for (const e of miennes) faq.append(ligneFaq(p, st, e));
+  const ajout = formulaireFaq('faq-nouvelle', {}, 'Ajouter à la FAQ', (v) => agir(st, 'Question ajoutée : MEL y répond dès maintenant.', () => api('mel/faq', 'POST', v), () => recharger(p)));
+  remplir(p, elt('h2', { texte: 'MEL, l’assistante' }),
+    elt('p', { class: 'aide', texte: 'MEL répond d’abord avec la FAQ de la commune (sans IA), puis avec l’arbre des démarches, et seulement ensuite avec l’IA (Mistral), à partir de la fiche de la mairie et de cette FAQ. Plus la FAQ est complète, moins MEL a besoin de l’IA.' }),
+    st,
+    elt('h3', { texte: `Questions à relire (${ouvertes.length})` }), ouvertes.length ? ul : vide('Aucune question à relire.'),
+    elt('h3', { texte: `FAQ de la commune (${miennes.length})` }),
+    miennes.length ? faq : vide('Aucune question propre à la commune pour l’instant.'),
+    communes ? elt('p', { class: 'aide', texte: `${communes} autres réponses viennent du territoire ou de la plateforme (démarches nationales) : elles s’appliquent sans rien faire.` }) : null,
+    ajout,
+    zoneLecture(p, st));
 };
+
+// Une entrée de la FAQ : question, réponse ; modifiable ou retirée (désactivée).
+function formulaireFaq(id, e, libelle, envoyer, libre = false) {
+  const f = elt('form', { id, novalidate: true, 'data-libre': libre },
+    e.question === undefined ? elt('h3', { texte: 'Ajouter une question' }) : null,
+    champ(`${id}-q`, 'Question (telle qu’un habitant la poserait)', entree(`${id}-q`, { maxlength: 300, value: e.question ?? '' })),
+    champ(`${id}-r`, 'Réponse de MEL', zoneTexte(`${id}-r`, { rows: 4, maxlength: 2000 })),
+    e.active === undefined ? null : interrupteur(`${id}-a`, 'Utilisée par MEL', e.active),
+    elt('button', { type: 'submit' }, libelle));
+  f.querySelector('textarea').value = e.reponse ?? '';
+  f.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const v = { question: document.getElementById(`${id}-q`).value.trim(), reponse: document.getElementById(`${id}-r`).value.trim() };
+    if (e.active !== undefined) v.active = document.getElementById(`${id}-a`).checked;
+    envoyer(v);
+  });
+  return f;
+}
+const SOURCES_FAQ = { saisie: 'saisie par la mairie', correction: 'correction d’une réponse', arrivee: 'saisie à l’arrivée', reprise_mat: 'reprise de MAT' };
+function ligneFaq(p, st, e) {
+  const id = `faq-${e.id.slice(0, 8)}`;
+  return elt('li', {},
+    elt('span', { class: 'titre', texte: e.question }),
+    elt('span', { class: 'meta' }, `${SOURCES_FAQ[e.source] ?? e.source} · ${date(e.maj_le)} `, e.active ? null : elt('span', { class: 'badge rouge', texte: 'retirée' })),
+    elt('p', { texte: e.reponse }),
+    elt('details', {}, elt('summary', { texte: 'Modifier ou retirer' }),
+      formulaireFaq(id, e, 'Enregistrer', (v) => agir(st, 'FAQ mise à jour.', () => api(`mel/faq/${e.id}`, 'PUT', v), () => recharger(p)))));
+}
+
+// Lecture du site de la commune (décision 0042) : des propositions mot pour mot,
+// gardées le temps de la visite, à relire puis ajouter une à une.
+let lecture = null;
+function zoneLecture(p, st) {
+  const url = entree('site-url', { type: 'url', maxlength: 500, placeholder: 'https://', value: lecture?.url ?? '' });
+  const form = elt('form', { id: 'lire-site', novalidate: true, 'data-libre': true },
+    elt('h3', { texte: 'Préparer la FAQ à partir du site de la commune' }),
+    elt('p', { class: 'aide', texte: 'La console lit jusqu’à 15 pages du site (même adresse) et propose chaque intertitre avec le texte qui le suit, mot pour mot. Rien n’est ajouté sans vous : relisez, corrigez, puis ajoutez.' }),
+    champ('site-url', 'Adresse du site de la commune', url),
+    elt('button', { type: 'submit' }, 'Lire le site'));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    agir(st, 'Site lu.', async () => {
+      st.textContent = 'Lecture du site en cours (jusqu’à une minute)…';
+      const r = await api('mel/scanner', 'POST', { url: url.value.trim() });
+      lecture = { url: url.value.trim(), ...r, faites: new Set() };
+    }, () => recharger(p));
+  });
+  if (!lecture) return form;
+  const ul = elt('ul', { class: 'lignes' });
+  lecture.suggestions.forEach((s, i) => {
+    if (lecture.faites.has(i)) return;
+    const id = `sug-${i}`;
+    ul.append(elt('li', {},
+      elt('span', { class: 'meta' }, 'Source : ', elt('a', { href: s.source, target: '_blank', rel: 'noopener', texte: s.page || s.source })),
+      formulaireFaq(id, { question: s.question, reponse: s.reponse, active: undefined }, 'Ajouter à la FAQ',
+        (v) => agir(st, 'Ajoutée à la FAQ.', async () => { await api('mel/faq', 'POST', v); lecture.faites.add(i); }, () => recharger(p)), true)));
+  });
+  const reste = lecture.suggestions.length - lecture.faites.size;
+  return elt('div', {}, form,
+    elt('p', { class: 'aide', texte: `${lecture.pages} page${lecture.pages > 1 ? 's' : ''} lue${lecture.pages > 1 ? 's' : ''}, ${reste} proposition${reste > 1 ? 's' : ''} à relire.` }),
+    reste ? ul : vide('Aucune proposition : le site n’a pas d’intertitres suivis de texte, ou elles ont toutes été ajoutées.'));
+}
 
 // ---------------------------------------------------------------------------
 // Territoire — Communes : statut, lien vers l’application, activation,

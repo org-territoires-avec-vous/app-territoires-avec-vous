@@ -204,6 +204,12 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - `PUT /api/admin/accueil` : un lien externe porte `icone` (liste `icones_liens` de `GET /api/admin/accueil`) ou `image_media` (image publique de la commune). Météo, déchets et « Je participe » ne sont pas proposés (`module.ajoutable`).
 - Logo : envoyé en usage `identite`, enregistré par `PUT /api/admin/identite` (`logo_media`).
 
+### FAQ saisie et lecture du site (décision 0042)
+
+- `POST /api/admin/mel/faq`, `PUT /api/admin/mel/faq/:id` : FAQ de la commune (source `saisie`), désactivable.
+- `POST /api/admin/mel/scanner` `{url}` : lit le site de la commune (15 pages, même hôte, https, adresses privées refusées, 5 lectures par heure) et renvoie des propositions mot pour mot à relire ; rien n’est enregistré.
+- L’onglet « Arrivée » s’appelle « Mise en service » et dit ce qui se passe s’il n’est pas terminé.
+
 ### Territoire côté habitant (décision 0037)
 
 - `GET /api/territoire/communes` : communes servies du territoire de l’adresse, avec leur adresse (écran « Changer de commune »).

@@ -1,0 +1,10 @@
+# 0042 — MEL : FAQ saisie par la mairie, lecture du site de la commune ; « Mise en service »
+
+- **Statut** : accepté
+- **Contexte** : retours du porteur sur la recette. L’onglet MEL ne permettait que de corriger une question déjà posée : impossible d’ajouter une réponse de soi-même. Le porteur propose de « scanner le site de la commune » pour amorcer la FAQ. L’onglet « Arrivée » ressemblait à une checklist sans dire à quoi elle servait ni ce qui se passe si on ne la termine pas.
+- **Décision** :
+  - **FAQ saisie** : `POST /api/admin/mel/faq` (question ≤ 300, réponse ≤ 2 000 caractères, source `saisie`), `PUT /api/admin/mel/faq/:id` (modifier, désactiver) — entrées **de la commune** seulement ; celles du territoire et de la plateforme ne se modifient pas ici. Le motif d’une entrée existante est conservé.
+  - **Lecture du site** (`lib/scan-site.js`) : la mairie donne l’adresse de son site ; le serveur lit au plus 15 pages **du même hôte** (https, 1 Mo et 10 s par page, redirections suivies sur le même hôte seulement) et propose chaque intertitre (h2/h3) suivi de son texte **mot pour mot**, avec l’adresse de la page. **Aucune IA** : rien n’est reformulé, donc rien n’est inventé. **Rien n’est enregistré** par la lecture : chaque proposition est relue, corrigée et ajoutée par la mairie.
+  - **Garde-fous réseau (SSRF)** : nom de domaine public obligatoire (ni IP, ni port, ni identifiant), hôte résolu avant toute requête et refusé s’il pointe vers une adresse privée, locale ou réservée ; cinq lectures par heure et par commune.
+  - **« Arrivée » devient « Mise en service de l’application »**, avec ce qui se passe si elle n’est pas terminée : l’application fonctionne pour les habitants, mais la commune reste « en arrivée » (visible par l’intercommunalité, non suivie par la supervision). Chaque étape renvoie vers l’onglet où elle se fait.
+- **Conséquences** : un site lourd en scripts (contenu rendu par JavaScript) ne donne aucune proposition : la saisie reste possible. L’hôte de la plateforme doit pouvoir joindre le site de la commune (sortie réseau autorisée). Pas de nouvelle table : `faq_entree` existante, RLS inchangée.
