@@ -17,6 +17,7 @@ export const EXEMPTEES = new Map([
   ['limite_connexion', 'empreintes des demandes de lien (limitation de débit), accès par fonction seulement'],
   ['tache_execution', 'journal des tâches planifiées, sans donnée communale'],
   ['referentiel_cache', 'réponses des API publiques (geo.api, Annuaire…)'],
+  ['mel_consommation', 'coût de l’IA par mois, toute la plateforme ; lu par le super-admin seul (politique super_lire, décision 0050)'],
   ['plateforme_environnement', 'recette ou production, écrit par le propriétaire au démarrage (décision 0032)'],
 ]);
 

@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.17",
+    "date": "2026-12-06",
+    "points": [
+      "Le bouton « Urgences » reprend le rouge de MAT, avec son pictogramme 📞.",
+      "Boîte à idées : le tri choisi se distingue mieux."
+    ]
+  },
+  {
     "version": "0.16",
     "date": "2026-12-06",
     "points": [

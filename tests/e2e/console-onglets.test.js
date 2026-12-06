@@ -26,12 +26,23 @@ const ADMINS = {
 };
 
 let pool; let serveur; let navigateur; let base;
+const mails = [];
 async function nettoyer(c) {
   await c.query('DELETE FROM publication WHERE territoire_id = $1', [T]);
   await c.query('DELETE FROM tuile WHERE territoire_id = $1', [T]);
   for (const t of ['commune_fiche', 'commune_preference']) await c.query(`DELETE FROM ${t} WHERE territoire_id = $1`, [T]);
   await c.query('DELETE FROM domaine WHERE territoire_id = $1', [T]);
   await c.query('DELETE FROM dechetterie WHERE territoire_id = $1', [T]);
+  await c.query('DELETE FROM plu_regle WHERE territoire_id = $1', [T]);
+  // Le territoire importé par l’écran « Territoires » : une commune ne se
+  // supprime pas (aucune politique DELETE) ; on retire ses adresses et son
+  // admin, et l’import suivant le met à jour.
+  const { rows } = await c.query(`SELECT id FROM territoire WHERE siren = '999000639'`);
+  for (const { id } of rows) {
+    await c.query('DELETE FROM role_attribution WHERE territoire_id = $1', [id]);
+    await c.query('DELETE FROM domaine WHERE territoire_id = $1', [id]);
+  }
+  await c.query(`DELETE FROM utilisateur WHERE email = 'admin-territoire-6301@essai.invalid'`);
 }
 
 before(async () => {
@@ -48,7 +59,13 @@ before(async () => {
   pool = creerPool(url);
   // L’admin dépend de l’adresse : /gestion-a/ = commune, /gestion-b/ = territoire, 127.0.0.1 = plateforme.
   serveur = construireApp({
-    pool, hotePlateforme: '127.0.0.1', sourceDechetteries: async () => PUBLIDATA, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerMail: async () => {}, envoyerPush: null,
+    pool, hotePlateforme: '127.0.0.1', sourceDechetteries: async () => PUBLIDATA, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerMail: async (m) => { mails.push(m); }, envoyerPush: null,
+    recupererEpci: async (siren) => {
+      if (siren !== '999000639') throw new Error('inconnu');
+      return { siren, nom: 'Intercommunalité importée', communes: [
+        { code_insee: '99637', nom: 'Importée Un', codes_postaux: [], population: 100, latitude: 47.1, longitude: 1.1, departement: '99' },
+        { code_insee: '99638', nom: 'Importée Deux', codes_postaux: [], population: 200, latitude: 47.2, longitude: 1.2, departement: '99' }] };
+    },
     authentifier: async (req) => (req.hostname === '127.0.0.1' ? ADMINS.plateforme : req.originalUrl.startsWith('/gestion-b/') ? ADMINS.territoire : ADMINS.commune),
   }).listen(0);
   base = `http://localhost:${serveur.address().port}`;
@@ -161,6 +178,13 @@ test('console de l’intercommunalité : communes, publication ciblée, archivag
   await communes.getByRole('heading', { name: 'Communes du territoire' }).waitFor();
   assert.equal(await communes.getByRole('link', { name: 'Ouvrir l’application de Gestion A' }).getAttribute('href'), '/gestion-a/');
   await mesurer(page);
+  // La fiche d’une commune, en lecture : valeur, état, source.
+  const ligneA = communes.locator('li', { hasText: 'Gestion A' });
+  await ligneA.getByText('Voir la fiche').click();
+  await ligneA.locator('dl.fiche-lecture dt', { hasText: 'Téléphone' }).waitFor();
+  assert.match(await ligneA.locator('dl.fiche-lecture').innerText(), /Adresse\s+.+ — (saisi par la mairie|indisponible|à vérifier|vérifié)/);
+  await ligneA.getByText('La mairie de Gestion A la corrige et la valide depuis sa console').waitFor();
+  await mesurer(page);
 
   await page.getByRole('tab', { name: 'Actualités du territoire' }).click();
   const p = page.locator('#onglet-territoire-actualites');
@@ -217,12 +241,78 @@ test('console du super-admin : anomalies, supervision, territoires, pas d’ongl
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
   await page.goto(`http://127.0.0.1:${serveur.address().port}/admin`);
-  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Anomalies', 'Supervision', 'Territoires']);
+  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Anomalies', 'Supervision', 'Territoires', 'Règles du PLU']);
   await page.getByRole('heading', { name: 'Anomalies remontées par les admins' }).waitFor();
   await page.getByRole('tab', { name: 'Supervision' }).click();
   await page.locator('#onglet-supervision .rapport p').first().waitFor();
+  // Budget de l’IA : sans configuration Mistral (cas des tests), MEL n’appelle pas l’IA, et l’écran le dit.
+  await page.locator('#onglet-supervision').getByRole('heading', { name: 'Budget de l’IA' }).waitFor();
+  await page.locator('#onglet-supervision').getByText('L’IA n’est pas configurée').waitFor();
   await page.getByRole('tab', { name: 'Territoires' }).click();
   await page.locator('#onglet-territoires').getByText('Territoire fictif onglets').waitFor();
+  await mesurer(page);
+  await contexte.close();
+});
+
+test('super-admin : règles du PLU d’une zone saisies, relues, puis nouvelle version', opts, async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 390, height: 900 } });
+  await couperReseauExterne(contexte);
+  const page = await contexte.newPage();
+  await page.goto(`http://127.0.0.1:${serveur.address().port}/admin#onglet-plu`);
+  const p = page.locator('#onglet-plu');
+  await p.getByLabel('Commune', { exact: true }).selectOption({ label: 'Gestion A (99631)' });
+  await p.getByText('Aucune règle saisie').waitFor();
+  const enregistrer = p.getByRole('button', { name: 'Enregistrer la zone' });
+  assert.ok(await enregistrer.isDisabled(), 'grisé sans modification');
+  await p.getByLabel('Code de la zone').fill('Ub');
+  await p.getByLabel('Date d’approbation du règlement').fill('2024-03-01');
+  await p.getByLabel('Adresse du règlement (https)').fill('https://exemple.test/plu.pdf');
+  await p.getByLabel('Titre (ex. Hauteur maximale)').fill('Hauteur');
+  await p.getByLabel('Texte de la règle').fill('7 m à l’égout du toit.');
+  await p.getByRole('button', { name: 'Ajouter une règle' }).click();
+  await p.getByLabel('Titre (ex. Hauteur maximale)').nth(1).fill('Emprise au sol');
+  await p.getByLabel('Texte de la règle').nth(1).fill('40 % de la parcelle.');
+  await enregistrer.click();
+  await p.getByText('Zone Ub enregistrée pour Gestion A (99631).').waitFor();
+  await p.getByText('2 règles · approuvée le 1 mars 2024').waitFor();
+  await mesurer(page);
+
+  // Nouvelle version : reprise de la zone, une règle retirée, autre date.
+  await p.getByRole('button', { name: 'Modifier la zone Ub' }).click();
+  assert.equal(await p.getByLabel('Titre (ex. Hauteur maximale)').first().inputValue(), 'Hauteur');
+  await p.getByRole('button', { name: 'Retirer cette règle' }).nth(1).click();
+  await p.getByLabel('Date d’approbation du règlement').fill('2025-06-15');
+  await enregistrer.click();
+  await p.getByText('1 règle · approuvée le 15 juin 2025 · 2 versions').waitFor();
+  // L’habitant lit la version en vigueur.
+  const r = await (await fetch(`${base}/gestion-a/api/plu/regles`)).json();
+  assert.deepEqual(r.zones.Ub.regles, [{ titre: 'Hauteur', texte: '7 m à l’égout du toit.' }]);
+  await contexte.close();
+});
+
+test('super-admin : ouvrir un territoire — import par SIREN, adresses provisoires, invitation de son admin', opts, async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 390, height: 900 } });
+  await couperReseauExterne(contexte);
+  const page = await contexte.newPage();
+  await page.goto(`http://127.0.0.1:${serveur.address().port}/admin#onglet-territoires`);
+  const p = page.locator('#onglet-territoires');
+  await p.getByLabel('SIREN de l’intercommunalité').fill('999 000 639');
+  await p.getByLabel(/Territoire d’essai/).check();
+  await p.getByRole('button', { name: 'Importer' }).click();
+  // Premier passage : créées ; passages suivants : mises à jour (rien n’est dupliqué).
+  await p.getByText(/^Territoire importé : (2 commune\(s\) créée\(s\), 0|0 commune\(s\) créée\(s\), 2) mise\(s\) à jour\.$/).waitFor();
+  await p.getByText('SIREN 999000639 · fictif · 2 communes · 0 avec une adresse').waitFor();
+  await p.getByRole('button', { name: 'Créer les adresses provisoires de Intercommunalité importée' }).click();
+  await p.getByText('SIREN 999000639 · fictif · 2 communes · 2 avec une adresse').waitFor();
+  const li = p.locator('li', { hasText: 'Intercommunalité importée' });
+  await li.getByText('Inviter un admin du territoire').click();
+  await li.getByLabel('Nom de l’admin du territoire').fill('Camille Essai');
+  await li.getByLabel('Son e-mail').fill('admin-territoire-6301@essai.invalid');
+  await li.getByRole('button', { name: 'Inviter' }).click();
+  await p.getByText('Admin : admin-territoire-6301@essai.invalid').waitFor();
+  const m = mails.find((x) => x.a === 'admin-territoire-6301@essai.invalid');
+  assert.equal(m.sujet, 'Invitation à administrer le territoire Intercommunalité importée');
+  assert.match(m.texte, /https:\/\/127\.0\.0\.1\/importee-(un|deux)\/connexion/);
   await mesurer(page);
   await contexte.close();
 });

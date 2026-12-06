@@ -39,10 +39,12 @@
       "tableau": "Vue générale", "actualites": "Actualités", "signalements": "Signalements", "idees": "Idées", "mairie": "Fiche mairie", "apparence": "Apparence", "mel": "MEL",
       "arrivee": "Mise en service", "anomalie": "Anomalie",
       "communes": "Communes", "territoire-actualites": "Actualités du territoire", "dechetteries": "Déchetteries",
-      "anomalies": "Anomalies", "supervision": "Supervision", "territoires": "Territoires"
+      "anomalies": "Anomalies", "supervision": "Supervision", "territoires": "Territoires", "plu": "Règles du PLU"
     }
   },
   "invitation": {
+    "territoire_sujet": "Invitation à administrer le territoire {territoire}",
+    "territoire_texte": "Bonjour {nom},\n\nVous êtes invité à administrer le territoire {territoire} : ses communes, ses actualités et ses déchetteries.\n\nPour vous connecter, ouvrez cette adresse et indiquez votre e-mail ({email}) ; vous recevrez un lien de connexion :\n\n{adresse}\n\nSi vous ne vous attendiez pas à ce message, ignorez-le.",
     "mail_sujet": "Invitation à administrer l’application de {commune}",
     "mail_texte": "Bonjour {nom},\n\nVous êtes invité à administrer l’application de {commune}.\n\nPour vous connecter, ouvrez cette adresse et indiquez votre e-mail ({email}) ; vous recevrez un lien de connexion :\n\n{adresse}\n\nSi vous ne vous attendiez pas à ce message, ignorez-le."
   },

@@ -24,13 +24,13 @@ const SCRIPT_GESTION = readFileSync(join(RACINE, 'public', 'gestion.js'));
 const ONGLETS = {
   admin_commune: ['tableau', 'actualites', 'signalements', 'idees', 'mairie', 'apparence', 'mel'].map((id) => [id, M.onglets[id]]),
   admin_territoire: ['communes', 'territoire-actualites', 'dechetteries'].map((id) => [id, M.onglets[id]]),
-  super_admin: ['anomalies', 'supervision', 'territoires'].map((id) => [id, M.onglets[id]]),
+  super_admin: ['anomalies', 'supervision', 'territoires', 'plu'].map((id) => [id, M.onglets[id]]),
 };
 
 // Icônes des onglets, comme l’administration de MAT (décoratives : CSS, texte de remplacement vide).
 const ICONES = {
   tableau: '📊', actualites: '🔔', signalements: '🚨', idees: '💡', mairie: '🏛️', apparence: '🎨', mel: '👩‍💼', arrivee: '🧭', anomalie: '🪲',
-  communes: '🏘️', 'territoire-actualites': '📣', dechetteries: '♻️', anomalies: '🪲', supervision: '🧪', territoires: '🗺️',
+  communes: '🏘️', 'territoire-actualites': '📣', dechetteries: '♻️', anomalies: '🪲', supervision: '🧪', territoires: '🗺️', plu: '🏘️',
 };
 
 // Bouton d’anomalie (T19, BF-50) : dans chaque espace admin. La capture
