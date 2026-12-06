@@ -37,11 +37,23 @@
     "rubriques": {
       "demarches": "Démarches et services",
       "actualite": "Actualité et calendrier",
-      "participer": "Participez et signalez",
-      "pratique": "Vie pratique",
-      "liens": "Liens utiles"
+      "participer": "Participez",
+      "contacts": "Signalements et contacts",
+      "liens": "Réseaux mairie et citoyens",
+      "annuaires": "Associations et entreprises"
     },
     "retour": "Retour à l’accueil",
+    "assistante": "assistante",
+    "installations": "{n} habitants ont installé l’application",
+    "nouveautes": "Nouveautés",
+    "a_venir": {
+      "bienvenue": { "titre": "Je viens d’emménager", "texte": "Le guide d’arrivée de la commune n’est pas encore rédigé. La mairie vous renseigne en attendant." },
+      "documents": { "titre": "Documents officiels", "texte": "Aucun document n’est encore publié par la mairie." },
+      "idees": { "titre": "Vos idées", "texte": "La boîte à idées n’est pas encore ouverte dans cette commune." },
+      "sondages": { "titre": "Sondage citoyen", "texte": "Aucun sondage n’est ouvert pour le moment." },
+      "associations": { "titre": "Associations", "texte": "L’annuaire des associations n’est pas encore renseigné." },
+      "entreprises": { "titre": "Entreprises et services", "texte": "L’annuaire des entreprises et services n’est pas encore renseigné." }
+    },
     "participer": "Je participe",
     "participer_ferme": "La boîte à idées et les sondages ne sont pas encore ouverts dans cette commune.",
     "pied": "Informations légales",

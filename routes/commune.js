@@ -23,9 +23,22 @@ const STATIQUES = {
   'fete-du-jour.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'fete-du-jour.js')) },
   // Nunito (police variable, licence SIL OFL), auto-hébergée comme dans MAT : aucune requête vers un tiers.
   'polices/nunito-latin.woff2': { type: 'font/woff2', corps: readFileSync(join(RACINE, 'public', 'polices', 'nunito-variable-latin.woff2')) },
+  'polices/grapenuts-latin.woff2': { type: 'font/woff2', corps: readFileSync(join(RACINE, 'public', 'polices', 'grapenuts-400-latin.woff2')) },
+  'polices/grapenuts-latin-ext.woff2': { type: 'font/woff2', corps: readFileSync(join(RACINE, 'public', 'polices', 'grapenuts-400-latin-ext.woff2')) },
   'polices/nunito-latin-ext.woff2': { type: 'font/woff2', corps: readFileSync(join(RACINE, 'public', 'polices', 'nunito-variable-latin-ext.woff2')) },
 };
 const MESSAGES = JSON.parse(readFileSync(join(RACINE, 'i18n', 'fr.json'), 'utf8'));
+// Notes de version de la plateforme (« vX · Nouveautés » de l’entête, comme MAT).
+const NOUVEAUTES = JSON.parse(readFileSync(join(RACINE, 'data', 'nouveautes.json'), 'utf8'));
+const dateLongue = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }).format(new Date(`${d}T12:00:00Z`));
+function nouveautesHtml(liste) {
+  return liste.map((n) => `<article class="publication"><h3>Version ${echapper(n.version)} — ${echapper(dateLongue(n.date))}</h3><ul>${n.points.map((p) => `<li>${echapper(p)}</li>`).join('')}</ul></article>`).join('');
+}
+// Écrans des modules dont le contenu n’est pas encore modélisé : un titre et
+// une phrase vraie, jamais un contenu inventé.
+function ecransAVenir() {
+  return Object.entries(MESSAGES.pages.a_venir).map(([ancre, e]) => `<section id="${ancre}" class="ecran"><h2>${echapper(e.titre)}</h2><p>${echapper(e.texte)}</p></section>`).join('');
+}
 
 const echapper = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const COULEUR = /^#[0-9a-f]{6}$/i;
@@ -53,7 +66,8 @@ async function lireCommune(pool, a, { avecPages = false } = {}) {
     const { tuiles } = await grille(q, a.commune_id, { visiblesSeulement: true });
     const { rows: [fiche] } = await q.query('SELECT adresse_mairie, telephone, email, horaires FROM commune_fiche WHERE commune_id = $1', [a.commune_id]);
     const { rows: [t] } = await q.query('SELECT nom FROM territoire WHERE id = $1', [a.territoire_id]);
-    return { ...rows[0], tuiles, fiche: fiche ?? null, territoire: t?.nom ?? null };
+    const { rows: [inst] } = await q.query('SELECT nombre FROM commune_installation WHERE commune_id = $1', [a.commune_id]);
+    return { ...rows[0], tuiles, fiche: fiche ?? null, territoire: t?.nom ?? null, installations: inst?.nombre ?? 0 };
   });
 }
 
@@ -98,7 +112,8 @@ function variables(j) {
   const sombre = decl(j.sombre);
   // Thème choisi par l’habitant (Personnalisation, décision 0031) : `data-theme`
   // sur <html> force le clair ou le sombre ; sans choix, on suit le téléphone.
-  return `<style>:root { ${clair} }${sombre
+  const entete = COULEUR.test(j.principale ?? '') ? ` --entete: ${j.principale};` : '';
+  return `<style>:root { ${clair}${entete} }${sombre
     ? ` @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) { ${sombre} } } :root[data-theme="sombre"] { ${sombre} }` : ''}</style>`;
 }
 
@@ -121,6 +136,12 @@ export function coquille(c, base, { urlPublique = null } = {}) {
     .replace('{{variables}}', variables(c.jetons))
     .replace('{{grille}}', grilleHtml(c.tuiles ?? [], base))
     .replace('{{retour}}', echapper(P.retour))
+    .replace('{{version}}', echapper(NOUVEAUTES[0]?.version ?? ''))
+    .replaceAll('{{libelle_nouveautes}}', echapper(P.nouveautes))
+    .replace('{{nouveautes}}', nouveautesHtml(NOUVEAUTES))
+    .replace('{{installations}}', c.installations > 0
+      ? `<p class="installations"><span aria-hidden="true">🏘️ </span>${echapper(P.installations.replace('{n}', c.installations.toLocaleString('fr-FR')))}</p>` : '')
+    .replace('{{ecrans_a_venir}}', ecransAVenir())
     .replace('{{participer}}', echapper(P.participer))
     .replace('{{participer_ferme}}', echapper(P.participer_ferme))
     .replace('{{mairie}}', mairieHtml(c.fiche))

@@ -1,6 +1,6 @@
 # 0033 — Accueil sur le modèle de MAT : rubriques thématiques, un écran par tuile, fête du jour
 
-- **Statut** : accepté (demande du porteur, 6 décembre 2026, sur la recette)
+- **Statut** : accepté (demande du porteur, 6 décembre 2026, sur la recette) ; tuiles, bandeau et bureau précisés par la décision 0034
 - **Contexte** : en recette, l’accueil ne ressemblait pas à MAT : grille 3 × 3 suivie de toutes les sections empilées, d’où des doublons (météo, déchets, agenda, mairie présents dans l’essentiel, la grille et les sections), fond blanc, pas de fête du jour. Le porteur veut retrouver la cible : regroupement par thème, aucune redondance.
 - **Décision** :
   - **Bandeau de la commune** (couleur principale de la palette ; sans palette, le vert de MAT `#1f4d36`, texte blanc) : nom de l’application, date et **fête du jour**, puis les cartes de l’essentiel (décision 0031), Urgences et Personnalisation.

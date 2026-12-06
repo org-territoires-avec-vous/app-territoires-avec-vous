@@ -24,3 +24,11 @@ export function feteDuJour(date = new Date()) {
   const mois = Number(parts.find((p) => p.type === 'month').value);
   return FETES[mois - 1]?.[jour - 1] ?? null;
 }
+
+// Libellé de l’entête, comme MAT (« Ste/St Nicolas ») ; une fête qui n’est pas
+// un prénom s’écrit telle quelle (« Toussaint », « Noël »).
+const SANS_PREFIXE = /^(Fête|Toussaint|Défunts|Noël|Assomption|Annonciation|Transfiguration|Présentation|Nativité|Immaculée|La Sainte|Conversion|Notre-Dame|Innocents)/;
+export function libelleFete(f) {
+  if (!f) return '';
+  return SANS_PREFIXE.test(f) ? f : `Ste/St ${f}`;
+}

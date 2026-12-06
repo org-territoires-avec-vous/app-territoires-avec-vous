@@ -20,7 +20,8 @@ const ADMINS = {
   B: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: B },
 };
 // Rendu par rubriques (décision 0033) : l’ordre est celui des rubriques, puis celui de la grille.
-const DEFAUT = ['MEL', 'Ma mairie', 'Urbanisme', 'Actualités', 'Agenda', 'Signaler', 'Je participe', 'Météo et alertes', 'Déchets'];
+const DEFAUT = ['MEL', 'Je viens d’emménager', 'Mon village', 'Documents officiels', 'Actualités', 'Agenda', 'Vos idées', 'Sondage citoyen',
+  'Signalement', 'Contacter la mairie', 'Associations', 'Entreprises et services'];
 
 let pool; let serveur; let port;
 
@@ -73,12 +74,12 @@ const grilleDe = async (slug) => {
   return libelles(html.match(/<nav class="rubriques"[\s\S]*?<\/nav>/)[0]);
 };
 
-test('grille par défaut : les mêmes 9 tuiles dans les deux communes', opts, async () => {
+test('grille par défaut : les mêmes 12 tuiles dans les deux communes', opts, async () => {
   assert.deepEqual(await grilleDe('accueil-a'), DEFAUT);
   assert.deepEqual(await grilleDe('accueil-b'), DEFAUT);
   const r = await (await admin('A', 'GET')).json();
   assert.equal(r.personnalisee, false);
-  assert.equal(r.tuiles.length, 9);
+  assert.equal(r.tuiles.length, 12);
 });
 
 test('la mairie réordonne, masque et ajoute : l’habitant le voit, l’autre commune non', opts, async () => {
@@ -87,13 +88,13 @@ test('la mairie réordonne, masque et ajoute : l’habitant le voit, l’autre c
     { libelle: 'Bibliothèque', url: 'https://bibliotheque.essai.invalid/' },
   ] });
   assert.equal(r.status, 200);
-  assert.deepEqual(await grilleDe('accueil-a'), ['Ma mairie', 'Actualités', 'Bibliothèque']);
+  assert.deepEqual(await grilleDe('accueil-a'), ['Actualités', 'Contacter la mairie', 'Bibliothèque'], 'rangées par rubrique');
   assert.deepEqual(await grilleDe('accueil-b'), DEFAUT);
   const html = await (await habitant('/accueil-a/')).text();
   assert.match(html, /href="https:\/\/bibliotheque\.essai\.invalid\/" rel="noopener" target="_blank"/);
   // L’admin voit la tuile masquée, l’habitant non.
   const g = await (await admin('A', 'GET')).json();
-  assert.deepEqual(g.tuiles.map((t) => [t.libelle, t.visible]), [['Ma mairie', true], ['Actualités', true], ['Agenda', false], ['Bibliothèque', true]]);
+  assert.deepEqual(g.tuiles.map((t) => [t.libelle, t.visible]), [['Contacter la mairie', true], ['Actualités', true], ['Agenda', false], ['Bibliothèque', true]]);
   const journal = await enSuperAdmin(url, (c) => c.query(`SELECT count(*)::int AS n FROM journal_admin WHERE commune_id = $1 AND action = 'accueil.modifier'`, [A]).then((x) => x.rows[0].n));
   assert.ok(journal >= 1);
 });
@@ -137,7 +138,7 @@ test('pages obligatoires : pied de page partout, rien d’inventé', opts, async
   assert.match(ml, /<dt>Adresse<\/dt><dd>Information indisponible pour l’instant\.<\/dd>/, 'adresse absente = indisponible');
   assert.match(ml, /Territoire Accueil/);
   const plan = await (await habitant('/accueil-a/plan-du-site')).text();
-  assert.match(plan, /Ma mairie/);
+  assert.match(plan, /Contacter la mairie/);
   assert.doesNotMatch(plan, />Agenda</, 'une tuile masquée ne figure pas au plan');
   const a11y = await (await habitant('/accueil-a/accessibilite')).text();
   assert.match(a11y, /non conforme/);

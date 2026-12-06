@@ -148,6 +148,10 @@ export const TABLES = [
     ligne: (k) => ({ commune_id: c(k), territoire_id: t(k), lancement_le: '2027-03-01' }),
   },
   {
+    table: 'commune_installation', portee: 'commune',
+    ligne: (k) => ({ commune_id: c(k), territoire_id: t(k), nombre: 3 }),
+  },
+  {
     table: 'mel_arbre', portee: 'commune',
     ligne: (k) => ({ commune_id: c(k), territoire_id: t(k), arbre: json({ essai: true }) }),
   },

@@ -11,7 +11,7 @@
 //
 // L’essentiel (décision 0031) : logique pure dans essentiel.js (testée à part).
 import { ambiance, etatMairie, fetes, heureDeParis, heureFr, libelleJours, pictoMeteo } from './essentiel.js';
-import { feteDuJour } from './fete-du-jour.js';
+import { feteDuJour, libelleFete } from './fete-du-jour.js';
 
 const enregistrement = 'serviceWorker' in navigator
   ? navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => null)
@@ -473,7 +473,7 @@ let dernierCiel = { meteoDuJour: null, feteLocale: false };
 function dessinerCiel(meteoDuJour, feteLocale, maintenant) {
   dernierCiel = { meteoDuJour, feteLocale };
   const zone = $('#essentiel');
-  const couche = zone?.querySelector('.ciel');
+  const couche = $('.entete .ciel');
   if (!couche) return;
   const p = heureDeParis(maintenant);
   const jour = meteoDuJour?.jours?.find((j) => j.date === p.date) ?? null;
@@ -494,10 +494,8 @@ function dessinerCiel(meteoDuJour, feteLocale, maintenant) {
 async function essentiel() {
   if (!$('#essentiel')) return;
   const maintenant = new Date();
-  const jour = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(maintenant);
-  ecrire('date-du-jour', jour.charAt(0).toUpperCase() + jour.slice(1));
-  const fete = feteDuJour(maintenant);
-  ecrire('fete-du-jour', fete ? `Fête du jour : ${fete}` : '');
+  ecrire('date-du-jour', new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }).format(maintenant));
+  ecrire('fete-du-jour', libelleFete(feteDuJour(maintenant)));
   carteMairie(heureDeParis(maintenant));
   const [m, , feteLocale] = await Promise.all([carteMeteo(), carteDechets(), carteAgenda(maintenant)]);
   dessinerCiel(m, feteLocale, maintenant);
@@ -569,7 +567,18 @@ function ecrans() {
   montrer();
 }
 
+// Installation (décision 0033) : comptée une fois par appareil, à la première
+// ouverture de l’application installée (comme MAT) ; rien d’autre n’est envoyé.
+const CLE_INSTALLATION = 'tav_installation';
+async function installation() {
+  const installee = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (!installee) return;
+  try { if (localStorage.getItem(CLE_INSTALLATION)) return; } catch { return; }
+  const r = await fetch('api/installation', { method: 'POST' });
+  if (r.ok) try { localStorage.setItem(CLE_INSTALLATION, '1'); } catch { /* recompté à la prochaine ouverture */ }
+}
+
 // Une panne d’une partie n’empêche pas les autres (chacune attrape la sienne).
 ecrans();
 fenetres();
-for (const f of [essentiel, bandeau, actualites, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, notifications]) f().catch(() => {});
+for (const f of [installation, essentiel, bandeau, actualites, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, notifications]) f().catch(() => {});

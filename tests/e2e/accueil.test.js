@@ -59,19 +59,19 @@ async function ouvrir(chemin, largeur) {
 }
 
 // Accueil par rubriques (décision 0033) : les 9 tuiles par défaut, rangées sous
-// leur rubrique dans l’ordre fixe ; deux tuiles par rangée sur mobile, deux
-// rubriques côte à côte au bureau.
-const RUBRIQUES = ['Démarches et services', 'Actualité et calendrier', 'Participez et signalez', 'Vie pratique'];
+// leur rubrique dans l’ordre fixe ; deux tuiles par rangée, trois colonnes de
+// rubriques au bureau.
+const RUBRIQUES = ['Démarches et services', 'Actualité et calendrier', 'Participez', 'Signalements et contacts', 'Associations et entreprises'];
 test('accueil par rubriques sur mobile et au bureau', opts, async () => {
   for (const largeur of LARGEURS) {
     const { page, contexte } = await ouvrir('/grille-a/', largeur);
     const nav = page.getByRole('navigation', { name: 'Rubriques' });
-    assert.equal(await nav.getByRole('link').count(), 9);
+    assert.equal(await nav.getByRole('link').count(), 12);
     assert.deepEqual(await nav.getByRole('heading', { level: 2 }).allInnerTexts(), RUBRIQUES.map((r) => r.toUpperCase()));
-    assert.deepEqual(await page.locator('#rubrique-demarches + ul a .tuile-libelle').allInnerTexts(), ['MEL', 'Ma mairie', 'Urbanisme']);
+    assert.deepEqual(await page.locator('#rubrique-demarches + ul a .tuile-libelle').allInnerTexts(), ['MEL', 'Je viens d’emménager', 'Mon village', 'Documents officiels']);
     const x = async (sel) => new Set(await page.locator(sel).evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().x)))).size;
-    assert.equal(await x('#rubrique-demarches + ul .tuile'), largeur < 1024 ? 2 : 3, `${largeur} px : tuiles par rangée`);
-    assert.equal(await x('.rubrique'), largeur < 1024 ? 1 : 2, `${largeur} px : colonnes de rubriques`);
+    assert.equal(await x('#rubrique-demarches + ul .tuile'), 2, `${largeur} px : tuiles par rangée`);
+    assert.equal(await x('.rubrique'), largeur < 1024 ? 1 : 3, `${largeur} px : colonnes de rubriques`);
     await contexte.close();
   }
 });
@@ -107,9 +107,8 @@ test('une tuile ouvre son écran, le retour rend l’accueil', opts, async () =>
 
 test('fête du jour à côté de la date, calendrier national', opts, async () => {
   const { page, contexte } = await ouvrir('/grille-a/', 375);
-  const { feteDuJour } = await import('../../public/fete-du-jour.js');
-  const attendue = feteDuJour(new Date());
-  assert.equal(await page.locator('#fete-du-jour').innerText(), attendue ? `Fête du jour : ${attendue}` : '');
+  const { feteDuJour, libelleFete } = await import('../../public/fete-du-jour.js');
+  assert.equal(await page.locator('#fete-du-jour').textContent(), libelleFete(feteDuJour(new Date())));
   assert.ok((await page.locator('#date-du-jour').innerText()).length > 5);
   await contexte.close();
 });
