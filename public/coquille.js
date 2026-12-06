@@ -295,8 +295,93 @@ async function signaler() {
       etat.textContent = 'Envoi impossible pour le moment. Réessayez plus tard.';
     }
   });
-  zone.replaceChildren(el('h2', { texte: 'Signaler un problème' }), form);
-  await suivi(zone);
+  const carteZone = el('section', { class: 'bloc-carte', 'aria-labelledby': 'titre-carte-signalements' },
+    el('h3', { id: 'titre-carte-signalements', texte: 'Signalements dans la commune' }), el('p', { texte: 'Chargement…' }));
+  zone.replaceChildren(el('h2', { texte: 'Signaler un problème' }), form, carteZone);
+  await Promise.all([suivi(zone), carteSignalements(carteZone)]);
+}
+
+// Carte des signalements (décision 0040, comme MAT) : chargée à la demande.
+async function carteSignalements(zone) {
+  const titre = zone.querySelector('h3');
+  try {
+    const { points } = await json('api/signalements/carte');
+    if (!points.length) { zone.replaceChildren(titre, el('p', { texte: 'Aucun signalement localisé ces derniers mois.' })); return; }
+    const { dessinerCarte, legende } = await import('./carte-signalements.js');
+    const fond = el('div', { class: 'carte-signalements', role: 'region', 'aria-label': 'Carte des signalements' });
+    zone.replaceChildren(titre, el('p', { texte: 'Position, catégorie et statut seulement : rien qui désigne l’auteur.' }), fond, legende(points));
+    await dessinerCarte(fond, points);
+  } catch {
+    zone.replaceChildren(titre, el('p', { texte: INDISPONIBLE }));
+  }
+}
+
+// Boîte à idées (décision 0040, comme MAT) : déposée sans compte, visible tout
+// de suite, soutenue une fois par appareil ; la mairie y répond.
+const CLE_VOTES = `tav_idees_soutenues:${new URL('.', location.href).pathname}`;
+const soutenues = () => { try { const v = JSON.parse(localStorage.getItem(CLE_VOTES) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+async function idees() {
+  const zone = $('#idees');
+  if (!zone) return;
+  const titre = el('h2', { texte: 'Vos idées' });
+  let d;
+  try { d = await json('api/idees'); } catch { zone.replaceChildren(titre, el('p', { texte: INDISPONIBLE })); return; }
+  const select = el('select', { id: 'idee-categorie', name: 'categorie', required: '' }, ...Object.entries(d.categories).map(([v, l]) => el('option', { value: v, texte: l })));
+  const texte = el('textarea', { id: 'idee-texte', name: 'texte', required: '', minlength: '5', maxlength: '500', rows: '4' });
+  const etat = el('p', { role: 'status' });
+  const form = el('form', { novalidate: '' },
+    champ('idee-categorie', 'Thème', select),
+    champ('idee-texte', 'Votre idée (500 caractères au plus)', texte),
+    el('p', { class: 'aide', texte: 'Votre idée est publiée tout de suite, sans votre nom. La mairie peut la masquer si elle ne respecte pas la charte.' }),
+    el('button', { type: 'submit', texte: 'Proposer mon idée' }), etat);
+  const liste = el('div', { class: 'liste-idees' });
+  const rendre = (items) => {
+    const deja = new Set(soutenues());
+    liste.replaceChildren(...(items.length ? items.map((i) => {
+      const bouton = el('button', { type: 'button', class: 'soutien', 'aria-pressed': String(deja.has(i.id)) }, `👍 Je soutiens (${i.votes})`);
+      if (deja.has(i.id)) bouton.disabled = true;
+      bouton.addEventListener('click', async () => {
+        bouton.disabled = true;
+        try {
+          const r = await json(`api/idees/${i.id}/vote`, { method: 'POST' });
+          try { localStorage.setItem(CLE_VOTES, JSON.stringify([...soutenues(), i.id])); } catch { /* compté quand même */ }
+          bouton.textContent = `👍 Je soutiens (${r.votes})`; bouton.setAttribute('aria-pressed', 'true');
+        } catch { bouton.disabled = false; etat.textContent = 'Soutien impossible pour le moment. Réessayez plus tard.'; }
+      });
+      return el('article', { class: 'publication idee' },
+        el('p', { class: 'source', texte: d.categories[i.categorie] ?? '' }),
+        el('p', { texte: i.texte }),
+        el('p', { class: 'date', texte: `Proposée le ${dateFr(i.cree_le)}` }),
+        ...(i.statut ? [el('p', { class: `statut-idee statut-${i.statut}`, texte: d.statuts[i.statut] })] : []),
+        ...(i.commentaire ? [el('p', { class: 'reponse-mairie' }, el('strong', { texte: 'Réponse de la mairie : ' }), i.commentaire)] : []),
+        bouton);
+    }) : [el('p', { texte: 'Aucune idée pour le moment : soyez le premier à en proposer une.' })]));
+  };
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (texte.value.trim().length < 5) { etat.textContent = 'Décrivez votre idée en quelques mots (5 caractères au moins).'; texte.focus(); return; }
+    etat.textContent = 'Envoi en cours…';
+    try {
+      await json('api/idees', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ categorie: select.value, texte: texte.value }) });
+      form.reset();
+      etat.textContent = 'Merci : votre idée est publiée.';
+      rendre((await json('api/idees', { cache: 'no-store' })).idees);
+    } catch {
+      etat.textContent = 'Envoi impossible pour le moment. Réessayez plus tard.';
+    }
+  });
+  rendre(d.idees);
+  zone.replaceChildren(titre, form, el('h3', { texte: 'Les idées des habitants' }), liste);
+}
+
+// Fréquentation (décision 0040) : une visite par appareil et par jour, et
+// chaque écran ouvert. Aucun identifiant n’est envoyé, seulement la clé.
+const CLE_VISITE = `tav_visite:${new URL('.', location.href).pathname}`;
+const compter = (cle) => fetch('api/stats', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cle }) }).catch(() => null);
+async function frequentation() {
+  const jour = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  try { if (localStorage.getItem(CLE_VISITE) === jour) return; localStorage.setItem(CLE_VISITE, jour); } catch { return; }
+  await compter('visite');
 }
 
 // Météo, vigilance, crues, risques, eau (T15). Une source sans données
@@ -744,6 +829,7 @@ function ecrans() {
     for (const e of document.querySelectorAll('.ecran.ouvert')) if (e !== ecran) e.classList.remove('ouvert');
     if (ecran) {
       ecran.classList.add('ouvert');
+      if (document.body.dataset.ecran !== ecran.id && /^[a-z-]{1,30}$/.test(ecran.id)) compter(`ecran:${ecran.id}`);
       document.body.dataset.ecran = ecran.id;
       const titre = ecran.querySelector('h2');
       if ((cible === ecran || !cible) && titre) { titre.tabIndex = -1; titre.focus({ preventScroll: true }); window.scrollTo(0, 0); } else cible.scrollIntoView();
@@ -805,4 +891,4 @@ ecrans();
 fenetres();
 suivreLecture();
 guideArrivee();
-for (const f of [installation, essentiel, bandeau, actualites, communes, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, notifications]) f().catch(() => {});
+for (const f of [installation, essentiel, bandeau, actualites, communes, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});

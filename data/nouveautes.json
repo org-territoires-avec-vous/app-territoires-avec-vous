@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.5",
+    "date": "2026-12-06",
+    "points": [
+      "Boîte à idées ouverte : proposez une idée, soutenez celles des autres, lisez la réponse de la mairie.",
+      "Carte des signalements de la commune dans l’écran « Signaler ».",
+      "Nouvelle présentation des écrans et des cases à cocher, à la manière de MAT."
+    ]
+  },
+  {
     "version": "0.4",
     "date": "2026-12-06",
     "points": [

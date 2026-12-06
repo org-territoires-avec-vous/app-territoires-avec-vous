@@ -212,8 +212,142 @@ CHARGEURS['onglet-signalements'] = async function signalements(p, filtre = '') {
       elt('p', { texte: s.description }),
       elt('details', {}, elt('summary', { texte: 'Répondre ou changer le statut' }), reponse)));
   }
-  remplir(p, elt('h2', { texte: 'Signalements' }), st, champ('sig-filtre', 'Afficher', f),
-    d.signalements.length ? ul : vide('Aucun signalement.'));
+  const fond = elt('div', { class: 'carte-signalements', role: 'region', 'aria-label': 'Carte des signalements' });
+  const localises = d.signalements.filter((x) => x.latitude !== null);
+  const { categories } = await api('categories-signalement');
+  remplir(p, elt('h2', { texte: 'Signalements' }), st,
+    categories.some((c) => c.actif) ? null : elt('p', { class: 'encart', texte: 'Aucune catégorie active : les habitants ne peuvent pas encore signaler. Créez-en au moins une ci-dessous.' }),
+    champ('sig-filtre', 'Afficher', f),
+    localises.length ? elt('h3', { texte: 'Carte' }) : null, localises.length ? fond : null,
+    elt('h3', { texte: 'Liste' }), d.signalements.length ? ul : vide('Aucun signalement.'),
+    formulaireCategories(p, categories, st));
+  if (localises.length) {
+    const { dessinerCarte, legende } = await import('./carte-signalements.js');
+    fond.after(legende(localises));
+    await dessinerCarte(fond, localises);
+  }
+};
+
+// Catégories de signalement : libellé, destinataires (e-mail), active ou non.
+// Une catégorie ne se supprime pas (des signalements la citent) : elle se désactive.
+const CATEGORIES_COURANTES = ['Voirie et trottoirs', 'Éclairage public', 'Propreté et dépôts sauvages', 'Espaces verts', 'Autre'];
+function ligneCategorie(c = {}, i) {
+  const n = `cat-${i}`;
+  return elt('fieldset', { class: 'categorie', 'data-id': c.id ?? null },
+    elt('legend', { texte: c.libelle ?? 'Nouvelle catégorie' }),
+    champ(`${n}-libelle`, 'Libellé', entree(`${n}-libelle`, { maxlength: 60, value: c.libelle ?? '' })),
+    champ(`${n}-dest`, 'Destinataires (e-mails séparés par des virgules)', entree(`${n}-dest`, { maxlength: 2600, value: (c.destinataires ?? []).join(', '), autocomplete: 'off' }),
+      'Ils reçoivent un e-mail à chaque signalement de cette catégorie.'),
+    interrupteur(`${n}-actif`, 'Proposée aux habitants', c.actif !== false));
+}
+function formulaireCategories(p, categories, st) {
+  const zone = elt('div', {});
+  categories.forEach((c, i) => zone.append(ligneCategorie(c, i)));
+  const ajouter = (libelle) => { zone.append(ligneCategorie({ libelle }, zone.children.length)); form.dispatchEvent(new Event('change')); };
+  const form = elt('form', { id: 'categories-signalement', novalidate: true },
+    elt('h3', { texte: 'Catégories proposées aux habitants' }),
+    elt('p', { class: 'aide', texte: 'L’ordre est celui de la liste. Une catégorie qui a servi ne se supprime pas : décochez « Proposée aux habitants ».' }),
+    zone,
+    elt('div', { class: 'actions' },
+      bouton('Ajouter une catégorie', () => ajouter(''), { class: 'secondaire' }),
+      categories.length ? null : bouton('Partir des catégories courantes', () => CATEGORIES_COURANTES.forEach(ajouter), { class: 'secondaire' })),
+    elt('button', { type: 'submit' }, 'Enregistrer les catégories'));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const liste = [...zone.querySelectorAll('fieldset.categorie')].map((f) => {
+      const [libelle, dest, actif] = f.querySelectorAll('input');
+      return { ...(f.dataset.id && { id: f.dataset.id }), libelle: libelle.value, actif: actif.checked,
+        destinataires: dest.value.split(',').map((x) => x.trim()).filter(Boolean) };
+    }).filter((c) => c.id || c.libelle.trim());
+    agir(st, 'Catégories enregistrées.', () => api('categories-signalement', 'PUT', { categories: liste }), () => CHARGEURS['onglet-signalements'](p));
+  });
+  return form;
+}
+
+// ---------------------------------------------------------------------------
+// Commune — Vue générale (décision 0040), comme l’administration de MAT :
+// fréquentation, ce qui attend la mairie, dernière activité.
+const ECRANS = { actualites: 'Actualités', agenda: 'Agenda', signaler: 'Signaler', mel: 'MEL', meteo: 'Météo', dechets: 'Déchets', mairie: 'Ma mairie',
+  idees: 'Vos idées', participer: 'Je participe', urbanisme: 'Urbanisme', communes: 'Communes du territoire', nouveautes: 'Nouveautés', 'guide-arrivee': 'Je viens d’emménager' };
+const ACTIONS = { 'idee.suite': 'Idée : suite donnée', 'signalement.categories': 'Catégories de signalement modifiées', 'signalement.lire': 'Signalement consulté',
+  'signalement.traiter': 'Signalement traité', 'publication.creer': 'Actualité publiée', 'publication.archiver': 'Actualité archivée',
+  'relais.ajouter': 'Actualité du territoire relayée', 'relais.retirer': 'Relais retiré', 'fiche.saisir': 'Fiche mairie modifiée', 'fiche.valider': 'Fiche mairie vérifiée',
+  'identite.modifier': 'Apparence modifiée', 'accueil.modifier': 'Accueil modifié', 'preferences.modifier': 'Réglages modifiés', 'mel.arbre': 'Arbre de MEL modifié',
+  'mel.corriger': 'Réponse de MEL corrigée', 'mel.valider': 'Réponse de MEL validée', 'mel.supprimer': 'Question à MEL supprimée',
+  'arrivee.faq': 'FAQ d’arrivée', 'arrivee.valider': 'Étape d’arrivée validée', 'arrivee.terminer': 'Arrivée terminée' };
+const chiffre = (valeur, libelle, classe) => elt('li', { class: classe },
+  elt('span', { class: 'valeur', texte: String(valeur) }), elt('span', { class: 'libelle', texte: libelle }));
+const versOnglet = (id, texte) => bouton(texte, () => ouvrir(document.getElementById(`tab-${id}`), true), { class: 'secondaire' });
+
+CHARGEURS['onglet-tableau'] = async function tableau(p) {
+  const t = await api('tableau');
+  const max = Math.max(1, ...t.visites.jours.map((j) => j.visites));
+  const barres = elt('div', { class: 'histogramme', 'aria-hidden': 'true' },
+    ...t.visites.jours.map((j) => elt('span', { style: `height:${Math.max(2, Math.round((j.visites / max) * 100))}%`, title: `${j.jour} : ${j.visites}` })));
+  const aFaire = [
+    t.signalements.recus ? [`${t.signalements.recus} signalement${t.signalements.recus > 1 ? 's' : ''} à prendre en charge`, 'signalements'] : null,
+    t.signalements.attente_7j ? [`${t.signalements.attente_7j} en attente depuis plus de 7 jours`, 'signalements'] : null,
+    t.idees.sans_statut ? [`${t.idees.sans_statut} idée${t.idees.sans_statut > 1 ? 's' : ''} sans réponse`, 'idees'] : null,
+    t.mel.a_relire ? [`${t.mel.a_relire} question${t.mel.a_relire > 1 ? 's' : ''} à MEL à relire`, 'mel'] : null,
+  ].filter(Boolean);
+  remplir(p, elt('h2', { texte: 'Vue générale' }),
+    elt('h3', { texte: 'Fréquentation' }),
+    elt('ul', { class: 'chiffres' },
+      chiffre(t.visites.aujourdhui, 'visites aujourd’hui'), chiffre(t.visites.semaine, 'visites sur 7 jours'), chiffre(t.visites.mois, 'visites sur 30 jours'),
+      chiffre(t.installations, 'installations de l’application'), chiffre(t.abonnes, 'abonnés aux notifications')),
+    elt('div', { class: 'carte' }, elt('p', { class: 'meta', texte: 'Visites par jour, 30 derniers jours (une visite = un appareil, une fois par jour).' }), barres),
+    elt('h3', { texte: 'À traiter' }),
+    aFaire.length ? elt('ul', { class: 'lignes' }, ...aFaire.map(([texte, onglet]) => elt('li', { class: 'a-faire' }, elt('span', { class: 'titre', texte }), versOnglet(onglet, 'Ouvrir'))))
+      : vide('Rien en attente : tout est traité.'),
+    elt('h3', { texte: 'Activité sur 30 jours' }),
+    elt('ul', { class: 'chiffres' },
+      chiffre(t.signalements.mois, 'signalements reçus'), chiffre(t.signalements.en_cours, 'signalements en cours'),
+      chiffre(t.idees.total, 'idées déposées'), chiffre(t.idees.votes, 'soutiens aux idées'),
+      chiffre(t.mel.semaine, 'questions à MEL (7 jours)'), chiffre(t.publications.mois, 'actualités publiées')),
+    elt('h3', { texte: 'Écrans les plus ouverts (30 jours)' }),
+    t.ecrans.length ? elt('ol', { class: 'lignes' }, ...t.ecrans.map((e) => elt('li', {}, elt('span', { class: 'titre', texte: ECRANS[e.ecran] ?? e.ecran }), elt('span', { class: 'meta', texte: `${e.ouvertures} ouverture${e.ouvertures > 1 ? 's' : ''}` }))))
+      : vide('Aucune ouverture d’écran enregistrée pour l’instant.'),
+    elt('h3', { texte: 'Dernières actions de l’équipe' }),
+    t.activite.length ? elt('ul', { class: 'lignes' }, ...t.activite.map((a) => elt('li', {},
+      elt('span', { class: 'titre', texte: ACTIONS[a.action] ?? a.action }),
+      elt('span', { class: 'meta', texte: `${date(a.le)}${a.intervention ? ' · intervention de l’intercommunalité' : ''}` }))))
+      : vide('Aucune action enregistrée.'));
+};
+
+// ---------------------------------------------------------------------------
+// Commune — Boîte à idées (décision 0040), comme MAT : statut, réponse publique, masquage.
+const STATUTS_IDEE = [['', 'Sans statut'], ['etude', 'En cours d’étude'], ['retenue', 'Retenue'], ['non_retenue', 'Non retenue']];
+const LIB_IDEE = Object.fromEntries(STATUTS_IDEE);
+const CATEGORIES_IDEE = { cadre_de_vie: 'Cadre de vie', environnement: 'Environnement', mobilite: 'Mobilité', culture_loisirs: 'Culture et loisirs', solidarite: 'Solidarité', autre: 'Autre' };
+
+CHARGEURS['onglet-idees'] = async function idees(p) {
+  const { idees } = await api('idees');
+  const st = etat('idees-etat');
+  const ul = elt('ul', { class: 'lignes' });
+  for (const i of idees) {
+    const id = i.id.slice(0, 8);
+    const form = elt('form', { novalidate: true },
+      champ(`idee-statut-${id}`, 'Statut', choixListe(`idee-statut-${id}`, STATUTS_IDEE, i.statut ?? '')),
+      champ(`idee-commentaire-${id}`, 'Réponse de la mairie (publique)', zoneTexte(`idee-commentaire-${id}`, { rows: 3, maxlength: 1000 })),
+      interrupteur(`idee-masquee-${id}`, 'Masquer dans l’application', i.masquee),
+      elt('button', { type: 'submit' }, 'Enregistrer'));
+    form.querySelector('textarea').value = i.commentaire ?? '';
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = (k) => document.getElementById(`idee-${k}-${id}`);
+      agir(st, 'Idée mise à jour.', () => api(`idees/${i.id}`, 'PUT', { statut: v('statut').value || null, commentaire: v('commentaire').value, masquee: v('masquee').checked }),
+        () => recharger(p));
+    });
+    ul.append(elt('li', {},
+      elt('span', { class: 'titre', texte: i.texte }),
+      elt('span', { class: 'meta' }, `${CATEGORIES_IDEE[i.categorie] ?? i.categorie} · ${date(i.cree_le)} · 👍 ${i.votes} `,
+        elt('span', { class: `badge${i.statut === 'non_retenue' ? ' rouge' : i.statut ? '' : ' orange'}`, texte: LIB_IDEE[i.statut ?? ''] }),
+        i.masquee ? elt('span', { class: 'badge rouge', texte: 'masquée' }) : null),
+      elt('details', {}, elt('summary', { texte: 'Répondre ou changer le statut' }), form)));
+  }
+  remplir(p, elt('h2', { texte: 'Boîte à idées' }), st,
+    elt('p', { class: 'aide', texte: 'Les idées sont publiées tout de suite dans l’application. Donnez-leur un statut et une réponse ; masquez celles qui ne respectent pas la charte (elles restent ici).' }),
+    idees.length ? ul : vide('Aucune idée déposée pour l’instant.'));
 };
 
 // ---------------------------------------------------------------------------

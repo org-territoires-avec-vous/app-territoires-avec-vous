@@ -188,9 +188,15 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 
 ### Console à onglets (décision 0036)
 
-- `/admin` : onglets selon le rôle (`public/gestion.js`). Commune : Actualités, Signalements, Fiche mairie, Apparence, MEL, Arrivée, Anomalie. Intercommunalité : Communes, Actualités du territoire, Déchetteries, Anomalie. Plateforme (super-admin, `PLATFORM_ADMIN_HOST`) : Anomalies reçues, Supervision (le mail quotidien, à la demande), Territoires — pas d’onglet « Anomalie » (c’est lui qui les reçoit).
+- `/admin` : onglets selon le rôle (`public/gestion.js`). Commune : Vue générale, Actualités, Signalements, Idées, Fiche mairie, Apparence, MEL, Arrivée, Anomalie. Intercommunalité : Communes, Actualités du territoire, Déchetteries, Anomalie. Plateforme (super-admin, `PLATFORM_ADMIN_HOST`) : Anomalies reçues, Supervision (le mail quotidien, à la demande), Territoires — pas d’onglet « Anomalie » (c’est lui qui les reçoit).
 - `PUT /api/admin/fiche` `{adresse_mairie?, telephone?, email?, horaires?}` : saisie de la mairie (état « saisie », jamais écrasée par le préremplissage) ; `GET /api/admin/preferences`.
 - `GET /api/admin/territoire/publications`, `POST /api/admin/territoire/publications/:id/archiver`.
+
+### Idées, vue générale, carte des signalements (décision 0040)
+
+- Habitant : `GET /api/idees`, `POST /api/idees` `{texte, categorie}` (201), `POST /api/idees/:id/vote` ; `GET /api/signalements/carte` (position, catégorie, statut, date) ; `POST /api/stats` `{cle: "visite" | "ecran:<id>"}` (204).
+- Admin commune : `GET /api/admin/tableau` (vue générale), `GET /api/admin/idees`, `PUT /api/admin/idees/:id` `{statut, commentaire, masquee}` ; catégories de signalement dans l’onglet Signalements (`PUT /api/admin/categories-signalement`).
+- Leaflet 1.9.4 auto-hébergé (`public/vendor/leaflet`), fond Plan IGN.
 
 ### Territoire côté habitant (décision 0037)
 

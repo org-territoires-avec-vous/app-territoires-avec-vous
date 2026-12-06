@@ -22,7 +22,7 @@ const M = JSON.parse(readFileSync(join(RACINE, 'i18n', 'fr.json'), 'utf8')).conn
 const SCRIPT_CONSOLE = readFileSync(join(RACINE, 'public', 'console.js'));
 const SCRIPT_GESTION = readFileSync(join(RACINE, 'public', 'gestion.js'));
 const ONGLETS = {
-  admin_commune: ['actualites', 'signalements', 'mairie', 'apparence', 'mel'].map((id) => [id, M.onglets[id]]),
+  admin_commune: ['tableau', 'actualites', 'signalements', 'idees', 'mairie', 'apparence', 'mel'].map((id) => [id, M.onglets[id]]),
   admin_territoire: ['communes', 'territoire-actualites', 'dechetteries'].map((id) => [id, M.onglets[id]]),
   super_admin: ['anomalies', 'supervision', 'territoires'].map((id) => [id, M.onglets[id]]),
 };

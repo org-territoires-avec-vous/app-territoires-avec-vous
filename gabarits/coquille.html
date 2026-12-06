@@ -50,11 +50,12 @@
   :focus-visible { outline: 3px solid var(--texte-page); outline-offset: 2px; }
   /* Cases à cocher de MAT : carré arrondi, bord vert sauge, coche blanche sur
      vert feuille. La zone à toucher (≥ 44 px) est le libellé qui l’entoure. */
-  input[type="checkbox"]:not([role="switch"]) { appearance: none; -webkit-appearance: none; flex: none; display: inline-grid; place-content: center; width: 1.625rem; height: 1.625rem; margin: 0 0.5rem 0 0; vertical-align: middle;
-    border: 2px solid color-mix(in srgb, var(--principale, #1f4d36) 70%, #ffffff); border-radius: 0.5rem; background: var(--tuile-fond); cursor: pointer; }
-  input[type="checkbox"]:not([role="switch"])::after { content: ""; width: 0.45rem; height: 0.8rem; margin-top: -0.15rem; border: solid transparent; border-width: 0 3px 3px 0; transform: rotate(45deg); }
-  input[type="checkbox"]:not([role="switch"]):checked { background: var(--principale, #1f4d36); border-color: var(--principale, #1f4d36); }
-  input[type="checkbox"]:not([role="switch"]):checked::after { border-color: var(--sur-principale, #ffffff); }
+  input[type="checkbox"]:not([role="switch"]) { appearance: none; -webkit-appearance: none; flex: none; display: inline-grid; place-items: center; width: 1.625rem; height: 1.625rem;
+    margin: 0 0.5rem 0 0; padding: 0; border: 0; background: none; vertical-align: middle; cursor: pointer; }
+  input[type="checkbox"]:not([role="switch"])::after { content: ""; box-sizing: border-box; display: grid; place-items: center; width: 1.625rem; height: 1.625rem;
+    border: 2px solid color-mix(in srgb, var(--principale, #1f4d36) 70%, #ffffff); border-radius: 0.5rem; background: var(--tuile-fond);
+    color: var(--sur-principale, #ffffff); font-size: 1rem; font-weight: 900; line-height: 1; }
+  input[type="checkbox"]:not([role="switch"]):checked::after { content: "✓"; background: var(--principale, #1f4d36); border-color: var(--principale, #1f4d36); }
   label { display: inline-block; min-height: 2.75rem; line-height: 2.75rem; }
   select, textarea, input[type="text"], input[type="file"] { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; min-height: 2.75rem; padding: 0.5rem; border: 2px solid #4a4a4a; border-radius: 0.5rem; background: inherit; color: inherit; }
   summary { min-height: 2.75rem; line-height: 2.75rem; cursor: pointer; }
@@ -153,6 +154,22 @@
   ul.communes label.suivre { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
   ul.communes input, .option-notif input { width: 1.5rem; height: 1.5rem; }
   .publication .source { font-weight: 800; margin: 0; }
+  /* Carte des signalements et boîte à idées (décision 0040). */
+  .carte-signalements { height: 20rem; border-radius: 0.875rem; border: 1px solid #767676; overflow: hidden; margin: 0.75rem 0; }
+  .leaflet-container { font: inherit; font-size: 1rem; }
+  .leaflet-popup-content { font-size: 1rem; }
+  .leaflet-control-zoom a { width: 2.75rem !important; height: 2.75rem !important; line-height: 2.75rem !important; }
+  .leaflet-control-attribution { font-size: 1rem !important; }
+  .leaflet-control-attribution a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  .legende-carte { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; list-style: none; padding: 0; margin: 0.5rem 0; }
+  .legende-carte li { display: flex; align-items: center; gap: 0.5rem; }
+  .pastille-carte { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid #ffffff; box-shadow: 0 0 0 1px #4a4a4a; }
+  #idees button[type="submit"] { background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); }
+  .idee .soutien[aria-pressed="true"] { background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); opacity: 1; cursor: default; }
+  .statut-idee { display: inline-block; margin: 0.25rem 0; padding: 0 0.75rem; border-radius: 999px; font-weight: 800; background: #e7e5e4; color: #1c1917; }
+  .statut-idee.statut-retenue { background: #d1fae5; color: #064e3b; }
+  .statut-idee.statut-etude { background: #dbeafe; color: #1e3a8a; }
+  .reponse-mairie { border-left: 4px solid var(--principale, #1f4d36); padding-left: 0.75rem; }
   a.lien-communes { display: inline-flex; align-items: center; min-height: 2.75rem; }
   .option-notif { display: flex; align-items: center; min-height: 2.75rem; margin: 0; }
   .outils .bouton-urgences { background: linear-gradient(135deg, #991b1b, #b91c1c); }
@@ -270,7 +287,8 @@
   .guide-liste { list-style: none; margin: 0; padding: 0; }
   .guide-item { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.75rem; margin-bottom: 0.625rem; border: 1px solid rgb(0 0 0 / 0.12); border-radius: 0.875rem; }
   .guide-item:has(input:checked) { border-left: 0.25rem solid var(--principale, #1f4d36); }
-  .guide-item input[type="checkbox"] { flex: none; width: 2.75rem; height: 2.75rem; margin: 0; accent-color: var(--principale, #1f4d36); }
+  /* Case de MAT (26 px) dans une zone à toucher de 44 px. */
+  .guide-item input[type="checkbox"]:not([role="switch"]) { width: 2.75rem; height: 2.75rem; margin: 0; }
   .guide-item label { display: block; min-height: 2.75rem; line-height: 1.35; padding-top: 0.6rem; font-weight: 900; cursor: pointer; }
   .guide-item:has(input:checked) label { text-decoration: line-through; color: var(--texte-doux); }
   .guide-item p { margin: 0.25rem 0 0; }
@@ -327,7 +345,8 @@
 <section id="mairie" class="ecran">{{mairie}}</section>
 <section id="signaler" class="ecran"></section>
 <section id="mel" class="ecran"></section>
-<section id="participer" class="ecran"><h2>{{participer}}</h2><p>{{participer_ferme}}</p></section>
+<section id="participer" class="ecran"><h2>{{participer}}</h2><p>{{participer_idees}}</p><p><a href="#idees">{{participer_boite}}</a></p><p>{{participer_ferme}}</p></section>
+<section id="idees" class="ecran"></section>
 <section id="meteo" class="ecran"></section>
 <section id="dechets" class="ecran"></section>
 <section id="urbanisme" class="ecran"></section>

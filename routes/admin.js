@@ -12,6 +12,7 @@ import { ROUTES_TERRITOIRE } from './territoire.js';
 import { ROUTES_PUBLICATIONS } from './publications.js';
 import { ROUTES_SIGNALEMENTS } from './signalements.js';
 import { ROUTES_DECHETTERIES } from './dechetteries.js';
+import { ROUTES_IDEES } from './idees.js';
 import { ROUTES_MEL } from './mel.js';
 import { ROUTES_SUPERVISION } from './supervision.js';
 import { ROUTES_ARRIVEE } from './arrivee.js';
@@ -268,6 +269,7 @@ export const ROUTES_ADMIN = [
   ...ROUTES_PUBLICATIONS,
   ...ROUTES_SIGNALEMENTS,
   ...ROUTES_DECHETTERIES,
+  ...ROUTES_IDEES,
   ...ROUTES_MEL,
   ...ROUTES_SUPERVISION,
   ...ROUTES_ARRIVEE,
