@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.19",
+    "date": "2026-12-07",
+    "points": [
+      "Mon village en 3D s’ouvre en plein écran, comme dans MAT : bouton dans l’écran Urbanisme, croix ou Échap pour revenir."
+    ]
+  },
+  {
     "version": "0.18",
     "date": "2026-12-06",
     "points": [

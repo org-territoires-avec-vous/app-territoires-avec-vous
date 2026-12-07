@@ -1,13 +1,23 @@
 /* « Mon village en 3D » repris de MAT (css/mat.css, licence MIT, Commune de
    Mézières-lez-Cléry) — décision 0049, tailles et couleurs de MAT à
    l’identique (décision 0045). Variables de MAT rattachées ici, comme pour la
-   fenêtre météo (meteo-mat.css). Seul écart : la carte vit dans l’écran
-   Urbanisme (hauteur fixe) au lieu d’un panneau plein écran. */
-#urbanisme { --muted: #5a7065; --text: #1c2b1f; --border: rgba(0,0,0,0.07); --card: #ffffff; --leaf: #2d6a4f;
+   fenêtre météo (meteo-mat.css). Comme MAT, panneau PLEIN ÉCRAN (.c3d-panel) :
+   un <dialog> modal (couche supérieure, Échap, focus gardé), ouvert depuis
+   l’écran Urbanisme. */
+.c3d-panel { --muted: #5a7065; --text: #1c2b1f; --border: rgba(0,0,0,0.07); --card: #ffffff; --leaf: #2d6a4f;
   --gold: #d4a843; --mist: #d8f3dc; --warm: #f4f0ea;
   --shadow-lg: 0 8px 32px rgba(26,61,43,.16); }
-.c3d-titre{margin:1rem 0 .5rem;font-size:.95rem;font-weight:900}
-.c3d-wrap{height:min(75vh,640px);border-radius:14px}
+dialog.c3d-panel{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;
+  display:none;flex-direction:column;background:var(--warm);color:var(--text);overflow:hidden}
+dialog.c3d-panel[open]{display:flex}
+dialog.c3d-panel::backdrop{background:rgba(26,61,43,.6)}
+/* Entête de MAT (.panel-hdr) : dégradé, pastille d'icône, titre, croix. */
+.c3d-panel-entete{display:flex;align-items:center;gap:10px;flex-shrink:0;padding:14px 18px;padding-top:calc(14px + env(safe-area-inset-top,0px));
+  background:linear-gradient(135deg,color-mix(in srgb,var(--entete,#2d6a4f) 55%,#000000) 0%,var(--entete,#2d6a4f) 100%)}
+.c3d-panel-entete h2{flex:1;margin:0;color:#ffffff;font-size:.9rem;font-weight:900;letter-spacing:.01em}
+.c3d-panel-icone{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;border-radius:12px;font-size:20px;background:rgba(255,255,255,.15)}
+.c3d-panel-fermer{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:32px;height:32px;min-height:0;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.18);color:#ffffff;font-size:.95rem}
+.c3d-wrap{flex:1;min-height:0}
 /* ⛔ `overflow:clip`, pas seulement `hidden` : la fiche d'un bâtiment attend
    HORS champ (`translateY(102%)`), ce qui allonge la zone défilable de ~90 px.
    Un conteneur `hidden` reste défilable par programme — un clic suffisait à

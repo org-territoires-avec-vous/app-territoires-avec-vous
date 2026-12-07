@@ -371,6 +371,13 @@
      textes de la météo posés hors des cartes (qui restent blanches) en gris clair. */
   :root[data-theme="sombre"] :is(main a:not([class]), a.nom) { color: #a5d8ff; }
   :root[data-theme="sombre"] :is(.meteo-days-block > .meteo-card-kicker, .meteo-source) { color: #c8d2cc; }
+  /* Lanceur de « Mon village en 3D » (plein écran, décision 0049) : grande carte en dégradé. */
+  .lanceur-c3d { display: flex; align-items: center; gap: 14px; width: 100%; margin: 12px 0 0; padding: 16px; text-align: left; border: 0; border-radius: 18px; color: #ffffff;
+    background: radial-gradient(120% 140% at 100% 0%, rgb(255 255 255 / 0.1) 0%, rgb(255 255 255 / 0) 55%), linear-gradient(135deg, #1a3d2b, #2d6a4f); box-shadow: 0 8px 22px rgb(26 61 43 / 0.25); }
+  .lanceur-c3d-icone { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; font-size: 28px; background: rgb(255 255 255 / 0.18); }
+  .lanceur-c3d-texte { display: flex; flex-direction: column; gap: 2px; }
+  .lanceur-c3d-texte strong { font-size: 1rem; font-weight: 900; }
+  .lanceur-c3d-texte span { font-size: 0.8rem; font-weight: 700; color: #d8f3dc; }
   /* Bureau : les trois commandes de l’entête sur une ligne (la barre pleine largeur pesait). */
   @media (min-width: 1024px) { .outils { grid-template-columns: repeat(3, 1fr); } .outils .bouton-communes { grid-column: auto; } }
   /* Personnalisation (reprise de MAT, js/mat-accessibility.js) : chaque réglage
@@ -493,9 +500,14 @@
 <section id="dechets" class="ecran"></section>
 <section id="urbanisme" class="ecran"><div id="urbanisme-infos"></div>
 <!-- « Mon village en 3D », recopié de MAT (index.html, #ov-carte3d — décision
-     0049) : monté à la première ouverture de l’écran (public/carte3d.js). -->
+     0049) : panneau PLEIN ÉCRAN comme MAT (une carte 3D dans une boîte ne montre
+     rien), ouvert par le bouton de l’écran ; MapLibre n’est chargé qu’à ce moment. -->
 <template id="gabarit-carte3d">
-<h3 class="c3d-titre">🏘️ Mon village en 3D</h3>
+<div class="c3d-panel-entete">
+<span class="c3d-panel-icone" aria-hidden="true">🏘️</span>
+<h2 id="c3d-panel-titre">Mon village en 3D</h2>
+<button type="button" class="c3d-panel-fermer" id="c3d-panel-fermer" aria-label="Fermer la carte">✕</button>
+</div>
 <div class="c3d-wrap">
 <div id="c3d-map" role="application" aria-label="Vue en trois dimensions de la commune avec le zonage du plan local d’urbanisme"></div>
 <div id="c3d-map-temps" class="c3d-map-temps" aria-hidden="true" hidden></div>
