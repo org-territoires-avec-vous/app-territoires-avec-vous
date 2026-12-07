@@ -377,7 +377,31 @@
   .lanceur-c3d-icone { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; font-size: 28px; background: rgb(255 255 255 / 0.18); }
   .lanceur-c3d-texte { display: flex; flex-direction: column; gap: 2px; }
   .lanceur-c3d-texte strong { font-size: 1rem; font-weight: 900; }
-  .lanceur-c3d-texte span { font-size: 0.8rem; font-weight: 700; color: #d8f3dc; }
+  .lanceur-c3d-texte span { font-size: 0.8rem; font-weight: 700; color: #ffffff; }
+  /* Refonte des autres écrans (décision 0051, suite) ------------------------------
+     Lanceur générique (même carte en dégradé que la 3D), état vide illustré par le
+     pictogramme de l’écran, MEL et communes en cartes. */
+  a.lanceur-c3d { width: auto; text-decoration: none; margin-bottom: 12px; }
+  a.lanceur-c3d:hover { filter: brightness(1.1); }
+  .etat-vide { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0 0 12px; padding: 26px 18px; text-align: center; border: 1.5px dashed var(--texte-doux); border-radius: 18px; background: var(--tuile-fond); color: var(--texte-page); }
+  .etat-vide::before { content: var(--ecran-picto, "✨") / ""; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; font-size: 32px; background: color-mix(in srgb, var(--entete, #2d6a4f) 12%, var(--tuile-fond)); }
+  .etat-vide p { margin: 0; font-weight: 700; }
+  #participer .etat-vide { --ecran-picto: "📊"; }
+  .mel-carte { margin: 0 0 12px; padding: 14px 16px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 18px; background: var(--tuile-fond); box-shadow: 0 2px 12px rgb(26 61 43 / 0.08); }
+  .mel-accueil { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 12px; }
+  .mel-accueil::before { content: "👩‍💼" / ""; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; font-size: 24px; background: color-mix(in srgb, var(--entete, #2d6a4f) 12%, var(--tuile-fond)); }
+  .mel-accueil p { margin: 0; padding: 10px 14px; border-radius: 4px 16px 16px 16px; background: color-mix(in srgb, var(--entete, #2d6a4f) 8%, var(--tuile-fond)); border: 1px solid color-mix(in srgb, var(--entete, #2d6a4f) 30%, transparent); }
+  .ecran .mel-reponse { border: 1px solid color-mix(in srgb, var(--entete, #2d6a4f) 30%, transparent); border-left: 0.375rem solid var(--principale, #1f4d36); border-radius: 4px 16px 16px 16px; padding: 10px 14px; margin-top: 12px; }
+  #mel > h3 { margin: 18px 0 8px; }
+  #mel > ul { list-style: none; padding: 0; margin: 0; }
+  #mel > ul > li > details { margin: 0 0 8px; padding: 0 14px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 14px; background: var(--tuile-fond); box-shadow: 0 2px 8px rgb(26 61 43 / 0.06); }
+  #mel details summary { min-height: 44px; display: flex; align-items: center; font-weight: 800; cursor: pointer; }
+  #mel details ul { padding-left: 16px; }
+  ul.communes { display: grid; gap: 8px; }
+  ul.communes li { padding: 8px 14px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 16px; background: var(--tuile-fond); box-shadow: 0 2px 10px rgb(26 61 43 / 0.07); }
+  ul.communes li[aria-current] { border: 2px solid var(--principale, #1f4d36); }
+  ul.communes li .nom::before { content: "📍" / ""; margin-right: 8px; }
+  :root[data-contraste="eleve"] :is(.mel-carte, #mel > ul > li > details, ul.communes li, .etat-vide) { border: 2px solid var(--texte-page); }
   /* Bureau : les trois commandes de l’entête sur une ligne (la barre pleine largeur pesait). */
   @media (min-width: 1024px) { .outils { grid-template-columns: repeat(3, 1fr); } .outils .bouton-communes { grid-column: auto; } }
   /* Personnalisation (reprise de MAT, js/mat-accessibility.js) : chaque réglage
@@ -494,7 +518,7 @@
 <section id="mairie" class="ecran">{{mairie}}</section>
 <section id="signaler" class="ecran"></section>
 <section id="mel" class="ecran"></section>
-<section id="participer" class="ecran"><h2>{{participer}}</h2><p>{{participer_idees}}</p><p><a href="#idees">{{participer_boite}}</a></p><p>{{participer_ferme}}</p></section>
+<section id="participer" class="ecran"><h2>{{participer}}</h2><a class="lanceur-c3d" href="#idees"><span class="lanceur-c3d-icone" aria-hidden="true">💡</span><span class="lanceur-c3d-texte"><strong>{{participer_boite}}</strong><span>{{participer_idees}}</span></span></a><div class="etat-vide"><p>{{participer_ferme}}</p></div></section>
 <section id="idees" class="ecran"></section>
 <section id="meteo" class="ecran"></section>
 <section id="dechets" class="ecran"></section>

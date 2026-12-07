@@ -454,7 +454,7 @@ async function idees() {
         ...(i.statut ? [el('p', { class: `statut-idee statut-${i.statut}`, texte: d.statuts[i.statut] })] : []),
         ...(i.commentaire ? [el('p', { class: 'reponse-mairie' }, el('strong', { texte: 'Réponse de la mairie : ' }), i.commentaire)] : []),
         bouton);
-    }) : [el('p', { texte: vide })]));
+    }) : [el('div', { class: 'etat-vide' }, el('p', { texte: vide }))]));
   };
   const onglets = [['populaires', '🔥 Populaires'], ['recentes', '🕐 Récentes'], ['miennes', '👤 Mes idées']].map(([v, l]) => {
     const b = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': String(v === tri), texte: l });
@@ -610,7 +610,7 @@ function rendreUrbanisme(zone, u, ici) {
   }
   if (u.document) blocs.push(el('p', {}, lienExterne(u.document, 'Document officiel')));
   blocs.push(el('p', { texte: contact.length ? `Contact de la mairie : ${contact.join(' · ')}` : `Contact de la mairie : ${INDISPONIBLE}` }));
-  zone.replaceChildren(el('h2', { texte: 'Urbanisme' }), ...blocs);
+  zone.replaceChildren(el('h2', { texte: 'Urbanisme' }), el('div', { class: 'fiche-carte' }, ...blocs));
   if (!u.sans_plu && navigator.geolocation) {
     const b = el('button', { type: 'button', texte: 'Voir la zone à ma position' });
     b.addEventListener('click', () => navigator.geolocation.getCurrentPosition(async (p) => {
@@ -692,7 +692,7 @@ async function mel() {
   if (!zone) return;
   const question = el('input', { id: 'mel-question', name: 'question', type: 'text', maxlength: '500', autocomplete: 'off' });
   const reponse = el('div', { role: 'status' });
-  const form = el('form', { novalidate: '' },
+  const form = el('form', { novalidate: '', class: 'mel-carte' },
     el('p', { texte: 'Ne saisissez aucune donnée personnelle (nom, adresse, téléphone…) : les questions sont conservées 30 jours pour améliorer les réponses.' }),
     champ('mel-question', 'Votre question', question),
     el('button', { type: 'submit', texte: 'Demander à MEL' }), reponse);
@@ -708,7 +708,8 @@ async function mel() {
       reponse.replaceChildren(el('p', { texte: 'MEL ne répond pas pour le moment. Réessayez plus tard ou contactez la mairie.' }));
     }
   });
-  zone.replaceChildren(el('h2', { texte: 'Poser une question à MEL' }), form);
+  zone.replaceChildren(el('h2', { texte: 'Poser une question à MEL' }),
+    el('div', { class: 'mel-accueil' }, el('p', { texte: 'Bonjour ! Je suis MEL, l’assistante de la mairie. Posez votre question sur une démarche ou un service : je vous réponds.' })), form);
   try {
     const { arbre } = await json('api/mel/arbre');
     if (arbre?.noeuds?.length) zone.append(el('h3', { texte: 'Questions fréquentes' }), arbreMel(arbre.noeuds));
