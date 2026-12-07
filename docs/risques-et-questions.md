@@ -41,5 +41,5 @@
 
 ## Questions encore ouvertes
 
-1. ~~Hébergeur de production et fournisseur d’e-mails~~ : tranché (décision 0053). Restent à confirmer avant T21 : plafond de domaines par conteneur Scaleway, usage non commercial d’Open-Meteo, tarifs 2027.
+1. ~~Hébergeur de production et fournisseur d’e-mails~~ : tranché (décision 0053). Restent à confirmer avant T21 : plafond de domaines par conteneur Scaleway, tarifs 2027. Open-Meteo : offre gratuite non commerciale retenue.
 2. **Domaines** : sous-domaine de chaque commune à créer et nom de domaine de Rozières-en-Beauce à réserver, avant tout lancement auprès des habitants (R4) ; nom commun de la plateforme reporté.
