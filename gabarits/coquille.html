@@ -402,6 +402,18 @@
   ul.communes li[aria-current] { border: 2px solid var(--principale, #1f4d36); }
   ul.communes li .nom::before { content: "📍" / ""; margin-right: 8px; }
   :root[data-contraste="eleve"] :is(.mel-carte, #mel > ul > li > details, ul.communes li, .etat-vide) { border: 2px solid var(--texte-page); }
+  /* Écrans en panneau plein écran, comme MAT (.ov / .panel, décision 0052) : voile
+     sur la page, panneau qui monte du bas (520 px au plus, centré), en-tête collant,
+     croix de fermeture (le lien « Retour à l’accueil », nom accessible inchangé).
+     Sans JavaScript, rien ne change : les écrans restent dans la page. */
+  .js body[data-ecran] { overflow: hidden; }
+  .js body[data-ecran] .ecrans::before { content: ""; position: fixed; inset: 0; z-index: 199; background: rgb(26 61 43 / 0.6); backdrop-filter: blur(4px); }
+  .js .ecran.ouvert { position: fixed; z-index: 200; left: 0; right: 0; bottom: 0; top: calc(env(safe-area-inset-top, 0px) + 4vh); box-sizing: border-box; width: 100%; max-width: 520px; margin: 0 auto;
+    border-radius: 24px 24px 0 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 -8px 40px rgb(26 61 43 / 0.25); }
+  .js .ecran.ouvert > h2:first-child, .js .ecran.ouvert > :first-child > h2:first-child { position: sticky; top: 0; z-index: 2; padding-right: 68px; }
+  .js body[data-ecran] .retour { position: fixed; z-index: 201; top: calc(env(safe-area-inset-top, 0px) + 4vh + 18px); right: max(16px, calc(50vw - 244px)); max-width: none; margin: 0; }
+  .js body[data-ecran] .retour a { justify-content: center; width: 44px; height: 44px; padding: 0; font-size: 1.1rem; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / 0.35); box-shadow: none;
+    background: color-mix(in srgb, var(--entete, #2d6a4f) 45%, #000000); color: #ffffff; }
   /* Bureau : les trois commandes de l’entête sur une ligne (la barre pleine largeur pesait). */
   @media (min-width: 1024px) { .outils { grid-template-columns: repeat(3, 1fr); } .outils .bouton-communes { grid-column: auto; } }
   /* Personnalisation (reprise de MAT, js/mat-accessibility.js) : chaque réglage
@@ -510,7 +522,7 @@
 {{grille}}
 <section id="notifications" hidden></section>
 </div>
-<p class="retour"><a href="#" id="retour-accueil"><span aria-hidden="true">←&nbsp;</span>{{retour}}</a></p>
+<p class="retour"><a href="#" id="retour-accueil"><span aria-hidden="true">✕</span><span class="visually-hidden">{{retour}}</span></a></p>
 <div class="ecrans">
 <section id="actualites" class="ecran" aria-live="off"></section>
 <section id="agenda" class="ecran"></section>

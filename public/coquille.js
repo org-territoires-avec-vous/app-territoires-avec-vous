@@ -1027,13 +1027,21 @@ function ecrans() {
     // Une publication pas encore chargée : on ouvre déjà les actualités.
     const ecran = cible?.closest('.ecran') ?? (nom.startsWith('publication-') ? $('#actualites') : null);
     for (const e of document.querySelectorAll('.ecran.ouvert')) if (e !== ecran) e.classList.remove('ouvert');
+    // Panneau (décision 0052, comme MAT) : le reste de la page est inerte tant qu’il est ouvert.
+    for (const n of document.body.children) if (!['MAIN', 'SCRIPT', 'DIALOG'].includes(n.tagName)) n.inert = Boolean(ecran);
+    for (const e of document.querySelectorAll('.ecran')) if (e !== ecran) { e.removeAttribute('role'); e.removeAttribute('aria-modal'); e.removeAttribute('aria-label'); }
     if (ecran) {
+      const deja = ecran.classList.contains('ouvert');
       ecran.classList.add('ouvert');
+      ecran.setAttribute('role', 'dialog');
+      ecran.setAttribute('aria-modal', 'true');
+      ecran.setAttribute('aria-label', ecran.querySelector('h2')?.textContent.trim() || ecran.id);
+      if (!deja) ecran.scrollTop = 0;
       if (document.body.dataset.ecran !== ecran.id && /^[a-z-]{1,30}$/.test(ecran.id)) compter(`ecran:${ecran.id}`);
       document.body.dataset.ecran = ecran.id;
       if (ecran.id === 'urbanisme') carte3d();
       const titre = ecran.querySelector('h2');
-      if ((cible === ecran || !cible) && titre) { titre.tabIndex = -1; titre.focus({ preventScroll: true }); window.scrollTo(0, 0); } else cible.scrollIntoView();
+      if ((cible === ecran || !cible) && titre) { titre.tabIndex = -1; titre.focus({ preventScroll: true }); } else cible.scrollIntoView();
     } else {
       delete document.body.dataset.ecran;
       if (origine?.isConnected) { origine.focus(); origine.scrollIntoView({ block: 'center' }); }
@@ -1043,6 +1051,12 @@ function ecrans() {
   document.addEventListener('click', (e) => {
     const lien = e.target.closest?.('a[href*="#"]');
     if (lien && !lien.closest('.ecran') && lien.id !== 'retour-accueil') origine = lien;
+  });
+  // Échap ferme le panneau, comme la croix (une fenêtre ouverte par-dessus se ferme d’abord seule).
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !document.body.dataset.ecran || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    $('#retour-accueil')?.click();
   });
   window.addEventListener('hashchange', montrer);
   montrer();

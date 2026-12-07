@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.21",
+    "date": "2026-12-07",
+    "points": [
+      "Chaque rubrique s’ouvre en plein écran, comme dans MAT : panneau qui monte du bas, titre toujours visible, croix, Échap ou bouton retour pour revenir."
+    ]
+  },
+  {
     "version": "0.20",
     "date": "2026-12-07",
     "points": [
