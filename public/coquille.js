@@ -628,23 +628,38 @@ async function urbanismeAccueil() {
   }
 }
 
-// « Mon village en 3D » (décision 0049) : la carte de MAT, montée à la
-// première ouverture de l’écran Urbanisme (MapLibre ne pèse que pour qui la
-// regarde), avec les paramètres de la commune lus en base. Sans le point de
-// la mairie ou le code INSEE, pas de carte : rien d’inventé.
-let carte3dPrete = null;
+// « Mon village en 3D » (décision 0049) : la carte de MAT, en PANNEAU PLEIN
+// ÉCRAN comme MAT (#ov-carte3d, .c3d-panel). L’écran Urbanisme propose un
+// bouton ; MapLibre et la carte ne se chargent qu’au premier clic (ils ne
+// pèsent que pour qui la regarde). Paramètres de la commune lus en base ; sans
+// le point de la mairie ou le code INSEE, pas de carte : rien d’inventé.
+let carte3dCfg = null; let carte3dPrete = null;
 function carte3d() {
   const zone = $('#urbanisme'); const gabarit = $('#gabarit-carte3d');
-  if (!zone || !gabarit) return;
-  carte3dPrete ??= (async () => {
-    const cfg = await json('api/carte3d');
+  if (!zone || !gabarit || carte3dCfg) return;
+  carte3dCfg = json('api/carte3d').then((cfg) => {
     if (!Number.isFinite(cfg.latitude) || !Number.isFinite(cfg.longitude) || !cfg.insee) {
       zone.append(el('p', { texte: 'Mon village en 3D indisponible : la position de la mairie n’est pas renseignée.' }));
-      return false;
+      return null;
     }
+    const bouton = el('button', { type: 'button', class: 'lanceur-c3d', id: 'ouvrir-carte3d', 'aria-haspopup': 'dialog' },
+      el('span', { class: 'lanceur-c3d-icone', 'aria-hidden': 'true', texte: '🏘️' }),
+      el('span', { class: 'lanceur-c3d-texte' }, el('strong', { texte: 'Mon village en 3D' }), el('span', { texte: 'Bâtiments, zonage du PLU, remonter le temps — en plein écran' })));
+    bouton.addEventListener('click', () => ouvrirCarte3d(cfg));
+    zone.append(bouton);
+    return cfg;
+  }).catch(() => { carte3dCfg = null; return null; });
+}
+function ouvrirCarte3d(cfg) {
+  carte3dPrete ??= (async () => {
     const base = new URL('.', import.meta.url).href;
     window.TAV_C3D = { ...cfg, base };
-    zone.append(gabarit.content.cloneNode(true));
+    const panneau = el('dialog', { class: 'c3d-panel', id: 'carte3d', 'aria-labelledby': 'c3d-panel-titre' });
+    panneau.append($('#gabarit-carte3d').content.cloneNode(true));
+    document.body.append(panneau);
+    $('#c3d-panel-fermer').addEventListener('click', () => panneau.close());
+    panneau.addEventListener('close', () => $('#ouvrir-carte3d')?.focus());
+    $('#c3d-panel-titre').textContent = `Mon village en 3D — ${cfg.nom}`;
     $('#c3d-map').setAttribute('aria-label', `Vue en trois dimensions de ${cfg.nom} avec le zonage du plan local d’urbanisme`);
     $('#c3d-terr-titre').textContent = `Les ${cfg.communes.length} communes${cfg.territoire ? ` — ${cfg.territoire}` : ' du territoire'}`;
     $('#c3d-terr-moi').textContent = cfg.nom;
@@ -654,9 +669,14 @@ function carte3d() {
       s.onload = ok; s.onerror = ko;
       document.head.append(s);
     });
-    return true;
-  })().catch(() => { carte3dPrete = null; return false; });
-  carte3dPrete.then((ok) => { if (ok && typeof window.matOuvrirCarte3D === 'function') window.matOuvrirCarte3D(); });
+    return panneau;
+  })().catch(() => { carte3dPrete = null; return null; });
+  carte3dPrete.then((panneau) => {
+    if (!panneau) return;
+    // Ouvert AVANT la carte : créée dans un conteneur masqué, elle mesurerait 0 × 0 (leçon MAT).
+    if (!panneau.open) panneau.showModal();
+    if (typeof window.matOuvrirCarte3D === 'function') window.matOuvrirCarte3D();
+  });
 }
 
 // MEL (T18) : FAQ, arbre de la commune, puis l’IA si la plateforme l’a ouverte.

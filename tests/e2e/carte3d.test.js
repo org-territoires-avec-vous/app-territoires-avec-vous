@@ -64,6 +64,11 @@ async function ouvrir(chemin) {
   await page.goto(`${base}${chemin}#urbanisme`);
   return { page, contexte };
 }
+// Plein écran comme MAT : le bouton de l’écran Urbanisme ouvre le panneau.
+async function ouvrirCarte(page) {
+  await page.getByRole('button', { name: /Mon village en 3D/ }).click();
+  await page.locator('#c3d-map').waitFor();
+}
 
 test('api : paramètres de la commune, communes du seul territoire (servies ou non), dernière règle par zone', opts, async () => {
   const cfg = await (await fetch(`${base}/cartia/api/carte3d`)).json();
@@ -81,26 +86,34 @@ test('api : paramètres de la commune, communes du seul territoire (servies ou n
 
 test('écran Urbanisme : la carte de MAT se monte, nomme la commune et le territoire', opts, async () => {
   const { page, contexte } = await ouvrir('/cartia/');
-  await page.locator('#c3d-map').waitFor();
+  assert.equal(await page.locator('#c3d-map').count(), 0, 'rien de chargé avant le clic');
+  await ouvrirCarte(page);
   assert.match(await page.locator('#c3d-map').getAttribute('aria-label'), /de Cartia avec le zonage/);
   assert.equal(await page.locator('#c3d-terr-titre').textContent(), 'Les 3 communes — Territoire carte');
   await page.waitForFunction(() => typeof window.maplibregl === 'object' || /⚠️/.test(document.querySelector('#c3d-statut')?.textContent ?? ''));
   assert.ok(await page.locator('#c3d-statut').textContent(), 'un état est annoncé');
+  // Plein écran (demande du porteur, comme le panneau de MAT) : toute la largeur, presque toute la hauteur.
   const cadre = await page.locator('.c3d-wrap').boundingBox();
-  assert.ok(cadre.height >= 300, `hauteur ${cadre.height}`);
+  const vue = page.viewportSize();
+  assert.ok(cadre.width >= vue.width - 1 && cadre.height >= vue.height - 90, `carte ${cadre.width} × ${cadre.height} pour ${vue.width} × ${vue.height}`);
   for (const b of await page.locator('.c3d-btn:visible').all()) {
     const r = await b.boundingBox();
     assert.ok(r.height >= 24, `bouton ${await b.innerText()} : ${r.height} px`);
   }
   await page.addScriptTag({ path: AXE });
-  const { violations } = await page.evaluate(() => window.axe.run(document.querySelector('#urbanisme'), { resultTypes: ['violations'] }));
+  const { violations } = await page.evaluate(() => window.axe.run(document.querySelector('#carte3d'), { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => v.id), []);
+  // Échap ferme le panneau et rend le focus au bouton.
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#carte3d').evaluate((d) => d.open), false);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'ouvrir-carte3d');
   await contexte.close();
 });
 
 test('fiche d’une zone : règles saisies en base, et rien pour une zone non saisie', opts, async () => {
   const { page, contexte } = await ouvrir('/cartia/');
-  await page.locator('#c3d-map').waitFor();
+  assert.equal(await page.locator('#c3d-map').count(), 0, 'rien de chargé avant le clic');
+  await ouvrirCarte(page);
   await page.waitForFunction(() => typeof window._c3dOuvrirFiche === 'function');
   await page.evaluate(() => window._c3dChargerRegles().then(() => window._c3dOuvrirFiche('UB', null)));
   const corps = page.locator('#c3d-fiche-corps');

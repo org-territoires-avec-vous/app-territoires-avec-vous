@@ -7,10 +7,10 @@
   - les 25 noms écrits en dur dans MAT (`C3D_CCTVL`) = **les communes du territoire en base**, servies ou non (`app.communes_du_territoire_carte()`, fonction d’entrée : nom et point seulement) ; l’emprise du territoire est tirée de leurs points (+ 0,15°) ;
   - règles de la fiche = **`plu_regle`** saisies par le super-admin (`GET api/plu/regles`, dernière version approuvée par zone) ;
   - le chargement : à la **première ouverture de l’écran Urbanisme** (`carte3d()` dans `coquille.js`), pas au démarrage.
-- **Écarts avec MAT** (à valider par le porteur) :
+- **Écarts avec MAT** (validés par le porteur le 7 décembre 2026) :
   - **couleurs de zone** : MAT les écrit pour ses codes (Ua, Ub, 1AU…) ; ici elles se calculent par **famille** normalisée du Géoportail (U, AU, A, N — couleurs de MAT) avec une nuance par code ;
   - **fiche** : MAT affiche son tableau propre (emprise, hauteur, recul, clôture, « abri / piscine / clôture : DP ou PC ? ») tiré de `data/plu-data.json` ; ici la liste `{titre, texte}` saisie, et « règles pas encore saisies » pour une zone sans saisie (rien d’inventé) ; libellé = celui du Géoportail (`libelong`) ;
-  - **carte dans l’écran** (hauteur `min(75vh, 640px)`) et non dans un panneau plein écran ; le texte existant de l’écran (zone, document, contact) reste au-dessus ;
+  - ~~carte dans l’écran~~ — **refusé par le porteur** (7 décembre 2026, « trop petit ») : la carte s’ouvre en **panneau plein écran comme MAT** (`<dialog>` modal, entête de MAT, ✕ et Échap rendent le focus au bouton) depuis un bouton de l’écran Urbanisme ; MapLibre n’est chargé qu’au premier clic ;
   - **avertissement du territoire** : la phrase de MAT sur le PLUi-H-D « en cours d’élaboration » (propre aux Terres du Val de Loire) est retirée ; le nom de la commune remplace « Mézières-lez-Cléry » ;
   - commune **sans point de mairie** : pas de carte, « Mon village en 3D indisponible » ;
   - le thème sombre de MAT n’existe pas dans TAV : ses règles `theme-sombre` ne sont pas reprises.
