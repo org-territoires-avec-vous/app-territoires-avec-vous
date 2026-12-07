@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { withContext } from '../db/contexte.js';
 import { Router } from 'express';
 import { grille } from '../lib/accueil.js';
-import { PAGES, P, contenuPage, grilleHtml, guideArriveeHtml, mairieHtml, piedHtml, urgencesHtml } from '../lib/pages.js';
+import { PAGES, P, PICTOS_PIED, contenuPage, grilleHtml, guideArriveeHtml, mairieHtml, piedHtml, urgencesHtml } from '../lib/pages.js';
 
 const RACINE = join(import.meta.dirname, '..');
 const COQUILLE = readFileSync(join(RACINE, 'gabarits', 'coquille.html'), 'utf8');
@@ -52,7 +52,7 @@ function nouveautesHtml(liste) {
 // Écrans des modules dont le contenu n’est pas encore modélisé : un titre et
 // une phrase vraie, jamais un contenu inventé.
 function ecransAVenir() {
-  return Object.entries(MESSAGES.pages.a_venir).map(([ancre, e]) => `<section id="${ancre}" class="ecran"><h2>${echapper(e.titre)}</h2><p>${echapper(e.texte)}</p></section>`).join('');
+  return Object.entries(MESSAGES.pages.a_venir).map(([ancre, e]) => `<section id="${ancre}" class="ecran"><h2>${echapper(e.titre)}</h2><div class="etat-vide"><p>${echapper(e.texte)}</p></div></section>`).join('');
 }
 
 const echapper = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -184,6 +184,7 @@ export function pageInformation(nom, c, base) {
     .replaceAll('{{nom_app}}', echapper(id.nom))
     .replaceAll('{{base}}', echapper(base))
     .replace('{{accueil}}', echapper(P.accueil))
+    .replace('{{picto}}', PICTOS_PIED[nom] ?? '')
     .replace('{{variables}}', variables(c.jetons))
     .replace('{{contenu}}', contenuPage(nom, c, base))
     .replace('{{pied}}', piedHtml(base));
