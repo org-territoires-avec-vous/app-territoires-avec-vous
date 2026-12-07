@@ -78,6 +78,7 @@ Il n’existe **pas** de formulaire « demande de contact » dans TAV pour l’i
 - **Volume** : l’offre gratuite est réservée à un usage **non commercial**, sans garantie, dans la limite de 10 000 appels par jour. Avec le cache de 30 minutes par commune, 25 communes font ≈ 1 200 appels par jour.
 - **Quota en production** : les 429 de la recette venaient de l’IP partagée de Render, et une IP Scaleway n’a pas ce problème.
 - **Usage non commercial** : à confirmer par écrit auprès d’Open-Meteo, pour un service public sans publicité. Sinon, il faut une clé payante (`OPEN_METEO_API_KEY`, tarif à relever).
+- **Attribution CC BY 4.0** : exigée par Open-Meteo, elle est **déjà affichée** sous la fenêtre météo (« Open-Meteo (CC BY 4.0) », `public/meteo-mat.js`). À ne pas retirer.
 
 ## Ce qui reste hors de France, et pourquoi c’est accepté
 
