@@ -44,4 +44,4 @@ Restaurer une base de production en recette est refusé au démarrage (données 
 
 ## Production
 
-Non tranchée : hébergeur, domaines, sauvegardes automatiques (`docs/risques-et-questions.md`). Même image, `APP_ENV=production`.
+Hébergeur : **Scaleway**, tout en un (décision 0053 : produits, dimensionnement, coût, variables). Sauvegardes : celles de la base managée. Domaines : non tranchés (`docs/risques-et-questions.md`). Même image, `APP_ENV=production`.
