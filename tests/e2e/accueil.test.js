@@ -90,6 +90,14 @@ test('une tuile ouvre son écran, le retour rend l’accueil', opts, async () =>
     assert.equal(await page.getByRole('navigation', { name: 'Rubriques' }).isVisible(), false, `${ou} : accueil effacé`);
     assert.equal(await page.locator('#meteo').isVisible(), false, `${ou} : un seul écran`);
     assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Poser une question à MEL', `${ou} : focus sur le titre`);
+    // Panneau plein écran, comme MAT (décision 0052) : fixe, modal, le reste de la page inerte.
+    assert.deepEqual(await ecran.evaluate((e) => [getComputedStyle(e).position, e.getAttribute('role'), e.getAttribute('aria-modal'), document.querySelector('.entete').inert]),
+      ['fixed', 'dialog', 'true', true], `${ou} : panneau modal`);
+    await page.keyboard.press('Escape');
+    await page.getByRole('navigation', { name: 'Rubriques' }).waitFor();
+    assert.equal(await page.locator('.entete').evaluate((e) => e.inert), false, `${ou} : Échap ferme, page rendue`);
+    await page.getByRole('link', { name: /^MEL/ }).click();
+    await page.getByRole('heading', { name: 'Poser une question à MEL', level: 2 }).waitFor();
     await page.addScriptTag({ path: AXE });
     const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
     assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), [], `${ou} : écran`);
