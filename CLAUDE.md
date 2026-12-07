@@ -33,6 +33,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | L’essentiel de l’accueil (cartes Mairie, Météo, Déchets, Prochaine manifestation), Urgences, Personnalisation, ciel météo et festif | `docs/decisions/0031-…` puis `public/essentiel.js` et `README.md` |
 | Version bureau (≥ 1024 px) : même page, colonnes équilibrées, parité des écrans, écart ≤ 25 % | `docs/decisions/0029-…` puis `README.md` (T23) |
 | Déploiement, recette (image unique, préparation au démarrage, données fictives refusées en base, Render) | `docs/decisions/0032-…` puis `docs/deploiement.md` |
+| Production : Scaleway tout en un, chiffrage (conteneur toujours actif, base, S3, e-mails TEM, Mistral), volume d’e-mails, météo (Open-Meteo gardé, Météo-France pour la vigilance), ce qui reste hors de France | `docs/decisions/0053-…` |
 | Déchetteries : import depuis Publidata « Mes déchets » (horaires `opening_hours` → été / hiver), saisie dans la console ; console du super-admin | `docs/decisions/0038-…` puis `lib/publidata.js` et `tests/publidata.test.js` |
 | Charte de MAT : écrans habitant, cases, bouton retour ; console (bandeau, onglets, cartes), message d’enregistrement fixe, bouton grisé sans modification | `docs/decisions/0039-…` puis `gabarits/page.html` et `gabarits/coquille.html` |
 | Console d’administration à onglets (commune, intercommunalité), saisie de la fiche mairie | `docs/decisions/0036-…` puis `public/gestion.js` et `tests/e2e/console-onglets.test.js` |
