@@ -91,9 +91,10 @@ test('fenêtre météo de MAT au point de la commune : vigilance, maintenant, ai
   const dechets = page.locator('#dechets');
   await dechets.getByRole('heading', { name: 'Site proche' }).waitFor();
   const td = await dechets.innerText();
-  assert.match(td, /Site proche\n+Fermée · à [\d,]+ km de la mairie/);
+  assert.match(td, /Site proche\n+Fermée\n/);
+  assert.match(td, /Route proche · à [\d,]+ km de la mairie/);
   assert.ok(td.indexOf('Site proche') < td.indexOf('Site lointain'), 'le plus proche d’abord');
-  assert.match(td, /Déchets acceptés : Végétaux/);
+  assert.doesNotMatch(td, /Végétaux/, 'les déchets acceptés iront au guide de tri');
 
   // Urbanisme (T17) : sources de la fiche hors ligne ⇒ zone indisponible, contact indisponible.
   await page.evaluate(() => { location.hash = 'urbanisme'; });
