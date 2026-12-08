@@ -35,6 +35,10 @@ services:
         sync: false
       - key: RECETTE_ADMIN_TERRITOIRE
         sync: false
+      # Widget Publidata « Mes déchets » de la CC des Terres du Val de Loire
+      # (page « Réseau des déchetteries ») : adresse publique, pas un secret.
+      - key: RECETTE_DECHETTERIES
+        value: https://widgets.publidata.io/GYVYAtm3VD/waste_collections/253615/facilities/
       - key: SMTP_URL
         sync: false
       - key: MAIL_FROM

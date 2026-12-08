@@ -3,7 +3,7 @@
 //   1. MIGRER_AU_DEMARRAGE=1 : préparation de la base par le rôle propriétaire
 //      (rôle tav_app, migrations, environnement, super-admin) ;
 //   2. DATABASE_URL absente : déduite de DATABASE_MIGRATOR_URL et DATABASE_APP_PASSWORD ;
-//   3. recette : amorçage (territoire fictif, adresses, admin du territoire) ;
+//   3. recette : amorçage (territoire fictif, adresses, admin du territoire, déchetteries) ;
 //   4. stockage : règle CORS du bucket (envoi des fichiers depuis le navigateur) ;
 //   5. le serveur.
 import { preparerBase, urlApplicative } from '../db/preparer.js';
@@ -24,9 +24,10 @@ const recette = lireConfigRecette(env);
 if (recette) {
   const { creerPool } = await import('../db/contexte.js');
   const { recupererEpci } = await import('../lib/geo.js');
+  const { creerSourceDechetteries } = await import('../lib/publidata.js');
   const pool = creerPool();
   try {
-    await amorcerRecette(pool, recette, { recupererEpci });
+    await amorcerRecette(pool, recette, { recupererEpci, sourceDechetteries: creerSourceDechetteries() });
   } catch (e) {
     // Une source publique en panne n’empêche pas le service de démarrer : relancé au prochain démarrage.
     console.error(`recette : amorçage incomplet (${e.message})`);
