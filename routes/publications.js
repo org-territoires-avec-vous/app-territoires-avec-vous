@@ -143,11 +143,11 @@ export const ROUTES_PUBLICATIONS = [
     roles: ['admin_commune'],
     traiter: async (q, req) => {
       const { rows: [p] } = await q.query(
-        'SELECT bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat, dechetterie_defaut FROM commune_preference WHERE commune_id = $1', [req.admin.commune_id],
+        'SELECT bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat, dechetterie_defaut, rayon_evenements_km FROM commune_preference WHERE commune_id = $1', [req.admin.commune_id],
       );
       // Déchetteries du territoire, pour choisir celle par défaut (décision 0047).
       const { rows: dechetteries } = await q.query('SELECT id, nom FROM dechetterie WHERE actif ORDER BY nom');
-      return { ...(p ?? { bandeau_territoire: true, agenda_ical_url: null, agenda_ical_le: null, agenda_ical_etat: null, dechetterie_defaut: null }), dechetteries };
+      return { ...(p ?? { bandeau_territoire: true, agenda_ical_url: null, agenda_ical_le: null, agenda_ical_etat: null, dechetterie_defaut: null, rayon_evenements_km: 20 }), dechetteries };
     },
   },
   {
@@ -160,6 +160,11 @@ export const ROUTES_PUBLICATIONS = [
       const bandeau = b.bandeau_territoire;
       const ical = b.agenda_ical_url;
       const dech = b.dechetterie_defaut;
+      const rayon = b.rayon_evenements_km;
+      // Rayon de « Autour de nous » dans l’agenda du territoire (décision 0054).
+      if (rayon !== undefined && !(Number.isInteger(rayon) && rayon >= 1 && rayon <= 100)) {
+        return { statut: 400, corps: { erreur: 'rayon_evenements_km : entier de 1 à 100 attendu' } };
+      }
       if (dech !== undefined && dech !== null && !(typeof dech === 'string' && /^[0-9a-f-]{36}$/i.test(dech))) {
         return { statut: 400, corps: { erreur: 'dechetterie_defaut : identifiant ou null attendu' } };
       }
@@ -181,11 +186,12 @@ export const ROUTES_PUBLICATIONS = [
           `UPDATE commune_preference SET
              bandeau_territoire = CASE WHEN $2::boolean IS NULL THEN bandeau_territoire ELSE $2 END,
              agenda_ical_url = CASE WHEN $3 THEN $4 ELSE agenda_ical_url END,
-             dechetterie_defaut = CASE WHEN $5 THEN $6::uuid ELSE dechetterie_defaut END
-           WHERE commune_id = $1 RETURNING bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat, dechetterie_defaut`,
-          [a.commune_id, bandeau ?? null, ical !== undefined, ical ?? null, dech !== undefined, dech ?? null],
+             dechetterie_defaut = CASE WHEN $5 THEN $6::uuid ELSE dechetterie_defaut END,
+             rayon_evenements_km = coalesce($7::smallint, rayon_evenements_km)
+           WHERE commune_id = $1 RETURNING bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat, dechetterie_defaut, rayon_evenements_km`,
+          [a.commune_id, bandeau ?? null, ical !== undefined, ical ?? null, dech !== undefined, dech ?? null, rayon ?? null],
         );
-        await journaliser(q, a, a.commune_id, { action: 'preferences.modifier', detail: { bandeau_territoire: p.bandeau_territoire } });
+        await journaliser(q, a, a.commune_id, { action: 'preferences.modifier', detail: { bandeau_territoire: p.bandeau_territoire, rayon_evenements_km: p.rayon_evenements_km } });
         return { statut: 200, corps: p };
       });
     },

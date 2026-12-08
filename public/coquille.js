@@ -9,6 +9,8 @@
 // l’accueil si la mairie l’a choisi. Abonnements séparés « Ma commune » / « Mon
 // territoire ».
 //
+// Agenda : « Ma commune » et le territoire (décision 0054), même motif d’onglets.
+//
 // L’essentiel (décision 0031) : logique pure dans essentiel.js (testée à part).
 import { ambiance, etatMairie, fetes, heureDeParis, heureFr, libelleJours, numeroJour, pictoMeteo } from './essentiel.js';
 import { feteDuJour, libelleFete } from './fete-du-jour.js';
@@ -90,22 +92,17 @@ async function panneauSuivies(p) {
   p.append(el('p', {}, el('a', { class: 'lien-communes', href: '#communes', texte: 'Modifier les communes suivies' })));
 }
 
-async function actualites() {
-  const zone = $('#actualites');
-  if (!zone) return;
-  const [commune, territoire] = await Promise.all([json('api/publications'), json('api/publications?onglet=territoire')]);
-  const onglets = [
-    { id: 'commune', libelle: 'Ma commune', donnees: commune.publications },
-    { id: 'territoire', libelle: territoire.territoire ?? 'Territoire', donnees: territoire.publications },
-    { id: 'suivies', libelle: 'Communes suivies', charger: panneauSuivies },
-  ];
-  const liste = el('div', { role: 'tablist', 'aria-label': 'Actualités' });
+// Onglets accessibles (motif ARIA « tabs ») : flèches gauche/droite, un seul
+// onglet dans l’ordre de tabulation. `prefixe` évite les identifiants en double
+// entre écrans (Actualités, Agenda) présents dans la même page.
+function ongletsAria(prefixe, nom, onglets) {
+  const liste = el('div', { role: 'tablist', 'aria-label': nom });
   const panneaux = [];
   const boutons = onglets.map((o, i) => {
-    const b = el('button', { type: 'button', role: 'tab', id: `onglet-${o.id}`, 'aria-controls': `panneau-${o.id}`, 'aria-selected': String(i === 0), tabindex: i === 0 ? '0' : '-1', texte: o.libelle });
-    const p = el('div', { role: 'tabpanel', id: `panneau-${o.id}`, 'aria-labelledby': `onglet-${o.id}`, tabindex: '0' });
+    const b = el('button', { type: 'button', role: 'tab', id: `${prefixe}onglet-${o.id}`, 'aria-controls': `${prefixe}panneau-${o.id}`, 'aria-selected': String(i === 0), tabindex: i === 0 ? '0' : '-1', texte: o.libelle });
+    const p = el('div', { role: 'tabpanel', id: `${prefixe}panneau-${o.id}`, 'aria-labelledby': `${prefixe}onglet-${o.id}`, tabindex: '0' });
     if (i !== 0) p.hidden = true;
-    if (o.charger) o.charger(p).catch(() => {}); else remplir(p, o.donnees);
+    o.charger(p);
     panneaux.push(p);
     return b;
   });
@@ -123,7 +120,18 @@ async function actualites() {
     });
   });
   liste.append(...boutons);
-  zone.replaceChildren(el('h2', { texte: 'Actualités' }), liste, ...panneaux);
+  return [liste, ...panneaux];
+}
+
+async function actualites() {
+  const zone = $('#actualites');
+  if (!zone) return;
+  const [commune, territoire] = await Promise.all([json('api/publications'), json('api/publications?onglet=territoire')]);
+  zone.replaceChildren(el('h2', { texte: 'Actualités' }), ...ongletsAria('', 'Actualités', [
+    { id: 'commune', libelle: 'Ma commune', charger: (p) => remplir(p, commune.publications) },
+    { id: 'territoire', libelle: territoire.territoire ?? 'Territoire', charger: (p) => remplir(p, territoire.publications) },
+    { id: 'suivies', libelle: 'Communes suivies', charger: (p) => { panneauSuivies(p).catch(() => {}); } },
+  ]));
   document.addEventListener('tav:suivies', () => panneauSuivies($('#panneau-suivies')).catch(() => {}));
 }
 
@@ -166,23 +174,62 @@ const quand = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeS
 async function agenda() {
   const zone = $('#agenda');
   if (!zone) return;
-  let r;
-  try { r = await json('api/agenda'); } catch {
-    zone.replaceChildren(el('h2', { texte: 'Agenda' }), el('p', { texte: INDISPONIBLE }));
-    return;
-  }
+  // Deux lectures indépendantes : une panne de l’une n’empêche pas l’autre.
+  const [r, t] = await Promise.all([json('api/agenda').catch(() => null), json('api/agenda/territoire').catch(() => null)]);
   // Pavé de date (jour, mois) : décoratif, la date complète reste écrite dessous.
   const pave = (d) => {
     const f = (o) => new Intl.DateTimeFormat('fr-FR', { ...o, timeZone: 'Europe/Paris' }).format(new Date(d));
     return el('div', { class: 'pave-date', 'aria-hidden': 'true' }, el('b', { texte: f({ day: 'numeric' }) }), el('span', { texte: f({ month: 'short' }).replace('.', '') }));
   };
-  zone.replaceChildren(el('h2', { texte: 'Agenda' }), ...(r.evenements.length ? r.evenements.map((e) => el('article', { class: 'publication evenement' },
+  const carte = (e, origine = null) => el('article', { class: 'publication evenement' },
     ...(e.debut ? [pave(e.debut)] : []),
     el('div', { class: 'evenement-corps' },
       el('h3', { texte: e.titre }),
       el('p', { class: 'date', texte: e.debut ? quand(e.debut) : 'Date indisponible' }),
+      ...(origine ? [el('p', { class: 'origine' }, el('span', { 'aria-hidden': 'true', texte: '🏘️ ' }), origine)] : []),
       ...(e.lieu ? [el('p', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), `Lieu : ${e.lieu}`)] : []),
-      ...(e.corps ? [el('p', { texte: e.corps })] : [])))) : [el('p', { texte: 'Aucun événement à venir.' })]));
+      ...(e.corps ? [el('p', { texte: e.corps })] : [])));
+
+  const panneauCommune = (p) => {
+    if (!r) { p.replaceChildren(el('p', { texte: INDISPONIBLE })); return; }
+    p.replaceChildren(...(r.evenements.length ? r.evenements.map((e) => carte(e)) : [el('p', { texte: 'Aucun événement à venir.' })]));
+  };
+
+  // Tout le territoire (décision 0054) : chaque manifestation dit d’où elle
+  // vient et à quelle distance (entre mairies). « Autour de nous » filtre au
+  // rayon choisi par la mairie ; une distance inconnue n’est jamais devinée :
+  // la manifestation reste dans « Tout le territoire », et son absence est dite.
+  const panneauTerritoire = (p) => {
+    if (!t) { p.replaceChildren(el('p', { texte: INDISPONIBLE })); return; }
+    const origine = (e) => {
+      if (e.canal === 'territoire') return t.territoire ?? 'Intercommunalité';
+      if (e.ici) return `${e.commune} (ma commune)`;
+      return e.distance_km === null ? e.commune : `${e.commune}, à ${String(e.distance_km).replace('.', ',')} km`;
+    };
+    const dansRayon = (e) => e.canal === 'territoire' || e.ici || (e.distance_km !== null && e.distance_km <= t.rayon_km);
+    let filtre = 'tout';
+    const liste = el('div', {});
+    const etat = el('p', { role: 'status', class: 'aide' });
+    const rendre = () => {
+      const vus = filtre === 'tout' ? t.evenements : t.evenements.filter(dansRayon);
+      const inconnues = filtre === 'tout' ? 0 : t.evenements.filter((e) => e.canal === 'commune' && !e.ici && e.distance_km === null).length;
+      liste.replaceChildren(...(vus.length ? vus.map((e) => carte(e, origine(e))) : [el('p', { texte: 'Aucune manifestation à venir.' })]));
+      etat.textContent = `${vus.length} manifestation${vus.length > 1 ? 's' : ''} à venir.`
+        + (inconnues ? ` ${inconnues} dont la distance est inconnue : voir « Tout le territoire ».` : '');
+    };
+    const choix = [['tout', 'Tout le territoire'], ['autour', `Autour de nous (${t.rayon_km} km)`]].map(([v, l]) => {
+      const b = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': String(v === filtre), texte: l });
+      b.addEventListener('click', () => { filtre = v; for (const x of choix) x.setAttribute('aria-pressed', String(x === b)); rendre(); });
+      return b;
+    });
+    p.replaceChildren(el('div', { class: 'choix-boutons', role: 'group', 'aria-label': 'Distance' }, ...choix), etat, liste);
+    rendre();
+  };
+
+  zone.replaceChildren(el('h2', { texte: 'Agenda' }), ...ongletsAria('agenda-', 'Agenda', [
+    { id: 'commune', libelle: 'Ma commune', charger: panneauCommune },
+    { id: 'territoire', libelle: t?.territoire ?? 'Territoire', charger: panneauTerritoire },
+  ]));
 }
 
 async function bandeau() {

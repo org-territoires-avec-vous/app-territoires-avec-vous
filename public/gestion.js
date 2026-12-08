@@ -197,6 +197,11 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
   const bandeau = elt('input', { id: 'pref-bandeau', type: 'checkbox', role: 'switch', checked: prefs.bandeau_territoire });
   bandeau.addEventListener('change', () => agir(st, 'Préférence enregistrée.', () => api('preferences', 'PUT', { bandeau_territoire: bandeau.checked })));
   const ical = entree('pref-ical', { type: 'url', value: prefs.agenda_ical_url ?? '', placeholder: 'https://' });
+  // Rayon de « Autour de nous » dans l’agenda du territoire (décision 0054).
+  const RAYONS = [5, 10, 15, 20, 30, 50];
+  const rayonActuel = prefs.rayon_evenements_km ?? 20;
+  const rayon = choixListe('pref-rayon', [...new Set([...RAYONS, rayonActuel])].sort((x, y) => x - y).map((k) => [String(k), `${k} km`]), String(rayonActuel));
+  rayon.addEventListener('change', () => agir(st, 'Rayon enregistré.', () => api('preferences', 'PUT', { rayon_evenements_km: Number(rayon.value) })));
   remplir(p, 
     elt('h2', { texte: 'Actualités et agenda' }), st, form,
     elt('h3', { texte: 'Fil de la commune' }), d.commune.length ? fil : vide('Aucune publication pour le moment.'),
@@ -206,6 +211,7 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
     elt('h3', { texte: 'Réglages' }),
     elt('div', { class: 'carte' },
     elt('label', { class: 'option', for: 'pref-bandeau' }, bandeau, elt('span', { texte: 'Afficher le bandeau de l’intercommunalité sur l’accueil' })),
+    champ('pref-rayon', 'Agenda du territoire : rayon de « Autour de nous »', rayon, 'Distance entre mairies, à vol d’oiseau. Les habitants peuvent aussi afficher tout le territoire.'),
     champ('pref-ical', 'Agenda iCal de la commune (adresse https)', ical, prefs.agenda_ical_le ? `Dernier import : ${date(prefs.agenda_ical_le)} (${prefs.agenda_ical_etat ?? 'état inconnu'}).` : 'Aucun import pour le moment.'),
     elt('div', { class: 'actions' },
       bouton('Enregistrer l’agenda', () => agir(st, 'Agenda enregistré.', () => api('preferences', 'PUT', { agenda_ical_url: ical.value.trim() || null }))),
