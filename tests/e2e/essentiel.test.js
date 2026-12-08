@@ -212,11 +212,13 @@ test('Ma déchetterie : celle de la mairie d’abord, puis celle choisie sur le 
   const { page, contexte } = await ouvrir('/essentiel-b/');
   await page.locator('#carte-dechets-detail').filter({ hasText: 'Site lointain' }).waitFor();
   await page.goto(`${base}/essentiel-b/#dechets`);
-  const choix = page.getByLabel('Ma déchetterie');
-  assert.equal(await choix.locator('option:checked').innerText(), 'Site lointain');
-  assert.equal(await page.locator('#dechets h3').first().innerText(), 'Site lointain');
-  await choix.selectOption({ label: 'Site du bandeau' });
-  await page.locator('#dechets h3').first().filter({ hasText: 'Site du bandeau' }).waitFor();
+  const ma = page.locator('#ma-dechetterie-titre');
+  assert.equal(await ma.innerText(), 'Site lointain');
+  const autre = page.locator('#dechets details', { hasText: 'Site du bandeau' });
+  await autre.locator('summary').click();
+  await autre.getByRole('button', { name: 'En faire ma déchetterie' }).click();
+  await ma.filter({ hasText: 'Site du bandeau' }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'ma-dechetterie-titre', 'le focus suit le choix');
   assert.equal(await page.evaluate(() => localStorage.getItem('tav_dechetterie')) !== null, true);
   await page.goto(`${base}/essentiel-b/`);
   await page.locator('#carte-dechets-detail').filter({ hasText: 'Site du bandeau' }).waitFor();

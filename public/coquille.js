@@ -591,17 +591,64 @@ async function meteo() {
   zone.replaceChildren(...enfants);
 }
 
-// Déchetteries (T16) : la plus proche de la mairie d’abord, ouverte ou fermée.
-const plagesTexte = (plages) => plages.map((p) => `${p.ouverture.replace(':', ' h ')} – ${p.fermeture.replace(':', ' h ')}`).join(', ');
-function site(d, premier) {
+// Déchetteries (T16, décision 0055) : comme MAT, la carte « Ma déchetterie »
+// donne l’état et les horaires été / hiver ; les autres se déplient au clic.
+// Pas de liste des déchets acceptés ici : elle ira au guide de tri.
+// 09:00 → « 9 h », 18:30 → « 18 h 30 » (écriture de MAT : « 9h-12h »).
+// Espaces insécables, et un gluon (U+2060) après le tiret, qui autorise
+// sinon la coupure : une plage ne se coupe jamais en fin de ligne.
+const heureCourte = (hhmm) => { const [h, m] = hhmm.split(':'); return `${Number(h)}\u00a0h${m === '00' ? '' : `\u00a0${m}`}`; };
+const plagesTexte = (plages) => plages.map((p) => `${heureCourte(p.ouverture)}\u00a0–\u2060\u00a0${heureCourte(p.fermeture)}`).join(', ');
+const NOMS_JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const dateCourte = (mois, jour) => `${jour === 1 ? '1er' : jour} ${NOMS_MOIS[mois - 1]}`;
+// Période d’une saison : du jour de sa bascule à la veille de la suivante.
+function periode(debut, suivante) {
+  const [m1, j1] = debut.split('-').map(Number);
+  const [m2, j2] = suivante.split('-').map(Number);
+  const veille = new Date(Date.UTC(2001, m2 - 1, j2 - 1));
+  if (j1 === 1 && j2 === 1) return `${NOMS_MOIS[m1 - 1]} → ${NOMS_MOIS[veille.getUTCMonth()]}`;
+  return `du ${dateCourte(m1, j1)} au ${dateCourte(veille.getUTCMonth() + 1, veille.getUTCDate())}`;
+}
+// Une ligne par groupe de jours aux mêmes plages, puis les jours fermés.
+function lignesHoraires(plages) {
+  const parJour = NOMS_JOURS.map((_, i) => plagesTexte(plages.filter((p) => p.jour === i + 1).sort((x, y) => x.ouverture.localeCompare(y.ouverture))));
+  const groupes = new Map();
+  parJour.forEach((t, i) => { if (t) groupes.set(t, [...(groupes.get(t) ?? []), NOMS_JOURS[i]]); });
+  const fermes = NOMS_JOURS.filter((_, i) => !parJour[i]);
+  return [
+    ...[...groupes].map(([t, jours]) => el('li', {}, el('strong', { texte: `${majuscule(jours.join(', '))} : ` }), t)),
+    ...(fermes.length ? [el('li', {}, el('strong', { texte: 'Fermée : ' }), fermes.join(', '))] : []),
+  ];
+}
+function blocHoraires(d) {
+  const saison = (cle, nom, debut, suivante) => {
+    const plages = d[`horaires_${cle}`];
+    return el('div', { class: 'saison' },
+      el('p', { class: 'saison-titre' }, el('strong', { texte: `${nom} (${periode(debut, suivante)})` }), d.etat.saison === cle ? ' · en cours' : ''),
+      plages.length ? el('ul', { class: 'horaires-jours' }, ...lignesHoraires(plages)) : el('p', { texte: 'Horaires non renseignés.' }));
+  };
+  if (JSON.stringify(d.horaires_ete) === JSON.stringify(d.horaires_hiver)) {
+    return el('div', { class: 'saison' }, el('p', { class: 'saison-titre' }, el('strong', { texte: 'Toute l’année' })),
+      d.horaires_ete.length ? el('ul', { class: 'horaires-jours' }, ...lignesHoraires(d.horaires_ete)) : el('p', { texte: 'Horaires non renseignés.' }));
+  }
+  const ete = saison('ete', 'Été', d.bascule_ete, d.bascule_hiver);
+  const hiver = saison('hiver', 'Hiver', d.bascule_hiver, d.bascule_ete);
+  return el('div', { class: 'horaires-saisons' }, ...(d.etat.saison === 'hiver' ? [hiver, ete] : [ete, hiver]));
+}
+function etatSite(d) {
   const e = d.etat;
   const statut = e.fermeture ? `Fermée exceptionnellement (${e.fermeture.motif})` : e.ouverte ? 'Ouverte' : 'Fermée';
-  return el('article', { class: 'publication' },
-    el(premier ? 'h3' : 'h4', { texte: d.nom }),
-    el('p', {}, el('strong', { class: `etat-pastille ${e.ouverte && !e.fermeture ? 'ouverte' : 'fermee'}`, texte: statut }), d.distance_km === null ? '' : ` · à ${String(d.distance_km).replace('.', ',')} km de la mairie`),
+  return el('strong', { class: `etat-pastille ${e.ouverte && !e.fermeture ? 'ouverte' : 'fermee'}`, texte: statut });
+}
+function detailSite(d) {
+  const e = d.etat;
+  return [
     el('p', { texte: e.aujourdhui.length ? `Aujourd’hui (${e.jour}) : ${plagesTexte(e.aujourdhui)}` : `Aujourd’hui (${e.jour}) : fermée` }),
-    el('p', { texte: d.adresse }),
-    ...(d.dechets_acceptes.length ? [el('p', { texte: `Déchets acceptés : ${d.dechets_acceptes.join(', ')}` })] : []));
+    blocHoraires(d),
+    el('p', { class: 'adresse-site', texte: `📍 ${d.adresse}${d.distance_km === null ? '' : ` · à ${String(d.distance_km).replace('.', ',')} km de la mairie`}` }),
+  ];
 }
 
 // Ma déchetterie (décision 0047) : celle choisie sur ce téléphone, sinon celle
@@ -618,23 +665,32 @@ function maDechetterie(r) {
 async function dechets() {
   const zone = $('#dechets');
   if (!zone) return;
+  const titre = el('h2', { texte: 'Déchets' });
   let r;
   try { r = await json('api/dechetteries'); } catch {
-    zone.replaceChildren(el('h2', { texte: 'Déchetteries' }), el('p', { texte: INDISPONIBLE }));
+    zone.replaceChildren(titre, el('p', { texte: INDISPONIBLE }));
     return;
   }
-  if (!r.dechetteries.length) { zone.replaceChildren(el('h2', { texte: 'Déchetteries' }), el('p', { texte: 'Aucune déchetterie renseignée par le territoire.' })); return; }
+  if (!r.dechetteries.length) { zone.replaceChildren(titre, el('p', { texte: 'Aucune déchetterie renseignée par le territoire.' })); return; }
   const [premier, ...autres] = maDechetterie(r);
-  const choix = el('select', { id: 'ma-dechetterie' }, ...r.dechetteries.map((d) => el('option', { value: d.id, texte: d.nom })));
-  choix.value = premier.id;
-  choix.addEventListener('change', () => {
-    try { localStorage.setItem(CLE_DECHETTERIE, choix.value); } catch { /* stockage indisponible */ }
-    dechets(); carteDechets();
-  });
-  zone.replaceChildren(el('h2', { texte: 'Déchetteries' }),
-    ...(r.dechetteries.length > 1 ? [el('p', { class: 'champ-dechetterie' }, el('label', { for: 'ma-dechetterie', texte: 'Ma déchetterie' }), choix)] : []),
-    site(premier, true),
-    ...(autres.length ? [el('h3', { texte: 'Autres déchetteries' }), ...autres.map((d) => site(d, false))] : []));
+  const choisir = (d) => {
+    try { localStorage.setItem(CLE_DECHETTERIE, d.id); } catch { /* stockage indisponible */ }
+    dechets().then(() => $('#ma-dechetterie-titre')?.focus()); carteDechets();
+  };
+  zone.replaceChildren(titre,
+    // Les encarts de la collecte (rappel, guide de tri) viendront ici, au-dessus.
+    el('article', { class: 'fiche-carte ma-dechetterie' },
+      el('p', { class: 'surtitre', texte: '🏭 Ma déchetterie' }),
+      el('h3', { id: 'ma-dechetterie-titre', tabindex: '-1', texte: premier.nom }),
+      el('p', {}, etatSite(premier)),
+      ...detailSite(premier)),
+    ...(autres.length ? [el('h3', { texte: 'Autres déchetteries' }), ...autres.map((d) => {
+      const bouton = el('button', { type: 'button', texte: 'En faire ma déchetterie' });
+      bouton.addEventListener('click', () => choisir(d));
+      return el('details', { class: 'site-replie' },
+        el('summary', {}, el('span', { class: 'nom-site', texte: d.nom }), etatSite(d)),
+        ...detailSite(d), el('p', {}, bouton));
+    })] : []));
 }
 
 // Urbanisme (T17) : zone au point de la mairie, ou à la position de l’habitant

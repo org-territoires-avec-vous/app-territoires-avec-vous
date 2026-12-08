@@ -178,7 +178,6 @@
   .statut-idee.statut-etude { background: #dbeafe; color: #1e3a8a; }
   /* Signalements et idées à l’identique de MAT (décision 0044). */
   .champ-choix { margin: 0 0 1rem; }
-  .champ-dechetterie { margin: 0 0 1rem; }
   /* Bandeau d’installation, celui de MAT (#install-banner, .ib-*). */
   #bandeau-installation { display: flex; align-items: center; gap: 10px; padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top, 0px)); background: #d4a843 linear-gradient(135deg, #d4a843, #f4a261); cursor: pointer; }
   #bandeau-installation[hidden] { display: none; }
@@ -189,7 +188,16 @@
   .ib-btn { flex-shrink: 0; min-height: 0; padding: 7px 12px; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.9); color: #3d2000; font: inherit; font-size: 0.75rem; font-weight: 900; }
   .ib-x { flex-shrink: 0; min-width: 24px; min-height: 0; padding: 4px 6px; border: 0; background: none; color: #3d2000; font-size: 1rem; }
   #aide-installation ol { margin: 0; padding-left: 1.25rem; font-size: 0.84rem; line-height: 1.65; }
-  .champ-dechetterie label { display: block; margin-bottom: 4px; font-weight: 700; }
+  #dechets .surtitre { font-size: 0.75rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; color: var(--texte-doux); margin: 0 0 2px; }
+  #dechets .saison { margin: 8px 0; }
+  #dechets .saison-titre { margin: 0 0 2px; }
+  #dechets .horaires-jours { margin: 0; padding-left: 18px; font-size: 0.85rem; line-height: 1.6; }
+  #dechets .adresse-site { color: var(--texte-doux); font-size: 0.85rem; }
+  #dechets details.site-replie { margin: 0 0 8px; padding: 0 14px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 14px; background: var(--tuile-fond); box-shadow: 0 2px 8px rgb(26 61 43 / 0.06); }
+  #dechets details.site-replie summary { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; font-weight: 800; }
+  #dechets details.site-replie[open] { padding-bottom: 10px; }
+  #dechets .nom-site::before { content: "▸ "; } #dechets details[open] .nom-site::before { content: "▾ "; }
+  #dechets details.site-replie p { margin: 0 0 6px; }
   .libelle-choix { font-size: 0.78rem; font-weight: 800; margin: 0 0 6px; }
   .choix-boutons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.5rem; }
   .cat-btn { background: #ffffff; color: #5a7065; border: 2px solid rgb(0 0 0 / 0.5); white-space: nowrap; }
@@ -401,7 +409,7 @@
   ul.communes li { padding: 8px 14px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 16px; background: var(--tuile-fond); box-shadow: 0 2px 10px rgb(26 61 43 / 0.07); }
   ul.communes li[aria-current] { border: 2px solid var(--principale, #1f4d36); }
   ul.communes li .nom::before { content: "📍" / ""; margin-right: 8px; }
-  :root[data-contraste="eleve"] :is(.mel-carte, #mel > ul > li > details, ul.communes li, .etat-vide) { border: 2px solid var(--texte-page); }
+  :root[data-contraste="eleve"] :is(.mel-carte, #mel > ul > li > details, #dechets details.site-replie, ul.communes li, .etat-vide) { border: 2px solid var(--texte-page); }
   /* Écrans en panneau plein écran, comme MAT (.ov / .panel, décision 0052) : voile
      sur la page, panneau qui monte du bas (520 px au plus, centré), en-tête collant,
      croix de fermeture (le lien « Retour à l’accueil », nom accessible inchangé).
