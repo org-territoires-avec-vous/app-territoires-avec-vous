@@ -17,6 +17,7 @@ Données **fictives uniquement** : la base refuse toute autre donnée (décision
    | `RECETTE_SIREN` | SIREN de l’EPCI à importer en fictif |
    | `RECETTE_COMMUNES` | slugs des communes à ouvrir, séparés par des virgules |
    | `RECETTE_ADMIN_TERRITOIRE` | adresse de l’admin du territoire (facultatif) |
+   | `RECETTE_DECHETTERIES` | adresse du widget Publidata « Mes déchets » : déchetteries importées (ou mises à jour) à chaque démarrage (facultatif ; déjà renseignée dans `render.yaml`) |
    | `SMTP_URL`, `MAIL_FROM` | facultatif : sans eux, les e-mails sont écrits dans les journaux Render |
    | `S3_*`, `VAPID_*` | facultatif : fichiers et notifications « non configurés » sinon. La règle CORS du compartiment est posée au démarrage pour `PLATFORM_ADMIN_HOST` (+ `S3_CORS_ORIGINES` : autres domaines, séparés par des virgules) ; la clé S3 doit pouvoir la modifier |
 

@@ -13,6 +13,7 @@ import { preparerBase } from '../../db/preparer.js';
 import { amorcerRecette } from '../../lib/recette.js';
 import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
+import { REPONSE as PUBLIDATA } from '../fixtures/publidata-dechetteries.js';
 
 const url = urlBase('DATABASE_URL');
 const proprietaire = urlBase('DATABASE_MIGRATOR_URL');
@@ -31,6 +32,7 @@ const recupererEpci = async () => { appels += 1; return EPCI; };
 const silence = () => {};
 
 async function nettoyer(c) {
+  await c.query(`DELETE FROM dechetterie WHERE territoire_id IN (SELECT id FROM territoire WHERE siren = $1)`, [SIREN]);
   await c.query(`DELETE FROM role_attribution WHERE territoire_id IN (SELECT id FROM territoire WHERE siren = $1)`, [SIREN]);
   await c.query(`DELETE FROM domaine WHERE territoire_id IN (SELECT id FROM territoire WHERE siren = $1)`, [SIREN]);
   await c.query(`UPDATE commune SET statut = 'importee' WHERE territoire_id IN (SELECT id FROM territoire WHERE siren = $1)`, [SIREN]);
@@ -105,4 +107,26 @@ test('amorçage de la recette : adresses, commune ouverte, admin du territoire ;
   const console = await fetch(`${base}/connexion`);
   assert.equal(console.status, 200);
   assert.doesNotMatch(await console.text(), /Recette Un/);
+});
+
+test('amorçage : déchetteries importées du widget, mises à jour au redémarrage ; une source en panne ne bloque rien', opts, async () => {
+  const config = { ...CONFIG, dechetteries: 'https://widgets.publidata.io/X/waste_collections/253615/facilities/' };
+  const services = [];
+  const sourceDechetteries = async (s) => { services.push(s); return PUBLIDATA; };
+  const r1 = await amorcerRecette(pool, config, { recupererEpci, sourceDechetteries, journal: silence });
+  assert.deepEqual(services, ['253615']);
+  assert.deepEqual(r1.dechetteries.crees, ['Déchetterie fictive A', 'Déchetterie fictive B']);
+  assert.deepEqual(r1.dechetteries.refuses.map((x) => x.nom), ['Déchetterie fictive C'], 'refus nommé, jamais approximé');
+  const r2 = await amorcerRecette(pool, config, { recupererEpci, sourceDechetteries, journal: silence });
+  assert.deepEqual([r2.dechetteries.crees, r2.dechetteries.mis_a_jour.length], [[], 2], 'rejouable : mis à jour, pas dupliqué');
+  const lignes = [];
+  const r3 = await amorcerRecette(pool, config, {
+    recupererEpci, sourceDechetteries: async () => { throw new Error('Publidata : HTTP 503'); }, journal: (l) => lignes.push(l),
+  });
+  assert.equal(r3.dechetteries, null);
+  assert.ok(lignes.some((l) => /déchetteries non importées \(Publidata : HTTP 503\)/.test(l)), lignes.join('\n'));
+  const n = await enSuperAdmin(url, (c) => c.query(
+    'SELECT count(*)::int AS n FROM dechetterie d JOIN territoire t ON t.id = d.territoire_id WHERE t.siren = $1', [SIREN],
+  ).then((x) => x.rows[0].n));
+  assert.equal(n, 2, 'la panne ne retire rien');
 });
