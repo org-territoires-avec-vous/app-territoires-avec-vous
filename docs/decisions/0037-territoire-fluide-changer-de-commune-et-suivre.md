@@ -9,5 +9,5 @@
   - **Notifications par source** : trois cases (ma commune, l’intercommunalité, les communes que je suis). `push_abonnement.communes_suivies` (≤ 30) est filtré par `app.enregistrer_abonnement` : seules les communes du territoire, servies, autres que la sienne, sont retenues. Une publication notifiée d’une commune part à ses abonnés « Ma commune » **et** aux abonnés du territoire qui la suivent. Changer les communes suivies met l’abonnement à jour.
 - **Conséquences** :
   - Les communes suivies vivent sur le téléphone : changer d’appareil les perd (pas de compte habitant, choix assumé).
-  - L’agenda reste celui de la commune et des relais ; les événements des communes suivies ne s’y ajoutent pas (à décider si besoin).
+  - L’agenda : tranché par la décision 0054 (onglet du territoire, toutes les manifestations des communes servies).
   - Tests : `tests/db/territoire-fluide.test.js` (cloisonnement : autre territoire, commune non servie, non publié), `tests/e2e/communes.test.js` (axe, 16 px, 44 px).

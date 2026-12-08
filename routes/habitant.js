@@ -81,6 +81,25 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     return { onglet, territoire: t?.nom ?? null, publications: await photos(q, rows) };
   }));
 
+  // L’agenda du territoire (décision 0054) : les manifestations de toutes les
+  // communes servies et de l’intercommunalité, lues par une fonction d’entrée
+  // (la RLS du contexte public ne montre que la commune de l’adresse).
+  router.get('/api/agenda/territoire', avecCommune(async (q, _req, a) => {
+    const { rows } = await q.query('SELECT * FROM app.agenda_territoire()');
+    const { rows: [t] } = await q.query('SELECT nom FROM territoire WHERE id = $1', [a.territoire_id]);
+    const { rows: [p] } = await q.query('SELECT rayon_evenements_km FROM commune_preference WHERE commune_id = $1', [a.commune_id]);
+    return {
+      territoire: t?.nom ?? null,
+      rayon_km: p?.rayon_evenements_km ?? 20,
+      evenements: rows.map(({ photos: ph, distance_km: d, ...e }) => ({
+        ...e,
+        ici: e.commune_id === a.commune_id,
+        distance_km: d === null ? null : Number(d),
+        photos: stockage ? ph.map((m) => ({ url: stockage.urlPublique(m.cle), alt: m.alt })) : [],
+      })),
+    };
+  }));
+
   // L’agenda de la commune : ses événements (y compris importés) et ceux du territoire qu’elle relaie.
   router.get('/api/agenda', avecCommune(async (q, _req, a) => {
     const { rows } = await q.query(

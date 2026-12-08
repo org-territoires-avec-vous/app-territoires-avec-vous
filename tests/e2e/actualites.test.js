@@ -58,14 +58,14 @@ async function ouvrir(chemin) {
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
   await page.goto(base + chemin);
-  await page.getByRole('tab', { name: 'Ma commune', includeHidden: true }).waitFor({ state: 'attached' });
+  await page.locator('#actualites').getByRole('tab', { name: 'Ma commune', includeHidden: true }).waitFor({ state: 'attached' });
   return { page, contexte };
 }
 
 test('deux onglets distincts, au nom du territoire, navigables au clavier', opts, async () => {
   const { page, contexte } = await ouvrir('/onglets-a/#actualites');
-  const commune = page.getByRole('tab', { name: 'Ma commune' });
-  const territoire = page.getByRole('tab', { name: 'Territoire fictif E2E' });
+  const commune = page.locator('#actualites').getByRole('tab', { name: 'Ma commune' });
+  const territoire = page.locator('#actualites').getByRole('tab', { name: 'Territoire fictif E2E' });
   assert.equal(await commune.getAttribute('aria-selected'), 'true');
   const panneau = page.locator('#panneau-commune');
   assert.match(await panneau.innerText(), /Fête du village/);

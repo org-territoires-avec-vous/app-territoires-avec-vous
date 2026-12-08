@@ -29,7 +29,11 @@ test('recette : configuration lue seulement en recette, et vérifiée', () => {
   assert.throws(() => lireConfigRecette({ APP_ENV: 'recette', RECETTE_SIREN: '123', PLATFORM_ADMIN_HOST: 'h' }), /9 chiffres/);
   assert.throws(() => lireConfigRecette({ APP_ENV: 'recette', RECETTE_SIREN: '999000851' }), /PLATFORM_ADMIN_HOST/);
   assert.deepEqual(lireConfigRecette({ APP_ENV: 'recette', RECETTE_SIREN: '999000851', PLATFORM_ADMIN_HOST: 'Recette.Essai.Invalid', RECETTE_COMMUNES: ' a, B ,' }),
-    { siren: '999000851', hote: 'recette.essai.invalid', communes: ['a', 'b'], adminTerritoire: '' });
+    { siren: '999000851', hote: 'recette.essai.invalid', communes: ['a', 'b'], adminTerritoire: '', dechetteries: '' });
+  const avec = { APP_ENV: 'recette', RECETTE_SIREN: '999000851', PLATFORM_ADMIN_HOST: 'h' };
+  assert.equal(lireConfigRecette({ ...avec, RECETTE_DECHETTERIES: ' https://widgets.publidata.io/X/waste_collections/253615/facilities/ ' }).dechetteries,
+    'https://widgets.publidata.io/X/waste_collections/253615/facilities/');
+  assert.throws(() => lireConfigRecette({ ...avec, RECETTE_DECHETTERIES: 'https://exemple.invalid/' }), /RECETTE_DECHETTERIES/);
 });
 
 test('e-mails sans SMTP : écrits au journal en recette, refusés ailleurs', async () => {

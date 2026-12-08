@@ -10,8 +10,8 @@
 | Desktop (BF-40) | **Complet au pilote** (ticket T23), pour que Rozières-en-Beauce ait un vrai site |
 | Adresses | La plupart des communes gardent leur site et créent un **sous-domaine** (`app.commune.fr`) ; **Rozières-en-Beauce réserve son nom de domaine**. Domaine commun de la plateforme : reporté (`avecvous.fr` est pris). D’ici là, adresses provisoires, commune reconnue par le chemin (décision 0015) |
 | Recette | Render gratuit, région Francfort, **données fictives uniquement** (décision 0016) |
-| Hébergement de production | En France, choix reporté ; aucun travail perdu grâce à l’image Docker unique |
-| E-mails | SMTP standard ; fournisseur choisi avec l’hébergement (UE en production) |
+| Hébergement de production | **Scaleway tout en un** (7 décembre 2026, décision 0053) : conteneur, PostgreSQL, S3, e-mails ; ≈ 30 € HT/mois |
+| E-mails | SMTP standard ; **Scaleway Transactional Email** en production (décision 0053), Brevo en repli |
 | Facebook | **Abandonné** (publication et webhook `#MAT`) |
 | Fonctions propres à MAT | Bascule de Mézières **retardée** jusqu’à leur reprise en modules optionnels ; **jeu et atelier fichiers abandonnés pour l’instant** |
 | Alertes de la comcom | **Aucune** pour l’instant : la comcom publie seulement dans sa rubrique « Terres du Val de Loire » ; à revoir plus tard |
@@ -29,7 +29,7 @@
 | R3 | Délivrabilité des liens e-mail (filtres des mairies) | Admins bloqués | SPF/DKIM/DMARC, test sur les messageries des 3 mairies pilotes |
 | R4 | Domaines choisis tard (ateliers) | Adresse provisoire diffusée par QR code, puis changée : installations et abonnements perdus | **Aucun lancement auprès des habitants sur une adresse provisoire** ; QR codes imprimés seulement avec l’adresse définitive |
 | R5 | Qualité des référentiels (RNE, Annuaire) | Données fausses affichées | Statut « à vérifier » jusqu’à validation humaine |
-| R6 | Coût de la production non chiffré (hébergeur non choisi) | Budget de 2 500 €/an dépassé | Chiffrer 2 ou 3 hébergeurs français avant T21 |
+| R6 | ~~Coût de la production non chiffré~~ chiffré (décision 0053) : ≈ 400 € HT/an hors marge | Budget de 2 500 €/an dépassé | Tarifs à revérifier après la hausse Scaleway du 1ᵉʳ janvier 2027 ; budget Mistral plafonné |
 | R7 | Recette sur un hébergeur américain | Donnée réelle exposée hors UE | Données fictives uniquement, contrôle à l’import (T21) |
 | R8 | Offres gratuites qui changent ou expirent (base de recette) | Recette perdue | Recette reconstructible par script (migrations + jeu fictif), jamais de saisie manuelle à conserver |
 | R9 | Pilote allongé : desktop complet + reprise des fonctions de MAT | Retard, essoufflement des mairies pilotes | Meung et Rozières lancées sans attendre Mézières ; reprise des fonctions de MAT après le lancement des deux autres |
@@ -41,5 +41,5 @@
 
 ## Questions encore ouvertes
 
-1. **Hébergeur de production** et **fournisseur d’e-mails** : à chiffrer, décision avant T21.
+1. ~~Hébergeur de production et fournisseur d’e-mails~~ : tranché (décision 0053). Restent à confirmer avant T21 : plafond de domaines par conteneur Scaleway, tarifs 2027. Open-Meteo : offre gratuite non commerciale retenue.
 2. **Domaines** : sous-domaine de chaque commune à créer et nom de domaine de Rozières-en-Beauce à réserver, avant tout lancement auprès des habitants (R4) ; nom commun de la plateforme reporté.

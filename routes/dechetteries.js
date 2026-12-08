@@ -3,7 +3,7 @@
 // (politique `ecrire` de la base) ; aucune commune n’y touche.
 import { withContext } from '../db/contexte.js';
 import { journaliser } from '../lib/intervention.js';
-import { heureDeParis, lireFermetures, lireSite } from '../lib/dechetteries.js';
+import { enregistrerImport, heureDeParis, lireFermetures, lireSite, valeurs } from '../lib/dechetteries.js';
 import { convertirReponse, identifiantService } from '../lib/publidata.js';
 
 const contexteTerritoire = (a) => ({ role: 'admin_territoire', territoire: a.territoire_id, utilisateur: a.utilisateur_id });
@@ -15,9 +15,6 @@ async function lireSites(q) {
   const { rows: f } = await q.query(`SELECT dechetterie_id, du::text, au::text, motif FROM dechetterie_fermeture ORDER BY du`);
   return sites.map((s) => ({ ...s, fermetures: f.filter((x) => x.dechetterie_id === s.id).map(({ dechetterie_id: _, ...x }) => x) }));
 }
-
-const valeurs = (s) => [s.nom, s.adresse, s.latitude, s.longitude, JSON.stringify(s.horaires_ete), JSON.stringify(s.horaires_hiver),
-  s.bascule_ete, s.bascule_hiver, s.dechets_acceptes, s.actif];
 
 export const ROUTES_DECHETTERIES = [
   {
@@ -77,26 +74,7 @@ export const ROUTES_DECHETTERIES = [
         return { statut: 502, corps: { erreur: `lecture impossible (${e.message})` } };
       }
       return withContext(pool, contexteTerritoire(req.admin), async (q) => {
-        const rapport = { crees: [], mis_a_jour: [], refuses: lus.refus, avertissements: [] };
-        for (const { site, avertissements } of lus.sites) {
-          const l = lireSite(site);
-          if (l.erreur) { rapport.refuses.push({ nom: site.nom || '?', erreur: l.erreur }); continue; }
-          const s = l.site;
-          const { rows: [existe] } = await q.query('SELECT id, actif FROM dechetterie WHERE lower(nom) = lower($1) LIMIT 1', [s.nom]);
-          const v = valeurs({ ...s, actif: existe?.actif ?? true });
-          if (existe) {
-            await q.query(
-              `UPDATE dechetterie SET nom = $2, adresse = $3, latitude = $4, longitude = $5, horaires_ete = $6, horaires_hiver = $7,
-                      bascule_ete = $8, bascule_hiver = $9, dechets_acceptes = $10, actif = $11 WHERE id = $1`, [existe.id, ...v]);
-            rapport.mis_a_jour.push(s.nom);
-          } else {
-            await q.query(
-              `INSERT INTO dechetterie (territoire_id, nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver, dechets_acceptes, actif)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`, [req.admin.territoire_id, ...v]);
-            rapport.crees.push(s.nom);
-          }
-          for (const a of avertissements) rapport.avertissements.push({ nom: s.nom, message: a });
-        }
+        const rapport = await enregistrerImport(q, req.admin.territoire_id, lus);
         await journaliser(q, req.admin, null, { action: 'dechetterie.importer', detail: { service, crees: rapport.crees.length, mis_a_jour: rapport.mis_a_jour.length } });
         return { statut: 200, corps: rapport };
       });
