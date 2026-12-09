@@ -129,7 +129,10 @@ test('mail quotidien : à partir de 7 h (Paris), une seule fois par jour', opts,
 });
 
 test('alertes immédiates : Mistral à 80 %, base à 90 %, erreurs en rafale — une seule fois chacune', opts, async () => {
-  const maintenant = Date.now();
+  // Milieu de l’heure en cours : la 2ᵉ vérification (+60 s) doit tomber dans la MÊME
+  // heure. Avec Date.now(), un passage dans la dernière minute d’une heure changeait
+  // la clé `erreurs:…Thh` et l’alerte repartait (CI rouge à 12:59:29).
+  const maintenant = Math.floor(Date.now() / 3600_000) * 3600_000 + 30 * 60_000;
   const p = heureDeParis(new Date(maintenant));
   for (const cle of [`mistral-80:${p.date.slice(0, 7)}`, `base-90:${p.date}`, `erreurs:${p.date}T${p.heure.slice(0, 2)}`]) await annuler(cle);
   const s = creerSuivi();
