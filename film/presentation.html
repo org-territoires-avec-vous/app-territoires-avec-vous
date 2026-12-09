@@ -81,7 +81,17 @@ svg.plein{position:absolute;inset:0;width:1920px;height:1080px}
 .etape{display:flex;align-items:center;gap:26px;font-size:42px;font-weight:800;margin-bottom:34px}
 .etape .num{width:76px;height:76px;border-radius:50%;background:var(--marine);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900}
 
-/* — scène 5 : interconnexion — */
+/* — scène 5 : tout ce qu’il y a dedans — */
+.fonctions{position:absolute;left:110px;right:110px;top:230px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px}
+.fct{background:#fff;border-radius:22px;height:172px;display:flex;align-items:center;gap:16px;padding:0 16px;box-shadow:0 6px 22px rgba(19,40,95,.10);border-left:10px solid var(--vert)}
+.fct .i{font-size:54px;line-height:1;flex:none}
+.fct b{display:block;font-size:26px;font-weight:900;line-height:1.1}
+.fct span.d{display:block;font-size:21px;font-weight:700;color:var(--gris);line-height:1.2;margin-top:6px}
+.bientot{position:absolute;left:110px;right:110px;top:880px;display:flex;align-items:center;gap:12px;flex-wrap:nowrap}
+.bientot .lbl{font-size:34px;font-weight:900;color:var(--orange);margin-right:8px;white-space:nowrap}
+.puce-b{border:3px dashed #c3cad8;border-radius:40px;padding:12px 16px;font-size:24px;font-weight:800;white-space:nowrap;background:#fff}
+
+/* — scène 6 : interconnexion — */
 .legendes{position:absolute;left:1220px;top:250px;width:620px}
 .leg{background:#fff;border-radius:22px;padding:24px 28px;margin-bottom:22px;font-size:32px;font-weight:800;line-height:1.25;box-shadow:0 8px 26px rgba(19,40,95,.10);border-left:10px solid var(--bleu)}
 .leg.alerte{border-left-color:var(--orange)}
@@ -200,95 +210,103 @@ svg.plein{position:absolute;inset:0;width:1920px;height:1080px}
     </div>
   </section>
 
-  <!-- SCÈNE 5 — Interconnexion -->
+  <!-- SCÈNE 5 — Tout ce qu’il y a dedans -->
   <section class="couche" id="s5">
-    <svg class="plein" id="s5-svg" viewBox="0 0 1920 1080"></svg>
-    <div class="bulle" id="s5-mail">✉️ Nouveau signalement</div>
-    <div class="bulle" id="s5-notif">🔔 Réponse de la mairie</div>
-    <div class="bulle" id="s5-canal" style="background:var(--marine);color:#fff">📣 Canal « Terres du Val de Loire »</div>
-    <div class="abs" id="s5-t" style="left:1220px;top:110px"><p class="titre" style="font-size:66px">Tout est relié</p></div>
-    <div class="legendes">
-      <div class="leg" id="s5-l1">Le signalement arrive à la mairie.</div>
-      <div class="leg" id="s5-l2">La réponse revient à l’habitant.</div>
-      <div class="leg" id="s5-l3">La comcom publie dans son propre canal, jamais au nom d’une mairie.</div>
-      <div class="leg alerte" id="s5-l4">Les alertes s’affichent partout.</div>
-    </div>
+    <div class="abs" id="s5-t" style="left:110px;top:80px"><p class="titre">Tout ce qu’il y a dedans</p></div>
+    <div class="abs sous" id="s5-s" style="left:110px;top:170px;font-size:32px">Dans chaque commune, sans compte, sur téléphone et sur ordinateur.</div>
+    <div class="fonctions" id="s5-grille"></div>
+    <div class="bientot" id="s5-bientot"><span class="lbl">Bientôt :</span></div>
   </section>
 
-  <!-- SCÈNE 6 — Les données arrivent seules -->
+  <!-- SCÈNE 6 — Interconnexion -->
   <section class="couche" id="s6">
     <svg class="plein" id="s6-svg" viewBox="0 0 1920 1080"></svg>
-    <div class="abs" id="s6-t" style="left:0;right:0;top:80px;text-align:center"><p class="titre">Activée, la commune est déjà renseignée</p></div>
-    <div class="abs" id="s6-centre" style="left:810px;top:470px;width:300px;height:300px;border-radius:50%;background:var(--marine);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:40px;text-align:center;line-height:1.1">Code<br>INSEE</div>
-    <div id="s6-carts"></div>
-    <div class="abs sous" id="s6-s" style="left:0;right:0;top:960px;text-align:center">Aucune saisie : les données publiques arrivent seules.</div>
+    <div class="bulle" id="s6-mail">✉️ Nouveau signalement</div>
+    <div class="bulle" id="s6-notif">🔔 Réponse de la mairie</div>
+    <div class="bulle" id="s6-canal" style="background:var(--marine);color:#fff">📣 Canal « Terres du Val de Loire »</div>
+    <div class="abs" id="s6-t" style="left:1220px;top:110px"><p class="titre" style="font-size:66px">Tout est relié</p></div>
+    <div class="legendes">
+      <div class="leg" id="s6-l1">Le signalement arrive à la mairie.</div>
+      <div class="leg" id="s6-l2">La réponse revient à l’habitant.</div>
+      <div class="leg" id="s6-l3">La comcom publie dans son propre canal, jamais au nom d’une mairie.</div>
+      <div class="leg alerte" id="s6-l4">Les alertes s’affichent partout.</div>
+    </div>
   </section>
 
-  <!-- SCÈNE 7 — Le territoire, pas seulement la commune -->
+  <!-- SCÈNE 7 — Les données arrivent seules -->
   <section class="couche" id="s7">
-    <div class="abs" id="s7-t" style="left:120px;top:90px"><p class="titre">L’agenda de tout le territoire</p></div>
-    <div class="abs sous" id="s7-s" style="left:120px;top:190px">Les manifestations des communes voisines, « autour de nous ».</div>
-    <svg class="abs" id="s7-svg" style="left:120px;top:290px" width="700" height="250" viewBox="0 0 700 250"></svg>
-    <div id="s7-evts"></div>
-    <div class="tel" id="s7-tel" style="left:1300px;top:100px">
+    <svg class="plein" id="s7-svg" viewBox="0 0 1920 1080"></svg>
+    <div class="abs" id="s7-t" style="left:0;right:0;top:80px;text-align:center"><p class="titre">Activée, la commune est déjà renseignée</p></div>
+    <div class="abs" id="s7-centre" style="left:810px;top:470px;width:300px;height:300px;border-radius:50%;background:var(--marine);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:40px;text-align:center;line-height:1.1">Code<br>INSEE</div>
+    <div id="s7-carts"></div>
+    <div class="abs sous" id="s7-s" style="left:0;right:0;top:960px;text-align:center">Aucune saisie : les données publiques arrivent seules.</div>
+  </section>
+
+  <!-- SCÈNE 8 — Le territoire, pas seulement la commune -->
+  <section class="couche" id="s8">
+    <div class="abs" id="s8-t" style="left:120px;top:90px"><p class="titre">L’agenda de tout le territoire</p></div>
+    <div class="abs sous" id="s8-s" style="left:120px;top:190px">Les manifestations des communes voisines, « autour de nous ».</div>
+    <svg class="abs" id="s8-svg" style="left:120px;top:290px" width="700" height="250" viewBox="0 0 700 250"></svg>
+    <div id="s8-evts"></div>
+    <div class="tel" id="s8-tel" style="left:1300px;top:100px">
       <div class="ecran">
-        <div class="bandeau" id="s7-band">Ma commune Avec Toi</div>
+        <div class="bandeau" id="s8-band">Ma commune Avec Toi</div>
         <div class="vue">
           <h3>Autres communes du territoire</h3>
-          <div style="position:absolute;left:24px;right:24px;top:120px;bottom:0;overflow:hidden"><div class="liste-c" id="s7-liste"></div></div>
+          <div style="position:absolute;left:24px;right:24px;top:120px;bottom:0;overflow:hidden"><div class="liste-c" id="s8-liste"></div></div>
         </div>
       </div>
-      <div class="doigt" id="s7-doigt"></div>
+      <div class="doigt" id="s8-doigt"></div>
     </div>
-    <div class="abs sous" id="s7-s2" style="left:900px;top:1000px;width:1000px;text-align:right;color:var(--marine)">Voir une commune voisine, sans réinstaller.</div>
+    <div class="abs sous" id="s8-s2" style="left:900px;top:1000px;width:1000px;text-align:right;color:var(--marine)">Voir une commune voisine, sans réinstaller.</div>
   </section>
 
-  <!-- SCÈNE 8 — Côté mairie -->
-  <section class="couche" id="s8">
-    <div class="abs" id="s8-t" style="left:120px;top:150px"><p class="titre">Côté mairie,<br><span class="em">rien de technique</span></p></div>
+  <!-- SCÈNE 9 — Côté mairie -->
+  <section class="couche" id="s9">
+    <div class="abs" id="s9-t" style="left:120px;top:150px"><p class="titre">Côté mairie,<br><span class="em">rien de technique</span></p></div>
     <div class="puces">
-      <div class="puce" id="s8-p1"><span class="v">✓</span>Environ une heure pour s’installer</div>
-      <div class="puce" id="s8-p2"><span class="v">✓</span>Deux administrateurs par commune</div>
-      <div class="puce" id="s8-p3"><span class="v">✓</span>Connexion par un lien reçu par e-mail</div>
-      <div class="puce" id="s8-p4"><span class="v">✓</span>Pensé pour des élus et des agents</div>
+      <div class="puce" id="s9-p1"><span class="v">✓</span>Environ une heure pour s’installer</div>
+      <div class="puce" id="s9-p2"><span class="v">✓</span>Deux administrateurs par commune</div>
+      <div class="puce" id="s9-p3"><span class="v">✓</span>Connexion par un lien reçu par e-mail</div>
+      <div class="puce" id="s9-p4"><span class="v">✓</span>Pensé pour des élus et des agents</div>
     </div>
-    <div class="console" id="s8-console">
+    <div class="console" id="s9-console">
       <div class="haut"><i></i><i></i><i></i></div>
       <div class="ruban">Espace de la mairie</div>
       <div class="onglets"><span class="onglet actif">Actualités</span><span class="onglet">Agenda</span><span class="onglet">Signalements</span><span class="onglet">Idées</span><span class="onglet">Ma mairie</span></div>
       <div class="champ">Titre de l’actualité</div>
       <div class="champ grand"><i></i><i style="width:75%"></i><i style="width:82%"></i></div>
-      <div class="publier" id="s8-pub">Publier</div>
-      <div class="toast" id="s8-toast">✓ Publié — les habitants abonnés sont prévenus</div>
-      <div class="doigt" id="s8-doigt"></div>
+      <div class="publier" id="s9-pub">Publier</div>
+      <div class="toast" id="s9-toast">✓ Publié — les habitants abonnés sont prévenus</div>
+      <div class="doigt" id="s9-doigt"></div>
     </div>
-    <div class="enveloppe" id="s8-env">✉️ Votre lien de connexion</div>
+    <div class="enveloppe" id="s9-env">✉️ Votre lien de connexion</div>
   </section>
 
-  <!-- SCÈNE 9 — Garanties et coût -->
-  <section class="couche sombre" id="s9">
+  <!-- SCÈNE 10 — Garanties et coût -->
+  <section class="couche sombre" id="s10">
     <div class="garanties">
-      <div class="gar" id="s9-g1"><span class="i">🏠</span>Données des habitants hébergées en France</div>
-      <div class="gar" id="s9-g2"><span class="i">🔒</span>Chaque mairie ne voit que ses données</div>
-      <div class="gar" id="s9-g3"><span class="i">💬</span>Une IA française</div>
-      <div class="gar" id="s9-g4"><span class="i">♿</span>Conçue pour être accessible à tous</div>
+      <div class="gar" id="s10-g1"><span class="i">🏠</span>Données des habitants hébergées en France</div>
+      <div class="gar" id="s10-g2"><span class="i">🔒</span>Chaque mairie ne voit que ses données</div>
+      <div class="gar" id="s10-g3"><span class="i">💬</span>Une IA française</div>
+      <div class="gar" id="s10-g4"><span class="i">♿</span>Conçue pour être accessible à tous</div>
     </div>
-    <div class="cout" id="s9-cout">
+    <div class="cout" id="s10-cout">
       <div class="gros">Moins de 1 000 € par an</div>
       <div class="sous">pour tout le territoire de la communauté de communes</div>
     </div>
   </section>
 
-  <!-- SCÈNE 10 — Déploiement -->
-  <section class="couche" id="s10">
-    <div class="abs" id="s10-t" style="left:0;right:0;top:110px;text-align:center"><p class="titre">Toutes les communes en ligne<br><span class="em">en moins de 30 jours</span></p></div>
-    <div class="compteur25" id="s10-cpt"><span class="n" id="s10-n">0</span><span class="sur"> / 25 communes</span></div>
-    <svg class="plein" id="s10-svg" viewBox="0 0 1920 1080"></svg>
+  <!-- SCÈNE 11 — Déploiement -->
+  <section class="couche" id="s11">
+    <div class="abs" id="s11-t" style="left:0;right:0;top:110px;text-align:center"><p class="titre">Toutes les communes en ligne<br><span class="em">en moins de 30 jours</span></p></div>
+    <div class="compteur25" id="s11-cpt"><span class="n" id="s11-n">0</span><span class="sur"> / 25 communes</span></div>
+    <svg class="plein" id="s11-svg" viewBox="0 0 1920 1080"></svg>
   </section>
 
-  <!-- SCÈNE 11 — Le logo -->
-  <section class="couche" id="s11" style="background:#fff">
-    <svg class="plein" id="s11-svg" viewBox="0 0 1920 1080"></svg>
+  <!-- SCÈNE 12 — Le logo -->
+  <section class="couche" id="s12" style="background:#fff">
+    <svg class="plein" id="s12-svg" viewBox="0 0 1920 1080"></svg>
   </section>
 
   <div id="barre"></div>
@@ -307,13 +325,14 @@ const SCENES = [
   { n: 2,  d: 12, entree: 'fondu', nom: 'Le constat' },
   { n: 3,  d: 11, entree: 'volet', nom: '25 identités' },
   { n: 4,  d: 14, entree: 'lame',  nom: 'Signaler en trois gestes' },
-  { n: 5,  d: 18, entree: 'fondu', nom: 'Interconnexion habitant – mairie – comcom' },
-  { n: 6,  d: 11, entree: 'volet', nom: 'Les données arrivent seules' },
-  { n: 7,  d: 11, entree: 'lame',  nom: 'Agenda du territoire, communes voisines' },
-  { n: 8,  d: 11, entree: 'volet', nom: 'Côté mairie' },
-  { n: 9,  d: 10, entree: 'fondu', nom: 'Garanties et coût' },
-  { n: 10, d: 8,  entree: 'lame',  nom: 'Toutes les communes en moins de 30 jours' },
-  { n: 11, d: 8,  entree: 'fondu', nom: 'Le logo se dessine' },
+  { n: 5,  d: 20, entree: 'volet', nom: 'Tout ce qu’il y a dedans (construit, puis « bientôt »)' },
+  { n: 6,  d: 18, entree: 'fondu', nom: 'Interconnexion habitant – mairie – comcom' },
+  { n: 7,  d: 11, entree: 'volet', nom: 'Les données arrivent seules' },
+  { n: 8,  d: 11, entree: 'lame',  nom: 'Agenda du territoire, communes voisines' },
+  { n: 9,  d: 11, entree: 'volet', nom: 'Côté mairie' },
+  { n: 10, d: 10, entree: 'fondu', nom: 'Garanties et coût' },
+  { n: 11, d: 8,  entree: 'lame',  nom: 'Toutes les communes en moins de 30 jours' },
+  { n: 12, d: 8,  entree: 'fondu', nom: 'Le logo se dessine' },
 ];
 const TRANSITION = 0.8; // s — prise sur le début de la scène entrante
 
@@ -542,12 +561,62 @@ const RENDUS = {};
   };
 })();
 
-/* 5 — Interconnexion. Le cœur du film pour des maires : qui parle à qui.
+/* 5 — Tout ce qu’il y a dedans. Deux listes séparées, et la seconde se VOIT
+   différente (pointillés, « Bientôt ») : annoncer à un maire comme disponible un
+   service qui ne l’est pas l’engagerait. Construit = présent dans le dépôt au
+   9 décembre 2026 (décisions citées dans le README) ; bientôt = écrans « à venir »
+   (décision 0034) et tuiles de phase 2 (BF-27). Réservation de salles absente :
+   phase 3, conditionnelle — ce n’est pas « bientôt ». */
+(function () {
+  const F = [['📰', 'Actualités', 'Ma commune et le territoire, avec notifications'],
+    ['📅', 'Agenda', 'De la commune et des communes voisines'],
+    ['📢', 'Signaler', 'Photo, position, réponse de la mairie'],
+    ['💡', 'Boîte à idées', 'Les habitants proposent'],
+    ['💬', 'MEL', 'Répond aux questions, la mairie corrige'],
+    ['🏛️', 'Ma mairie', 'Horaires, élus, contacts'],
+    ['🌦️', 'Météo et alertes', 'Vigilance, crues, restrictions d’eau'],
+    ['♻️', 'Déchets', 'Ma déchetterie, ouverte ou fermée'],
+    ['🏘️', 'Urbanisme', 'La zone du PLU, au point'],
+    ['🗺️', 'Mon village en 3D', 'Le bâti et le zonage'],
+    ['🏡', 'Je viens d’emménager', 'Le guide des nouveaux habitants'],
+    ['🚨', 'Urgences', 'Les numéros utiles'],
+    ['👓', 'Personnalisation', 'Contraste, lecture vocale…'],
+    ['💻', 'Version bureau', 'Peut remplacer le site'],
+    ['📲', 'Installable', 'Avec l’icône de la commune']];
+  const B = ['📊 Sondages', '📁 Documents officiels', '🤝 Associations', '🏪 Entreprises', '⛽ Carburants', '🚌 Transports', '🥾 Randonnées'];
+  const cartes = F.map(([i, l, d]) => {
+    const e = document.createElement('div');
+    e.className = 'fct';
+    e.innerHTML = `<span class="i">${i}</span><span><b>${l}</b><span class="d">${d}</span></span>`;
+    $('s5-grille').appendChild(e);
+    return e;
+  });
+  const puces = B.map((l) => {
+    const e = document.createElement('span');
+    e.className = 'puce-b'; e.textContent = l;
+    $('s5-bientot').appendChild(e);
+    return e;
+  });
+  RENDUS[5] = (t) => {
+    monte($('s5-t'), t, 0.3); monte($('s5-s'), t, 0.8);
+    // une carte toutes les 0,55 s, en lecture (gauche → droite, haut → bas) :
+    // le temps de lire chaque nom, pas un effet d’avalanche
+    cartes.forEach((c, i) => {
+      const a = 1.4 + i * 0.55, k = p(t, a, 0.45);
+      c.style.opacity = k;
+      c.style.transform = `translateY(${(1 - k) * 30}px) scale(${1 + 0.05 * Math.sin(Math.PI * lin(t, a, a + 0.6))})`;
+    });
+    monte($('s5-bientot').firstChild, t, 11.0);
+    puces.forEach((e, i) => monte(e, t, 11.6 + i * 0.45, 0.4, 20));
+  };
+})();
+
+/* 6 — Interconnexion. Le cœur du film pour des maires : qui parle à qui.
    Trois niveaux sur un même schéma (habitant, mairie, comcom) pour qu’on voie
    que le canal de la comcom passe AU-DESSUS des communes sans écrire dans leur
    fil (BF-06), et que seules les alertes descendent partout. */
 (function () {
-  const s = $('s5-svg');
+  const s = $('s6-svg');
   const COM = [575, 150];
   const pts = COMMUNES.map((_, i) => {
     const x = 90 + i * (970 / 24);
@@ -575,12 +644,12 @@ const RENDUS = {};
   // impulsions
   const imp = svg('circle', { r: 14, fill: '#1593d8' }, s);
   const imps = pts.map(() => svg('circle', { r: 8, fill: '#4fae2c' }, s));
-  const legs = [1, 2, 3, 4].map((i) => $('s5-l' + i));
+  const legs = [1, 2, 3, 4].map((i) => $('s6-l' + i));
   const debuts = [1.0, 5.5, 9.5, 14.5];
   const bulle = (el, x, y, a, b) => { el.style.left = x + 'px'; el.style.top = y + 'px'; monte(el, RENDUS._t, a, 0.4, 16, b); };
-  RENDUS[5] = (t) => {
+  RENDUS[6] = (t) => {
     RENDUS._t = t;
-    monte($('s5-t'), t, 0.2);
+    monte($('s6-t'), t, 0.2);
     const kBase = p(t, 0.2, 0.8);
     gC.style.opacity = gH.style.opacity = kBase; lblC.style.opacity = kBase;
     dots.forEach((d, i) => { d.style.opacity = p(t, 0.2 + i * 0.03, 0.4); });
@@ -597,8 +666,8 @@ const RENDUS = {};
       imp.setAttribute('cx', x); imp.setAttribute('cy', y); impVisible = true;
     }
     imp.style.opacity = impVisible ? 1 : 0;
-    bulle($('s5-mail'), pts[M][0] - 420, pts[M][1] + 70, 3.0, 9.0);
-    bulle($('s5-notif'), HAB[0] - 420, HAB[1] - 40, 7.5, 13.5);
+    bulle($('s6-mail'), pts[M][0] - 420, pts[M][1] + 70, 3.0, 9.0);
+    bulle($('s6-notif'), HAB[0] - 420, HAB[1] - 40, 7.5, 13.5);
     // C : la comcom diffuse dans les 25 communes, par son canal
     liensC.forEach((l, i) => { trace(l, p(t, 9.8 + i * 0.02, 0.8)); l.style.opacity = 1 - 0.6 * lin(t, 13.5, 14.2); });
     imps.forEach((c, i) => {
@@ -608,7 +677,7 @@ const RENDUS = {};
       c.style.opacity = k > 0 && k < 1 ? 1 : 0;
       if (i !== M) dots[i].setAttribute('fill', t > 12.0 + i * 0.03 ? '#4fae2c' : '#8a98b8');
     });
-    bulle($('s5-canal'), COM[0] - 250, COM[1] - 140, 10.2, 99);
+    bulle($('s6-canal'), COM[0] - 250, COM[1] - 140, 10.2, 99);
     // D : alerte partout — anneaux orange qui battent, calculés depuis t
     const kA = lin(t, 14.6, 15.0);
     const batt = 0.5 + 0.5 * Math.sin((t - 14.6) * 6);
@@ -622,15 +691,15 @@ const RENDUS = {};
   };
 })();
 
-/* 6 — Données automatiques (BF-30). Les sources ne sont pas nommées : dire
+/* 7 — Données automatiques (BF-30). Les sources ne sont pas nommées : dire
    qu’on lit un service public, c’est vrai ; afficher son nom ou son logo
    pourrait se lire comme un partenariat. */
 (function () {
-  const s = $('s6-svg');
+  const s = $('s7-svg');
   const C = [['🌦️', 'Météo', 470, 330], ['⚠️', 'Vigilance', 1450, 330], ['🏘️', 'Zone du PLU', 330, 640],
     ['🕘', 'Horaires de la mairie', 1590, 640], ['💧', 'Restrictions d’eau', 960, 880]];
   const centre = [960, 620];
-  const box = $('s6-carts');
+  const box = $('s7-carts');
   const items = C.map(([i, l, x, y], k) => {
     const d = document.createElement('div');
     d.className = 'cartouche'; d.style.left = x + 'px'; d.style.top = y + 'px';
@@ -639,26 +708,26 @@ const RENDUS = {};
     const path = svg('path', { d: `M${centre[0]},${centre[1]} L${x},${y}`, stroke: '#1593d8', 'stroke-width': 5, fill: 'none' }, s);
     return { d, path, a: 1.6 + k * 1.0 };
   });
-  RENDUS[6] = (t) => {
-    monte($('s6-t'), t, 0.3);
+  RENDUS[7] = (t) => {
+    monte($('s7-t'), t, 0.3);
     const k = p(t, 0.7, 0.6);
-    $('s6-centre').style.opacity = k;
-    $('s6-centre').style.transform = `scale(${0.7 + 0.3 * k + 0.03 * Math.sin(t * 4) * k})`;
+    $('s7-centre').style.opacity = k;
+    $('s7-centre').style.transform = `scale(${0.7 + 0.3 * k + 0.03 * Math.sin(t * 4) * k})`;
     items.forEach(({ d, path, a }) => {
       trace(path, p(t, a, 0.7));
       d.style.opacity = p(t, a + 0.5, 0.4);
       d.style.transform = `scale(${0.8 + 0.2 * p(t, a + 0.5, 0.4)})`;
       d.querySelector('.v').style.opacity = p(t, a + 0.9, 0.3);
     });
-    monte($('s6-s'), t, 7.4);
+    monte($('s7-s'), t, 7.4);
   };
 })();
 
-/* 7 — Le territoire. Les cartes d’agenda n’ont QUE le nom d’une commune et des
+/* 8 — Le territoire. Les cartes d’agenda n’ont QUE le nom d’une commune et des
    lignes grises : un titre de manifestation inventé, attribué à une vraie
    commune, serait lu comme une annonce (leçon du film de MAT). */
 (function () {
-  const s = $('s7-svg');
+  const s = $('s8-svg');
   const pts = tournesol(25, 350, 125, 300, 110);
   const centre = pts[3];
   const cercle = svg('circle', { cx: centre[0], cy: centre[1], r: 10, fill: 'rgba(21,147,216,.12)', stroke: '#1593d8', 'stroke-width': 3 }, s);
@@ -669,14 +738,14 @@ const RENDUS = {};
     const d = document.createElement('div');
     d.className = 'evt'; d.style.top = 580 + i * 120 + 'px';
     d.innerHTML = `<div class="date"><i></i><i style="width:26px"></i></div><div class="lignes"><i></i><i style="width:60%"></i></div><span class="tag">${nom}</span>`;
-    $('s7-evts').appendChild(d);
+    $('s8-evts').appendChild(d);
     return d;
   });
-  const liste = $('s7-liste');
+  const liste = $('s8-liste');
   liste.innerHTML = COMMUNES.map((c) => `<div>${c}</div>`).join('');
   const IDX = COMMUNES.indexOf('Tavers');
-  RENDUS[7] = (t) => {
-    monte($('s7-t'), t, 0.3); monte($('s7-s'), t, 0.8);
+  RENDUS[8] = (t) => {
+    monte($('s8-t'), t, 0.3); monte($('s8-s'), t, 0.8);
     dots.forEach((d, i) => {
       d.style.opacity = p(t, 0.8 + i * 0.02, 0.4);
       if (i !== 3) d.setAttribute('fill', proches[i] && t > 2.6 ? '#4fae2c' : '#b5bfd3');
@@ -685,60 +754,60 @@ const RENDUS = {};
     cercle.style.opacity = p(t, 1.6, 0.3);
     evts.forEach((e, i) => monte(e, t, 3.0 + i * 0.5, 0.5, 40));
     // téléphone : la liste défile, une commune est choisie, le bandeau change
-    monte($('s7-tel'), t, 4.6, 0.7, 80);
+    monte($('s8-tel'), t, 4.6, 0.7, 80);
     const defil = 64 * Math.max(0, IDX - 4) * eio(lin(t, 5.6, 7.6));
     liste.style.transform = `translateY(${-defil}px)`;
     const choisie = t >= 8.0;
     liste.children[IDX].className = choisie ? 'choisie' : '';
-    $('s7-band').textContent = t >= 8.6 ? 'Tavers Avec Toi' : 'Ma commune Avec Toi';
-    $('s7-band').style.background = t >= 8.6 ? PALETTE[(IDX * 5) % PALETTE.length] : 'var(--marine)';
-    const d = $('s7-doigt');
-    const [rx, ry] = centreDe(liste.children[IDX], $('s7-tel'));
+    $('s8-band').textContent = t >= 8.6 ? 'Tavers Avec Toi' : 'Ma commune Avec Toi';
+    $('s8-band').style.background = t >= 8.6 ? PALETTE[(IDX * 5) % PALETTE.length] : 'var(--marine)';
+    const d = $('s8-doigt');
+    const [rx, ry] = centreDe(liste.children[IDX], $('s8-tel'));
     const yRow = ry - defil;
     const [dx, dy] = piste(t, [[5.0, 300, 900], [7.6, 300, 900], [8.0, rx, yRow], [9.2, rx, yRow], [9.8, 330, 950]]);
     d.style.left = dx + 'px'; d.style.top = dy + 'px';
     d.style.opacity = lin(t, 7.2, 7.6) * (1 - lin(t, 9.2, 9.8));
-    monte($('s7-s2'), t, 8.8);
+    monte($('s8-s2'), t, 8.8);
   };
 })();
 
-/* 8 — Côté mairie. Quatre affirmations, toutes tirées de l’expression de
+/* 9 — Côté mairie. Quatre affirmations, toutes tirées de l’expression de
    besoin (BF-61 : formulaire d’environ une heure ; 2 admins ; lien e-mail). */
 (function () {
-  RENDUS[8] = (t) => {
-    monte($('s8-t'), t, 0.3);
-    [1, 2, 3, 4].forEach((i) => monte($('s8-p' + i), t, 1.2 + (i - 1) * 1.3, 0.5, 24));
-    monte($('s8-console'), t, 0.6, 0.8, 60);
-    monte($('s8-env'), t, 3.8, 0.5, -30, 6.2);
-    const d = $('s8-doigt');
+  RENDUS[9] = (t) => {
+    monte($('s9-t'), t, 0.3);
+    [1, 2, 3, 4].forEach((i) => monte($('s9-p' + i), t, 1.2 + (i - 1) * 1.3, 0.5, 24));
+    monte($('s9-console'), t, 0.6, 0.8, 60);
+    monte($('s9-env'), t, 3.8, 0.5, -30, 6.2);
+    const d = $('s9-doigt');
     const [dx, dy] = piste(t, [[6.0, 860, 760], [6.8, 750, 630], [8.4, 750, 630], [9.0, 900, 760]]);
     d.style.left = dx + 'px'; d.style.top = dy + 'px';
     d.style.opacity = lin(t, 6.0, 6.3) * (1 - lin(t, 8.4, 8.9));
-    $('s8-pub').style.background = t >= 6.9 ? 'var(--marine)' : 'var(--vert)';
-    $('s8-pub').style.transform = `scale(${t >= 6.8 && t < 7.0 ? 0.95 : 1})`;
+    $('s9-pub').style.background = t >= 6.9 ? 'var(--marine)' : 'var(--vert)';
+    $('s9-pub').style.transform = `scale(${t >= 6.8 && t < 7.0 ? 0.95 : 1})`;
     const kT = p(t, 7.0, 0.4) * (1 - p(t, 10.2, 0.4));
-    $('s8-toast').style.opacity = kT;
-    $('s8-toast').style.transform = `translateX(-50%) translateY(${(1 - kT) * 20}px)`;
+    $('s9-toast').style.opacity = kT;
+    $('s9-toast').style.transform = `translateX(-50%) translateY(${(1 - kT) * 20}px)`;
   };
 })();
 
-/* 9 — Garanties et coût. « IA française » (Mistral, choisi par le porteur)
+/* 10 — Garanties et coût. « IA française » (Mistral, choisi par le porteur)
    sans nom ni logo d’éditeur. « Hébergées en France » porte sur les données des
    habitants : la décision 0053 liste ce qui reste hors de France (météo, push),
    sans donnée personnelle. Le coût est celui annoncé par le porteur. */
 (function () {
-  RENDUS[9] = (t) => {
-    [1, 2, 3, 4].forEach((i) => monte($('s9-g' + i), t, 0.4 + (i - 1) * 0.6, 0.6, 40));
+  RENDUS[10] = (t) => {
+    [1, 2, 3, 4].forEach((i) => monte($('s10-g' + i), t, 0.4 + (i - 1) * 0.6, 0.6, 40));
     const k = p(t, 4.4, 0.8);
-    $('s9-cout').style.opacity = k;
-    $('s9-cout').style.transform = `scale(${0.85 + 0.15 * k})`;
+    $('s10-cout').style.opacity = k;
+    $('s10-cout').style.transform = `scale(${0.85 + 0.15 * k})`;
   };
 })();
 
-/* 10 — Déploiement. Le compteur atteint 25 AVANT le repère J+30 : le film dit
+/* 11 — Déploiement. Le compteur atteint 25 AVANT le repère J+30 : le film dit
    « moins de 30 jours », le curseur ne doit pas raconter « 30 jours pile ». */
 (function () {
-  const s = $('s10-svg');
+  const s = $('s11-svg');
   const X0 = 220, X1 = 1700, Y = 820;
   const base = svg('line', { x1: X0, y1: Y, x2: X1, y2: Y, stroke: '#cfd6e2', 'stroke-width': 10, 'stroke-linecap': 'round' }, s);
   const plein = svg('line', { x1: X0, y1: Y, x2: X0, y2: Y, stroke: '#4fae2c', 'stroke-width': 10, 'stroke-linecap': 'round' }, s);
@@ -751,8 +820,8 @@ const RENDUS = {};
   const curseur = svg('circle', { cx: X0, cy: Y, r: 22, fill: '#13285f' }, s);
   const dots = COMMUNES.map((_, i) => svg('circle', { cx: 480 + i * 40, cy: 690, r: 13, fill: '#cfd6e2' }, s));
   const FIN = 0.86; // le curseur s’arrête avant J+30
-  RENDUS[10] = (t) => {
-    monte($('s10-t'), t, 0.3);
+  RENDUS[11] = (t) => {
+    monte($('s11-t'), t, 0.3);
     const kb = p(t, 0.6, 0.6);
     base.style.opacity = kb; reperes.forEach((g) => (g.style.opacity = kb));
     const k = eio(lin(t, 1.4, 6.0)) * FIN;
@@ -760,17 +829,17 @@ const RENDUS = {};
     plein.setAttribute('x2', x); curseur.setAttribute('cx', x);
     curseur.style.opacity = kb;
     const n = Math.floor(25 * k / FIN + 1e-9);
-    $('s10-n').textContent = n;
-    monte($('s10-cpt'), t, 0.8);
+    $('s11-n').textContent = n;
+    monte($('s11-cpt'), t, 0.8);
     dots.forEach((d, i) => d.setAttribute('fill', i < n ? '#4fae2c' : '#cfd6e2'));
   };
 })();
 
-/* 11 — Le logo, redessiné en SVG depuis le fichier fourni (logo-reference.png)
+/* 12 — Le logo, redessiné en SVG depuis le fichier fourni (logo-reference.png)
    pour pouvoir le CONSTRUIRE en fonction de t : collines, villages, arcs, nœuds,
    téléphone, puis le nom. Le texte est celui du logo : « Territoire avec vous ». */
 (function () {
-  const s = $('s11-svg');
+  const s = $('s12-svg');
   const defs = svg('defs', {}, s);
   const grad = (id, a, b, x2 = 1, y2 = 0) => {
     const g = svg('linearGradient', { id, x1: 0, y1: 0, x2, y2 }, defs);
@@ -843,7 +912,7 @@ const RENDUS = {};
   tVous.textContent = 'vous';
   const trait = svg('path', { d: 'M480,860 Q700,820 910,826', fill: 'none', stroke: '#b7d433', 'stroke-width': 12, 'stroke-linecap': 'round' }, L);
   const pousse = (g, k, ax, ay) => { g.setAttribute('transform', `translate(${ax},${ay}) scale(1,${0.001 + k}) translate(${-ax},${-ay})`); g.style.opacity = k > 0 ? 1 : 0; };
-  RENDUS[11] = (t) => {
+  RENDUS[12] = (t) => {
     rRevele.setAttribute('width', 1800 * eio(lin(t, 0.2, 1.4)));
     const bases = [[380, 425], [770, 410], [1150, 425], [1500, 445]];
     villages.forEach((g, i) => pousse(g, p(t, 1.0 + i * 0.25, 0.6), bases[i][0], bases[i][1]));

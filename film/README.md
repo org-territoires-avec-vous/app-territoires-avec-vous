@@ -1,6 +1,6 @@
 # Film de présentation — Territoire avec vous
 
-Un film muet de 2 minutes, en 16:9 (1920 × 1080), destiné aux maires des 25 communes de la
+Un film muet de 2 min 20 (140 s), en 16:9 (1920 × 1080), destiné aux maires des 25 communes de la
 CC des Terres du Val de Loire et à sa présidente. Il montre l’interconnexion
 habitant – mairie – comcom, la simplicité côté mairie, les garanties et le déploiement.
 
@@ -20,11 +20,11 @@ en HTML, CSS et SVG, puis photographié image par image.
 
 ```bash
 npm ci                               # playwright (déjà en devDependency)
-node film/rendre-video.js            # ~5-10 min : 3 600 images puis encodage
+node film/rendre-video.js            # ~5-6 min : 4 200 images puis encodage
 #   → film/sortie/tav-presentation-16x9.mp4
 #   → film/sortie/tav-presentation-16x9-affiche.jpg
 
-node film/rendre-video.js --de=29 --a=43   # un extrait (scène 4), pour relire vite
+node film/rendre-video.js --de=43 --a=63   # un extrait (scène 5), pour relire vite
 node film/planche.js 33.5 58 119           # images fixes, en quelques secondes
 ```
 
@@ -90,6 +90,8 @@ Rien n’est inventé. Toute nouvelle affirmation doit avoir une source ici.
 | 25 communes, leurs noms | Porteur, 9 décembre 2026 |
 | 0 vraie application citoyenne · 1 signalement en ligne · 6 panneaux d’affichage payants · 4 sans site | Étude des sites communaux (expression de besoin) + porteur |
 | Tuiles d’accueil, six catégories de signalement | BF-26 ; migration `0021` |
+| Scène 5, « construit » : actualités et notifications, agenda, signaler, boîte à idées, MEL, Ma mairie, météo et alertes, déchets, urbanisme, village en 3D, « Je viens d’emménager », urgences, personnalisation, version bureau, installable | Décisions 0022, 0054, 0014/0044, 0040, 0027, 0051, 0024/0043, 0055, 0026, 0049, 0035, 0046, 0029, 0048 |
+| Scène 5, « bientôt » : sondages, documents officiels, associations, entreprises, carburants, transports, randonnées | Écrans « à venir » (décision 0034), tuiles de phase 2 (BF-27). ⛔ Réservation de salles **absente** : phase 3, conditionnelle. **Revoir cette scène quand l’un d’eux ouvre.** |
 | Signalement sans compte, e-mail à la mairie, réponse en notification | BF-11, BF-54, décision 0014 |
 | Canal de la comcom distinct, alertes partout | BF-06, décision 0012 |
 | Données renseignées au code INSEE | BF-30 |
