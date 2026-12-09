@@ -53,6 +53,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Agenda du territoire : toutes les manifestations de la comcom (fonction d’entrée `app.agenda_territoire`), commune d’origine et distance entre mairies, filtre « Autour de nous » au rayon de la mairie ; écart avec MAT (pas d’écran « Événements locaux » séparé) | `docs/decisions/0054-…` puis `tests/db/agenda-territoire.test.js` |
 | Fenêtre « Urgences » au format de MAT, écarts (numéros locaux, erreurs de MAT non reprises) | `docs/decisions/0046-…` puis `lib/pages.js` (`urgencesHtml`) |
 | Tailles (polices, boutons, tuiles, pied de page) recopiées de MAT ; seuils mesurés : texte ≥ 12 px, cibles ≥ 24 px | `docs/decisions/0045-…` puis `gabarits/coquille.html` |
+| Film de présentation aux maires (`film/`) : la page est le film, tout mouvement fonction de `t` (⛔ aucune animation CSS), rendu Playwright → ffmpeg par tuyau, table des scènes, aucune affirmation sans source | `film/README.md` |
 | Formulaire d’arrivée : étapes obligatoires lues en base, passage « active », calendrier J-30 → J+30, kit QR / affiche / article | `docs/decisions/0030-…` puis `README.md` (T20) |
 
 Règle d’or : vérifier qu’une fonctionnalité n’existe pas déjà (code, doc, MAT) avant de la construire.
