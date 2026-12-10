@@ -1,6 +1,11 @@
 // Pose une musique EN BOUCLE sur le film et écrit une seconde version, sonore.
 //
 //   node film/ajouter-musique.js film/musique/<piste>.mp3 [--format=16x9] [--fondu=2.5]
+//                                [--fin=116] [--reprise=4]
+//
+// --fin : où couper la piste avant de boucler (s). Une piste a souvent sa propre
+//   fin, un fondu puis du silence : bouclée telle quelle, on entend un creux.
+// --reprise : où reprend la copie suivante (s), pour sauter l’intro progressive.
 //
 // Sortie : film/sortie/tav-presentation-16x9-musique.mp4
 //
@@ -14,7 +19,8 @@
 // Choix techniques :
 // • L’image n’est PAS réencodée (-c:v copy) : recompresser un H.264 pour lui coller
 //   du son, c’est une perte de qualité et des minutes de calcul pour rien.
-// • La boucle se fait par FONDU ENCHAÎNÉ (acrossfade) entre deux copies de la piste,
+// • La boucle se fait par FONDU ENCHAÎNÉ (acrossfade, courbes qsin à puissance
+//   constante : des courbes linéaires creusent le raccord de ~3 dB, mesuré) entre deux copies de la piste,
 //   pas par -stream_loop : celui-ci recolle la fin au début sans transition, et le
 //   raccord s’entend comme un saut, à chaque tour.
 // • loudnorm AVANT les fondus d’entrée et de sortie : normalisant par fenêtres, il
@@ -37,6 +43,7 @@ if (!piste || !existsSync(piste)) {
 }
 const format = args.format || '16x9';
 const FONDU = +(args.fondu || 2.5);        // s — raccord de boucle
+const REPRISE = +(args.reprise || 0);
 const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg';
 const FFPROBE = FFMPEG.replace(/ffmpeg$/, 'ffprobe');
 const film = join(ici, 'sortie', `tav-presentation-${format}.mp4`);
@@ -48,18 +55,26 @@ if (!existsSync(film)) {
 
 const duree = (f) => +spawnSync(FFPROBE, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }).stdout.trim();
 const dFilm = duree(film);
-const dPiste = duree(piste);
+const dBrute = duree(piste);
+const FIN = Math.min(+(args.fin || dBrute), dBrute);
+const dPiste = FIN;                         // durée utile de la 1re copie
 if (!(dPiste > FONDU * 2)) { console.error(`✗ piste trop courte (${dPiste} s) pour un raccord de ${FONDU} s`); process.exit(1); }
 
 // Combien de copies pour couvrir le film, chaque raccord mangeant FONDU secondes.
-const copies = Math.max(1, Math.ceil((dFilm - FONDU) / (dPiste - FONDU)));
+// La 1re copie va de 0 à FIN ; les suivantes de REPRISE à FIN.
+const dSuite = FIN - REPRISE;
+if (!(dSuite > FONDU * 2)) { console.error('✗ --reprise trop proche de --fin'); process.exit(1); }
+const copies = dPiste >= dFilm ? 1 : 1 + Math.ceil((dFilm - dPiste) / (dSuite - FONDU));
 const entrees = [];
-for (let i = 0; i < copies; i++) entrees.push('-i', resolve(piste));
+for (let i = 0; i < copies; i++) {
+  if (i > 0 && REPRISE > 0) entrees.push('-ss', String(REPRISE));
+  entrees.push('-t', String(i > 0 ? dSuite : FIN), '-i', resolve(piste));
+}
 let chaine = '';
 let prec = '[1:a:0]';
 for (let i = 1; i < copies; i++) {
   const lbl = `[b${i}]`;
-  chaine += `${prec}[${i + 1}:a:0]acrossfade=d=${FONDU}:c1=tri:c2=tri${lbl};`;
+  chaine += `${prec}[${i + 1}:a:0]acrossfade=d=${FONDU}:c1=qsin:c2=qsin${lbl};`;
   prec = lbl;
 }
 const finFondu = Math.max(0, dFilm - 3);
@@ -71,4 +86,4 @@ const r = spawnSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', film, ...entrees,
 { stdio: 'inherit' });
 if (r.status !== 0) process.exit(r.status || 1);
 const mo = statSync(sortie).size / 1024 / 1024;
-console.log(`${sortie}\n  piste ${dPiste.toFixed(1)} s × ${copies} (raccords en fondu de ${FONDU} s) · film ${dFilm.toFixed(1)} s · ${mo.toFixed(1)} Mo`);
+console.log(`${sortie}\n  piste 0–${FIN} s puis ${REPRISE}–${FIN} s × ${copies - 1} (raccords en fondu de ${FONDU} s) · film ${dFilm.toFixed(1)} s · ${mo.toFixed(1)} Mo`);
