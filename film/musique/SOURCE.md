@@ -1,29 +1,37 @@
 # Musique du film
 
-| Fichier | Titre | Artiste (étiquettes du fichier) |
+| Fichier | Titre | Artiste |
 |---|---|---|
-| `funk-down-mk2.mp3` | Funk Down | MK2 |
+| `piste-film-mat.m4a` | **à renseigner** | **à renseigner** |
 
-Piste reprise du film de MAT (`mairie-mezieres/app-mezieres`, `film/musique/`),
-où elle a été **fournie par la mairie de Mézières-lez-Cléry** le 19 septembre 2026.
-Choisie par le porteur pour ce film le 10 décembre 2026.
+Piste **extraite de la bande son** de `mat-presentation-vertical-musique.mp4`
+(version de 120 s du film de MAT), fichier fourni par le porteur le 10 décembre
+2026, qui l’a désignée comme la musique à reprendre. Le fichier ne porte ni titre
+ni artiste, et cette piste n’est **pas** celle versionnée dans le dépôt de MAT
+(`film/musique/funk-down-mk2.mp3`) : son origine n’est documentée nulle part.
 
-## ⛔ À vérifier avant toute diffusion
+⚠️ Extraite d’une vidéo déjà encodée (AAC, environ 110 kb/s), puis réencodée en AAC
+160 kb/s par `ajouter-musique.js`. Une **perte de qualité** existe ; à remplacer par le fichier
+d’origine dès qu’on l’a retrouvé.
 
-La preuve de licence ne vit pas dans ce dépôt (ni dans celui de MAT) : elle est
-conservée par la mairie de Mézières. Avant de diffuser la version sonore du film,
-**retrouver cette preuve et vérifier qu’elle couvre aussi ce projet** — une
-licence de bibliothèque est accordée à qui télécharge le morceau, pour ses
-propres vidéos : si c’est la mairie, un film de la communauté de communes n’est
-pas forcément couvert. Noter ici la source et l’emplacement de la preuve.
+## ⛔ À compléter avant toute diffusion
 
-- Source (bibliothèque, contrat…) : **à renseigner**
-- Preuve archivée par : **à renseigner**
+Ce dépôt garde le fichier, pas le droit de l’utiliser. Avant de diffuser la
+version sonore, noter ici :
+
+- Titre et artiste : **à renseigner**
+- Source (bibliothèque audio de YouTube, Pixabay, contrat…) : **à renseigner**
+- Licence, et le fait qu’elle couvre un film de la communauté de communes : **à renseigner**
+- Où la preuve est archivée : **à renseigner**
+
+Une réclamation de droits sur la vidéo d’une collectivité ne se règle pas en
+retirant le post.
 
 ## Refaire la version sonore
 
 ```bash
-node film/ajouter-musique.js film/musique/funk-down-mk2.mp3 --fin=115 --reprise=10 --fondu=2
-# fin et reprise mesurées : la piste finit en fondu dès 116 s et monte de 0 à 10 s ;
-# bouclée telle quelle, le raccord s’entendait comme un creux de 4 à 8 dB.
+node film/ajouter-musique.js film/musique/piste-film-mat.m4a --fin=116.5 --reprise=15.5 --fondu=2
+# fin et reprise mesurées : la piste finit en fondu dès 117 s ; son corps commence
+# vers 15,5 s (introduction plus calme avant). Le raccord est au même niveau sonore
+# que le reste (±0,5 dB mesuré).
 ```
