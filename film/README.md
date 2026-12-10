@@ -36,6 +36,25 @@ vérifie avant de commencer.
 Aperçu sans rien encoder : ouvrir `film/presentation.html` dans un navigateur. Il
 joue en boucle ; Espace = pause, ← / → = 5 s. `?t=58` fige l’image à 58 s.
 
+## Version avec musique
+
+```bash
+node film/ajouter-musique.js film/musique/<piste>.mp3
+#   → film/sortie/tav-presentation-16x9-musique.mp4 (image copiée, non réencodée)
+```
+
+La piste est posée **en boucle**, avec un fondu enchaîné à chaque raccord, puis
+normalisée, avec un fondu d’entrée et un fondu de sortie. Le film muet reste la
+référence.
+
+⛔ **Aucune piste sans licence écrite**, consignée dans `film/musique/SOURCE.md`
+(titre, auteur, source, licence, où la preuve est archivée). Un titre du
+commerce enregistré depuis une application de streaming **n’a pas** cette
+licence : l’abonnement permet d’écouter, pas de mettre la musique sur une vidéo
+diffusée ou projetée. Une réclamation sur la vidéo d’une collectivité ne se règle
+pas en retirant le post. Sources sûres : bibliothèque audio de YouTube, Pixabay
+Music, Free Music Archive (CC-BY, crédit à afficher), ou une licence achetée.
+
 ## Où se règle quoi
 
 - **Durées et ordre des scènes** : la table `SCENES` en tête du script de

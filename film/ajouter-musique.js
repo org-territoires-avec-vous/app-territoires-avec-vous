@@ -1,0 +1,74 @@
+// Pose une musique EN BOUCLE sur le film et écrit une seconde version, sonore.
+//
+//   node film/ajouter-musique.js film/musique/<piste>.mp3 [--format=16x9] [--fondu=2.5]
+//
+// Sortie : film/sortie/tav-presentation-16x9-musique.mp4
+//
+// ⛔ LE FILM MUET RESTE LA RÉFÉRENCE ; cette version s’ajoute à côté. Tout ce qui
+// compte est écrit à l’écran : une salle sans enceintes ou un réseau qui lit en
+// sourdine ne perdent rien.
+// ⛔ Aucune piste sans licence écrite (film/musique/SOURCE.md). Un titre du
+// commerce enregistré depuis une application de streaming n’en a pas : l’abonnement
+// permet d’écouter, pas de synchroniser une musique sur une vidéo diffusée.
+//
+// Choix techniques :
+// • L’image n’est PAS réencodée (-c:v copy) : recompresser un H.264 pour lui coller
+//   du son, c’est une perte de qualité et des minutes de calcul pour rien.
+// • La boucle se fait par FONDU ENCHAÎNÉ (acrossfade) entre deux copies de la piste,
+//   pas par -stream_loop : celui-ci recolle la fin au début sans transition, et le
+//   raccord s’entend comme un saut, à chaque tour.
+// • loudnorm AVANT les fondus d’entrée et de sortie : normalisant par fenêtres, il
+//   remonterait sinon le volume pendant le fondu final, qui ne finirait jamais.
+// • -map 1:a:0 : un MP3 étiqueté porte souvent sa pochette comme flux VIDÉO ;
+//   sans sélection explicite, ffmpeg pourrait l’embarquer comme seconde image.
+import { spawnSync } from 'node:child_process';
+import { existsSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
+
+const ici = dirname(fileURLToPath(import.meta.url));
+const args = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => {
+  const [k, v] = a.slice(2).split('='); return [k, v ?? true];
+}));
+const piste = process.argv.slice(2).find((a) => !a.startsWith('--'));
+if (!piste || !existsSync(piste)) {
+  console.error('Usage : node film/ajouter-musique.js <piste audio> [--format=16x9] [--fondu=2.5]');
+  process.exit(1);
+}
+const format = args.format || '16x9';
+const FONDU = +(args.fondu || 2.5);        // s — raccord de boucle
+const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg';
+const FFPROBE = FFMPEG.replace(/ffmpeg$/, 'ffprobe');
+const film = join(ici, 'sortie', `tav-presentation-${format}.mp4`);
+const sortie = join(ici, 'sortie', `tav-presentation-${format}-musique.mp4`);
+if (!existsSync(film)) {
+  console.error(`✗ ${film} absent : lancer d’abord node film/rendre-video.js`);
+  process.exit(1);
+}
+
+const duree = (f) => +spawnSync(FFPROBE, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }).stdout.trim();
+const dFilm = duree(film);
+const dPiste = duree(piste);
+if (!(dPiste > FONDU * 2)) { console.error(`✗ piste trop courte (${dPiste} s) pour un raccord de ${FONDU} s`); process.exit(1); }
+
+// Combien de copies pour couvrir le film, chaque raccord mangeant FONDU secondes.
+const copies = Math.max(1, Math.ceil((dFilm - FONDU) / (dPiste - FONDU)));
+const entrees = [];
+for (let i = 0; i < copies; i++) entrees.push('-i', resolve(piste));
+let chaine = '';
+let prec = '[1:a:0]';
+for (let i = 1; i < copies; i++) {
+  const lbl = `[b${i}]`;
+  chaine += `${prec}[${i + 1}:a:0]acrossfade=d=${FONDU}:c1=tri:c2=tri${lbl};`;
+  prec = lbl;
+}
+const finFondu = Math.max(0, dFilm - 3);
+chaine += `${prec}atrim=0:${dFilm},asetpts=N/SR/TB,loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:d=1.5,afade=t=out:st=${finFondu}:d=3,aresample=48000[son]`;
+
+const r = spawnSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', film, ...entrees,
+  '-filter_complex', chaine, '-map', '0:v:0', '-map', '[son]',
+  '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-ac', '2', '-movflags', '+faststart', '-shortest', sortie],
+{ stdio: 'inherit' });
+if (r.status !== 0) process.exit(r.status || 1);
+const mo = statSync(sortie).size / 1024 / 1024;
+console.log(`${sortie}\n  piste ${dPiste.toFixed(1)} s × ${copies} (raccords en fondu de ${FONDU} s) · film ${dFilm.toFixed(1)} s · ${mo.toFixed(1)} Mo`);
