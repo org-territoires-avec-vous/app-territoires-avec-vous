@@ -7,6 +7,7 @@ import { withContext } from '../db/contexte.js';
 import { contexteAdmin } from '../lib/acces.js';
 import { creerLimite } from '../lib/limite.js';
 import { RefusScan, lireAdresseSite, proposer } from '../lib/scan-site.js';
+import { lireProposition } from '../lib/faq-partage.js';
 
 // FAQ saisie par la mairie (décision 0042) : question 300, réponse 2000 caractères.
 function lireEntree(b = {}) {
@@ -98,11 +99,14 @@ export const ROUTES_MEL = [
     // FAQ visible par la commune : la sienne (modifiable), celle du territoire et de la plateforme.
     methode: 'get', chemin: '/api/admin/mel/faq',
     roles: ['admin_commune'],
+    // Pour une entrée de la commune : sa dernière proposition au territoire (T28).
     traiter: async (q) => ({
       entrees: (await q.query(
-        `SELECT id, question, reponse, source, active, maj_le,
-                CASE WHEN commune_id IS NOT NULL THEN 'commune' WHEN territoire_id IS NOT NULL THEN 'territoire' ELSE 'plateforme' END AS niveau
-           FROM faq_entree ORDER BY (commune_id IS NULL), (territoire_id IS NULL), priorite, question`,
+        `SELECT f.id, f.question, f.reponse, f.source, f.active, f.maj_le,
+                CASE WHEN f.commune_id IS NOT NULL THEN 'commune' WHEN f.territoire_id IS NOT NULL THEN 'territoire' ELSE 'plateforme' END AS niveau,
+                (SELECT jsonb_build_object('statut', p.statut, 'motif', p.motif_refus, 'le', coalesce(p.traite_le, p.cree_le))
+                   FROM faq_proposition p WHERE p.faq_id = f.id ORDER BY p.cree_le DESC LIMIT 1) AS proposition
+           FROM faq_entree f ORDER BY (f.commune_id IS NULL), (f.territoire_id IS NULL), f.priorite, f.question`,
       )).rows,
     }),
   },
@@ -136,6 +140,26 @@ export const ROUTES_MEL = [
         [e.id, l.entree.question, l.entree.reponse, l.entree.active]);
       await journaliser(q, req.admin, req.admin.commune_id, { action: 'mel.faq', cible: e.id, detail: { active: l.entree.active } });
       return { statut: 200, corps: { id: e.id, ...l.entree } };
+    }),
+  },
+  {
+    // Proposer une entrée de la commune au territoire (T28) : l’intercommunalité
+    // la relira ; l’entrée locale reste active pendant ce temps.
+    methode: 'post', chemin: '/api/admin/mel/faq/:id/proposer', ressource: 'faq_entree',
+    roles: ['admin_commune'],
+    executer: async (req, { pool }) => withContext(pool, contexteAdmin(req.admin), async (q) => {
+      const { rows: [e] } = await q.query('SELECT id, question, reponse FROM faq_entree WHERE id = $1 AND commune_id = $2', [req.params.id, req.admin.commune_id]);
+      if (!e) return { statut: 404, corps: { erreur: 'introuvable' } };
+      const l = lireProposition(req.body);
+      if (l.erreur) return { statut: 400, corps: { erreur: l.erreur } };
+      const { rows: [r] } = await q.query(
+        `INSERT INTO faq_proposition (territoire_id, commune_id, faq_id, question, reponse, commentaire, propose_par)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (faq_id) WHERE statut = 'proposee' DO NOTHING RETURNING id`,
+        [req.admin.territoire_id, req.admin.commune_id, e.id, e.question, e.reponse, l.commentaire, req.admin.utilisateur_id],
+      );
+      if (!r) return { statut: 409, corps: { erreur: 'déjà proposée, en attente de l’intercommunalité' } };
+      await journaliser(q, req.admin, req.admin.commune_id, { action: 'mel.proposer', cible: e.id, detail: { proposition: r.id } });
+      return { statut: 201, corps: { id: r.id, statut: 'proposee' } };
     }),
   },
   {

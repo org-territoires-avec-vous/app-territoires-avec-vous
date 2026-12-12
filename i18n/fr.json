@@ -38,7 +38,7 @@
       "titre": "Rubriques de la console",
       "tableau": "Vue générale", "actualites": "Actualités", "signalements": "Signalements", "idees": "Idées", "mairie": "Fiche mairie", "apparence": "Apparence", "mel": "MEL",
       "arrivee": "Mise en service", "anomalie": "Anomalie",
-      "communes": "Communes", "territoire-actualites": "Actualités du territoire", "services": "Services", "marches": "Marchés", "dechetteries": "Déchetteries",
+      "communes": "Communes", "territoire-actualites": "Actualités du territoire", "services": "Services", "territoire-mel": "MEL", "marches": "Marchés", "dechetteries": "Déchetteries",
       "anomalies": "Anomalies", "supervision": "Supervision", "territoires": "Territoires", "plu": "Règles du PLU"
     }
   },

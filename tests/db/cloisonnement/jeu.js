@@ -144,6 +144,11 @@ export const TABLES = [
     ligne: (k) => ({ id: id(900, k), territoire_id: t(k), commune_id: c(k), question: 'Essai ?', reponse: 'Essai.', source: 'saisie' }),
   },
   {
+    // Propositions de partage de la FAQ (T28) : créées par la mairie, traitées par l’intercommunalité.
+    table: 'faq_proposition', portee: 'commune',
+    ligne: (k) => ({ id: id(1900, k), territoire_id: t(k), commune_id: c(k), faq_id: id(900, k), question: 'Essai ?', reponse: 'Essai.' }),
+  },
+  {
     table: 'arrivee_etape', portee: 'commune',
     ligne: (k) => ({ commune_id: c(k), territoire_id: t(k), etape: 'documents' }),
   },
