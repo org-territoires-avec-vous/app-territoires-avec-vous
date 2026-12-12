@@ -99,6 +99,16 @@ Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est v
 - Changement de statut ou réponse ⇒ notification à l’habitant ; la note interne n’est jamais envoyée.
 - Le jeton de suivi d’une commune est refusé sur le domaine d’une autre.
 
+**T24 Signaler partout sur le territoire** (décision 0056) ← T14, T06
+- Le formulaire affiche « Signalement pour : *commune* — Changer », la commune de l’adresse par défaut ; le GPS détecte la commune du point par le serveur (`geo.api.gouv.fr`, fixture) ; sans position ou API en panne, choix dans la liste des communes du territoire, jamais de commune devinée.
+- Point hors du territoire, ou commune ni `active` ni `en_arrivee` : refus qui nomme la commune et renvoie vers sa mairie ; rien n’est écrit.
+- Changer de commune recharge ses catégories ; même libellé ⇒ sélection reprise, sinon sélection retirée et annoncée (`aria-live`).
+- `app.signaler_dans_le_territoire()` écrit dans la commune cible avec `commune_origine_id` ; tests de cloisonnement : refus vers un autre territoire, vers une commune non servie, avec une catégorie inactive ou d’une autre commune, hors contexte public ; la mairie d’origine ne voit pas le signalement, la cible le voit.
+- Photo rangée sous la clé de la commune cible ; changer de commune après l’envoi redemande l’envoi.
+- E-mail aux destinataires de la cible ; console de la cible : « envoyé depuis l’application de *X* » ; statistiques : signalements venus d’une autre commune.
+- Jeton reconnu sur l’adresse de la cible et de l’origine, refusé ailleurs ; statut ou réponse ⇒ push sur l’abonnement d’origine ; la note interne n’est jamais envoyée.
+- « Mes signalements » nomme la commune de chacun. E2E mobile et bureau : clavier, axe, texte ≥ 12 px, cibles ≥ 24 px, réseau externe coupé.
+
 ## Lot 3 — Données automatiques et MEL
 
 **T15 Météo, alertes, eau** (BF-30, BF-32, BF-34) ← T10
@@ -153,7 +163,7 @@ Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est v
 T01 → T02 → T03 → T04 ─┬→ T05 ─────────────┐
                        ├→ T07 ─┐           │
           T03 → T06 ───┼───────┴→ T08 ─┬→ T09 → T12 → T23 → T20 → T21 → T22
-                       ├→ T11 ─────────┤   T13 → T14 ┘
+                       ├→ T11 ─────────┤   T13 → T14 ┘ → T24
                        └→ T10 → T15, T17, T18 → T19
                                   T08 → T16
 ```
