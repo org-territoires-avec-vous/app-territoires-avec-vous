@@ -5,7 +5,8 @@ import { Router } from 'express';
 import { withContext } from '../db/contexte.js';
 import { creerLimite } from '../lib/limite.js';
 import { prefixeCommune, demanderEnvoi, RefusFichier } from '../lib/fichiers.js';
-import { creerSignalement, lireSignalement, suivre } from '../lib/signalements.js';
+import { contextePublic, creerSignalement, lireCible, lireSignalement, suivre } from '../lib/signalements.js';
+import { communeAuPoint } from '../lib/geo.js';
 import { creerEnvironnement } from '../lib/environnement.js';
 import { etatSite, heureDeParis, ordonner } from '../lib/dechetteries.js';
 import { lireSites } from './dechetteries.js';
@@ -18,11 +19,13 @@ const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu,
 const B64URL = /^[A-Za-z0-9_-]{1,200}={0,2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function routesHabitant(obtenirPool, { stockage = null, clePush = null, envoyerMail = null, limiteSignalements = { max: 10, fenetreMs: 3600_000 }, sourcesEnvironnement = null, sourcesFiche = null, ia = null, limiteMel = { max: 20, fenetreMs: 3600_000 } } = {}) {
+export function routesHabitant(obtenirPool, { stockage = null, clePush = null, envoyerMail = null, limiteSignalements = { max: 10, fenetreMs: 3600_000 }, sourcesEnvironnement = null, sourcesFiche = null, ia = null, limiteMel = { max: 20, fenetreMs: 3600_000 }, trouverCommune = communeAuPoint } = {}) {
   const router = Router();
   const environnement = sourcesEnvironnement ? creerEnvironnement(sourcesEnvironnement) : null;
   const limite = creerLimite(limiteSignalements);
-  const trop = (req) => !limite(`${req.ip}|${req.adresse?.commune_id}`);
+  // Limite par adresse IP et commune du signalement (celle du lieu, décision 0056).
+  const trop = (req, commune = req.adresse?.commune_id) => !limite(`${req.ip}|${commune}`);
+  const limiteGeo = creerLimite({ max: 30, fenetreMs: 3600_000 });
   const limiteQuestions = creerLimite(limiteMel);
   const limiteVotes = creerLimite({ max: 60, fenetreMs: 3600_000 });
   const limiteStats = creerLimite({ max: 300, fenetreMs: 3600_000 });
@@ -257,20 +260,50 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     return { zones: Object.fromEntries(rows.map((r) => [r.zone, { label: null, regles: r.regles, document_url: r.document_url }])) };
   }));
 
-  // Signalements (T14) : sans compte, dans le contexte de cette commune.
-  router.get('/api/signalements/categories', avecCommune(async (q) => ({
+  // Signalements (T14) : sans compte. Par défaut dans la commune de l’adresse ;
+  // `commune` désigne une autre commune servie du territoire (décision 0056) :
+  // on lit alors dans SON contexte public, celui de sa propre adresse.
+  const dansLaCible = (fn) => avecCommune(async (q, req, a) => {
+    const l = await lireCible(q, a, req.query.commune ?? req.body?.commune);
+    if (l.erreur) return { statut: 400, corps: { erreur: l.erreur } };
+    if (l.cible.commune_id === a.commune_id) return fn(q, req, l.cible);
+    return withContext(obtenirPool(), contextePublic(l.cible), (qc) => fn(qc, req, l.cible));
+  });
+
+  router.get('/api/signalements/categories', dansLaCible(async (q) => ({
     categories: (await q.query('SELECT id, libelle, icone FROM signalement_categorie ORDER BY ordre')).rows,
   })));
 
-  router.post('/api/signalements/photo', avecCommune(async (q, req, a) => {
+  router.post('/api/signalements/photo', dansLaCible(async (q, req, c) => {
     if (!stockage) return { statut: 503, corps: { erreur: 'stockage des fichiers non configuré' } };
-    if (trop(req)) return { statut: 429, corps: { erreur: 'trop d’envois, réessayez plus tard' } };
+    if (trop(req, c.commune_id)) return { statut: 429, corps: { erreur: 'trop d’envois, réessayez plus tard' } };
     try {
-      return { statut: 200, corps: demanderEnvoi(stockage, await prefixeCommune(q, a.commune_id), { usage: 'signalement', type: req.body?.type, taille: req.body?.taille }) };
+      return { statut: 200, corps: demanderEnvoi(stockage, await prefixeCommune(q, c.commune_id), { usage: 'signalement', type: req.body?.type, taille: req.body?.taille }) };
     } catch (e) {
       if (e instanceof RefusFichier) return { statut: e.statut, corps: { erreur: e.message } };
       throw e;
     }
+  }));
+
+  // Commune d’un point (décision 0056) : demandée par le serveur à
+  // geo.api.gouv.fr, jamais par le navigateur ; rien n’est enregistré. Une
+  // panne rend 503 : le formulaire propose la liste, aucune commune devinée.
+  router.get('/api/signalements/commune', avecCommune(async (q, req) => {
+    const lat = Number(req.query.lat); const lon = Number(req.query.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+      return { statut: 400, corps: { erreur: 'position invalide' } };
+    }
+    if (!limiteGeo(`${req.ip}|${req.adresse.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+    let point;
+    try { point = await trouverCommune(lat, lon); } catch (e) {
+      console.error(`commune du point : ${e.message}`);
+      return { statut: 503, corps: { erreur: 'indisponible' } };
+    }
+    if (!point) return { statut: 200, corps: { trouvee: false } };
+    const { rows: [c] } = await q.query('SELECT id, nom, servie, telephone, email FROM app.commune_du_point($1)', [point.code_insee]);
+    if (!c) return { statut: 200, corps: { trouvee: true, territoire: false, nom: point.nom } };
+    if (!c.servie) return { statut: 200, corps: { trouvee: true, territoire: true, servie: false, nom: c.nom, telephone: c.telephone, email: c.email } };
+    return { statut: 200, corps: { trouvee: true, territoire: true, servie: true, id: c.id, nom: c.nom } };
   }));
 
   router.post('/api/signalements', async (req, res, next) => {
@@ -279,7 +312,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     try {
       const l = lireSignalement(req.body ?? {});
       if (l.erreur) return res.status(400).json({ erreur: l.erreur });
-      if (trop(req)) return res.status(429).json({ erreur: 'trop de signalements, réessayez plus tard' });
+      if (trop(req, l.donnees.commune ?? a.commune_id)) return res.status(429).json({ erreur: 'trop de signalements, réessayez plus tard' });
       const r = await creerSignalement(obtenirPool(), a, l.donnees, { stockage, envoyerMail });
       res.status(r.statut).set('Cache-Control', 'no-store').json(r.corps);
     } catch (e) {
@@ -323,7 +356,8 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   }));
 
   // Suivi par jeton (dans le corps, jamais dans l’adresse) : vaut sur l’adresse
-  // de la commune du signalement, et nulle part ailleurs.
+  // de la commune du signalement et sur celle de l’application qui l’a envoyé,
+  // nulle part ailleurs (décision 0056).
   router.post('/api/signalements/suivi', avecCommune(async (q, req) => {
     const s = await suivre(q, req.body?.jeton);
     return s ? { statut: 200, corps: s } : { statut: 404, corps: { erreur: 'suivi introuvable' } };

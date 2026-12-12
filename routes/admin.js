@@ -44,8 +44,10 @@ export const ROUTES_ADMIN = [
     traiter: async (q, req) => {
       const { rows: [s] } = await q.query(
         `SELECT s.id, s.commune_id, s.categorie_id, c.libelle AS categorie, s.description, s.statut, s.cree_le, s.clos_le,
-                s.photo_media, s.latitude, s.longitude, s.contact, s.push_abonnement IS NOT NULL AS notifiable
-           FROM signalement s JOIN signalement_categorie c ON c.id = s.categorie_id WHERE s.id = $1`,
+                s.photo_media, s.latitude, s.longitude, s.contact, s.push_abonnement IS NOT NULL AS notifiable,
+                CASE WHEN s.commune_origine_id <> s.commune_id THEN o.nom END AS origine
+           FROM signalement s JOIN signalement_categorie c ON c.id = s.categorie_id
+           LEFT JOIN commune o ON o.id = s.commune_origine_id WHERE s.id = $1`,
         [req.params.id],
       );
       // Historique complet pour la mairie (notes internes comprises : elles ne sortent pas d’ici).

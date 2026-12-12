@@ -37,8 +37,10 @@ export const ROUTES_SIGNALEMENTS = [
       const { rows } = await q.query(
         `SELECT s.id, s.statut, s.description, s.cree_le, s.clos_le, c.libelle AS categorie,
                 s.photo_media IS NOT NULL AS photo, s.latitude IS NOT NULL AS position,
-                s.latitude::float8 AS latitude, s.longitude::float8 AS longitude
+                s.latitude::float8 AS latitude, s.longitude::float8 AS longitude,
+                CASE WHEN s.commune_origine_id <> s.commune_id THEN o.nom END AS origine
            FROM signalement s JOIN signalement_categorie c ON c.id = s.categorie_id
+           LEFT JOIN commune o ON o.id = s.commune_origine_id
           WHERE s.commune_id = $1 AND ($2::statut_signalement IS NULL OR s.statut = $2)
           ORDER BY s.cree_le DESC LIMIT 200`, [req.admin.commune_id, statut],
       );
@@ -53,7 +55,7 @@ export const ROUTES_SIGNALEMENTS = [
     executer: async (req, { pool, envoyerPush }) => {
       const e = lireEvenement(req.body);
       const r = await withContext(pool, contexteAdmin(req.admin), async (q) => {
-        const { rows: [s] } = await q.query('SELECT id, territoire_id, commune_id, statut FROM signalement WHERE id = $1', [req.params.id]);
+        const { rows: [s] } = await q.query('SELECT id, territoire_id, commune_id, commune_origine_id, statut FROM signalement WHERE id = $1', [req.params.id]);
         if (!s) return null;
         if (e.erreur) return { statut: 400, corps: { erreur: e.erreur } };
         const d = e.donnees;
@@ -77,9 +79,10 @@ export const ROUTES_SIGNALEMENTS = [
         return { statut: 200, corps: { statut: d.statut ?? s.statut, notification }, s };
       });
       if (!r) return { statut: 404, corps: { erreur: 'introuvable' } };
-      // Abonnement expiré : mis en échec (contexte systeme de la commune), jamais supprimé.
+      // Abonnement expiré : mis en échec, jamais supprimé — dans le contexte
+      // systeme de la commune d’ORIGINE, à qui l’abonnement appartient (décision 0056).
       if (r.corps?.notification?.expire) {
-        await withContext(pool, { role: 'systeme', territoire: r.s.territoire_id, commune: r.s.commune_id },
+        await withContext(pool, { role: 'systeme', territoire: r.s.territoire_id, commune: r.s.commune_origine_id },
           (q) => q.query('UPDATE push_abonnement SET echec_le = now() WHERE id = $1', [r.corps.notification.expire]));
         delete r.corps.notification.expire;
       }

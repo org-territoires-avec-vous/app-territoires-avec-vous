@@ -299,10 +299,12 @@ const CLE_SUIVI = 'tav_signalements';
 const jetons = () => { try { return JSON.parse(localStorage.getItem(CLE_SUIVI) ?? '[]'); } catch { return []; } };
 const champ = (id, libelle, controle) => el('p', {}, el('label', { for: id, texte: libelle }), controle);
 
-async function envoyerPhotoSignalement(fichier) {
+// La photo est rangée sous la commune du signalement (décision 0056) : elle
+// part à l’envoi, quand la commune est fixée.
+async function envoyerPhotoSignalement(fichier, commune) {
   const { compresser } = await import('./compression.js');
   const blob = await compresser(fichier);
-  const d = await json('api/signalements/photo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: blob.type, taille: blob.size }) });
+  const d = await json('api/signalements/photo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: blob.type, taille: blob.size, ...(commune && { commune }) }) });
   const put = await fetch(d.url, { method: 'PUT', headers: d.en_tetes, body: blob });
   if (!put.ok) throw new Error('photo refusée');
   return d.cle;
@@ -314,7 +316,7 @@ async function suivi(zone) {
   const items = await Promise.all(liste.map(async (j) => {
     try {
       const s = await json('api/signalements/suivi', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jeton: j.jeton }) });
-      return el('li', {}, el('strong', { texte: `${s.categorie} : ${s.statut_libelle}` }),
+      return el('li', {}, el('strong', { texte: `${s.categorie} à ${s.commune} : ${s.statut_libelle}` }),
         ...s.reponses.map((r) => el('p', { texte: `Réponse de la mairie (${dateFr(r.le)}) : ${r.texte}` })));
     } catch { return null; }
   }));
@@ -339,6 +341,8 @@ function choixParBoutons(id, libelle, options, classe) {
   return {
     noeud: el('div', { class: 'champ-choix' }, el('p', { id: `${id}-titre`, class: 'libelle-choix', texte: libelle }), groupe),
     valeur: () => valeur,
+    libelle: () => options.find((o) => o.valeur === valeur)?.libelle ?? null,
+    choisirLibelle: (l) => { const i = options.findIndex((o) => o.libelle === l); if (i < 0) return null; boutons[i].click(); return options[i].valeur; },
     vider: () => { valeur = null; for (const x of boutons) x.setAttribute('aria-pressed', 'false'); },
     focus: () => boutons[0]?.focus(),
   };
@@ -346,6 +350,8 @@ function choixParBoutons(id, libelle, options, classe) {
 
 // Signalement à l’identique de MAT (décision 0044) : catégorie par boutons,
 // description facultative, photo prise sur place ou choisie, position GPS.
+// Écart avec MAT (décision 0056) : le signalement va à la mairie du LIEU,
+// choisie dans la liste « Signalement pour » ou trouvée par le GPS.
 async function signaler() {
   const zone = $('#signaler');
   if (!zone) return;
@@ -359,7 +365,46 @@ async function signaler() {
     zone.replaceChildren(titre, el('p', { texte: 'Les signalements ne sont pas encore ouverts dans cette commune.' }));
     return;
   }
-  const choix = choixParBoutons('sig-categorie', 'Catégorie', categories.map((c) => ({ valeur: c.id, libelle: c.libelle, icone: c.icone })), 'cat-btn');
+  // Communes servies du territoire ; sans elles, on reste dans la commune de l’adresse.
+  let communes = []; let territoire = null;
+  try { ({ communes, territoire } = await json('api/territoire/communes')); } catch { communes = []; }
+  const ici = communes.find((c) => c.ici);
+  const nomDe = (id) => communes.find((c) => c.id === id)?.nom ?? '';
+  let commune = ici?.id ?? null;
+  const etat = el('p', { role: 'status' });
+  const zoneChoix = el('div');
+  let choix;
+  const poserCategories = (liste) => {
+    const garder = choix?.libelle();
+    choix = choixParBoutons('sig-categorie', 'Catégorie', liste.map((c) => ({ valeur: c.id, libelle: c.libelle, icone: c.icone })), 'cat-btn');
+    zoneChoix.replaceChildren(choix.noeud);
+    return garder ? choix.choisirLibelle(garder) : null;
+  };
+  poserCategories(categories);
+  const selectCommune = el('select', { id: 'sig-commune', name: 'commune' },
+    ...communes.map((c) => { const o = el('option', { value: c.id, texte: c.ici ? `${c.nom} (ma commune)` : c.nom }); o.selected = c.ici; return o; }));
+  // Changer de commune : ses catégories ; même libellé ⇒ sélection gardée,
+  // sinon retirée — et dit une fois (zone « status »).
+  async function changerCommune(id, annonce = '') {
+    if (!id || id === commune) { if (annonce) etat.textContent = annonce; return; }
+    const avant = choix.libelle();
+    let liste;
+    try { ({ categories: liste } = await lireJson(`api/signalements/categories?commune=${encodeURIComponent(id)}`)); } catch {
+      selectCommune.value = commune;
+      etat.textContent = `Les catégories de ${nomDe(id)} sont indisponibles pour l’instant : le signalement reste pour ${nomDe(commune)}.`;
+      return;
+    }
+    commune = id; selectCommune.value = id;
+    if (!liste.length) { etat.textContent = `${nomDe(id)} n’a pas encore ouvert les signalements.`; poserCategories([]); return; }
+    const garde = poserCategories(liste);
+    const suite = !avant ? '' : garde ? ` La catégorie « ${avant} » est gardée.` : ` La catégorie « ${avant} » n’existe pas à ${nomDe(id)} : choisissez-en une.`;
+    etat.textContent = `${annonce || `Le signalement ira à la mairie de ${nomDe(id)}.`}${suite}`;
+  }
+  selectCommune.addEventListener('change', () => changerCommune(selectCommune.value));
+  const champCommune = communes.length > 1
+    ? el('div', { class: 'champ-choix' }, el('p', {}, el('label', { for: 'sig-commune', class: 'libelle-choix', texte: 'Signalement pour' }), selectCommune),
+      el('p', { class: 'aide', texte: `La mairie de la commune choisie reçoit le signalement, partout sur ${territoire ?? 'le territoire'}.` }))
+    : null;
   const description = el('textarea', { id: 'sig-description', name: 'description', maxlength: '2000', rows: '4', placeholder: 'Décrivez le problème en quelques mots…' });
   const camera = el('input', { id: 'sig-photo-camera', type: 'file', accept: 'image/*', capture: 'environment', hidden: '', 'aria-label': 'Prendre une photo' });
   const galerie = el('input', { id: 'sig-photo', type: 'file', accept: 'image/*', hidden: '', 'aria-label': 'Choisir une photo dans la galerie' });
@@ -381,18 +426,40 @@ async function signaler() {
   let coords = null;
   const etatPosition = el('p', { class: 'aide', role: 'status' });
   const boutonPosition = el('button', { type: 'button', class: 'cat-btn', texte: '📍 Utiliser ma position GPS' });
+  // Commune du point, demandée au serveur (décision 0056) : jamais devinée.
+  async function communeDuPoint(c) {
+    let r;
+    try { r = await lireJson(`api/signalements/commune?lat=${c.latitude}&lon=${c.longitude}`); } catch {
+      etatPosition.textContent = `✅ Position ajoutée. La commune de ce point est introuvable pour l’instant : vérifiez la commune choisie${champCommune ? ' ci-dessus' : ''}.`;
+      return;
+    }
+    if (!r.trouvee) { etatPosition.textContent = '✅ Position ajoutée. Ce point n’est dans aucune commune connue : vérifiez la commune choisie.'; return; }
+    if (r.territoire && r.servie) {
+      if (r.id === commune || !communes.length) { etatPosition.textContent = '✅ Position ajoutée au signalement.'; return; }
+      etatPosition.textContent = `📍 Ce point est à ${r.nom} : le signalement ira à sa mairie.`;
+      await changerCommune(r.id, `Le signalement ira à la mairie de ${r.nom}.`);
+      return;
+    }
+    // Commune pas encore sur la plateforme, ou hors du territoire : rien ne lui
+    // est envoyé d’ici. La position est retirée, sa mairie est nommée.
+    coords = null;
+    const joindre = [r.telephone && `au ${r.telephone}`, r.email && `à ${r.email}`].filter(Boolean).join(' ou ');
+    etatPosition.textContent = r.territoire
+      ? `Ce point est à ${r.nom}, qui n’est pas encore sur l’application : ce signalement ne peut pas lui être envoyé d’ici. Contactez sa mairie${joindre ? ` ${joindre}` : ''}.`
+      : `Ce point est à ${r.nom}, hors de ${territoire ?? 'notre territoire'} : contactez directement sa mairie.`;
+  }
   boutonPosition.addEventListener('click', () => {
     if (!navigator.geolocation) { etatPosition.textContent = 'La localisation n’est pas disponible sur cet appareil.'; return; }
     etatPosition.textContent = 'Recherche de votre position…';
     navigator.geolocation.getCurrentPosition(
-      (p) => { coords = { latitude: p.coords.latitude, longitude: p.coords.longitude }; etatPosition.textContent = '✅ Position ajoutée au signalement.'; },
+      (p) => { coords = { latitude: p.coords.latitude, longitude: p.coords.longitude }; communeDuPoint(coords); },
       () => { coords = null; etatPosition.textContent = 'Position introuvable : vérifiez l’autorisation de localisation.'; },
       { timeout: 10_000 });
   });
   const contact = el('input', { id: 'sig-contact', name: 'contact', type: 'text', maxlength: '200', autocomplete: 'email' });
-  const etat = el('p', { role: 'status' });
   const form = el('form', { novalidate: '' },
-    choix.noeud,
+    ...(champCommune ? [champCommune] : []),
+    zoneChoix,
     champ('sig-description', 'Description (facultatif)', description),
     el('div', { class: 'champ-choix' }, el('p', { class: 'libelle-choix', texte: 'Photo (facultatif)' }), camera, galerie,
       el('div', { class: 'photo-actions' }, boutonCamera, boutonGalerie),
@@ -401,10 +468,10 @@ async function signaler() {
     el('div', { class: 'champ-choix' }, el('p', { class: 'libelle-choix', texte: 'Localisation (facultatif)' }), boutonPosition, etatPosition),
     champ('sig-contact', 'Contact (facultatif : e-mail ou téléphone, si la mairie doit vous joindre)', contact),
     el('button', { type: 'submit', class: 'envoyer', texte: '📤 Envoyer le signalement' }), etat);
+  const merci = el('p', { texte: 'La mairie a bien reçu votre signalement. Merci de votre contribution !' });
   const succes = el('div', { class: 'succes', hidden: '', tabindex: '-1' },
     el('p', { class: 'succes-icone', 'aria-hidden': 'true', texte: '✅' }),
-    el('h3', { texte: 'Signalement envoyé !' }),
-    el('p', { texte: 'La mairie a bien reçu votre signalement. Merci de votre contribution !' }));
+    el('h3', { texte: 'Signalement envoyé !' }), merci);
   const autre = el('button', { type: 'button', class: 'envoyer', texte: 'Faire un autre signalement' });
   succes.append(autre);
   autre.addEventListener('click', () => { succes.hidden = true; form.hidden = false; choix.focus(); });
@@ -413,15 +480,20 @@ async function signaler() {
     if (!choix.valeur()) { etat.textContent = 'Choisissez une catégorie avant d’envoyer.'; choix.focus(); return; }
     etat.textContent = 'Envoi en cours…';
     try {
-      const corps = { categorie: choix.valeur(), description: description.value };
+      const ailleurs = commune && commune !== ici?.id ? commune : null;
+      const corps = { categorie: choix.valeur(), description: description.value, ...(ailleurs && { commune: ailleurs }) };
       if (contact.value.trim()) corps.contact = contact.value.trim();
-      if (fichier) corps.photo_cle = await envoyerPhotoSignalement(fichier);
+      if (fichier) corps.photo_cle = await envoyerPhotoSignalement(fichier, ailleurs);
       if (coords) Object.assign(corps, coords);
       const sub = await (await enregistrement)?.pushManager?.getSubscription();
       if (sub) corps.endpoint = sub.endpoint;
       const r = await json('api/signalements', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps) });
       localStorage.setItem(CLE_SUIVI, JSON.stringify([...jetons(), { jeton: r.jeton, le: new Date().toISOString() }]));
+      merci.textContent = ailleurs
+        ? `La mairie de ${nomDe(ailleurs)} a bien reçu votre signalement. Vous suivez sa réponse ici. Merci de votre contribution !`
+        : 'La mairie a bien reçu votre signalement. Merci de votre contribution !';
       form.reset(); choix.vider(); montrer(null); coords = null; etatPosition.textContent = ''; etat.textContent = '';
+      if (ailleurs) await changerCommune(ici.id).then(() => { etat.textContent = ''; });
       form.hidden = true; succes.hidden = false; succes.focus();
     } catch {
       etat.textContent = 'Envoi impossible pour le moment. Réessayez plus tard.';
