@@ -193,7 +193,7 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 
 - Au-delà de 1024 px, même coquille : cartes de l’essentiel sur une ligne, rubriques en trois colonnes (décisions 0033 et 0034).
 - Sections « Agenda » (`GET api/agenda`) et « Ma mairie » (fiche : adresse, téléphone, e-mail, horaires ; « indisponible » sinon) sur l’accueil, aux deux largeurs.
-- `tests/e2e/bureau.test.js` : mêmes écrans à 375 et 1280 px, axe, texte ≥ 12 px, cibles ≥ 24 px, repères, écart de hauteur des colonnes de rubriques ≤ 25 % ; chaque écran mesuré.
+- `tests/e2e/bureau.test.js` : mêmes écrans à 375 et 1280 px, axe, texte ≥ 12 px, cibles ≥ 24 px, repères, écart de hauteur des colonnes de rubriques ≤ 25 % (40 % provisoirement, décision 0029) ; chaque écran mesuré.
 
 ### Supervision (T19, décision 0028)
 

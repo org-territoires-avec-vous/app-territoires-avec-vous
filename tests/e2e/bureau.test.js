@@ -1,7 +1,8 @@
 // E2E (T23) : version bureau. La même page, mise en page dédiée au-delà de
 // 1024 px ; mêmes écrans à 375 et 1280 px (liste contrôlée), axe sans violation,
 // texte ≥ 12 px, cibles ≥ 24 px, repères ; écart de hauteur entre les deux
-// trois colonnes de rubriques plafonné à 25 % (leçon ADR-0049 de MAT). Chaque écran
+// trois colonnes de rubriques plafonné à 25 % (leçon ADR-0049 de MAT) ; plafond
+// provisoire de 40 % décidé par le porteur (décision 0029). Chaque écran
 // s’ouvre par son adresse (#ancre, décision 0033). Deux communes fictives,
 // réseau externe coupé.
 import { test, before, after } from 'node:test';
@@ -124,7 +125,14 @@ test('fiche mairie : coordonnées et horaires ; absentes, « indisponible »', o
   await contexte.close();
 });
 
-test('bureau : trois colonnes de rubriques, écart de hauteur ≤ 25 %', opts, async () => {
+// ⚠️ PROVISOIRE (porteur, 12 décembre 2026) : la 13ᵉ tuile par défaut (Services
+// du territoire, T26) fait 7 rangées de tuiles, qu’aucune répartition en trois
+// colonnes ne ramène sous 25 % (mesuré : 306 / 210 / 205 px). Le porteur accepte
+// le déséquilibre jusqu’à ce que toutes les tuiles soient développées ; on
+// rééquilibrera alors et on remettra PLAFOND à 0.25. Le plafond de 40 % reste là
+// pour attraper une rubrique qui exploserait (dix tuiles, une colonne vide).
+const PLAFOND = 0.4;
+test(`bureau : trois colonnes de rubriques, écart de hauteur ≤ ${PLAFOND * 100} %`, opts, async () => {
   // On mesure le bas de la dernière tuile de chaque colonne, jamais la hauteur
   // d’une colonne (la grille les étire à l’identique : ADR-0049 de MAT).
   const colonnes = (page) => page.evaluate(() => {
@@ -143,7 +151,7 @@ test('bureau : trois colonnes de rubriques, écart de hauteur ≤ 25 %', opts, a
     const hauteurs = await colonnes(page);
     assert.equal(hauteurs.length, 3, `${commune} : trois colonnes`);
     const [min, max] = [Math.min(...hauteurs), Math.max(...hauteurs)];
-    assert.ok((max - min) / max <= 0.25, `${commune} : écart ${hauteurs.join(' / ')}`);
+    assert.ok((max - min) / max <= PLAFOND, `${commune} : écart ${hauteurs.join(' / ')}`);
     await contexte.close();
   }
   // Mobile : une seule colonne.
