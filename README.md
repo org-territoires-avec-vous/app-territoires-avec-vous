@@ -124,7 +124,7 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 
 ### Accueil et pages obligatoires (T12, décision 0023)
 
-- Accueil par rubriques rendu par le serveur dans la coquille (`lib/accueil.js`, `lib/pages.js`, décision 0033) : par défaut les 12 tuiles de MAT (migrations 0010, 0016 et 0017, décision 0034), rangés sous leur rubrique ; sinon les tuiles visibles de la commune. Chaque tuile ouvre son écran (`#ancre`).
+- Accueil par rubriques rendu par le serveur dans la coquille (`lib/accueil.js`, `lib/pages.js`, décision 0033) : par défaut les 12 tuiles de MAT (migrations 0010, 0016 et 0017, décision 0034) et « Services du territoire » (migration 0030, décision 0057), rangés sous leur rubrique ; sinon les tuiles visibles de la commune. Chaque tuile ouvre son écran (`#ancre`).
 - `GET`/`PUT /api/admin/accueil` (mairie) : `{tuiles: [{module, visible} | {libelle, url, visible}]}`, dans l’ordre voulu ; modules connus et sans doublon, tuile externe en `https://`, 18 au plus, au moins une visible. L’habitant voit le changement au rechargement.
 - Pages obligatoires à l’adresse de chaque commune : `plan-du-site`, `mentions-legales`, `donnees-personnelles`, `accessibilite`, liées par le pied de page de toutes les pages. Textes dans `i18n/fr.json` ; coordonnées lues dans la fiche commune, hébergeur dans `HEBERGEUR_NOM` / `HEBERGEUR_ADRESSE` ; absent = « indisponible ».
 - `tests/e2e/accueil.test.js` : axe-core sans violation, texte ≥ 12 px et cibles ≥ 24 px (seuils de MAT, décision 0045), à 375 et 1280 px.
