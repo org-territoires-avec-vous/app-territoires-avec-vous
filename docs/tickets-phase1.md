@@ -109,6 +109,16 @@ Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est v
 - Jeton reconnu sur l’adresse de la cible et de l’origine, refusé ailleurs ; statut ou réponse ⇒ push sur l’abonnement d’origine ; la note interne n’est jamais envoyée.
 - « Mes signalements » nomme la commune de chacun. E2E mobile et bureau : clavier, axe, texte ≥ 12 px, cibles ≥ 24 px, réseau externe coupé.
 
+**T25 Transmettre un signalement à l’intercommunalité** (décision 0056) ← T14, T08
+- Console de l’intercommunalité : une adresse e-mail « Signalements transmis par les mairies », saisie une fois, validée ; vide ⇒ dans la console de la mairie, le bouton est grisé et dit pourquoi (« L’intercommunalité n’a pas indiqué d’adresse »).
+- Console de la mairie, fiche d’un signalement : bouton « Transmettre à *nom de l’intercommunalité* », avec confirmation et un message facultatif de la mairie.
+- L’e-mail porte la commune, la catégorie, la description, la date, la position (coordonnées et lien vers une carte) et la photo **en pièce jointe** (pas de lien présigné : 5 min ne suffisent pas, et aucun lien durable vers un média privé) ; il ne porte **ni le contact de l’habitant ni son jeton** (la mairie reste l’interlocutrice ; test).
+- Envoi réussi ⇒ événement « transmis » (date, adresse, admin) en base, statut `en_cours`, ligne `journal_admin` ; envoi en échec ⇒ rien n’est marqué, l’erreur est affichée et le bouton reste disponible (une transmission qu’on croit faite et qui ne l’est pas ne se voit pas).
+- L’habitant reçoit une réponse publique type, modifiable avant envoi : « Votre signalement relève de *nom de l’intercommunalité* : nous le lui avons transmis. » ⇒ push, comme toute réponse.
+- La fiche affiche « Transmis le … à … » ; une seconde transmission demande une confirmation explicite. Filtre « Transmis » dans la liste.
+- Cloisonnement : une mairie ne transmet que ses signalements, vers l’adresse de **son** territoire seulement ; l’intercommunalité ne lit aucun signalement (RLS inchangée, test).
+- Mentions RGPD : l’intercommunalité est nommée parmi les destinataires possibles.
+
 ## Lot 3 — Données automatiques et MEL
 
 **T15 Météo, alertes, eau** (BF-30, BF-32, BF-34) ← T10
@@ -163,7 +173,7 @@ Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est v
 T01 → T02 → T03 → T04 ─┬→ T05 ─────────────┐
                        ├→ T07 ─┐           │
           T03 → T06 ───┼───────┴→ T08 ─┬→ T09 → T12 → T23 → T20 → T21 → T22
-                       ├→ T11 ─────────┤   T13 → T14 ┘ → T24
+                       ├→ T11 ─────────┤   T13 → T14 ┘ → T24, T25
                        └→ T10 → T15, T17, T18 → T19
                                   T08 → T16
 ```

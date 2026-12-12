@@ -1,6 +1,6 @@
 # 0056 — Signaler partout sur le territoire : le signalement va à la mairie du lieu
 
-- **Statut** : proposé (demande du porteur, 12 décembre 2026) ; mise en œuvre par T24. Écart avec MAT, qui ne connaît qu’une commune.
+- **Statut** : accepté (porteur, 12 décembre 2026 : « on va signaler la mairie déjà ») ; mise en œuvre par T24, transmission à l’intercommunalité par T25. Écart avec MAT, qui ne connaît qu’une commune.
 - **Contexte** : un signalement est cloisonné par commune (décision 0014) : l’habitant écrit dans le contexte public de **sa** commune, la catégorie et l’abonnement push doivent en être, le jeton n’est reconnu que sur son adresse. Un habitant de Mézières qui voit un nid-de-poule à Cléry doit donc ouvrir l’app de Cléry. Le porteur veut un récit simple : « vous le voyez, vous le signalez, la bonne mairie le reçoit ».
 - **Décision** :
   - **Le lieu décide de la commune, pas l’adresse de l’app.** Le formulaire porte une ligne « Signalement pour : *commune* — Changer ». Par défaut, la commune de l’adresse (rien ne change pour l’usage courant).
@@ -14,7 +14,7 @@
   - **Suivi et notifications depuis l’app de l’habitant.** L’abonnement push reste celui de la commune d’origine (`app.abonnement_de_la_commune`, inchangé) ; les clés VAPID sont celles de la plateforme, donc l’envoi ne change pas. `app.suivi_signalement` reconnaît le jeton sur l’adresse de la commune **cible ou d’origine**, et nulle part ailleurs. L’écran « Mes signalements » nomme la commune de chacun.
   - **E-mail et limite de débit** : ceux de la commune cible (destinataires de sa catégorie, sinon l’adresse de sa fiche, décision 0044).
 - **Conséquences** :
-  - Les compétences **intercommunales** (voirie communautaire, déchets, eau…) ne sont pas routées vers la console de l’intercommunalité : le signalement va à la mairie du lieu. Question ouverte n° 3 de `docs/risques-et-questions.md`.
+  - **Ce qui relève de l’intercommunalité** (déchets, voirie communautaire, eau…) n’est **pas deviné** : routage par catégorie, détection des routes départementales (BD TOPO) et liste de la voirie d’intérêt communautaire jugés trop complexes pour l’instant (porteur, 12 décembre 2026). Le signalement va à la mairie du lieu, qui le **transmet par e-mail** à l’intercommunalité (T25) : adresse saisie une fois par l’intercommunalité, photo en pièce jointe, **ni contact ni jeton de l’habitant**, réponse type à l’habitant, transmission marquée seulement si l’envoi a réussi. Le signalement reste à la mairie, qui le clôt ; l’intercommunalité ne lit aucun signalement (RLS inchangée). Un vrai transfert dans sa console est écarté pour l’instant.
   - Dépendance réseau nouvelle au moment du signalement (`geo.api.gouv.fr`), sans cache par point ; la liste manuelle rend la panne non bloquante. Coût nul, service public français (souveraineté).
   - Une mairie reçoit des signalements d’habitants qui ne sont pas les siens : ses réponses publiques partent vers une autre app. Le dire dans la console et le guide de la mairie.
   - Version bureau : même formulaire, même ligne « Signalement pour » (parité, T23).
