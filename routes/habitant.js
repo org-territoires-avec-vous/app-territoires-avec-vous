@@ -13,6 +13,7 @@ import { lireSites } from './dechetteries.js';
 import { urbanisme } from '../lib/urbanisme.js';
 import { creerCache, lireQuestion, repondre } from '../lib/mel.js';
 import { CATEGORIES as CATEGORIES_SERVICE } from '../lib/services.js';
+import { dateParis, passages } from '../lib/marches.js';
 import { CATEGORIES as CATEGORIES_IDEE, ICONES as ICONES_IDEE, STATUTS as STATUTS_IDEE, lireIdee } from '../lib/idees.js';
 
 const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos, p.video_media,
@@ -113,6 +114,24 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
       territoire: t?.nom ?? null,
       categories: CATEGORIES_SERVICE,
       services: rows.map((s) => ({ ...s, lieux: s.lieux.map((l) => ({ ...l, distance_km: l.distance_km === null ? null : Number(l.distance_km) })) })),
+    };
+  }));
+
+  // Marchés du territoire (T27, décision 0057) : ceux de toutes les communes
+  // servies, avec leurs passages des sept jours à venir, comptés en dates de
+  // calendrier de Paris (lib/marches.js) ; une date annulée reste, marquée.
+  router.get('/api/marches', avecCommune(async (q, _req, a) => {
+    const { rows } = await q.query('SELECT * FROM app.marches_territoire()');
+    const { rows: [t] } = await q.query('SELECT nom FROM territoire WHERE id = $1', [a.territoire_id]);
+    const { rows: [p] } = await q.query('SELECT rayon_evenements_km FROM commune_preference WHERE commune_id = $1', [a.commune_id]);
+    const aujourdhui = dateParis();
+    return {
+      territoire: t?.nom ?? null,
+      rayon_km: p?.rayon_evenements_km ?? 20,
+      aujourdhui,
+      marches: rows.map(({ distance_km: d, ...m }) => ({
+        ...m, ici: m.commune_id === a.commune_id, distance_km: d === null ? null : Number(d), passages: passages(m, aujourdhui),
+      })),
     };
   }));
 

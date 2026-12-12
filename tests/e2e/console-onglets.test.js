@@ -101,7 +101,7 @@ test('console de la commune : onglets, publication, fiche de la mairie', opts, a
   const page = await contexte.newPage();
   await page.goto(`${base}/gestion-a/admin`);
   const tabs = page.getByRole('tab');
-  assert.deepEqual(await tabs.allInnerTexts(), ['Vue générale', 'Actualités', 'Signalements', 'Idées', 'Fiche mairie', 'Apparence', 'MEL', 'Mise en service', 'Anomalie']);
+  assert.deepEqual(await tabs.allInnerTexts(), ['Vue générale', 'Actualités', 'Signalements', 'Idées', 'Marchés', 'Fiche mairie', 'Apparence', 'MEL', 'Mise en service', 'Anomalie']);
   assert.equal(await page.getByRole('tab', { name: 'Communes' }).count(), 0, 'pas d’onglet du territoire');
   await page.getByRole('heading', { name: 'Vue générale' }).waitFor();
   await mesurer(page);

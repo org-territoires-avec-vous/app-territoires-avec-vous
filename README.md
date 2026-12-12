@@ -142,9 +142,15 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 ### Services intercommunaux (T26, décision 0057)
 
 - Console de l’intercommunalité, onglet « Services » : `GET`/`POST api/admin/territoire/services`, `PUT …/services/:id`, `POST …/services/:id/statut` (`brouillon`, `publiee`, `archivee`) ; journal `service.creer`, `service.modifier`, `service.statut`. Une fiche : nom, catégorie, description, un à vingt lieux (« itinérant » sans coordonnées), téléphone, e-mail, page web en https, horaires facultatifs datés (la date ne bouge que s’ils changent), communes ciblées (aucune = toutes).
-- Habitant : `GET api/services` (fonction d’entrée `app.services_territoire()` : publiée, du territoire de l’adresse, ciblant la commune), écran `#services` présent dans toutes les communes et au plan du site, tuile facultative (module `services`, hors grille par défaut).
+- Habitant : `GET api/services` (fonction d’entrée `app.services_territoire()` : publiée, du territoire de l’adresse, ciblant la commune), écran `#services` présent dans toutes les communes et au plan du site, 13ᵉ tuile de la grille par défaut (module `services`, migration 0030).
 - MEL : une fiche publiée a son entrée de la FAQ du territoire (`faq_entree.service_id`, source `service`), réécrite et désactivée avec elle ; une politique RESTRICTIVE la masque au public des communes non ciblées.
 - Tests : `tests/db/services.test.js`, `tests/e2e/services.test.js`.
+
+### Marchés du territoire (T27, décision 0057)
+
+- Console de la mairie, onglet « Marchés » : `GET`/`POST api/admin/marches`, `PUT …/marches/:id`, `POST …/marches/:id/annulations` (date à venir, un jour du marché dans sa période, motif obligatoire), `DELETE …/marches/:id/annulations?date=AAAA-MM-JJ` ; journal `marche.creer`, `marche.modifier`, `marche.annuler`, `marche.retablir`. Pas de suppression : un marché se masque. Un marché : nom, lieu, coordonnées facultatives, jours de la semaine, heures de début et de fin, période (toute l’année ou du … au …).
+- Habitant : `GET api/marches` (fonction d’entrée `app.marches_territoire()` : marchés affichés des communes servies du territoire de l’adresse, période non finie, commune, distance depuis la mairie — vers le lieu du marché s’il a des coordonnées, sinon vers sa mairie —, annulations à venir). Les passages des sept jours se calculent dans `lib/marches.js` en dates de calendrier de Paris (ADR-0031 de MAT). Écran `#marches` à deux onglets (« Ma commune », le territoire), regroupés en « Aujourd’hui », « Demain », « Cette semaine », puis « Pas de marché cette semaine » (le marché reste nommé) ; une date annulée reste affichée avec son motif ; filtre « Autour de nous » au rayon de l’agenda. Au plan du site dans toutes les communes ; tuile facultative (module `marches`).
+- Tests : `tests/marches.test.js` (changements d’heure, fin de période, date annulée), `tests/db/marches.test.js`, `tests/e2e/marches.test.js`.
 
 ### Météo, alertes, eau (T15, décision 0024)
 

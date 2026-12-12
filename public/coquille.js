@@ -266,6 +266,75 @@ async function agenda() {
   ]));
 }
 
+// Marchés du territoire (T27, décision 0057) : « Ma commune » et le territoire,
+// comme l’agenda. Les passages (aujourd’hui, demain, cette semaine) sont
+// calculés par le serveur en dates de calendrier de Paris ; une date annulée
+// reste affichée, « annulé », avec son motif. Un marché sans passage cette
+// semaine reste nommé, avec ses jours : une absence ne se remarque pas.
+const JOURS_MARCHE = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const GROUPES_MARCHE = [['aujourdhui', 'Aujourd’hui'], ['demain', 'Demain'], ['semaine', 'Cette semaine']];
+const heureMarche = (h) => { const [hh, mm] = h.split(':'); return `${Number(hh)} h${mm === '00' ? '' : ` ${mm}`}`; };
+const jourMarche = (d) => { const t = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`)); return t[0].toUpperCase() + t.slice(1); };
+async function marches() {
+  const zone = $('#marches');
+  if (!zone) return;
+  const r = await json('api/marches').catch(() => null);
+  const titre = el('h2', { texte: 'Marchés' });
+  if (!r) { zone.replaceChildren(titre, el('p', { texte: INDISPONIBLE })); return; }
+  const origine = (m) => {
+    if (m.ici) return `${m.commune} (ma commune)`;
+    return m.distance_km === null ? m.commune : `${m.commune}, à ${String(m.distance_km).replace('.', ',')} km`;
+  };
+  const periode = (m) => (m.du ? `Du ${dateFr(`${m.du}T12:00:00Z`)} au ${dateFr(`${m.au}T12:00:00Z`)}` : 'Toute l’année');
+  const jours = (m) => m.jours.map((j) => JOURS_MARCHE[j - 1]).join(', ');
+  const carte = (m, p, avecOrigine) => el('article', { class: `publication marche${p?.annule ? ' annule' : ''}` },
+    el('h4', { texte: m.nom }),
+    el('p', { class: 'date', texte: p
+      ? `${p.ecart > 1 ? `${jourMarche(p.date)}, de` : 'De'} ${heureMarche(m.heure_debut)} à ${heureMarche(m.heure_fin)}`
+      : `Le ${jours(m)}, de ${heureMarche(m.heure_debut)} à ${heureMarche(m.heure_fin)} — ${periode(m)}` }),
+    ...(p?.annule ? [el('p', { class: 'annulation', texte: `Annulé ce jour-là : ${p.motif}` })] : []),
+    ...(avecOrigine ? [el('p', { class: 'origine' }, el('span', { 'aria-hidden': 'true', texte: '🏘️ ' }), origine(m))] : []),
+    el('p', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), `Lieu : ${m.lieu}`));
+  const rendre = (liste, avecOrigine) => {
+    const blocs = [];
+    for (const [g, libelle] of GROUPES_MARCHE) {
+      const items = liste.flatMap((m) => m.passages.filter((p) => p.groupe === g).map((p) => [m, p]))
+        .sort(([a, x], [b, y]) => x.date.localeCompare(y.date) || a.heure_debut.localeCompare(b.heure_debut));
+      if (items.length) blocs.push(el('h3', { texte: libelle }), ...items.map(([m, p]) => carte(m, p, avecOrigine)));
+    }
+    const autres = liste.filter((m) => !m.passages.length);
+    if (autres.length) blocs.push(el('h3', { texte: 'Pas de marché cette semaine' }), ...autres.map((m) => carte(m, null, avecOrigine)));
+    return blocs.length ? blocs : [el('p', { texte: 'Aucun marché renseigné.' })];
+  };
+  const panneauCommune = (p) => p.replaceChildren(...rendre(r.marches.filter((m) => m.ici), false));
+  // « Autour de nous » au rayon de la mairie (décision 0054) ; une distance
+  // inconnue n’est jamais devinée : le marché reste dans « Tout le territoire ».
+  const panneauTerritoire = (p) => {
+    const dansRayon = (m) => m.ici || (m.distance_km !== null && m.distance_km <= r.rayon_km);
+    let filtre = 'tout';
+    const liste = el('div', {});
+    const etat = el('p', { role: 'status', class: 'aide' });
+    const afficher = () => {
+      const vus = filtre === 'tout' ? r.marches : r.marches.filter(dansRayon);
+      const inconnues = filtre === 'tout' ? 0 : r.marches.filter((m) => !m.ici && m.distance_km === null).length;
+      liste.replaceChildren(...rendre(vus, true));
+      etat.textContent = `${vus.length} marché${vus.length > 1 ? 's' : ''}.`
+        + (inconnues ? ` ${inconnues} dont la distance est inconnue : voir « Tout le territoire ».` : '');
+    };
+    const choix = [['tout', 'Tout le territoire'], ['autour', `Autour de nous (${r.rayon_km} km)`]].map(([v, l]) => {
+      const b = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': String(v === filtre), texte: l });
+      b.addEventListener('click', () => { filtre = v; for (const x of choix) x.setAttribute('aria-pressed', String(x === b)); afficher(); });
+      return b;
+    });
+    p.replaceChildren(el('div', { class: 'choix-boutons', role: 'group', 'aria-label': 'Distance' }, ...choix), etat, liste);
+    afficher();
+  };
+  zone.replaceChildren(titre, ...ongletsAria('marches-', 'Marchés', [
+    { id: 'commune', libelle: 'Ma commune', charger: panneauCommune },
+    { id: 'territoire', libelle: r.territoire ?? 'Territoire', charger: panneauTerritoire },
+  ]));
+}
+
 async function bandeau() {
   const zone = $('#bandeau-territoire');
   if (!zone) return;
@@ -1359,4 +1428,4 @@ fenetres();
 bandeauInstallation();
 suivreLecture();
 guideArrivee();
-for (const f of [installation, essentiel, bandeau, actualites, communes, services, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
+for (const f of [installation, essentiel, bandeau, actualites, communes, services, marches, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});

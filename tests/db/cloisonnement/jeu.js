@@ -199,6 +199,15 @@ export const TABLES = [
     table: 'service_cible', portee: 'commune',
     ligne: (k) => ({ service_id: uid(1600 + Number(COMMUNES[k].territoire.slice(1))), territoire_id: t(k), commune_id: c(k) }),
   },
+  {
+    // Marchés (T27) : écrits par la mairie, lus par l’habitant par une fonction d’entrée.
+    table: 'marche', portee: 'commune',
+    ligne: (k) => ({ id: id(1800, k), territoire_id: t(k), commune_id: c(k), nom: `Marché ${k}`, lieu: 'Place', jours: [6], heure_debut: '08:00', heure_fin: '12:00' }),
+  },
+  {
+    table: 'marche_annulation', portee: 'commune',
+    ligne: (k) => ({ marche_id: id(1800, k), territoire_id: t(k), commune_id: c(k), date: '2030-01-05', motif: 'Essai' }),
+  },
 ];
 
 // Valeurs par défaut des descripteurs.
