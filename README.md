@@ -136,6 +136,7 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Habitant (`routes/habitant.js`, sans compte) : `GET api/signalements/categories`, `POST api/signalements/photo` `{type, taille}` (envoi présigné, photo **privée**), `POST api/signalements` `{categorie, description, photo_cle?, latitude?, longitude?, contact?, endpoint?}` → `{jeton}`, `POST api/signalements/suivi` `{jeton}`. Le formulaire est dans la coquille (section `#signaler`) ; les jetons restent dans le navigateur.
 - Mairie (`routes/signalements.js`) : `GET /api/admin/signalements?statut=`, `GET /api/admin/signalements/:id` (historique, notes internes comprises), `POST /api/admin/signalements/:id/evenement` `{statut?, reponse?, note_interne?}`, `GET`/`PUT /api/admin/categories-signalement` (libellé, destinataires, actif ; une catégorie se désactive, elle ne se supprime pas).
 - Chaque nouveau signalement envoie un e-mail aux destinataires de sa catégorie (BF-54). Statut ou réponse ⇒ push à l’habitant ; la note interne ne sort jamais.
+- **Partout sur le territoire** (T24, décision 0056) : `commune` facultatif sur les catégories, la photo et l’envoi désigne une autre commune **servie** du territoire ; `GET api/signalements/commune?lat=&lon=` donne la commune du point (geo.api.gouv.fr, par le serveur ; 503 en panne, jamais de commune devinée). Le signalement est rangé chez la commune du lieu, avec `commune_origine_id` ; le jeton vaut sur les deux adresses, le push part sur l’abonnement de l’origine.
 
 ### Météo, alertes, eau (T15, décision 0024)
 

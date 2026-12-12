@@ -248,7 +248,7 @@ CHARGEURS['onglet-signalements'] = async function signalements(p, filtre = '') {
     });
     ul.append(elt('li', {},
       elt('span', { class: 'titre', texte: `${s.categorie} — ${LIB_SIG[s.statut] ?? s.statut}` }),
-      elt('span', { class: 'meta', texte: `${date(s.cree_le)}${s.photo ? ' · avec photo' : ''}${s.position ? ' · position indiquée' : ''}` }),
+      elt('span', { class: 'meta', texte: `${date(s.cree_le)}${s.photo ? ' · avec photo' : ''}${s.position ? ' · position indiquée' : ''}${s.origine ? ` · envoyé depuis l’application de ${s.origine}` : ''}` }),
       elt('p', { texte: s.description }),
       elt('details', {}, elt('summary', { texte: 'Répondre ou changer le statut' }), reponse)));
   }
@@ -341,7 +341,9 @@ CHARGEURS['onglet-tableau'] = async function tableau(p) {
       : vide('Rien en attente : tout est traité.'),
     elt('h3', { texte: 'Activité sur 30 jours' }),
     elt('ul', { class: 'chiffres' },
-      chiffre(t.signalements.mois, 'signalements reçus'), chiffre(t.signalements.en_cours, 'signalements en cours'),
+      chiffre(t.signalements.mois, 'signalements reçus'),
+      chiffre(t.signalements.autres_communes, 'dont envoyés depuis l’application d’une autre commune'),
+      chiffre(t.signalements.en_cours, 'signalements en cours'),
       chiffre(t.idees.total, 'idées déposées'), chiffre(t.idees.votes, 'soutiens aux idées'),
       chiffre(t.mel.semaine, 'questions à MEL (7 jours)'), chiffre(t.publications.mois, 'actualités publiées')),
     elt('h3', { texte: 'Écrans les plus ouverts (30 jours)' }),

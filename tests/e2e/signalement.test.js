@@ -79,6 +79,6 @@ test('signaler sans compte, puis suivre son signalement', opts, async () => {
 
   await page.reload();
   await page.getByText('Mes signalements').waitFor();
-  assert.match(await page.locator('#signaler').innerText(), /Voirie : Reçu/);
+  assert.match(await page.locator('#signaler').innerText(), /Voirie à Signale A : Reçu/);
   await contexte.close();
 });

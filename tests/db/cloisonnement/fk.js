@@ -21,6 +21,7 @@ export const EXCEPTIONS_FK = new Map([
   ['publication_relai.publication_id', { exige: 'territoire', raison: 'publication du territoire (commune_id NULL)' }],
   ['mel_question.faq_id', { exige: null, raison: 'FAQ de la commune, du territoire ou de la plateforme (NULL)' }],
   ['anomalie.capture_media', { exige: null, raison: 'capture privée, lue par le seul super-admin' }],
+  ['signalement.push_abonnement+commune_origine_id', { exige: null, raison: 'abonnement de la commune d’ORIGINE, composite sur elle : (push_abonnement, commune_origine_id) → push_abonnement (id, commune_id), décision 0056 (test : signalement-territoire)' }],
 ]);
 
 export async function defautsFk(client, schema = 'public', { exemptees = EXEMPTEES, exceptions = EXCEPTIONS_FK } = {}) {

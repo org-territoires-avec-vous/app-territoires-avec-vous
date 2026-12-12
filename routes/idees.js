@@ -49,7 +49,9 @@ export const ROUTES_IDEES = [
       const signalements = await un(
         `SELECT count(*) FILTER (WHERE statut = 'recu')::int AS recus, count(*) FILTER (WHERE statut = 'en_cours')::int AS en_cours,
                 count(*) FILTER (WHERE statut IN ('recu', 'en_cours') AND cree_le < now() - interval '7 days')::int AS attente_7j,
-                count(*) FILTER (WHERE cree_le > now() - interval '30 days')::int AS mois FROM signalement`,
+                count(*) FILTER (WHERE cree_le > now() - interval '30 days')::int AS mois,
+                count(*) FILTER (WHERE cree_le > now() - interval '30 days' AND commune_origine_id <> commune_id)::int AS autres_communes
+           FROM signalement`,
       );
       const idees = await un(`SELECT count(*)::int AS total, count(*) FILTER (WHERE statut IS NULL AND NOT masquee)::int AS sans_statut,
                                      coalesce(sum(votes), 0)::int AS votes FROM idee`);
