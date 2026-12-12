@@ -167,6 +167,41 @@ Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est v
 - `mezieres-lez-clery.fr` servi par la plateforme avec les clés VAPID de MAT : un abonnement existant reçoit une notification de test.
 - Plan de retour arrière écrit et répété.
 
+## Lot 5 — Mutualisation du territoire (décision 0057)
+
+**T26 Services intercommunaux** ← T08, T13
+- Console de l’intercommunalité, onglet « Services » : fiche par service (nom, catégorie — petite enfance, jeunesse, emploi et démarches, culture, sport, social, autre —, description, un ou plusieurs lieux dont « itinérant », téléphone, e-mail, page web, horaires facultatifs), toutes les communes ou une sélection ; brouillon, publiée, archivée ; journalisé.
+- Un horaire saisi affiche sa date de mise à jour ; sans horaire, la fiche renvoie au contact et à la page du service, sans « horaires inconnus » inventés.
+- Habitant : écran « Services du territoire », par catégorie, avec le lieu et la distance depuis la mairie quand le lieu a des coordonnées ; présent au plan du site, en mobile et au bureau.
+- Une fiche est lue par une fonction d’entrée (contexte public, territoire de l’adresse, ciblage de la commune) ; une commune non ciblée ne la voit pas (test).
+- MEL : une fiche publiée répond par la FAQ du territoire (entrée liée, mise à jour et désactivée avec la fiche).
+- E2E : clavier, axe, texte ≥ 12 px, cibles ≥ 24 px, réseau externe coupé.
+
+**T27 Marchés du territoire** ← T08, T13
+- Console de la mairie, onglet « Marchés » : nom, lieu, coordonnées facultatives, jours de la semaine, heure de début et de fin, période (toute l’année ou du … au …), annulation ponctuelle d’une date avec motif ; journalisé.
+- Habitant : écran « Marchés » à deux onglets comme l’agenda (« Ma commune », « Territoire »), regroupés en « Aujourd’hui », « Demain », « Cette semaine » ; commune d’origine et distance ; filtre « Autour de nous » au rayon de la mairie, avec l’absence nommée des marchés sans distance (décision 0054).
+- Jours calculés en dates de calendrier à l’heure de Paris (tests aux changements d’heure, en fin de période, sur une date annulée) ; un marché annulé ce jour-là s’affiche « annulé », il ne disparaît pas.
+- Lecture inter-communes par `app.marches_territoire()` (contexte public, communes servies du territoire) ; une commune d’un autre territoire n’apparaît jamais (test).
+- E2E : clavier, axe, texte ≥ 12 px, cibles ≥ 24 px, réseau externe coupé.
+
+**T28 FAQ de MEL partagée, validée par l’intercommunalité** ← T18, T08
+- Console de la mairie, FAQ : « Proposer au territoire » sur une entrée de la commune, avec un commentaire facultatif ; l’état s’affiche (proposée, validée, refusée avec motif). L’entrée locale reste active pendant ce temps.
+- Console de l’intercommunalité, onglet « MEL » : propositions à traiter, avec la commune d’origine et la liste des communes qui ont déjà leur propre réponse à la même question (mêmes mots porteurs) ; valider (texte modifiable, `{commune}` pour le nom), refuser (motif obligatoire) ; journalisé.
+- Validée ⇒ entrée du territoire (`commune_id` nul), qui répond dès la question suivante dans toute commune sans réponse propre ; la commune d’origine se voit proposer de désactiver sa copie locale (jamais d’office).
+- L’intercommunalité saisit, modifie et désactive aussi des entrées du territoire directement (la RLS le permet déjà ; test qu’une mairie ne le peut pas).
+- Suggestions : les entrées de commune proches présentes dans au moins deux communes sont signalées à l’intercommunalité comme candidates au partage.
+- L’intercommunalité ne lit aucune question d’habitant (journal `mel_question`) : test de cloisonnement.
+- Tests sans réseau : ordre de réponse inchangé (commune → territoire → plateforme), remplacement de `{commune}`, refus sans motif rejeté.
+
+**T29 Carburants autour de la mairie ou autour de moi** (BF-31, décision 0058) ← T10, T19
+- Tâche horaire (verrou PostgreSQL) : lecture du flux instantané v2, départements des territoires seulement, prix **par carburant avec sa date** en base ; fixtures tirées du vrai flux, sans champ d’enseigne ; flux en panne ⇒ derniers prix gardés et datés, supervision alertée.
+- Par défaut, stations dans le rayon de la mairie (le même que l’agenda, un seul réglage, libellé « agenda et carburants » dans la console), triées par distance ; « Autour de moi » envoie une position arrondie à deux décimales, jamais enregistrée ni journalisée (test : aucune table ni journal ne contient de coordonnées d’habitant) ; refus ou panne ⇒ retour à la mairie, annoncé.
+- Chaque station affiche sa distance « à vol d’oiseau », en km à une décimale ; sans coordonnées, pas de distance et l’absence est nommée.
+- Choix du carburant mémorisé sur l’appareil ; tri par prix ou par distance ; relevé le plus récent seul, âge en jours de calendrier écrit en toutes lettres, carburant écarté nommé (tests repris de MAT : deux dates différentes dans une station, relevé d’hier 23 h, changement d’heure).
+- Nom « Station — adresse, ville » par défaut ; l’intercommunalité nomme une station par son identifiant dans sa console, l’adresse de la source affichée à côté ; une mairie ne le peut pas (test RLS).
+- Hors ligne : derniers prix du cache, avec leur date.
+- Tuile « Carburants » en option, au plan du site ; E2E mobile et bureau : clavier, axe, texte ≥ 12 px, cibles ≥ 24 px, contraste des cinq rendus de couleur, réseau externe coupé.
+
 ## Dépendances
 
 ```
@@ -176,4 +211,6 @@ T01 → T02 → T03 → T04 ─┬→ T05 ────────────�
                        ├→ T11 ─────────┤   T13 → T14 ┘ → T24, T25
                        └→ T10 → T15, T17, T18 → T19
                                   T08 → T16
+                                  T08, T13 → T26, T27 ; T18 → T28
+                                  T10, T19 → T29
 ```

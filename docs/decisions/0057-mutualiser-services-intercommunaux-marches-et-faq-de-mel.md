@@ -1,0 +1,13 @@
+# 0057 — Mutualiser : services intercommunaux, marchés du territoire, FAQ de MEL partagée et validée par l’intercommunalité
+
+- **Statut** : accepté (porteur, 12 décembre 2026) ; mise en œuvre par T26, T27, T28. Écarts avec MAT, qui ne connaît qu’une commune.
+- **Contexte** : beaucoup de réponses sont identiques d’une commune à l’autre. Dans MAT, le LAEP et la crèche intercommunale étaient recopiés à quatre endroits à garder en phase, et longtemps présentés comme communaux (ADR-0028 de MAT). Une FAQ de MEL corrigée dans une commune ne profite à aucune autre ; la base permet déjà à l’intercommunalité d’écrire la FAQ du territoire (politique `ecrire` de `faq_entree`), mais aucun écran ne le fait.
+- **Décision** :
+  - **Services intercommunaux (T26)** : une fiche par service, saisie **une fois** par l’intercommunalité, affichée dans toutes les communes ou une sélection (la règle de ciblage des publications, décision 0012). Les **horaires et créneaux ne sont pas recopiés** s’ils changent souvent : la fiche renvoie au contact ou à la page du service (leçon du LAEP de MAT) ; un horaire saisi porte sa date de mise à jour, affichée.
+  - **Marchés du territoire (T27)** : chaque mairie saisit ses marchés (jours, horaires, lieu, période) ; l’habitant voit ceux du territoire, « aujourd’hui », « demain », « cette semaine », avec la commune et la distance, comme l’agenda (décision 0054). Lecture inter-communes par une fonction d’entrée ; jours comptés en dates de calendrier (ADR-0031 de MAT) ; rien d’inventé : un champ absent n’affiche rien.
+  - **FAQ de MEL partagée (T28)** : une mairie **propose** une de ses entrées au territoire ; l’intercommunalité la **valide** (en la relisant et en retirant ce qui est propre à la commune, avec `{commune}` pour le nom), la **corrige** ou la **refuse** avec un motif. Validée, elle devient une entrée **du territoire**, qui répond dans toutes les communes qui n’ont pas leur propre réponse (la plus locale gagne, décision 0008). Sans validation, rien ne se partage : une réponse locale (« la salle des fêtes est rue… ») publiée dans 25 communes serait fausse dans 24.
+- **Conséquences** :
+  - L’intercommunalité a deux nouveaux onglets dans sa console (Services, MEL) et la mairie un onglet Marchés ; chacun journalisé (`journal_admin`).
+  - Aucune question d’habitant ne sort de sa commune : l’intercommunalité ne voit que des **entrées de FAQ** (rédigées par des mairies), jamais le journal des questions (RGPD : chaque commune est responsable de traitement).
+  - Une entrée du territoire ne remplace pas en silence la réponse propre d’une commune : la commune garde la main, et l’intercommunalité voit qui a déjà sa propre réponse.
+  - La montée au niveau **plateforme** (règles nationales) reste au super-admin.
