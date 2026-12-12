@@ -30,6 +30,27 @@ const resume = ({ rapport }) => ({ sources: rapport.map((s) => ({ source: s.sour
 
 export const ROUTES_TERRITOIRE = [
   {
+    // Adresse où les mairies transmettent les signalements qui relèvent de
+    // l’intercommunalité (T25). Vide : le bouton des mairies est grisé.
+    methode: 'get', chemin: '/api/admin/territoire/email-signalements',
+    roles: ['admin_territoire'],
+    traiter: (q, req) => q.query('SELECT email_signalements FROM territoire WHERE id = $1', [req.admin.territoire_id])
+      .then((r) => ({ email: r.rows[0]?.email_signalements ?? null })),
+  },
+  {
+    methode: 'put', chemin: '/api/admin/territoire/email-signalements',
+    roles: ['admin_territoire'],
+    executer: async (req, { pool }) => {
+      const v = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+      if (v && (!EMAIL.test(v) || v.length > 254)) return { statut: 400, corps: { erreur: 'adresse e-mail invalide' } };
+      return withContext(pool, contexteTerritoire(req.admin), async (q) => {
+        await q.query('SELECT app.regler_email_signalements($1)', [v]);
+        await journaliser(q, req.admin, null, { action: 'territoire.email_signalements', detail: { email: v || null } });
+        return { statut: 200, corps: { email: v || null } };
+      });
+    },
+  },
+  {
     methode: 'get', chemin: '/api/admin/territoire/communes',
     roles: ['admin_territoire'],
     traiter: (q) => q.query(

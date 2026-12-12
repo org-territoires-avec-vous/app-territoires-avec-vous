@@ -145,6 +145,7 @@
           "conservation": "1 an après clôture"
         }
       ],
+      "signalements_destinataires": "Un signalement est reçu par la mairie de la commune où il est fait. S’il relève de l’intercommunalité, la mairie peut le transmettre à {territoire} : la catégorie, la description, la photo, le lieu et la date lui sont envoyés, jamais vos coordonnées ni votre lien de suivi.",
       "a_valider": "Ces durées de conservation sont en cours de validation et seront confirmées avant la mise en service.",
       "droits_titre": "Vos droits",
       "droits": "Vous pouvez accéder à vos données, les faire rectifier ou effacer, et vous opposer à leur traitement, en écrivant à la mairie de {commune} :",
