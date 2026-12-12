@@ -195,7 +195,7 @@ Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est v
 
 **T29 Carburants autour de la mairie ou autour de moi** (BF-31, décision 0058) ← T10, T19
 - Tâche horaire (verrou PostgreSQL) : lecture du flux instantané v2, départements des territoires seulement, prix **par carburant avec sa date** en base ; fixtures tirées du vrai flux, sans champ d’enseigne ; flux en panne ⇒ derniers prix gardés et datés, supervision alertée.
-- Par défaut, stations dans le rayon de la mairie, triées par distance ; « Autour de moi » envoie une position arrondie à deux décimales, jamais enregistrée ni journalisée (test : aucune table ni journal ne contient de coordonnées d’habitant) ; refus ou panne ⇒ retour à la mairie, annoncé.
+- Par défaut, stations dans le rayon de la mairie (le même que l’agenda, un seul réglage, libellé « agenda et carburants » dans la console), triées par distance ; « Autour de moi » envoie une position arrondie à deux décimales, jamais enregistrée ni journalisée (test : aucune table ni journal ne contient de coordonnées d’habitant) ; refus ou panne ⇒ retour à la mairie, annoncé.
 - Chaque station affiche sa distance « à vol d’oiseau », en km à une décimale ; sans coordonnées, pas de distance et l’absence est nommée.
 - Choix du carburant mémorisé sur l’appareil ; tri par prix ou par distance ; relevé le plus récent seul, âge en jours de calendrier écrit en toutes lettres, carburant écarté nommé (tests repris de MAT : deux dates différentes dans une station, relevé d’hier 23 h, changement d’heure).
 - Nom « Station — adresse, ville » par défaut ; l’intercommunalité nomme une station par son identifiant dans sa console, l’adresse de la source affichée à côté ; une mairie ne le peut pas (test RLS).

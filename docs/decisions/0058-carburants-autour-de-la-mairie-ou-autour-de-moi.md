@@ -11,6 +11,6 @@
   - **Récupération** : une tâche planifiée (verrou PostgreSQL, décision 0010) lit le flux une fois par heure pour tous les territoires, ne garde que leurs départements et l’écrit en base ; aucun appel au flux pendant une requête d’habitant. Flux injoignable ou mal formé ⇒ on garde les derniers prix, datés, et la supervision le signale ; jamais un prix sans sa date.
 - **Conséquences** :
   - Nouvelles tables (stations, prix par carburant avec date, noms saisis) : données du **territoire** et données publiques, avec RLS et tests de cloisonnement ; la position d’un habitant n’entre dans aucune table.
-  - Le rayon de la commune sert désormais à l’agenda et aux carburants ; si une mairie veut deux rayons différents, ce sera un second réglage.
+  - **Un seul rayon** pour l’agenda et les carburants (porteur, 12 décembre 2026) : pas de second réglage. Le libellé de la console le dit (« Rayon autour de la mairie : agenda et carburants »).
   - L’hôte de la source doit être joignable depuis la production ; il ne l’est pas depuis l’environnement de développement (constat de MAT) : les tests travaillent sur des fixtures tirées du vrai flux, **sans champ d’enseigne** (MAT : des tests verts sur un champ `ensigne` qui n’existe pas).
   - Tuile « Carburants » en option (BF-27), au plan du site, en mobile et au bureau.
