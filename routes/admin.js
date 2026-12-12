@@ -11,6 +11,7 @@ import { exigerRole, contexteAdmin, UUID } from '../lib/acces.js';
 import { importerEpci } from '../lib/referentiel.js';
 import { SIREN } from '../lib/geo.js';
 import { ROUTES_TERRITOIRE } from './territoire.js';
+import { ROUTES_SERVICES } from './services.js';
 import { ROUTES_PUBLICATIONS } from './publications.js';
 import { ROUTES_SIGNALEMENTS } from './signalements.js';
 import { ROUTES_DECHETTERIES } from './dechetteries.js';
@@ -393,6 +394,7 @@ export const ROUTES_ADMIN = [
   ...ROUTES_SUPERVISION,
   ...ROUTES_ARRIVEE,
   ...ROUTES_TERRITOIRE,
+  ...ROUTES_SERVICES,
 ];
 
 // Deux formes de route : traiter(q, req) s’exécute dans le contexte RLS de

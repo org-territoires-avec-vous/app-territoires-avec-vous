@@ -12,6 +12,7 @@ import { etatSite, heureDeParis, ordonner } from '../lib/dechetteries.js';
 import { lireSites } from './dechetteries.js';
 import { urbanisme } from '../lib/urbanisme.js';
 import { creerCache, lireQuestion, repondre } from '../lib/mel.js';
+import { CATEGORIES as CATEGORIES_SERVICE } from '../lib/services.js';
 import { CATEGORIES as CATEGORIES_IDEE, ICONES as ICONES_IDEE, STATUTS as STATUTS_IDEE, lireIdee } from '../lib/idees.js';
 
 const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos, p.video_media,
@@ -100,6 +101,18 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
         distance_km: d === null ? null : Number(d),
         photos: stockage ? ph.map((m) => ({ url: stockage.urlPublique(m.cle), alt: m.alt })) : [],
       })),
+    };
+  }));
+
+  // Services intercommunaux (T26, décision 0057) : ceux qui s’affichent dans
+  // la commune de l’adresse, avec la distance de chaque lieu depuis la mairie.
+  router.get('/api/services', avecCommune(async (q, _req, a) => {
+    const { rows } = await q.query('SELECT * FROM app.services_territoire()');
+    const { rows: [t] } = await q.query('SELECT nom FROM territoire WHERE id = $1', [a.territoire_id]);
+    return {
+      territoire: t?.nom ?? null,
+      categories: CATEGORIES_SERVICE,
+      services: rows.map((s) => ({ ...s, lieux: s.lieux.map((l) => ({ ...l, distance_km: l.distance_km === null ? null : Number(l.distance_km) })) })),
     };
   }));
 

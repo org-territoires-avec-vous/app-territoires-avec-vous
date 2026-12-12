@@ -139,6 +139,13 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - **Partout sur le territoire** (T24, décision 0056) : `commune` facultatif sur les catégories, la photo et l’envoi désigne une autre commune **servie** du territoire ; `GET api/signalements/commune?lat=&lon=` donne la commune du point (geo.api.gouv.fr, par le serveur ; 503 en panne, jamais de commune devinée). Le signalement est rangé chez la commune du lieu, avec `commune_origine_id` ; le jeton vaut sur les deux adresses, le push part sur l’abonnement de l’origine.
 - **Transmettre à l’intercommunalité** (T25, décision 0056) : l’intercommunalité indique une adresse (`PUT api/admin/territoire/email-signalements`) ; la mairie transmet un de ses signalements (`POST api/admin/signalements/:id/transmettre`, `message`, `reponse`, `confirmer`). E-mail d’abord (photo en pièce jointe, ni contact ni jeton), marquage ensuite : un échec ne laisse rien de « transmis ». Statut `en_cours`, réponse publique poussée à l’habitant, filtre `?statut=transmis`.
 
+### Services intercommunaux (T26, décision 0057)
+
+- Console de l’intercommunalité, onglet « Services » : `GET`/`POST api/admin/territoire/services`, `PUT …/services/:id`, `POST …/services/:id/statut` (`brouillon`, `publiee`, `archivee`) ; journal `service.creer`, `service.modifier`, `service.statut`. Une fiche : nom, catégorie, description, un à vingt lieux (« itinérant » sans coordonnées), téléphone, e-mail, page web en https, horaires facultatifs datés (la date ne bouge que s’ils changent), communes ciblées (aucune = toutes).
+- Habitant : `GET api/services` (fonction d’entrée `app.services_territoire()` : publiée, du territoire de l’adresse, ciblant la commune), écran `#services` présent dans toutes les communes et au plan du site, tuile facultative (module `services`, hors grille par défaut).
+- MEL : une fiche publiée a son entrée de la FAQ du territoire (`faq_entree.service_id`, source `service`), réécrite et désactivée avec elle ; une politique RESTRICTIVE la masque au public des communes non ciblées.
+- Tests : `tests/db/services.test.js`, `tests/e2e/services.test.js`.
+
 ### Météo, alertes, eau (T15, décision 0024)
 
 Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens), rendue par `public/meteo-mat.js` ; prévision en cache 30 min, repli daté jusqu’à 6 h sur une panne d’Open-Meteo (décision 0043).

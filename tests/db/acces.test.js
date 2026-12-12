@@ -29,6 +29,8 @@ const MELQ = { A: uid(3081), B: uid(3082), C: uid(3083) };
 const PUBT = { A: uid(3091), B: uid(3091), C: uid(3093) };
 const IDEE = { A: uid(3101), B: uid(3102), C: uid(3103) };
 const FAQ = { A: uid(3111), B: uid(3112), C: uid(3113) };
+// Services intercommunaux : données du territoire (A et B partagent celle de T1).
+const SERV = { A: uid(3121), B: uid(3121), C: uid(3123) };
 
 // Admins fictifs : identité injectée (la session réelle arrive avec T07).
 const ADMINS = {
@@ -49,7 +51,8 @@ async function nettoyer(c) {
   await c.query('DELETE FROM dechetterie WHERE id = ANY($1)', [Object.values(DECH)]);
   await c.query('DELETE FROM mel_question WHERE id = ANY($1)', [Object.values(MELQ)]);
   await c.query('DELETE FROM idee WHERE id = ANY($1)', [Object.values(IDEE)]);
-  await c.query('DELETE FROM faq_entree WHERE id = ANY($1)', [Object.values(FAQ)]);
+  await c.query('DELETE FROM faq_entree WHERE id = ANY($1) OR service_id = ANY($2)', [Object.values(FAQ), Object.values(SERV)]);
+  await c.query('DELETE FROM service_territoire WHERE id = ANY($1)', [Object.values(SERV)]);
   await c.query('COMMIT');
 }
 
@@ -82,6 +85,9 @@ before(async () => {
   for (const [id, t] of [[DECH.A, T1], [DECH.C, T2]]) {
     await seed.query(`INSERT INTO dechetterie (id, territoire_id, nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver)
                       VALUES ($1, $2, 'Essai', 'Essai', 47, 1, '[]', '[]', '04-01', '10-01')`, [id, t]);
+  }
+  for (const [id, t] of [[SERV.A, T1], [SERV.C, T2]]) {
+    await seed.query(`INSERT INTO service_territoire (id, territoire_id, nom, categorie, description) VALUES ($1, $2, 'Essai', 'autre', '')`, [id, t]);
   }
   for (const [id, t] of [[PUBT.A, T1], [PUBT.C, T2]]) {
     await seed.query(`INSERT INTO publication (id, territoire_id, canal, type, titre, corps, statut)
@@ -117,7 +123,7 @@ after(async () => {
 
 const appel = (chemin, role, methode = 'get') => fetch(base + chemin, { method: methode.toUpperCase(), headers: role ? { 'x-essai-role': role } : {} });
 // Identifiants des ressources de A, B, C par type (routes « ressource »).
-const RESSOURCES = { signalement: SIG, commune: { A, B, C }, media: MEDIA, publication: PUB, dechetterie: DECH, mel_question: MELQ, publication_territoire: PUBT, idee: IDEE, faq_entree: FAQ };
+const RESSOURCES = { signalement: SIG, commune: { A, B, C }, media: MEDIA, publication: PUB, dechetterie: DECH, mel_question: MELQ, publication_territoire: PUBT, idee: IDEE, faq_entree: FAQ, service_territoire: SERV };
 const concret = (r, k = 'A') => r.chemin
   .replace(':id', r.ressource ? RESSOURCES[r.ressource][k] : SIG.A)
   .replace(':siren', '999999999')

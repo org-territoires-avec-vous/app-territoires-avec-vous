@@ -846,6 +846,91 @@ CHARGEURS['onglet-territoire-actualites'] = async function actusTerritoire(p) {
 };
 
 // ---------------------------------------------------------------------------
+// Territoire — Services intercommunaux (T26, décision 0057) : une fiche saisie
+// une fois, affichée dans toutes les communes ou une sélection ; horaires
+// facultatifs (sans eux, l’habitant est renvoyé au contact du service).
+const CATEGORIES_SERVICE = [['petite_enfance', 'Petite enfance'], ['jeunesse', 'Jeunesse'], ['emploi_demarches', 'Emploi et démarches'],
+  ['culture', 'Culture'], ['sport', 'Sport'], ['social', 'Social'], ['autre', 'Autre']];
+const STATUTS_SERVICE = { brouillon: 'brouillon', publiee: 'publiée', archivee: 'archivée' };
+
+function ligneLieu(px, l = {}, i) {
+  const n = `${px}-lieu-${i}`;
+  const num = (v) => (v === undefined || v === null ? '' : String(v).replace('.', ','));
+  return elt('fieldset', { class: 'lieu' }, elt('legend', { texte: `Lieu ${i + 1}` }),
+    champ(`${n}-libelle`, 'Lieu (adresse ou nom)', entree(`${n}-libelle`, { maxlength: 200, value: l.libelle ?? '' })),
+    interrupteur(`${n}-itinerant`, 'Itinérant (pas d’adresse fixe)', l.itinerant === true),
+    champ(`${n}-lat`, 'Latitude (facultative)', entree(`${n}-lat`, { inputmode: 'decimal', value: num(l.latitude) }), 'Sans coordonnées, l’habitant ne voit pas de distance.'),
+    champ(`${n}-lon`, 'Longitude (facultative)', entree(`${n}-lon`, { inputmode: 'decimal', value: num(l.longitude) })));
+}
+
+function formulaireService(px, s, communes, libelle, envoyer) {
+  const lieux = elt('div', {});
+  (s?.lieux?.length ? s.lieux : [{}]).forEach((l, i) => lieux.append(ligneLieu(px, l, i)));
+  const cibles = elt('fieldset', { class: 'cibles' }, elt('legend', { texte: 'Communes concernées (aucune cochée : toutes)' }));
+  for (const c of communes) {
+    cibles.append(elt('label', { class: 'option' }, elt('input', { type: 'checkbox', name: `${px}-cible`, value: c.id, checked: s?.communes?.includes(c.id) }), elt('span', { texte: c.nom })));
+  }
+  const form = elt('form', { novalidate: true },
+    champ(`${px}-nom`, 'Nom du service', entree(`${px}-nom`, { maxlength: 120, value: s?.nom ?? '' })),
+    champ(`${px}-categorie`, 'Catégorie', choixListe(`${px}-categorie`, CATEGORIES_SERVICE, s?.categorie ?? 'petite_enfance')),
+    champ(`${px}-description`, 'Description', zoneTexte(`${px}-description`, { rows: 3, maxlength: 2000 })),
+    champ(`${px}-telephone`, 'Téléphone', entree(`${px}-telephone`, { maxlength: 30, value: s?.telephone ?? '' })),
+    champ(`${px}-email`, 'E-mail', entree(`${px}-email`, { type: 'email', maxlength: 254, value: s?.email ?? '' })),
+    champ(`${px}-site`, 'Page web (adresse en https)', entree(`${px}-site`, { type: 'url', maxlength: 500, value: s?.site ?? '' })),
+    champ(`${px}-horaires`, 'Horaires (facultatifs)', zoneTexte(`${px}-horaires`, { rows: 2, maxlength: 1000 }),
+      'Leur date de mise à jour est affichée. S’ils changent souvent, laissez vide : l’habitant est renvoyé au contact du service.'),
+    lieux,
+    bouton('Ajouter un lieu', () => { lieux.append(ligneLieu(px, {}, lieux.children.length)); form.dispatchEvent(new Event('change')); }, { class: 'secondaire' }),
+    cibles,
+    champ(`${px}-statut`, 'État', choixListe(`${px}-statut`, [['brouillon', 'Brouillon'], ['publiee', 'Publiée']], s?.statut === 'publiee' ? 'publiee' : 'brouillon')),
+    elt('button', { type: 'submit' }, libelle));
+  form.querySelector(`#${px}-description`).value = s?.description ?? '';
+  form.querySelector(`#${px}-horaires`).value = s?.horaires ?? '';
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = (k) => document.getElementById(`${px}-${k}`).value.trim();
+    const nombre = (x) => (x === '' ? null : Number(x.replace(',', '.')));
+    envoyer({
+      nom: v('nom'), categorie: v('categorie'), description: v('description'), telephone: v('telephone') || null,
+      email: v('email') || null, site: v('site') || null, horaires: v('horaires') || null, statut: v('statut'),
+      lieux: [...lieux.querySelectorAll('fieldset.lieu')].map((f, i) => {
+        const w = (k) => document.getElementById(`${px}-lieu-${i}-${k}`);
+        return { libelle: w('libelle').value.trim(), itinerant: w('itinerant').checked, latitude: nombre(w('lat').value.trim()), longitude: nombre(w('lon').value.trim()) };
+      }).filter((l) => l.libelle || l.itinerant),
+      communes: [...cibles.querySelectorAll('input:checked')].map((x) => x.value),
+    });
+  });
+  return form;
+}
+
+CHARGEURS['onglet-services'] = async function services(p) {
+  const { services: liste } = await api('territoire/services');
+  const { lignes } = await api('territoire/communes');
+  const st = etat('services-etat');
+  const nouveau = formulaireService('srv-nouveau', null, lignes, 'Enregistrer le service',
+    (corps) => agir(st, 'Service enregistré.', () => api('territoire/services', 'POST', corps), () => recharger(p)));
+  const ul = elt('ul', { class: 'lignes' });
+  for (const s of liste) {
+    const id = s.id.slice(0, 8);
+    const cibles = s.communes.length ? `${s.communes.length} commune(s) ciblée(s)` : 'toutes les communes';
+    const autre = s.statut === 'publiee' ? ['archivee', 'Archiver'] : ['publiee', 'Publier'];
+    ul.append(elt('li', {},
+      elt('span', { class: 'titre', texte: s.nom }),
+      elt('span', { class: 'meta', texte: `${Object.fromEntries(CATEGORIES_SERVICE)[s.categorie]} · ${STATUTS_SERVICE[s.statut]} · ${cibles}${s.horaires_maj_le ? ` · horaires mis à jour le ${date(s.horaires_maj_le)}` : ' · sans horaires'}` }),
+      elt('div', { class: 'actions' },
+        bouton(autre[1], () => agir(st, `Service ${autre[0] === 'publiee' ? 'publié' : 'archivé'}.`, () => api(`territoire/services/${s.id}/statut`, 'POST', { statut: autre[0] }), () => recharger(p)),
+          { 'aria-label': `${autre[1]} « ${s.nom} »` })),
+      elt('details', {}, elt('summary', { texte: 'Modifier' }),
+        formulaireService(`srv-${id}`, s, lignes, 'Enregistrer les modifications',
+          (corps) => agir(st, 'Service mis à jour.', () => api(`territoire/services/${s.id}`, 'PUT', corps), () => recharger(p))))));
+  }
+  remplir(p, elt('h2', { texte: 'Services intercommunaux' }), st,
+    elt('p', { class: 'aide', texte: 'Une fiche saisie ici s’affiche dans l’écran « Services du territoire » des communes choisies ; publiée, elle répond aussi aux questions posées à MEL.' }),
+    elt('details', {}, elt('summary', { texte: 'Ajouter un service' }), nouveau),
+    elt('h3', { texte: 'Fiches' }), liste.length ? ul : vide('Aucun service.'));
+};
+
+// ---------------------------------------------------------------------------
 // Territoire — Déchetteries : import « Mes déchets », création, modification,
 // fermetures exceptionnelles (décision 0038).
 const NOMS_JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];

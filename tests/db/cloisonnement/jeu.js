@@ -186,6 +186,19 @@ export const TABLES = [
     table: 'dechetterie_fermeture', portee: 'territoire', lectureTerritoire: true,
     ligne: (k) => ({ id: uid(1400 + Number(k.slice(1))), dechetterie_id: uid(1300 + Number(k.slice(1))), territoire_id: TERRITOIRES[k].id, du: '2026-12-25', au: '2026-12-25', motif: 'Essai' }),
   },
+  {
+    // Services intercommunaux (T26) : écrits et lus par l’intercommunalité seule.
+    table: 'service_territoire', portee: 'territoire',
+    ligne: (k) => ({ id: uid(1600 + Number(k.slice(1))), territoire_id: TERRITOIRES[k].id, nom: `Service ${k}`, categorie: 'autre', description: 'Essai' }),
+  },
+  {
+    table: 'service_lieu', portee: 'territoire',
+    ligne: (k) => ({ id: uid(1700 + Number(k.slice(1))), service_id: uid(1600 + Number(k.slice(1))), territoire_id: TERRITOIRES[k].id, libelle: 'Essai', ordre: 1 }),
+  },
+  {
+    table: 'service_cible', portee: 'commune',
+    ligne: (k) => ({ service_id: uid(1600 + Number(COMMUNES[k].territoire.slice(1))), territoire_id: t(k), commune_id: c(k) }),
+  },
 ];
 
 // Valeurs par défaut des descripteurs.
