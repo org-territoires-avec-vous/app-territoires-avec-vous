@@ -21,7 +21,7 @@ const ADMINS = {
 };
 // Rendu par rubriques (décision 0033) : l’ordre est celui des rubriques, puis celui de la grille.
 const DEFAUT = ['MEL', 'Je viens d’emménager', 'Mon village', 'Documents officiels', 'Actualités', 'Agenda', 'Vos idées', 'Sondage citoyen',
-  'Signalement', 'Contacter la mairie', 'Associations', 'Entreprises et services'];
+  'Signalement', 'Contacter la mairie', 'Associations', 'Entreprises et services', 'Services du territoire'];
 
 let pool; let serveur; let port;
 
@@ -74,12 +74,12 @@ const grilleDe = async (slug) => {
   return libelles(html.match(/<nav class="rubriques"[\s\S]*?<\/nav>/)[0]);
 };
 
-test('grille par défaut : les mêmes 12 tuiles dans les deux communes', opts, async () => {
+test('grille par défaut : les mêmes 13 tuiles dans les deux communes', opts, async () => {
   assert.deepEqual(await grilleDe('accueil-a'), DEFAUT);
   assert.deepEqual(await grilleDe('accueil-b'), DEFAUT);
   const r = await (await admin('A', 'GET')).json();
   assert.equal(r.personnalisee, false);
-  assert.equal(r.tuiles.length, 12);
+  assert.equal(r.tuiles.length, 13);
 });
 
 test('la mairie réordonne, masque et ajoute : l’habitant le voit, l’autre commune non', opts, async () => {

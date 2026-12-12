@@ -169,6 +169,40 @@ async function communes() {
     etat);
 }
 
+// Services du territoire (T26, décision 0057) : les fiches de
+// l’intercommunalité qui s’affichent dans cette commune, par catégorie. Rien
+// d’inventé : sans horaires, renvoi au contact ; sans coordonnées, pas de distance.
+const dateLongue = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }).format(new Date(d));
+async function services() {
+  const zone = $('#services');
+  if (!zone) return;
+  let r;
+  try { r = await json('api/services'); } catch {
+    zone.replaceChildren(el('h2', { texte: 'Services du territoire' }), el('p', { texte: INDISPONIBLE })); return;
+  }
+  const km = (d) => `${String(d).replace('.', ',')} km`;
+  const lieu = (l) => el('li', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }),
+    l.itinerant ? `${l.libelle} (service itinérant)` : l.distance_km === null ? l.libelle : `${l.libelle}, à ${km(l.distance_km)} de la mairie`);
+  const fiche = (s) => el('article', { class: 'publication service' },
+    el('h4', { texte: s.nom }),
+    ...(s.description ? [el('p', { texte: s.description })] : []),
+    el('ul', { class: 'lieux' }, ...s.lieux.map(lieu)),
+    s.horaires
+      ? el('p', {}, el('strong', { texte: `Horaires (mis à jour le ${dateLongue(s.horaires_maj_le)}) : ` }), s.horaires)
+      : el('p', { texte: 'Jours et horaires : renseignez-vous auprès du service.' }),
+    el('p', { class: 'contacts' },
+      ...(s.telephone ? [el('a', { href: `tel:${s.telephone.replace(/[^\d+]/g, '')}` }, el('span', { 'aria-hidden': 'true', texte: '📞 ' }), s.telephone)] : []),
+      ...(s.email ? [el('a', { href: `mailto:${s.email}` }, el('span', { 'aria-hidden': 'true', texte: '✉️ ' }), s.email)] : []),
+      ...(s.site ? [el('a', { href: s.site, rel: 'noopener' }, el('span', { 'aria-hidden': 'true', texte: '🔗 ' }), `Page du service ${s.nom}`)] : []),
+      ...(!s.telephone && !s.email && !s.site ? ['Contact du service : non indiqué ; la mairie peut vous orienter.'] : [])));
+  const groupes = Object.entries(r.categories).map(([code, libelle]) => [libelle, r.services.filter((s) => s.categorie === code)]).filter(([, l]) => l.length);
+  zone.replaceChildren(
+    el('h2', { texte: 'Services du territoire' }),
+    el('p', { texte: `Les services de ${r.territoire ?? 'l’intercommunalité'} ouverts aux habitants de la commune.` }),
+    ...(groupes.length ? groupes.flatMap(([libelle, liste]) => [el('h3', { texte: libelle }), ...liste.map(fiche)])
+      : [el('div', { class: 'etat-vide' }, el('p', { texte: 'Aucun service de l’intercommunalité n’est encore renseigné pour la commune.' }))]));
+}
+
 // Agenda (T23) : événements à venir de la commune et ceux du territoire qu’elle relaie.
 const quand = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Europe/Paris' }).format(new Date(d));
 async function agenda() {
@@ -1325,4 +1359,4 @@ fenetres();
 bandeauInstallation();
 suivreLecture();
 guideArrivee();
-for (const f of [installation, essentiel, bandeau, actualites, communes, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
+for (const f of [installation, essentiel, bandeau, actualites, communes, services, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});

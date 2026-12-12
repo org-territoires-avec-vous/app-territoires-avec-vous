@@ -274,9 +274,10 @@ if (client) {
   // Les lignes d’une table qui n’est qu’en lecture côté habitant doivent rester
   // lisibles par son admin : vérifié commune par commune, pour les contextes admin.
   test('chaque admin de commune lit sa propre ligne là où il a un droit de lecture', async () => {
-    // push_abonnement : lu par les tâches seules ; anomalie : par le super-admin seul.
+    // push_abonnement : lu par les tâches seules ; anomalie : par le super-admin seul ;
+    // service_cible : par l’intercommunalité seule (T26, la mairie ne gère pas les services).
     const aVerifier = TABLES_METIER.filter((d) => d.portee === 'commune'
-      && !['push_abonnement', 'anomalie'].includes(d.table));
+      && !['push_abonnement', 'anomalie', 'service_cible'].includes(d.table));
     assert.ok(aVerifier.every((d) => chargees.has(d.table)), 'jeu de données non chargé');
     const manquants = [];
     for (const d of aVerifier) {

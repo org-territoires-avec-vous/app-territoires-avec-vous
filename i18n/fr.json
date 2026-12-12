@@ -38,7 +38,7 @@
       "titre": "Rubriques de la console",
       "tableau": "Vue générale", "actualites": "Actualités", "signalements": "Signalements", "idees": "Idées", "mairie": "Fiche mairie", "apparence": "Apparence", "mel": "MEL",
       "arrivee": "Mise en service", "anomalie": "Anomalie",
-      "communes": "Communes", "territoire-actualites": "Actualités du territoire", "dechetteries": "Déchetteries",
+      "communes": "Communes", "territoire-actualites": "Actualités du territoire", "services": "Services", "dechetteries": "Déchetteries",
       "anomalies": "Anomalies", "supervision": "Supervision", "territoires": "Territoires", "plu": "Règles du PLU"
     }
   },
@@ -83,6 +83,7 @@
     "participer_ferme": "Aucun sondage n’est ouvert pour le moment.",
     "pied": "Informations légales",
     "accueil": "Accueil",
+    "services_territoire": "Services du territoire",
     "nouvelle_fenetre": "(nouvelle fenêtre)",
     "editeur": "Éditeur",
     "directeur": "Directeur de la publication",

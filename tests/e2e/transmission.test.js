@@ -124,7 +124,11 @@ test('mairie sans adresse : bouton grisé ; l’intercommunalité saisit l’adr
   await mesurer(mairie);
 
   // Filtre « Transmis » ; 2ᵉ transmission : la question rappelle la première.
+  // L’onglet se redessine : attendre que l’ancienne liste soit partie (sinon le
+  // clic vise un bouton détaché pendant le rechargement, échec intermittent en CI).
+  const ancienne = await sig.locator('ul.lignes').first().elementHandle();
   await sig.getByLabel('Afficher').selectOption('transmis');
+  await mairie.waitForFunction((e) => !e.isConnected, ancienne);
   await sig.locator('li', { hasText: 'Panneau tombé' }).waitFor();
   await sig.locator('summary', { hasText: 'Transmettre à CC Transmise' }).click();
   await sig.getByRole('button', { name: 'Transmettre à CC Transmise' }).click();

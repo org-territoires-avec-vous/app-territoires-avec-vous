@@ -124,7 +124,7 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 
 ### Accueil et pages obligatoires (T12, décision 0023)
 
-- Accueil par rubriques rendu par le serveur dans la coquille (`lib/accueil.js`, `lib/pages.js`, décision 0033) : par défaut les 12 tuiles de MAT (migrations 0010, 0016 et 0017, décision 0034), rangés sous leur rubrique ; sinon les tuiles visibles de la commune. Chaque tuile ouvre son écran (`#ancre`).
+- Accueil par rubriques rendu par le serveur dans la coquille (`lib/accueil.js`, `lib/pages.js`, décision 0033) : par défaut les 12 tuiles de MAT (migrations 0010, 0016 et 0017, décision 0034) et « Services du territoire » (migration 0030, décision 0057), rangés sous leur rubrique ; sinon les tuiles visibles de la commune. Chaque tuile ouvre son écran (`#ancre`).
 - `GET`/`PUT /api/admin/accueil` (mairie) : `{tuiles: [{module, visible} | {libelle, url, visible}]}`, dans l’ordre voulu ; modules connus et sans doublon, tuile externe en `https://`, 18 au plus, au moins une visible. L’habitant voit le changement au rechargement.
 - Pages obligatoires à l’adresse de chaque commune : `plan-du-site`, `mentions-legales`, `donnees-personnelles`, `accessibilite`, liées par le pied de page de toutes les pages. Textes dans `i18n/fr.json` ; coordonnées lues dans la fiche commune, hébergeur dans `HEBERGEUR_NOM` / `HEBERGEUR_ADRESSE` ; absent = « indisponible ».
 - `tests/e2e/accueil.test.js` : axe-core sans violation, texte ≥ 12 px et cibles ≥ 24 px (seuils de MAT, décision 0045), à 375 et 1280 px.
@@ -138,6 +138,13 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Chaque nouveau signalement envoie un e-mail aux destinataires de sa catégorie (BF-54). Statut ou réponse ⇒ push à l’habitant ; la note interne ne sort jamais.
 - **Partout sur le territoire** (T24, décision 0056) : `commune` facultatif sur les catégories, la photo et l’envoi désigne une autre commune **servie** du territoire ; `GET api/signalements/commune?lat=&lon=` donne la commune du point (geo.api.gouv.fr, par le serveur ; 503 en panne, jamais de commune devinée). Le signalement est rangé chez la commune du lieu, avec `commune_origine_id` ; le jeton vaut sur les deux adresses, le push part sur l’abonnement de l’origine.
 - **Transmettre à l’intercommunalité** (T25, décision 0056) : l’intercommunalité indique une adresse (`PUT api/admin/territoire/email-signalements`) ; la mairie transmet un de ses signalements (`POST api/admin/signalements/:id/transmettre`, `message`, `reponse`, `confirmer`). E-mail d’abord (photo en pièce jointe, ni contact ni jeton), marquage ensuite : un échec ne laisse rien de « transmis ». Statut `en_cours`, réponse publique poussée à l’habitant, filtre `?statut=transmis`.
+
+### Services intercommunaux (T26, décision 0057)
+
+- Console de l’intercommunalité, onglet « Services » : `GET`/`POST api/admin/territoire/services`, `PUT …/services/:id`, `POST …/services/:id/statut` (`brouillon`, `publiee`, `archivee`) ; journal `service.creer`, `service.modifier`, `service.statut`. Une fiche : nom, catégorie, description, un à vingt lieux (« itinérant » sans coordonnées), téléphone, e-mail, page web en https, horaires facultatifs datés (la date ne bouge que s’ils changent), communes ciblées (aucune = toutes).
+- Habitant : `GET api/services` (fonction d’entrée `app.services_territoire()` : publiée, du territoire de l’adresse, ciblant la commune), écran `#services` présent dans toutes les communes et au plan du site, tuile facultative (module `services`, hors grille par défaut).
+- MEL : une fiche publiée a son entrée de la FAQ du territoire (`faq_entree.service_id`, source `service`), réécrite et désactivée avec elle ; une politique RESTRICTIVE la masque au public des communes non ciblées.
+- Tests : `tests/db/services.test.js`, `tests/e2e/services.test.js`.
 
 ### Météo, alertes, eau (T15, décision 0024)
 
@@ -186,7 +193,7 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 
 - Au-delà de 1024 px, même coquille : cartes de l’essentiel sur une ligne, rubriques en trois colonnes (décisions 0033 et 0034).
 - Sections « Agenda » (`GET api/agenda`) et « Ma mairie » (fiche : adresse, téléphone, e-mail, horaires ; « indisponible » sinon) sur l’accueil, aux deux largeurs.
-- `tests/e2e/bureau.test.js` : mêmes écrans à 375 et 1280 px, axe, texte ≥ 12 px, cibles ≥ 24 px, repères, écart de hauteur des colonnes de rubriques ≤ 25 % ; chaque écran mesuré.
+- `tests/e2e/bureau.test.js` : mêmes écrans à 375 et 1280 px, axe, texte ≥ 12 px, cibles ≥ 24 px, repères, écart de hauteur des colonnes de rubriques ≤ 25 % (40 % provisoirement, décision 0029) ; chaque écran mesuré.
 
 ### Supervision (T19, décision 0028)
 
