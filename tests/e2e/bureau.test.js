@@ -22,7 +22,7 @@ const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
 const T = uid(5801); const A = uid(5811); const B = uid(5812);
 // Les écrans du pilote : à chaque largeur, chacun doit être visible.
-const ECRANS = [['actualites', 'Actualités'], ['agenda', 'Agenda'], ['mairie', 'Ma mairie'], ['signaler', 'Signalement citoyen'], ['services', 'Services du territoire'], ['marches', 'Marchés']];
+const ECRANS = [['actualites', 'Actualités'], ['agenda', 'Agenda'], ['mairie', 'Ma mairie'], ['signaler', 'Signalement citoyen'], ['services', 'Services du territoire'], ['marches', 'Marchés'], ['carburants', 'Carburants']];
 const HORAIRES = [{ du: 'Lundi', au: 'Vendredi', plages: [{ debut: '08:30', fin: '12:00' }, { debut: '14:00', fin: '17:30' }], commentaire: null }];
 
 let pool; let serveur; let navigateur; let base;

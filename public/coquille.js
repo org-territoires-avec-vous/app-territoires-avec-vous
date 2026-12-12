@@ -14,6 +14,7 @@
 // L’essentiel (décision 0031) : logique pure dans essentiel.js (testée à part).
 import { ambiance, etatMairie, fetes, heureDeParis, heureFr, libelleJours, numeroJour, pictoMeteo } from './essentiel.js';
 import { feteDuJour, libelleFete } from './fete-du-jour.js';
+import { LIBELLES as CARBURANTS, ORDRE as ORDRE_CARBURANTS, ageJours, distanceFr, jourMoisFr, libelleAge, nomStation, ordonner, prixFr, releveFr } from './carburants.js';
 
 const enregistrement = 'serviceWorker' in navigator
   ? navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => null)
@@ -333,6 +334,100 @@ async function marches() {
     { id: 'commune', libelle: 'Ma commune', charger: panneauCommune },
     { id: 'territoire', libelle: r.territoire ?? 'Territoire', charger: panneauTerritoire },
   ]));
+}
+
+// Carburants (T29, décision 0058) : les stations dans le rayon de la mairie,
+// ou « Autour de moi » (position arrondie à deux décimales, envoyée dans le
+// corps de la demande, jamais enregistrée). Distance à vol d’oiseau, écrite
+// en toutes lettres ; relevé le plus récent de chaque station, avec son âge en
+// jours de calendrier ; un carburant écarté est nommé. Hors ligne : les
+// derniers prix gardés sur le téléphone, avec leur date.
+const CLE_CARBURANT = 'tav_carburant';
+const CLE_PRIX_CARBURANTS = `tav_carburants:${new URL('.', location.href).pathname}`;
+async function carburants() {
+  const zone = $('#carburants');
+  if (!zone) return;
+  const titre = el('h2', { texte: 'Carburants' });
+  const garder = (d) => { try { localStorage.setItem(CLE_PRIX_CARBURANTS, JSON.stringify({ le: new Date().toISOString(), d })); } catch { /* affiché quand même */ } };
+  const garde = () => { try { const v = JSON.parse(localStorage.getItem(CLE_PRIX_CARBURANTS) ?? 'null'); return v?.d?.stations ? v : null; } catch { return null; } };
+  let hors = null;
+  let d = await json('api/carburants').then((x) => { garder(x); return x; }).catch(() => null);
+  if (!d) { hors = garde(); d = hors?.d ?? null; }
+  if (!d) { zone.replaceChildren(titre, el('p', { texte: INDISPONIBLE })); return; }
+  let carburant = (() => { try { const v = localStorage.getItem(CLE_CARBURANT); return CARBURANTS[v] ? v : 'gazole'; } catch { return 'gazole'; } })();
+  let tri = 'prix';
+  let avis = '';
+  const etat = el('p', { role: 'status', class: 'aide' });
+  const liste = el('div', {});
+  const boutons = (nom, choix, actuel, changer) => {
+    const bs = choix.map(([v, l]) => {
+      const b = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': String(v === actuel()), texte: l });
+      b.addEventListener('click', () => { changer(v); for (const x of bs) x.setAttribute('aria-pressed', String(x === b)); afficher(); });
+      return b;
+    });
+    return el('div', { class: 'choix-boutons', role: 'group', 'aria-label': nom }, ...bs);
+  };
+  const depuis = () => (d.autour === 'moi' ? 'de vous' : 'de la mairie');
+  const carte = (v) => el('article', { class: 'publication station' },
+    el('h3', { texte: nomStation(v.station) }),
+    el('p', { class: 'prix-carburant', texte: `${CARBURANTS[carburant]} : ${prixFr(v.prix)}` }),
+    el('p', { class: 'date', texte: `${libelleAge(ageJours(v.maj))} — ${releveFr(v.maj)}` }),
+    ...(v.station.nom ? [el('p', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), `${v.station.adresse}, ${v.station.ville}`)] : []),
+    el('p', { class: 'origine' }, el('span', { 'aria-hidden': 'true', texte: '📏 ' }),
+      v.station.distance_km === null ? 'Distance inconnue (position de la station non fournie par la source)'
+        : `À ${distanceFr(v.station.distance_km)} ${depuis()}, à vol d’oiseau`));
+  const afficher = () => {
+    const o = ordonner(d.stations, carburant, tri);
+    const blocs = o.classees.map(carte);
+    if (o.sansPosition.length) blocs.push(el('h3', { texte: 'Sans position connue : non classées par distance' }), ...o.sansPosition.map(carte));
+    if (o.ecartees.length) {
+      blocs.push(el('h3', { texte: 'Prix non réévalués' }), el('ul', {}, ...o.ecartees.map((v) => el('li', {
+        texte: `${nomStation(v.station)} : ${CARBURANTS[carburant]} non réévalué depuis le ${jourMoisFr(v.maj)} — non affiché (la station a déclaré d’autres prix depuis).` }))));
+    }
+    if (!blocs.length) blocs.push(el('div', { class: 'etat-vide' }, el('p', { texte: `Aucun prix de ${CARBURANTS[carburant]} dans ce rayon.` })));
+    liste.replaceChildren(...blocs);
+    const n = o.classees.length + o.sansPosition.length;
+    etat.textContent = [
+      avis,
+      hors ? `Hors ligne : derniers prix gardés sur ce téléphone, lus le ${dateFr(hors.le)}.` : '',
+      d.autour === 'mairie' && !d.mairie_situee ? 'Position de la mairie inconnue : seules les stations de la commune sont affichées, sans distance.' : '',
+      `${n} station${n > 1 ? 's' : ''} à ${d.rayon_km} km ${depuis()} au plus, à vol d’oiseau, avec un prix de ${CARBURANTS[carburant]}.`,
+      o.absentes ? `${o.absentes} autre${o.absentes > 1 ? 's' : ''} sans prix de ${CARBURANTS[carburant]} déclaré.` : '',
+    ].filter(Boolean).join(' ');
+  };
+  // « Autour de moi » : la position du téléphone, arrondie avant l’envoi ;
+  // refus, absence ou panne ⇒ retour à la mairie, en le disant.
+  const moi = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': 'false' }, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), 'Autour de moi');
+  const mairie = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': 'true' }, el('span', { 'aria-hidden': 'true', texte: '🏛️ ' }), 'Autour de la mairie');
+  const mode = (m) => { moi.setAttribute('aria-pressed', String(m === 'moi')); mairie.setAttribute('aria-pressed', String(m !== 'moi')); };
+  const position = () => new Promise((ok, ko) => {
+    if (!navigator.geolocation) { ko(new Error('absente')); return; }
+    navigator.geolocation.getCurrentPosition(ok, ko, { timeout: 10_000, maximumAge: 300_000 });
+  });
+  moi.addEventListener('click', async () => {
+    etat.textContent = 'Recherche de votre position…';
+    try {
+      const p = await position();
+      const r = await json('api/carburants/autour', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ latitude: Math.round(p.coords.latitude * 100) / 100, longitude: Math.round(p.coords.longitude * 100) / 100 }) });
+      d = r; hors = null; avis = ''; mode('moi');
+    } catch {
+      avis = 'Position indisponible : stations autour de la mairie.'; mode('mairie');
+    }
+    afficher();
+  });
+  mairie.addEventListener('click', async () => {
+    const r = await json('api/carburants', { cache: 'no-store' }).catch(() => null);
+    if (r) { d = r; hors = null; garder(r); }
+    avis = ''; mode('mairie'); afficher();
+  });
+  zone.replaceChildren(titre,
+    el('div', { class: 'choix-boutons', role: 'group', 'aria-label': 'Autour de' }, mairie, moi),
+    boutons('Carburant', ORDRE_CARBURANTS.map((c) => [c, CARBURANTS[c]]), () => carburant, (v) => { carburant = v; try { localStorage.setItem(CLE_CARBURANT, v); } catch { /* choix valable pour cette visite */ } }),
+    boutons('Trier', [['prix', 'Moins cher'], ['distance', 'Plus proche']], () => tri, (v) => { tri = v; }),
+    etat, liste,
+    el('p', { class: 'aide', texte: `Prix du flux public national${d.lu_le ? `, lu le ${dateFr(d.lu_le)}` : ''}. Chaque station déclare ses prix elle-même, carburant par carburant.` }));
+  afficher();
 }
 
 async function bandeau() {
@@ -1428,4 +1523,4 @@ fenetres();
 bandeauInstallation();
 suivreLecture();
 guideArrivee();
-for (const f of [installation, essentiel, bandeau, actualites, communes, services, marches, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
+for (const f of [installation, essentiel, bandeau, actualites, communes, services, marches, carburants, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});

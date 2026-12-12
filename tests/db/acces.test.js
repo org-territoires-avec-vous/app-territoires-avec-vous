@@ -137,6 +137,7 @@ const RESSOURCES = { signalement: SIG, commune: { A, B, C }, media: MEDIA, publi
 const concret = (r, k = 'A') => r.chemin
   .replace(':id', r.ressource ? RESSOURCES[r.ressource][k] : SIG.A)
   .replace(':siren', '999999999')
+  .replace(':station', '99000001')
   .replace(':publication', PUB[k]);
 
 test('le registre déclare des rôles connus, et au moins une route par portée', () => {

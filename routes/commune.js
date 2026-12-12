@@ -36,6 +36,7 @@ const STATIQUES = {
   'vendor/maplibre/maplibre-gl.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'vendor', 'maplibre', 'maplibre-gl.js')) },
   'vendor/maplibre/maplibre-gl.css': { type: 'text/css; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'vendor', 'maplibre', 'maplibre-gl.css')) },
   'fete-du-jour.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'fete-du-jour.js')) },
+  'carburants.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'carburants.js')) },
   // Nunito (police variable, licence SIL OFL), auto-hébergée comme dans MAT : aucune requête vers un tiers.
   'polices/nunito-latin.woff2': { type: 'font/woff2', corps: readFileSync(join(RACINE, 'public', 'polices', 'nunito-variable-latin.woff2')) },
   'polices/grapenuts-latin.woff2': { type: 'font/woff2', corps: readFileSync(join(RACINE, 'public', 'polices', 'grapenuts-400-latin.woff2')) },

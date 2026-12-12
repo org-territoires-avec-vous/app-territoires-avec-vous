@@ -13,6 +13,7 @@ import { SIREN } from '../lib/geo.js';
 import { ROUTES_TERRITOIRE } from './territoire.js';
 import { ROUTES_SERVICES } from './services.js';
 import { ROUTES_MARCHES } from './marches.js';
+import { ROUTES_CARBURANTS } from './carburants.js';
 import { ROUTES_MEL_TERRITOIRE } from './mel-territoire.js';
 import { ROUTES_PUBLICATIONS } from './publications.js';
 import { ROUTES_SIGNALEMENTS } from './signalements.js';
@@ -399,6 +400,7 @@ export const ROUTES_ADMIN = [
   ...ROUTES_SERVICES,
   ...ROUTES_MARCHES,
   ...ROUTES_MEL_TERRITOIRE,
+  ...ROUTES_CARBURANTS,
 ];
 
 // Deux formes de route : traiter(q, req) s’exécute dans le contexte RLS de

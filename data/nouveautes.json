@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.26",
+    "date": "2026-12-12",
+    "points": [
+      "Nouvel écran « Carburants » : les prix autour de la mairie ou autour de vous, avec la distance à vol d’oiseau et la date de chaque relevé."
+    ]
+  },
+  {
     "version": "0.25",
     "date": "2026-12-12",
     "points": [
