@@ -319,7 +319,7 @@
   .ecran > h2:first-child::before, .ecran > :first-child > h2:first-child::before { content: var(--ecran-picto, "✨") / ""; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; font-size: 22px;
     background: rgb(255 255 255 / 0.18); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25), 0 4px 12px rgb(0 0 0 / 0.18); }
   .ecran > h2:first-child::after, .ecran > :first-child > h2:first-child::after { content: ""; position: absolute; z-index: -1; right: -30px; bottom: -60px; width: 160px; height: 160px; border-radius: 50%; background: rgb(255 255 255 / 0.07); }
-  #actualites { --ecran-picto: "🔔"; } #agenda { --ecran-picto: "📅"; } #communes { --ecran-picto: "📍"; } #services { --ecran-picto: "🏢"; } #marches { --ecran-picto: "🧺"; } #mairie { --ecran-picto: "🏛️"; }
+  #actualites { --ecran-picto: "🔔"; } #agenda { --ecran-picto: "📅"; } #communes { --ecran-picto: "📍"; } #services { --ecran-picto: "🏢"; } #marches { --ecran-picto: "🧺"; } #carburants { --ecran-picto: "⛽"; } #mairie { --ecran-picto: "🏛️"; }
   #signaler { --ecran-picto: "🚨"; } #mel { --ecran-picto: "👩‍💼"; } #participer, #idees { --ecran-picto: "💡"; } #meteo { --ecran-picto: "🌤️"; }
   #dechets { --ecran-picto: "♻️"; } #urbanisme { --ecran-picto: "🏘️"; } #nouveautes { --ecran-picto: "🆕"; } #bienvenue { --ecran-picto: "📦"; }
   #documents { --ecran-picto: "📁"; } #sondages { --ecran-picto: "📊"; } #associations { --ecran-picto: "🤝"; } #entreprises { --ecran-picto: "🛠️"; }
@@ -352,6 +352,7 @@
   .service .contacts a { display: inline-flex; align-items: center; min-height: 32px; font-weight: 800; }
   .marche .annulation { font-weight: 800; }
   .marche .annulation::before { content: "⚠️ " / ""; }
+  .station .prix-carburant { font-size: 1.1rem; font-weight: 900; }
   .actions-rapides { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; }
   #mairie .action { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px; border-radius: 18px; text-decoration: none; font-size: 0.8rem; font-weight: 900; color: var(--sur-principale, #ffffff);
     background: linear-gradient(135deg, color-mix(in srgb, var(--principale, #1f4d36) 75%, #000000), var(--principale, #1f4d36)); box-shadow: 0 6px 16px color-mix(in srgb, var(--principale, #1f4d36) 35%, transparent); }
@@ -543,6 +544,7 @@
 <section id="communes" class="ecran"></section>
 <section id="services" class="ecran"></section>
 <section id="marches" class="ecran"></section>
+<section id="carburants" class="ecran"></section>
 <section id="mairie" class="ecran">{{mairie}}</section>
 <section id="signaler" class="ecran"></section>
 <section id="mel" class="ecran"></section>

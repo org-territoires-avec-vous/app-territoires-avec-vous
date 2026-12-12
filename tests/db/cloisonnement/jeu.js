@@ -213,6 +213,13 @@ export const TABLES = [
     table: 'marche_annulation', portee: 'commune',
     ligne: (k) => ({ marche_id: id(1800, k), territoire_id: t(k), commune_id: c(k), date: '2030-01-05', motif: 'Essai' }),
   },
+  {
+    // Carburants (T29) : le nom d’une station, saisi par l’intercommunalité pour
+    // son territoire (clé : territoire et identifiant de la station, pas d’id).
+    table: 'carburant_nom', portee: 'territoire',
+    ligne: (k) => ({ territoire_id: TERRITOIRES[k].id, station_id: '99000001', nom: `Station ${k}` }),
+    neuve: () => ({ station_id: '99009999' }),
+  },
 ];
 
 // Valeurs par défaut des descripteurs.
@@ -243,5 +250,6 @@ export function ligneNeuve(d, k, utilisateur = null) {
   const v = { ...d.ligne(k) };
   if (d.auteur) v[d.auteur] = utilisateur;
   if ('id' in v && d.table !== 'commune' && d.table !== 'territoire') v.id = uid(9999);
+  if (d.neuve) Object.assign(v, d.neuve(k));
   return v;
 }

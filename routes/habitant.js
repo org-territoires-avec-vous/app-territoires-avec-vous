@@ -14,6 +14,7 @@ import { urbanisme } from '../lib/urbanisme.js';
 import { creerCache, lireQuestion, repondre } from '../lib/mel.js';
 import { CATEGORIES as CATEGORIES_SERVICE } from '../lib/services.js';
 import { dateParis, passages } from '../lib/marches.js';
+import { positionArrondie } from '../lib/carburants.js';
 import { CATEGORIES as CATEGORIES_IDEE, ICONES as ICONES_IDEE, STATUTS as STATUTS_IDEE, lireIdee } from '../lib/idees.js';
 
 const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos, p.video_media,
@@ -133,6 +134,38 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
         ...m, ici: m.commune_id === a.commune_id, distance_km: d === null ? null : Number(d), passages: passages(m, aujourdhui),
       })),
     };
+  }));
+
+  // Carburants (T29, décision 0058) : les stations dans le rayon de la mairie
+  // (le réglage de l’agenda), ou autour d’une position envoyée par
+  // « Autour de moi » — arrondie à deux décimales, jamais enregistrée ni
+  // journalisée : elle voyage dans le corps d’un POST, pas dans l’adresse.
+  async function carburants(q, a, position) {
+    const { rows } = await q.query('SELECT * FROM app.carburants_autour($1, $2)', [position?.latitude ?? null, position?.longitude ?? null]);
+    const { rows: [c] } = await q.query(
+      `SELECT c.nom, c.latitude IS NOT NULL AS situee, coalesce(p.rayon_evenements_km, 20) AS rayon, app.carburants_flux() AS lu_le
+         FROM commune c LEFT JOIN commune_preference p ON p.commune_id = c.id WHERE c.id = $1`, [a.commune_id],
+    );
+    return {
+      commune: c?.nom ?? null,
+      rayon_km: c?.rayon ?? 20,
+      autour: position ? 'moi' : 'mairie',
+      mairie_situee: Boolean(c?.situee),
+      lu_le: c?.lu_le ?? null,
+      stations: rows.map((s) => ({
+        ...s,
+        distance_km: s.distance_km === null ? null : Number(s.distance_km),
+        prix: s.prix.map((x) => ({ ...x, prix: Number(x.prix) })),
+      })),
+    };
+  }
+  const limiteCarburants = creerLimite({ max: 120, fenetreMs: 3600_000 });
+  router.get('/api/carburants', avecCommune((q, _req, a) => carburants(q, a, null)));
+  router.post('/api/carburants/autour', avecCommune((q, req, a) => {
+    if (!limiteCarburants(`${req.ip}|${a.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+    const position = positionArrondie(req.body?.latitude, req.body?.longitude);
+    if (!position) return { statut: 400, corps: { erreur: 'position invalide' } };
+    return carburants(q, a, position);
   }));
 
   // L’agenda de la commune : ses événements (y compris importés) et ceux du territoire qu’elle relaie.

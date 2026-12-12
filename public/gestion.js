@@ -211,7 +211,7 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
     elt('h3', { texte: 'Réglages' }),
     elt('div', { class: 'carte' },
     elt('label', { class: 'option', for: 'pref-bandeau' }, bandeau, elt('span', { texte: 'Afficher le bandeau de l’intercommunalité sur l’accueil' })),
-    champ('pref-rayon', 'Agenda du territoire : rayon de « Autour de nous »', rayon, 'Distance entre mairies, à vol d’oiseau. Les habitants peuvent aussi afficher tout le territoire.'),
+    champ('pref-rayon', 'Rayon autour de la mairie : agenda et carburants', rayon, 'À vol d’oiseau. Agenda : « Autour de nous » (les habitants peuvent aussi afficher tout le territoire) ; carburants : les stations affichées par défaut.'),
     champ('pref-ical', 'Agenda iCal de la commune (adresse https)', ical, prefs.agenda_ical_le ? `Dernier import : ${date(prefs.agenda_ical_le)} (${prefs.agenda_ical_etat ?? 'état inconnu'}).` : 'Aucun import pour le moment.'),
     elt('div', { class: 'actions' },
       bouton('Enregistrer l’agenda', () => agir(st, 'Agenda enregistré.', () => api('preferences', 'PUT', { agenda_ical_url: ical.value.trim() || null }))),
@@ -776,6 +776,55 @@ CHARGEURS['onglet-territoire-mel'] = async function melTerritoire(p) {
     traitees.length ? elt('ul', { class: 'lignes' }, ...traitees.map((x) => elt('li', {},
       elt('span', { class: 'titre', texte: x.question }),
       elt('span', { class: 'meta', texte: `${x.commune} · ${ETATS_PROPOSITION[x.statut]} le ${date(x.traite_le)}${x.motif_refus ? ` — motif : ${x.motif_refus}` : ''}` })))) : null);
+};
+
+// Carburants (T29, décision 0058) : nommer une station pour tout le
+// territoire, par l’identifiant relevé sur prix-carburants.gouv.fr. L’adresse
+// que donne la source s’affiche à côté : un identifiant recopié de travers se voit.
+CHARGEURS['onglet-carburants'] = async function carburants(p) {
+  const d = await api('territoire/carburants');
+  const st = etat('carburants-etat');
+  const f = d.flux ?? {};
+  const flux = f.reussite_le
+    ? `Dernière lecture du flux : ${date(f.reussite_le)} (${f.stations} stations).`
+    : 'Le flux n’a pas encore été lu : les stations apparaîtront après la première lecture (toutes les heures).';
+  const panne = f.echec_le && (!f.reussite_le || f.echec_le > f.reussite_le) ? `Attention, dernier échec : ${date(f.echec_le)} — ${f.motif ?? 'motif inconnu'}. Les habitants voient les derniers prix, avec leur date.` : null;
+  const source = (x) => (x.connue ? `Source : ${x.adresse}, ${x.cp} ${x.ville}` : 'Attention : identifiant absent du flux lu pour le territoire, vérifiez-le.');
+  const ul = elt('ul', { class: 'lignes' }, ...d.noms.map((x) => {
+    const retirer = elt('button', { type: 'button', class: 'secondaire' }, `Retirer le nom « ${x.nom} »`);
+    retirer.addEventListener('click', () => agir(st, 'Nom retiré : la station reprend celui de la source.', () => api(`territoire/carburants/stations/${x.station_id}`, 'DELETE'), () => recharger(p)));
+    return elt('li', {},
+      elt('span', { class: 'titre', texte: x.nom }),
+      elt('span', { class: 'meta', texte: `Identifiant ${x.station_id} · ${date(x.maj_le)}` }),
+      elt('p', { class: 'aide', texte: source(x) }),
+      retirer);
+  }));
+  const apercu = elt('p', { class: 'aide', id: 'carb-id-source', 'aria-live': 'polite' });
+  const idStation = entree('carb-id', { inputmode: 'numeric', maxlength: 10, autocomplete: 'off', 'aria-describedby': 'carb-id-aide carb-id-source' });
+  idStation.addEventListener('change', async () => {
+    const v = idStation.value.trim();
+    if (!/^[0-9]{6,10}$/.test(v)) { apercu.textContent = v ? 'Identifiant : 6 à 10 chiffres.' : ''; return; }
+    try {
+      const s = await api(`territoire/carburants/stations/${v}`);
+      apercu.textContent = s.connue ? `Source : ${s.adresse}, ${s.cp} ${s.ville}` : 'Attention : identifiant absent du flux lu pour le territoire, vérifiez-le.';
+    } catch { apercu.textContent = 'Vérification impossible pour le moment.'; }
+  });
+  const form = elt('form', { novalidate: true },
+    champ('carb-id', 'Identifiant de la station', idStation, 'Le nombre à la fin de l’adresse de la fiche sur prix-carburants.gouv.fr (…/station/45160005). Ne le déduisez jamais d’une adresse.'),
+    apercu,
+    champ('carb-nom', 'Nom affiché aux habitants', entree('carb-nom', { maxlength: 80 })),
+    elt('button', { type: 'submit' }, 'Nommer la station'));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = (k) => document.getElementById(`carb-${k}`).value.trim();
+    agir(st, 'Station nommée pour tout le territoire.', () => api(`territoire/carburants/stations/${v('id')}`, 'PUT', { nom: v('nom') }), () => recharger(p));
+  });
+  remplir(p, elt('h2', { texte: 'Carburants' }), st,
+    elt('p', { class: 'aide', texte: 'Le flux public des prix ne donne aucune enseigne : sans nom saisi ici, une station s’affiche « Station — adresse, ville ».' }),
+    elt('p', { class: 'aide', texte: flux }),
+    panne ? elt('p', { class: 'aide', texte: panne }) : null,
+    elt('h3', { texte: `Stations nommées (${d.noms.length})` }), d.noms.length ? ul : vide('Aucune station nommée.'),
+    elt('h3', { texte: 'Nommer une station' }), form);
 };
 
 // Lecture du site de la commune (décision 0042) : des propositions mot pour mot,
