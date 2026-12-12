@@ -53,9 +53,12 @@ export const ROUTES_ADMIN = [
       // Historique complet pour la mairie (notes internes comprises : elles ne sortent pas d’ici).
       if (s) {
         s.evenements = (await q.query(
-          `SELECT statut, reponse, note_interne, auteur_id, le FROM signalement_evenement WHERE signalement_id = $1 ORDER BY le`,
+          `SELECT statut, reponse, note_interne, auteur_id, le, transmis_a FROM signalement_evenement WHERE signalement_id = $1 ORDER BY le`,
           [s.id],
         )).rows;
+        // Pour le bouton « Transmettre à … » (T25) : sans adresse, il est grisé.
+        const { rows: [t] } = await q.query('SELECT nom, email_signalements FROM territoire WHERE id = (SELECT territoire_id FROM signalement WHERE id = $1)', [s.id]);
+        s.intercommunalite = { nom: t?.nom ?? null, email: t?.email_signalements ?? null };
       }
       // Lecture d’un espace communal par l’admin du territoire : journalisée (BF-03).
       if (s && req.admin.role === 'admin_territoire') {

@@ -230,7 +230,8 @@ const LIB_SIG = Object.fromEntries(STATUTS_SIG);
 CHARGEURS['onglet-signalements'] = async function signalements(p, filtre = '') {
   const d = await api(`signalements${filtre ? `?statut=${filtre}` : ''}`);
   const st = etat('signalements-etat');
-  const f = choixListe('sig-filtre', [['', 'Tous'], ...STATUTS_SIG], filtre);
+  const f = choixListe('sig-filtre', [['', 'Tous'], ...STATUTS_SIG, ['transmis', 'Transmis à l’intercommunalité']], filtre);
+  const ic = d.intercommunalite ?? {};
   f.addEventListener('change', () => CHARGEURS['onglet-signalements'](p, f.value));
   const ul = elt('ul', { class: 'lignes' });
   for (const s of d.signalements) {
@@ -249,8 +250,10 @@ CHARGEURS['onglet-signalements'] = async function signalements(p, filtre = '') {
     ul.append(elt('li', {},
       elt('span', { class: 'titre', texte: `${s.categorie} — ${LIB_SIG[s.statut] ?? s.statut}` }),
       elt('span', { class: 'meta', texte: `${date(s.cree_le)}${s.photo ? ' · avec photo' : ''}${s.position ? ' · position indiquée' : ''}${s.origine ? ` · envoyé depuis l’application de ${s.origine}` : ''}` }),
+      s.transmis_le ? elt('span', { class: 'meta', texte: `Transmis le ${date(s.transmis_le)} à ${s.transmis_a}` }) : null,
       elt('p', { texte: s.description }),
-      elt('details', {}, elt('summary', { texte: 'Répondre ou changer le statut' }), reponse)));
+      elt('details', {}, elt('summary', { texte: 'Répondre ou changer le statut' }), reponse),
+      ic.nom ? formulaireTransmission(s, id, ic, st, () => CHARGEURS['onglet-signalements'](p, f.value)) : null));
   }
   const fond = elt('div', { class: 'carte-signalements', role: 'region', 'aria-label': 'Carte des signalements' });
   const localises = d.signalements.filter((x) => x.latitude !== null);
@@ -267,6 +270,35 @@ CHARGEURS['onglet-signalements'] = async function signalements(p, filtre = '') {
     await dessinerCarte(fond, localises);
   }
 };
+
+// Transmettre à l’intercommunalité (T25, décision 0056) : un e-mail à l’adresse
+// qu’elle a indiquée (photo jointe, ni contact ni jeton de l’habitant), avec
+// confirmation ; une 2ᵉ transmission se confirme explicitement. Sans adresse,
+// le bouton est grisé et dit pourquoi.
+function formulaireTransmission(s, id, ic, st, recharger) {
+  const sansAdresse = !ic.email;
+  const reponse = zoneTexte(`sig-trans-reponse-${id}`, { rows: 2, maxlength: 2000 });
+  reponse.value = `Votre signalement relève de ${ic.nom} : nous le lui avons transmis.`;
+  const form = elt('form', { class: 'reponse', novalidate: true, 'data-libre': true },
+    sansAdresse ? elt('p', { class: 'aide', id: `sig-trans-aide-${id}`, texte: 'L’intercommunalité n’a pas indiqué d’adresse : la transmission n’est pas possible.' })
+      : elt('p', { class: 'aide', texte: `Un e-mail part à ${ic.email}, avec la photo en pièce jointe. Les coordonnées de l’habitant ne sont pas transmises.` }),
+    champ(`sig-trans-message-${id}`, 'Message à l’intercommunalité (facultatif)', zoneTexte(`sig-trans-message-${id}`, { rows: 2, maxlength: 2000 })),
+    champ(`sig-trans-reponse-${id}`, 'Réponse à l’habitant (il la reçoit)', reponse),
+    elt('button', { type: 'submit', disabled: sansAdresse, 'aria-describedby': sansAdresse ? `sig-trans-aide-${id}` : null }, `Transmettre à ${ic.nom}`));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (sansAdresse) return;
+    const question = s.transmis_le
+      ? `Ce signalement a déjà été transmis le ${date(s.transmis_le)} à ${s.transmis_a}. Le transmettre de nouveau à ${ic.email} ?`
+      : `Transmettre ce signalement à ${ic.nom} (${ic.email}) ?`;
+    if (!window.confirm(question)) return;
+    const v = (k) => document.getElementById(`sig-trans-${k}-${id}`).value.trim() || null;
+    agir(st, `Signalement transmis à ${ic.nom}.`, () => api(`signalements/${s.id}/transmettre`, 'POST', {
+      message: v('message'), reponse: v('reponse'), confirmer: Boolean(s.transmis_le),
+    }), recharger);
+  });
+  return elt('details', {}, elt('summary', { texte: `Transmettre à ${ic.nom}` }), form);
+}
 
 // Catégories de signalement : libellé, destinataires (e-mail), active ou non.
 // Une catégorie ne se supprime pas (des signalements la citent) : elle se désactive.
@@ -310,7 +342,7 @@ function formulaireCategories(p, categories, st) {
 const ECRANS = { actualites: 'Actualités', agenda: 'Agenda', signaler: 'Signaler', mel: 'MEL', meteo: 'Météo', dechets: 'Déchets', mairie: 'Ma mairie',
   idees: 'Vos idées', participer: 'Je participe', urbanisme: 'Urbanisme', communes: 'Communes du territoire', nouveautes: 'Nouveautés', 'guide-arrivee': 'Je viens d’emménager' };
 const ACTIONS = { 'idee.suite': 'Idée : suite donnée', 'signalement.categories': 'Catégories de signalement modifiées', 'signalement.lire': 'Signalement consulté',
-  'signalement.traiter': 'Signalement traité', 'publication.creer': 'Actualité publiée', 'publication.archiver': 'Actualité archivée',
+  'signalement.traiter': 'Signalement traité', 'signalement.transmettre': 'Signalement transmis à l’intercommunalité', 'publication.creer': 'Actualité publiée', 'publication.archiver': 'Actualité archivée',
   'relais.ajouter': 'Actualité du territoire relayée', 'relais.retirer': 'Relais retiré', 'fiche.saisir': 'Fiche mairie modifiée', 'fiche.valider': 'Fiche mairie vérifiée',
   'identite.modifier': 'Apparence modifiée', 'accueil.modifier': 'Accueil modifié', 'preferences.modifier': 'Réglages modifiés', 'mel.arbre': 'Arbre de MEL modifié',
   'mel.corriger': 'Réponse de MEL corrigée', 'mel.valider': 'Réponse de MEL validée', 'mel.supprimer': 'Question à MEL supprimée',
@@ -727,8 +759,24 @@ CHARGEURS['onglet-communes'] = async function communes(p) {
       ficheCommune(c),
       elt('details', {}, elt('summary', { texte: 'Inviter un administrateur' }), invit)));
   }
-  remplir(p, elt('h2', { texte: 'Communes du territoire' }), st, lignes.length ? ul : vide('Aucune commune.'));
+  remplir(p, elt('h2', { texte: 'Communes du territoire' }), st, await formulaireEmailSignalements(p, st), lignes.length ? ul : vide('Aucune commune.'));
 };
+
+// Adresse où les mairies transmettent les signalements qui relèvent de
+// l’intercommunalité (T25). Vide : leur bouton « Transmettre » est grisé.
+async function formulaireEmailSignalements(p, st) {
+  const { email } = await api('territoire/email-signalements');
+  const form = elt('form', { id: 'email-signalements', novalidate: true },
+    elt('h3', { texte: 'Signalements transmis par les mairies' }),
+    champ('email-signalements-adresse', 'Adresse e-mail', entree('email-signalements-adresse', { type: 'email', maxlength: 254, autocomplete: 'off', value: email ?? '' }),
+      'Une mairie peut vous transmettre un signalement qui relève de l’intercommunalité : il arrive à cette adresse, photo jointe, sans les coordonnées de l’habitant. Laissée vide, la transmission n’est pas proposée aux mairies.'),
+    elt('button', { type: 'submit' }, 'Enregistrer l’adresse'));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    agir(st, 'Adresse enregistrée.', () => api('territoire/email-signalements', 'PUT', { email: document.getElementById('email-signalements-adresse').value }), () => recharger(p));
+  });
+  return form;
+}
 
 // La fiche d’une commune, en lecture : c’est la mairie qui la saisit (onglet
 // « Fiche mairie ») ; l’intercommunalité voit ce qui est prérempli, à vérifier

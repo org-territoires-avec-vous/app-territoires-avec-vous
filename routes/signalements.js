@@ -4,6 +4,7 @@ import { withContext } from '../db/contexte.js';
 import { contexteAdmin, UUID } from '../lib/acces.js';
 import { journaliser } from '../lib/intervention.js';
 import { STATUTS, lireEvenement, notifierHabitant } from '../lib/signalements.js';
+import { lireTransmission, messageTransmission, nomPiece, reponseParDefaut } from '../lib/transmission.js';
 
 const EMAIL = /^[^\s@,]{1,64}@[^\s@,]{1,253}$/;
 
@@ -25,6 +26,15 @@ export function lireCategories(liste) {
   return { categories };
 }
 
+// Abonnement expiré : mis en échec, jamais supprimé — dans le contexte
+// systeme de la commune d’ORIGINE, à qui l’abonnement appartient (décision 0056).
+async function marquerExpire(pool, s, notification) {
+  if (!notification?.expire) return;
+  await withContext(pool, { role: 'systeme', territoire: s.territoire_id, commune: s.commune_origine_id },
+    (q) => q.query('UPDATE push_abonnement SET echec_le = now() WHERE id = $1', [notification.expire]));
+  delete notification.expire;
+}
+
 const lireLesCategories = (q) => q.query('SELECT id, libelle, destinataires, actif, ordre FROM signalement_categorie ORDER BY ordre')
   .then((r) => ({ categories: r.rows }));
 
@@ -33,18 +43,26 @@ export const ROUTES_SIGNALEMENTS = [
     methode: 'get', chemin: '/api/admin/signalements',
     roles: ['admin_commune'],
     traiter: async (q, req) => {
+      // « transmis » n’est pas un statut : un filtre sur la dernière transmission (T25).
+      const transmis = req.query.statut === 'transmis';
       const statut = STATUTS.includes(req.query.statut) ? req.query.statut : null;
       const { rows } = await q.query(
         `SELECT s.id, s.statut, s.description, s.cree_le, s.clos_le, c.libelle AS categorie,
                 s.photo_media IS NOT NULL AS photo, s.latitude IS NOT NULL AS position,
                 s.latitude::float8 AS latitude, s.longitude::float8 AS longitude,
-                CASE WHEN s.commune_origine_id <> s.commune_id THEN o.nom END AS origine
+                CASE WHEN s.commune_origine_id <> s.commune_id THEN o.nom END AS origine,
+                t.le AS transmis_le, t.transmis_a
            FROM signalement s JOIN signalement_categorie c ON c.id = s.categorie_id
            LEFT JOIN commune o ON o.id = s.commune_origine_id
+           LEFT JOIN LATERAL (SELECT le, transmis_a FROM signalement_evenement
+                               WHERE signalement_id = s.id AND transmis_a IS NOT NULL ORDER BY le DESC LIMIT 1) t ON true
           WHERE s.commune_id = $1 AND ($2::statut_signalement IS NULL OR s.statut = $2)
-          ORDER BY s.cree_le DESC LIMIT 200`, [req.admin.commune_id, statut],
+            AND (NOT $3 OR t.le IS NOT NULL)
+          ORDER BY s.cree_le DESC LIMIT 200`, [req.admin.commune_id, statut, transmis],
       );
-      return { signalements: rows };
+      // Pour le bouton « Transmettre à … » (T25) : sans adresse, il est grisé.
+      const { rows: [t] } = await q.query('SELECT nom, email_signalements FROM territoire WHERE id = $1', [req.admin.territoire_id]);
+      return { signalements: rows, intercommunalite: { nom: t?.nom ?? null, email: t?.email_signalements ?? null } };
     },
   },
   {
@@ -79,14 +97,70 @@ export const ROUTES_SIGNALEMENTS = [
         return { statut: 200, corps: { statut: d.statut ?? s.statut, notification }, s };
       });
       if (!r) return { statut: 404, corps: { erreur: 'introuvable' } };
-      // Abonnement expiré : mis en échec, jamais supprimé — dans le contexte
-      // systeme de la commune d’ORIGINE, à qui l’abonnement appartient (décision 0056).
-      if (r.corps?.notification?.expire) {
-        await withContext(pool, { role: 'systeme', territoire: r.s.territoire_id, commune: r.s.commune_origine_id },
-          (q) => q.query('UPDATE push_abonnement SET echec_le = now() WHERE id = $1', [r.corps.notification.expire]));
-        delete r.corps.notification.expire;
-      }
+      await marquerExpire(pool, r.s, r.corps?.notification);
       return { statut: r.statut, corps: r.corps };
+    },
+  },
+  {
+    // Transmettre à l’intercommunalité (T25) : un e-mail à l’adresse qu’elle a
+    // indiquée, la photo en pièce jointe, ni contact ni jeton de l’habitant.
+    // Envoi d’abord, marquage ensuite : un échec ne laisse rien de « transmis ».
+    methode: 'post', chemin: '/api/admin/signalements/:id/transmettre', ressource: 'signalement',
+    roles: ['admin_commune'],
+    executer: async (req, { pool, envoyerMail, envoyerPush, stockage }) => {
+      const t = lireTransmission(req.body);
+      const s = await withContext(pool, contexteAdmin(req.admin), async (q) => {
+        const { rows: [r] } = await q.query(
+          `SELECT s.id, s.territoire_id, s.commune_id, s.commune_origine_id, s.description, s.cree_le,
+                  s.latitude::float8 AS latitude, s.longitude::float8 AS longitude,
+                  s.photo_media IS NOT NULL AS photo, m.cle_objet, m.type_mime AS type_photo,
+                  c.libelle AS categorie, co.nom AS commune, f.email AS email_mairie, f.telephone AS telephone_mairie,
+                  te.nom AS territoire, te.email_signalements,
+                  (SELECT max(le) FROM signalement_evenement WHERE signalement_id = s.id AND transmis_a IS NOT NULL) AS deja
+             FROM signalement s JOIN signalement_categorie c ON c.id = s.categorie_id
+             JOIN commune co ON co.id = s.commune_id JOIN territoire te ON te.id = s.territoire_id
+             LEFT JOIN commune_fiche f ON f.commune_id = s.commune_id
+             LEFT JOIN media m ON m.id = s.photo_media
+            WHERE s.id = $1`, [req.params.id],
+        );
+        return r ?? null;
+      });
+      if (!s) return { statut: 404, corps: { erreur: 'introuvable' } };
+      if (t.erreur) return { statut: 400, corps: { erreur: t.erreur } };
+      if (!s.email_signalements) return { statut: 409, corps: { erreur: 'L’intercommunalité n’a pas indiqué d’adresse' } };
+      if (s.deja && !t.donnees.confirmer) {
+        return { statut: 409, corps: { erreur: 'déjà transmis : confirmer pour transmettre de nouveau', transmis_le: s.deja } };
+      }
+      if (!envoyerMail) return { statut: 503, corps: { erreur: 'envoi d’e-mails non configuré' } };
+      const pieces = [];
+      try {
+        if (s.photo) {
+          if (!stockage || !s.cle_objet) throw new Error('stockage des fichiers non configuré');
+          pieces.push({ nom: nomPiece(s), type: s.type_photo, contenu: await stockage.lire(s.cle_objet) });
+        }
+        const m = messageTransmission(s, t.donnees);
+        await envoyerMail({ a: s.email_signalements, sujet: m.sujet, texte: m.texte, pieces });
+      } catch (e) {
+        console.error(`signalement ${s.id} : transmission à l’intercommunalité non envoyée (${e.message})`);
+        return { statut: 502, corps: { erreur: `e-mail non envoyé : ${e.message}` } };
+      }
+      const reponse = t.donnees.reponse ?? reponseParDefaut(s.territoire);
+      const r = await withContext(pool, contexteAdmin(req.admin), async (q) => {
+        await q.query(
+          `INSERT INTO signalement_evenement (signalement_id, territoire_id, commune_id, statut, reponse, note_interne, auteur_id, transmis_a)
+           VALUES ($1, $2, $3, 'en_cours', $4, $5, $6, $7)`,
+          [s.id, s.territoire_id, s.commune_id, reponse,
+            t.donnees.message ? `Message à l’intercommunalité : ${t.donnees.message}` : null, req.admin.utilisateur_id, s.email_signalements],
+        );
+        await q.query(`UPDATE signalement SET statut = 'en_cours', clos_le = NULL WHERE id = $1`, [s.id]);
+        await journaliser(q, req.admin, s.commune_id, {
+          action: 'signalement.transmettre', cible: s.id,
+          detail: { a: s.email_signalements, photo: s.photo, nouvelle: Boolean(s.deja) },
+        });
+        return notifierHabitant(q, envoyerPush, s.id, { statut: 'en_cours', reponse });
+      });
+      await marquerExpire(pool, s, r);
+      return { statut: 200, corps: { statut: 'en_cours', transmis_a: s.email_signalements, reponse, notification: r } };
     },
   },
   {
