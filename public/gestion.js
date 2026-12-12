@@ -680,16 +680,103 @@ function formulaireFaq(id, e, libelle, envoyer, libre = false) {
   });
   return f;
 }
-const SOURCES_FAQ = { saisie: 'saisie par la mairie', correction: 'correction d’une réponse', arrivee: 'saisie à l’arrivée', reprise_mat: 'reprise de MAT' };
+const SOURCES_FAQ = { saisie: 'saisie', correction: 'correction d’une réponse', arrivee: 'saisie à l’arrivée', reprise_mat: 'reprise de MAT', partage: 'partagée par une mairie', service: 'service intercommunal' };
+// Partage au territoire (T28) : l’état de la dernière proposition, et le bouton
+// pour proposer (sauf si une proposition attend déjà). Validée, la commune peut
+// retirer sa copie locale — jamais d’office.
+const ETATS_PROPOSITION = { proposee: 'proposée au territoire, en attente', validee: 'validée par l’intercommunalité', refusee: 'refusée par l’intercommunalité' };
+function partageFaq(p, st, e, id) {
+  const pr = e.proposition;
+  const etat = pr ? elt('p', { class: 'aide', texte: `Partage : ${ETATS_PROPOSITION[pr.statut]} (${date(pr.le)})${pr.statut === 'refusee' ? ` — motif : ${pr.motif}` : ''}.` }) : null;
+  const retirer = pr?.statut === 'validee' && e.active
+    ? elt('p', {}, elt('span', { texte: 'La réponse du territoire s’applique aussi chez vous ; votre réponse locale reste prioritaire tant qu’elle est active. ' }),
+      bouton('Retirer ma réponse locale', () => agir(st, 'Réponse locale retirée : celle du territoire répond désormais.',
+        () => api(`mel/faq/${e.id}`, 'PUT', { question: e.question, reponse: e.reponse, active: false }), () => recharger(p)),
+      { class: 'secondaire', 'aria-label': `Retirer ma réponse locale à « ${e.question} »` }))
+    : null;
+  if (pr?.statut === 'proposee') return [etat];
+  const form = elt('form', { novalidate: true, 'data-libre': true },
+    champ(`${id}-com`, 'Commentaire pour l’intercommunalité (facultatif)', zoneTexte(`${id}-com`, { rows: 2, maxlength: 500 })),
+    elt('button', { type: 'submit' }, 'Proposer au territoire'));
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    agir(st, 'Proposée au territoire : l’intercommunalité va la relire.',
+      () => api(`mel/faq/${e.id}/proposer`, 'POST', { commentaire: document.getElementById(`${id}-com`).value.trim() }), () => recharger(p));
+  });
+  return [etat, retirer, elt('details', {}, elt('summary', { texte: 'Proposer au territoire' }),
+    elt('p', { class: 'aide', texte: 'Validée par l’intercommunalité, cette réponse servira dans toutes les communes qui n’ont pas la leur. Votre réponse locale reste active pendant ce temps.' }), form)];
+}
 function ligneFaq(p, st, e) {
   const id = `faq-${e.id.slice(0, 8)}`;
   return elt('li', {},
     elt('span', { class: 'titre', texte: e.question }),
     elt('span', { class: 'meta' }, `${SOURCES_FAQ[e.source] ?? e.source} · ${date(e.maj_le)} `, e.active ? null : elt('span', { class: 'badge rouge', texte: 'retirée' })),
     elt('p', { texte: e.reponse }),
+    ...partageFaq(p, st, e, id),
     elt('details', {}, elt('summary', { texte: 'Modifier ou retirer' }),
       formulaireFaq(id, e, 'Enregistrer', (v) => agir(st, 'FAQ mise à jour.', () => api(`mel/faq/${e.id}`, 'PUT', v), () => recharger(p)))));
 }
+
+// ---------------------------------------------------------------------------
+// Territoire — MEL (T28, décision 0057) : propositions des mairies, entrées du
+// territoire, suggestions. Aucune question d’habitant n’est visible ici.
+CHARGEURS['onglet-territoire-mel'] = async function melTerritoire(p) {
+  const d = await api('territoire/mel');
+  const st = etat('territoire-mel-etat');
+  const attente = d.propositions.filter((x) => x.statut === 'proposee');
+  const traitees = d.propositions.filter((x) => x.statut !== 'proposee');
+  const ulP = elt('ul', { class: 'lignes' });
+  for (const x of attente) {
+    const id = `prop-${x.id.slice(0, 8)}`;
+    const valider = formulaireFaq(`${id}-v`, { question: x.question, reponse: x.reponse }, 'Valider pour le territoire',
+      (v) => agir(st, 'Validée : la réponse sert dans toutes les communes sans réponse propre.', () => api(`territoire/mel/propositions/${x.id}/valider`, 'POST', v), () => recharger(p)), true);
+    const refus = elt('form', { novalidate: true, 'data-libre': true },
+      champ(`${id}-motif`, 'Motif du refus (transmis à la mairie)', zoneTexte(`${id}-motif`, { rows: 2, maxlength: 500 })),
+      elt('button', { type: 'submit' }, 'Refuser'));
+    refus.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      agir(st, 'Proposition refusée.', () => api(`territoire/mel/propositions/${x.id}/refuser`, 'POST', { motif: document.getElementById(`${id}-motif`).value.trim() }), () => recharger(p));
+    });
+    ulP.append(elt('li', {},
+      elt('span', { class: 'titre', texte: x.question }),
+      elt('span', { class: 'meta', texte: `Proposée par ${x.commune} · ${date(x.cree_le)}` }),
+      elt('p', { texte: x.reponse }),
+      x.commentaire ? elt('p', { class: 'aide', texte: `Commentaire de la mairie : ${x.commentaire}` }) : null,
+      elt('p', { class: 'aide', texte: x.communes_avec_reponse.length
+        ? `Ont déjà leur propre réponse (elle restera prioritaire chez elles) : ${x.communes_avec_reponse.join(', ')}.`
+        : 'Aucune autre commune n’a sa propre réponse à cette question.' }),
+      elt('details', {}, elt('summary', { texte: 'Relire et valider' }),
+        elt('p', { class: 'aide', texte: 'Retirez ce qui est propre à la commune ; écrivez {commune} pour le nom de la commune de l’habitant.' }), valider),
+      elt('details', {}, elt('summary', { texte: 'Refuser' }), refus)));
+  }
+  const ulE = elt('ul', { class: 'lignes' });
+  for (const e of d.entrees) {
+    const id = `ft-${e.id.slice(0, 8)}`;
+    ulE.append(elt('li', {},
+      elt('span', { class: 'titre', texte: e.question }),
+      elt('span', { class: 'meta' }, `${e.service ? 'fiche d’un service intercommunal' : (SOURCES_FAQ[e.source] ?? e.source)} · ${date(e.maj_le)} `, e.active ? null : elt('span', { class: 'badge rouge', texte: 'retirée' })),
+      elt('p', { texte: e.reponse }),
+      e.service ? elt('p', { class: 'aide', texte: 'Elle suit la fiche du service (onglet Services).' })
+        : elt('details', {}, elt('summary', { texte: 'Modifier ou retirer' }),
+          formulaireFaq(id, e, 'Enregistrer', (v) => agir(st, 'FAQ du territoire mise à jour.', () => api(`territoire/mel/faq/${e.id}`, 'PUT', v), () => recharger(p))))));
+  }
+  const ajout = formulaireFaq('ft-nouvelle', {}, 'Ajouter à la FAQ du territoire',
+    (v) => agir(st, 'Ajoutée : MEL l’utilise dans toutes les communes sans réponse propre.', () => api('territoire/mel/faq', 'POST', v), () => recharger(p)));
+  const ulS = elt('ul', { class: 'lignes' }, ...d.suggestions.map((x) => elt('li', {},
+    elt('span', { class: 'titre', texte: x.question }), elt('span', { class: 'meta', texte: `Réponses propres dans : ${x.communes.join(', ')}` }))));
+  remplir(p, elt('h2', { texte: 'MEL du territoire' }), st,
+    elt('p', { class: 'aide', texte: 'Une réponse du territoire sert dans toutes les communes qui n’ont pas la leur (la plus locale gagne). Les questions posées par les habitants restent dans leur commune : elles ne sont pas visibles ici.' }),
+    elt('h3', { texte: `Propositions des mairies à traiter (${attente.length})` }), attente.length ? ulP : vide('Aucune proposition en attente.'),
+    elt('h3', { texte: `FAQ du territoire (${d.entrees.length})` }), d.entrees.length ? ulE : vide('Aucune entrée du territoire.'),
+    ajout,
+    elt('h3', { texte: `Candidates au partage (${d.suggestions.length})` }),
+    elt('p', { class: 'aide', texte: 'Questions auxquelles au moins deux communes ont chacune leur réponse.' }),
+    d.suggestions.length ? ulS : vide('Aucune pour l’instant.'),
+    traitees.length ? elt('h3', { texte: `Propositions traitées (${traitees.length})` }) : null,
+    traitees.length ? elt('ul', { class: 'lignes' }, ...traitees.map((x) => elt('li', {},
+      elt('span', { class: 'titre', texte: x.question }),
+      elt('span', { class: 'meta', texte: `${x.commune} · ${ETATS_PROPOSITION[x.statut]} le ${date(x.traite_le)}${x.motif_refus ? ` — motif : ${x.motif_refus}` : ''}` })))) : null);
+};
 
 // Lecture du site de la commune (décision 0042) : des propositions mot pour mot,
 // gardées le temps de la visite, à relire puis ajouter une à une.

@@ -152,6 +152,13 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Habitant : `GET api/marches` (fonction d’entrée `app.marches_territoire()` : marchés affichés des communes servies du territoire de l’adresse, période non finie, commune, distance depuis la mairie — vers le lieu du marché s’il a des coordonnées, sinon vers sa mairie —, annulations à venir). Les passages des sept jours se calculent dans `lib/marches.js` en dates de calendrier de Paris (ADR-0031 de MAT). Écran `#marches` à deux onglets (« Ma commune », le territoire), regroupés en « Aujourd’hui », « Demain », « Cette semaine », puis « Pas de marché cette semaine » (le marché reste nommé) ; une date annulée reste affichée avec son motif ; filtre « Autour de nous » au rayon de l’agenda. Au plan du site dans toutes les communes ; tuile facultative (module `marches`).
 - Tests : `tests/marches.test.js` (changements d’heure, fin de période, date annulée), `tests/db/marches.test.js`, `tests/e2e/marches.test.js`.
 
+### FAQ de MEL partagée (T28, décision 0057)
+
+- Mairie, onglet « MEL » : « Proposer au territoire » sur une entrée de la commune (`POST api/admin/mel/faq/:id/proposer`, commentaire facultatif, une seule proposition en attente par entrée) ; l’état (proposée, validée, refusée avec motif) s’affiche sous l’entrée, qui reste active. Validée, la mairie peut « Retirer ma réponse locale » — jamais d’office.
+- Intercommunalité, onglet « MEL » : `GET api/admin/territoire/mel` (propositions avec la commune d’origine et les communes qui ont déjà leur propre réponse, entrées du territoire, candidates au partage présentes dans deux communes au moins) ; `POST …/propositions/:id/valider` (texte relu, `{commune}` pour le nom) crée une entrée du territoire (source `partage`) ; `POST …/propositions/:id/refuser` (motif obligatoire) ; `POST`/`PUT …/territoire/mel/faq` pour saisir directement (les entrées d’un service intercommunal suivent leur fiche). Journal `mel.proposer`, `mel.valider_partage`, `mel.refuser_partage`, `mel.faq_territoire`.
+- Base : migration `0032_faq_partagee.sql` (`faq_proposition` : créée par la mairie, traitée par l’intercommunalité) ; politique RESTRICTIVE `pas_intercommunalite` : l’intercommunalité ne lit ni n’écrit aucune ligne de `mel_question`, même en intervenant dans une commune. Rapprochement des questions par mots porteurs (`lib/faq-partage.js`, moteur de MEL).
+- Tests : `tests/faq-partage.test.js`, `tests/db/faq-partage.test.js`, `tests/e2e/faq-partage.test.js`.
+
 ### Météo, alertes, eau (T15, décision 0024)
 
 Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens), rendue par `public/meteo-mat.js` ; prévision en cache 30 min, repli daté jusqu’à 6 h sur une panne d’Open-Meteo (décision 0043).

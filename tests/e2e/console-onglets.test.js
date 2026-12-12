@@ -173,7 +173,7 @@ test('console de l’intercommunalité : communes, publication ciblée, archivag
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
   await page.goto(`${base}/gestion-b/admin`);
-  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Communes', 'Actualités du territoire', 'Services', 'Déchetteries', 'Anomalie']);
+  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Communes', 'Actualités du territoire', 'Services', 'MEL', 'Déchetteries', 'Anomalie']);
   const communes = page.locator('#onglet-communes');
   await communes.getByRole('heading', { name: 'Communes du territoire' }).waitFor();
   assert.equal(await communes.getByRole('link', { name: 'Ouvrir l’application de Gestion A' }).getAttribute('href'), '/gestion-a/');

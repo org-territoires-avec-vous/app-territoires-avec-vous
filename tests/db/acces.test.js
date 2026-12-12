@@ -32,6 +32,8 @@ const FAQ = { A: uid(3111), B: uid(3112), C: uid(3113) };
 // Services intercommunaux : données du territoire (A et B partagent celle de T1).
 const SERV = { A: uid(3121), B: uid(3121), C: uid(3123) };
 const MARCHE = { A: uid(3131), B: uid(3132), C: uid(3133) };
+const PROP = { A: uid(3141), B: uid(3142), C: uid(3143) };
+const FAQT = { A: uid(3151), B: uid(3151), C: uid(3153) };
 
 // Admins fictifs : identité injectée (la session réelle arrive avec T07).
 const ADMINS = {
@@ -53,7 +55,8 @@ async function nettoyer(c) {
   await c.query('DELETE FROM mel_question WHERE id = ANY($1)', [Object.values(MELQ)]);
   await c.query('DELETE FROM idee WHERE id = ANY($1)', [Object.values(IDEE)]);
   await c.query('DELETE FROM marche WHERE id = ANY($1)', [Object.values(MARCHE)]);
-  await c.query('DELETE FROM faq_entree WHERE id = ANY($1) OR service_id = ANY($2)', [Object.values(FAQ), Object.values(SERV)]);
+  await c.query('DELETE FROM faq_proposition WHERE faq_id = ANY($1)', [Object.values(FAQ)]);
+  await c.query('DELETE FROM faq_entree WHERE id = ANY($1) OR service_id = ANY($2)', [[...Object.values(FAQ), ...Object.values(FAQT)], Object.values(SERV)]);
   await c.query('DELETE FROM service_territoire WHERE id = ANY($1)', [Object.values(SERV)]);
   await c.query('COMMIT');
 }
@@ -84,10 +87,14 @@ before(async () => {
     await seed.query(`INSERT INTO idee (id, territoire_id, commune_id, texte, categorie) VALUES ($1, $2, $3, 'Une idée d’essai', 'autre')`, [IDEE[k], t, c]);
     await seed.query(`INSERT INTO marche (id, territoire_id, commune_id, nom, lieu, jours, heure_debut, heure_fin) VALUES ($1, $2, $3, 'Marché d’essai', 'Place', '{6}', '08:00', '12:00')`, [MARCHE[k], t, c]);
     await seed.query(`INSERT INTO faq_entree (id, territoire_id, commune_id, question, reponse, source) VALUES ($1, $2, $3, 'Essai ?', 'Réponse d’essai.', 'saisie')`, [FAQ[k], t, c]);
+    await seed.query(`INSERT INTO faq_proposition (id, territoire_id, commune_id, faq_id, question, reponse) VALUES ($1, $2, $3, $4, 'Essai ?', 'Réponse d’essai.')`, [PROP[k], t, c, FAQ[k]]);
   }
   for (const [id, t] of [[DECH.A, T1], [DECH.C, T2]]) {
     await seed.query(`INSERT INTO dechetterie (id, territoire_id, nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver)
                       VALUES ($1, $2, 'Essai', 'Essai', 47, 1, '[]', '[]', '04-01', '10-01')`, [id, t]);
+  }
+  for (const [id, t] of [[FAQT.A, T1], [FAQT.C, T2]]) {
+    await seed.query(`INSERT INTO faq_entree (id, territoire_id, question, reponse, source) VALUES ($1, $2, 'Essai territoire ?', 'Réponse.', 'saisie')`, [id, t]);
   }
   for (const [id, t] of [[SERV.A, T1], [SERV.C, T2]]) {
     await seed.query(`INSERT INTO service_territoire (id, territoire_id, nom, categorie, description) VALUES ($1, $2, 'Essai', 'autre', '')`, [id, t]);
@@ -126,7 +133,7 @@ after(async () => {
 
 const appel = (chemin, role, methode = 'get') => fetch(base + chemin, { method: methode.toUpperCase(), headers: role ? { 'x-essai-role': role } : {} });
 // Identifiants des ressources de A, B, C par type (routes « ressource »).
-const RESSOURCES = { signalement: SIG, commune: { A, B, C }, media: MEDIA, publication: PUB, dechetterie: DECH, mel_question: MELQ, publication_territoire: PUBT, idee: IDEE, faq_entree: FAQ, service_territoire: SERV, marche: MARCHE };
+const RESSOURCES = { signalement: SIG, commune: { A, B, C }, media: MEDIA, publication: PUB, dechetterie: DECH, mel_question: MELQ, publication_territoire: PUBT, idee: IDEE, faq_entree: FAQ, service_territoire: SERV, marche: MARCHE, faq_proposition: PROP, faq_territoire: FAQT };
 const concret = (r, k = 'A') => r.chemin
   .replace(':id', r.ressource ? RESSOURCES[r.ressource][k] : SIG.A)
   .replace(':siren', '999999999')
