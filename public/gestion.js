@@ -931,6 +931,84 @@ CHARGEURS['onglet-services'] = async function services(p) {
 };
 
 // ---------------------------------------------------------------------------
+// Commune — Marchés (T27, décision 0057) : jours, heures, lieu, période,
+// annulation d’une date avec motif. Pas de suppression : on désactive.
+const JOURS_COURTS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+const jourDate = (d) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+
+function formulaireMarche(px, m, libelle, envoyer) {
+  const num = (v) => (v === undefined || v === null ? '' : String(v).replace('.', ','));
+  const jours = elt('fieldset', { class: 'cibles' }, elt('legend', { texte: 'Jours de marché' }));
+  JOURS_COURTS.forEach((j, i) => jours.append(elt('label', { class: 'option' },
+    elt('input', { type: 'checkbox', name: `${px}-jour`, value: i + 1, checked: m?.jours?.includes(i + 1) }), elt('span', { texte: j }))));
+  const form = elt('form', { novalidate: true },
+    champ(`${px}-nom`, 'Nom du marché', entree(`${px}-nom`, { maxlength: 120, value: m?.nom ?? '' })),
+    champ(`${px}-lieu`, 'Lieu', entree(`${px}-lieu`, { maxlength: 200, value: m?.lieu ?? '' })),
+    champ(`${px}-lat`, 'Latitude (facultative)', entree(`${px}-lat`, { inputmode: 'decimal', value: num(m?.latitude) }), 'Sans coordonnées, la distance affichée est celle de la mairie.'),
+    champ(`${px}-lon`, 'Longitude (facultative)', entree(`${px}-lon`, { inputmode: 'decimal', value: num(m?.longitude) })),
+    jours,
+    champ(`${px}-debut`, 'Heure de début', entree(`${px}-debut`, { type: 'time', value: m?.heure_debut ?? '' })),
+    champ(`${px}-fin`, 'Heure de fin', entree(`${px}-fin`, { type: 'time', value: m?.heure_fin ?? '' })),
+    champ(`${px}-du`, 'Période : du (vide = toute l’année)', entree(`${px}-du`, { type: 'date', value: m?.du ?? '' })),
+    champ(`${px}-au`, 'Période : au', entree(`${px}-au`, { type: 'date', value: m?.au ?? '' })),
+    interrupteur(`${px}-actif`, 'Affiché aux habitants', m ? m.actif : true),
+    elt('button', { type: 'submit' }, libelle));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = (k) => document.getElementById(`${px}-${k}`).value.trim();
+    const nombre = (x) => (x === '' ? null : Number(x.replace(',', '.')));
+    envoyer({
+      nom: v('nom'), lieu: v('lieu'), latitude: nombre(v('lat')), longitude: nombre(v('lon')),
+      jours: [...jours.querySelectorAll('input:checked')].map((x) => Number(x.value)),
+      heure_debut: v('debut'), heure_fin: v('fin'), du: v('du') || null, au: v('au') || null,
+      actif: document.getElementById(`${px}-actif`).checked,
+    });
+  });
+  return form;
+}
+
+function formulaireAnnulation(px, m, st, p) {
+  const form = elt('form', { novalidate: true },
+    champ(`${px}-date`, 'Date à annuler', entree(`${px}-date`, { type: 'date' })),
+    champ(`${px}-motif`, 'Motif (affiché aux habitants)', entree(`${px}-motif`, { maxlength: 200 })),
+    elt('button', { type: 'submit' }, 'Annuler cette date'));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = (k) => document.getElementById(`${px}-${k}`).value.trim();
+    agir(st, 'Date annulée.', () => api(`marches/${m.id}/annulations`, 'POST', { date: v('date'), motif: v('motif') }), () => recharger(p));
+  });
+  return form;
+}
+
+CHARGEURS['onglet-marches'] = async function marches(p) {
+  const { marches: liste } = await api('marches');
+  const st = etat('marches-etat');
+  const nouveau = formulaireMarche('mar-nouveau', null, 'Enregistrer le marché',
+    (corps) => agir(st, 'Marché enregistré.', () => api('marches', 'POST', corps), () => recharger(p)));
+  const ul = elt('ul', { class: 'lignes' });
+  for (const m of liste) {
+    const id = m.id.slice(0, 8);
+    const periode = m.du ? `du ${jourDate(m.du)} au ${jourDate(m.au)}` : 'toute l’année';
+    const annulations = elt('ul', {}, ...m.annulations.map((a) => elt('li', {},
+      elt('span', { texte: `${jourDate(a.date)} : ${a.motif} ` }),
+      bouton('Rétablir', () => agir(st, 'Date rétablie.', () => api(`marches/${m.id}/annulations?date=${a.date}`, 'DELETE'), () => recharger(p)),
+        { class: 'secondaire', 'aria-label': `Rétablir le ${jourDate(a.date)} (« ${m.nom} »)` }))));
+    ul.append(elt('li', {},
+      elt('span', { class: 'titre', texte: m.nom }),
+      elt('span', { class: 'meta', texte: `${m.jours.map((j) => JOURS_COURTS[j - 1].toLowerCase()).join(', ')} · ${m.heure_debut}–${m.heure_fin} · ${periode} · ${m.actif ? 'affiché' : 'masqué'}` }),
+      m.annulations.length ? annulations : null,
+      elt('details', {}, elt('summary', { texte: 'Annuler une date' }), formulaireAnnulation(`mar-${id}-ann`, m, st, p)),
+      elt('details', {}, elt('summary', { texte: 'Modifier' }),
+        formulaireMarche(`mar-${id}`, m, 'Enregistrer les modifications',
+          (corps) => agir(st, 'Marché mis à jour.', () => api(`marches/${m.id}`, 'PUT', corps), () => recharger(p))))));
+  }
+  remplir(p, elt('h2', { texte: 'Marchés' }), st,
+    elt('p', { class: 'aide', texte: 'Les marchés saisis ici s’affichent dans l’écran « Marchés » de la commune et de tout le territoire. Un marché qui s’arrête se masque ; une date annulée reste affichée, avec son motif.' }),
+    elt('details', {}, elt('summary', { texte: 'Ajouter un marché' }), nouveau),
+    elt('h3', { texte: 'Marchés de la commune' }), liste.length ? ul : vide('Aucun marché.'));
+};
+
+// ---------------------------------------------------------------------------
 // Territoire — Déchetteries : import « Mes déchets », création, modification,
 // fermetures exceptionnelles (décision 0038).
 const NOMS_JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];

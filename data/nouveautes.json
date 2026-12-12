@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.25",
+    "date": "2026-12-12",
+    "points": [
+      "Nouvel écran « Marchés » : les marchés de votre commune et du territoire, aujourd’hui, demain et cette semaine, avec la distance ; une date annulée reste affichée, avec son motif."
+    ]
+  },
+  {
     "version": "0.24",
     "date": "2026-12-12",
     "points": [
