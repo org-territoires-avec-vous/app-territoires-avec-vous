@@ -155,8 +155,12 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     await zone.getByText(/^1 station à 20 km de vous au plus/).waitFor();
     assert.match(await zone.innerText(), /Station — 5 quai fictif, VILLE FICTIVE LOIN\s+Gazole : 1,600 €[\s\S]*À 4,0 km de vous, à vol d’oiseau/);
     await mesurer(page);
-    // Position refusée : retour à la mairie, annoncé.
-    await contexte.clearPermissions();
+    // Position refusée (PERMISSION_DENIED) : retour à la mairie, annoncé. Le
+    // refus est simulé : sans permission, Chromium sans écran laisse la
+    // demande en attente au lieu de la refuser.
+    await page.evaluate(() => {
+      navigator.geolocation.getCurrentPosition = (_ok, ko) => ko({ code: 1, message: 'User denied Geolocation' });
+    });
     await zone.getByRole('button', { name: 'Autour de la mairie' }).click();
     await zone.getByText(/^3 stations à 20 km de la mairie/).waitFor();
     await zone.getByRole('button', { name: 'Autour de moi' }).click();

@@ -400,9 +400,12 @@ async function carburants() {
   const moi = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': 'false' }, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), 'Autour de moi');
   const mairie = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': 'true' }, el('span', { 'aria-hidden': 'true', texte: '🏛️ ' }), 'Autour de la mairie');
   const mode = (m) => { moi.setAttribute('aria-pressed', String(m === 'moi')); mairie.setAttribute('aria-pressed', String(m !== 'moi')); };
+  // Une demande laissée sans réponse (ni accord ni refus) ne bloque pas
+  // l’écran : au bout de 20 s, retour à la mairie.
   const position = () => new Promise((ok, ko) => {
     if (!navigator.geolocation) { ko(new Error('absente')); return; }
-    navigator.geolocation.getCurrentPosition(ok, ko, { timeout: 10_000, maximumAge: 300_000 });
+    const delai = setTimeout(() => ko(new Error('sans réponse')), 20_000);
+    navigator.geolocation.getCurrentPosition((p) => { clearTimeout(delai); ok(p); }, (e) => { clearTimeout(delai); ko(e); }, { timeout: 10_000, maximumAge: 300_000 });
   });
   moi.addEventListener('click', async () => {
     etat.textContent = 'Recherche de votre position…';
