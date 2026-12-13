@@ -179,16 +179,31 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     const { rows: departs } = await q.query('SELECT * FROM app.transports_departs($1, $2)', [aujourdhui, fin.toISOString().slice(0, 10)]);
     const { rows: sources } = await q.query('SELECT * FROM app.transports_sources()');
     const { rows: [c] } = await q.query('SELECT nom, latitude IS NOT NULL AS situee FROM commune WHERE id = $1', [a.commune_id]);
+    // Info trafic (décision 0063) : l’état de chaque flux (lu quand, frais ou
+    // non) et ses alertes qui touchent un arrêt affiché.
+    const { rows: trafic } = await q.query('SELECT * FROM app.transports_trafic()');
     const utiles = new Set(arrets.map((x) => x.source));
+    const flux = new Map();
+    for (const t of trafic) {
+      if (!flux.has(t.flux)) flux.set(t.flux, { source: t.source, libelle: t.libelle, lu_le: t.reussite_le, frais: t.frais });
+    }
+    const alertes = new Map();
+    for (const t of trafic.filter((x) => x.alerte_id)) {
+      const cle = `${t.source}|${t.alerte_id}`;
+      if (!alertes.has(cle)) alertes.set(cle, { source: t.source, entete: t.entete, description: t.description, url: t.url, effet: t.effet, debut: t.debut, fin: t.fin, arrets: t.arrets });
+    }
     return {
       commune: c?.nom ?? null,
       mairie_situee: Boolean(c?.situee),
       aujourdhui,
       sources: sources.filter((s) => utiles.has(s.id)),
+      trafic: { flux: [...flux.values()], alertes: [...alertes.values()] },
       arrets: arrets.map((x) => ({
         ...x, distance_km: x.distance_km === null ? null : Number(x.distance_km),
         departs: departs.filter((d) => d.source === x.source && d.arret_id === x.id)
-          .map(({ source: _s, arret_id: _a, ...d }) => d),
+          .map(({ source: _s, arret_id: _a, trajet: _t, route: _r, retard_min, etat, ...d }) => ({
+            ...d, ...(retard_min !== null || etat ? { retard_min, etat } : {}),
+          })),
       })),
     };
   }));

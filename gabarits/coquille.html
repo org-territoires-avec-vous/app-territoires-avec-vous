@@ -363,6 +363,12 @@
   .transport-departs li:first-child { border-top: 0; }
   .transport-departs .direction { font-weight: 700; }
   .transport-departs .heures { font-weight: 900; }
+  /* Info trafic (décision 0063) : en toutes lettres, couleur du texte de la page
+     (contraste assuré dans tous les thèmes) ; le filet ne fait que le rappeler. */
+  .transport-departs .trafic { flex-basis: 100%; font-size: 0.8rem; font-weight: 800; padding-left: 8px; border-left: 4px solid #c2410c; }
+  .transport-departs .trafic.supprime { border-left-color: #b91c1c; }
+  .transport-alerte { border-left: 6px solid #c2410c; }
+  .transport-alerte h4 { margin: 0 0 4px; font-size: 0.9rem; font-weight: 900; }
   .transport-jour.aujourdhui { box-shadow: 0 0 0 2px var(--principale, #1f4d36), 0 2px 12px rgb(26 61 43 / 0.08); }
   .transport-jour h3 { text-transform: none; }
   .transport-jour h4 { margin: 10px 0 2px; font-size: 0.82rem; font-weight: 900; }

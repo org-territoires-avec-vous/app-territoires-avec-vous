@@ -15,7 +15,7 @@
 import { ambiance, etatMairie, fetes, heureDeParis, heureFr, libelleJours, numeroJour, pictoMeteo } from './essentiel.js';
 import { feteDuJour, libelleFete } from './fete-du-jour.js';
 import { LIBELLES as CARBURANTS, ORDRE as ORDRE_CARBURANTS, ageJours, distanceFr, jourMoisFr, libelleAge, nomStation, ordonner, prixFr, releveFr } from './carburants.js';
-import { libelleJour, libelleLigne, planning, prochainsParDirection, quand as quandDepart, semaine, toutProchain } from './transports.js';
+import { etatTrafic, libelleJour, libelleLigne, planning, prochainsParDirection, quand as quandDepart, sansTempsReel, semaine, toutProchain } from './transports.js';
 
 const enregistrement = 'serviceWorker' in navigator
   ? navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => null)
@@ -40,6 +40,10 @@ const json = (chemin, options) => {
   return lectures.get(chemin);
 };
 const dateFr = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }).format(new Date(d));
+// Un instant → « 14 h 32 » / « 14 décembre 2026 à 18 h 00 » (heure de Paris).
+const HEURE_PARIS = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Paris' });
+const heureInstant = (d) => heureFr(HEURE_PARIS.format(new Date(d)));
+const dateHeureFr = (d) => `${dateFr(d)} à ${heureInstant(d)}`;
 
 // Photos d’une actualité (décision 0041, comme MAT) : une seule = une image ;
 // plusieurs = galerie balayable (défilement natif) et barre ◀ « 2 / 5 » ▶ dessous.
@@ -439,8 +443,10 @@ async function carburants() {
 // prochains départs de chaque arrêt, puis planning sur 7 jours, arrêt par
 // arrêt, une ligne par direction. Les horaires viennent des sources publiques
 // (Rémi, SNCF), lus chaque jour par la plateforme : leur date de lecture est
-// toujours dite, et les retards ne sont pas connus. Hors ligne : les derniers
-// horaires gardés sur le téléphone, avec leur date.
+// toujours dite. Info trafic (décision 0063) : retards, suppressions et
+// alertes quand un flux temps réel existe et a été lu il y a moins de 15 min ;
+// sinon c’est dit. Hors ligne : les derniers horaires gardés sur le téléphone,
+// avec leur date, sans l’info trafic (elle n’est plus d’actualité).
 const CLE_TRANSPORTS = `tav_transports:${new URL('.', location.href).pathname}`;
 const maintenantParis = () => {
   const p = heureDeParis(new Date());
@@ -449,7 +455,7 @@ const maintenantParis = () => {
 async function lireTransports() {
   const d = await json('api/transports').catch(() => null);
   if (d) { try { localStorage.setItem(CLE_TRANSPORTS, JSON.stringify({ le: new Date().toISOString(), d })); } catch { /* affiché quand même */ } return { d, hors: null }; }
-  try { const v = JSON.parse(localStorage.getItem(CLE_TRANSPORTS) ?? 'null'); return v?.d?.arrets ? { d: v.d, hors: v.le } : { d: null, hors: null }; } catch { return { d: null, hors: null }; }
+  try { const v = JSON.parse(localStorage.getItem(CLE_TRANSPORTS) ?? 'null'); return v?.d?.arrets ? { d: sansTempsReel(v.d), hors: v.le } : { d: null, hors: null }; } catch { return { d: null, hors: null }; }
 }
 async function transports() {
   const zone = $('#transports');
@@ -467,6 +473,7 @@ async function transports() {
       ? 'Aucun arrêt de car ni gare près de la mairie dans les horaires publiés.'
       : 'Position de la mairie inconnue : les arrêts proches ne peuvent pas être choisis.' })));
   } else {
+    blocs.push(...infoTrafic(d, nomArret));
     blocs.push(el('h3', { texte: 'Prochains départs' }));
     for (const a of d.arrets) {
       const prochains = prochainsParDirection(a.departs, ici);
@@ -474,9 +481,14 @@ async function transports() {
         el('h3', {}, el('span', { 'aria-hidden': 'true', texte: a.train ? '🚆 ' : '🚌 ' }), nomArret(a)),
         ...(distance(a) ? [el('p', { class: 'date', texte: distance(a) })] : []),
         prochains.length
-          ? el('ul', { class: 'transport-departs' }, ...prochains.map((x) => el('li', {},
-            el('span', { class: 'direction', texte: `${libelleLigne(x)} → ${x.destination ?? 'destination non précisée'}` }),
-            el('span', { class: 'heures', texte: quandDepart(x, ici) }))))
+          ? el('ul', { class: 'transport-departs' }, ...prochains.map((x) => {
+            const t = etatTrafic(x);
+            return el('li', {},
+              el('span', { class: 'direction', texte: `${libelleLigne(x)} → ${x.destination ?? 'destination non précisée'}` }),
+              el('span', { class: 'heures', texte: quandDepart(x, ici) }),
+              ...(t ? [el('span', { class: `trafic${x.etat ? ' supprime' : x.retard_min > 0 ? ' retard' : ''}`, texte: t })] : []),
+              ...(x.supprimes?.length ? [el('span', { class: 'trafic supprime', texte: `${x.supprimes.length > 1 ? 'Supprimés' : 'Supprimé'} : ${x.supprimes.map((s) => quandDepart(s, ici)).join(', ')}` })] : []));
+          }))
           : el('p', { texte: 'Aucun départ dans les 7 prochains jours.' })));
     }
     // Transport à la demande : un lien vers le réseau, sans horaire recopié (MAT les écrivait à la main).
@@ -505,8 +517,12 @@ async function transports() {
     const lu = s.reussite_le ? `lus le ${dateFr(s.reussite_le)}` : 'pas encore lus';
     const vieux = !s.reussite_le || Date.now() - Date.parse(s.reussite_le) > 3 * 86_400_000
       || (s.echec_le && Date.parse(s.echec_le) > Date.parse(s.reussite_le));
+    const flux = (d.trafic?.flux ?? []).filter((f) => f.source === s.id);
+    const rt = !flux.length ? ' Retards et suppressions ne sont pas affichés.'
+      : flux.every((f) => f.frais) ? ` Retards, suppressions et alertes : info trafic de ${s.libelle}, lue à ${heureInstant(flux.map((f) => f.lu_le).sort()[0])}.`
+        : ' Info trafic indisponible pour le moment : retards et suppressions ne sont pas affichés.';
     blocs.push(el('p', { class: 'aide' },
-      `Horaires théoriques publiés par ${s.libelle}, ${lu}.${vieux ? ' La dernière mise à jour n’a pas abouti : ils peuvent avoir changé.' : ''} Retards et suppressions ne sont pas affichés.`,
+      `Horaires théoriques publiés par ${s.libelle}, ${lu}.${vieux ? ' La dernière mise à jour n’a pas abouti : ils peuvent avoir changé.' : ''}${rt}`,
       ...(s.site ? [' ', el('a', { href: s.site, target: '_blank', rel: 'noopener', texte: 'Site officiel' })] : [])));
   }
   zone.replaceChildren(titre, ...blocs);
@@ -1223,6 +1239,38 @@ async function carteDechets() {
   ecrire('carte-dechets-detail', d.nom);
 }
 
+// Info trafic (décision 0063) : les alertes en cours ou à venir qui touchent
+// un arrêt affiché, et l’état de chaque flux. Rien n’est dit d’un réseau sans
+// flux ; un flux en panne se dit (« indisponible »), jamais « rien à signaler ».
+function infoTrafic(d, nomArret) {
+  const flux = d.trafic?.flux ?? [];
+  if (!flux.length) return [];
+  const blocs = [el('h3', { texte: 'Info trafic' })];
+  const nomSource = (id) => d.sources.find((s) => s.id === id)?.libelle ?? id;
+  const arretsNommes = (ids) => d.arrets.filter((a) => ids.includes(a.id)).map(nomArret);
+  const alertes = d.trafic.alertes ?? [];
+  for (const a of alertes) {
+    const periode = a.debut && Date.parse(a.debut) > Date.now() ? `À partir du ${dateHeureFr(a.debut)}` : a.fin ? `Jusqu’au ${dateHeureFr(a.fin)}` : null;
+    const ou = arretsNommes(a.arrets ?? []);
+    blocs.push(el('article', { class: 'publication transport-alerte' },
+      el('h4', {}, el('span', { 'aria-hidden': 'true', texte: '⚠️ ' }), a.entete ?? a.effet ?? 'Perturbation'),
+      ...(ou.length || periode ? [el('p', { class: 'date', texte: [ou.join(', '), periode].filter(Boolean).join(' · ') })] : []),
+      ...(a.description ? [el('p', { texte: a.description })] : []),
+      ...(a.url ? [el('p', {}, el('a', { href: a.url, target: '_blank', rel: 'noopener', texte: 'En savoir plus sur cette perturbation' }))] : [])));
+  }
+  const parSource = new Map();
+  for (const f of flux) (parSource.get(f.source) ?? parSource.set(f.source, []).get(f.source)).push(f);
+  for (const [source, l] of parSource) {
+    const frais = l.every((f) => f.frais);
+    const avecAlertes = alertes.some((a) => a.source === source);
+    blocs.push(el('p', { class: 'aide', role: 'status' }, frais
+      ? (avecAlertes ? `${nomSource(source)} : info trafic lue à ${heureInstant(l.map((f) => f.lu_le).sort()[0])}.`
+        : `${nomSource(source)} : aucune perturbation signalée pour ces arrêts (lue à ${heureInstant(l.map((f) => f.lu_le).sort()[0])}).`)
+      : `${nomSource(source)} : info trafic indisponible pour le moment. Les horaires affichés sont théoriques.`));
+  }
+  return blocs;
+}
+
 // Bus et carburant côte à côte, comme MAT (décision 0062).
 async function carteBus() {
   const { d } = await lireTransports();
@@ -1231,7 +1279,10 @@ async function carteBus() {
   const p = toutProchain(d.arrets, ici);
   if (!p) { ecrire('carte-bus', d.arrets.length ? 'Aucun départ prévu' : 'Aucun arrêt proche'); ecrire('carte-bus-detail', ''); return; }
   ecrire('carte-bus', `${quandDepart(p.depart, ici)} → ${p.depart.destination ?? '?'}`);
-  ecrire('carte-bus-detail', `${libelleLigne(p.depart)} · ${p.arret.train ? `Gare de ${p.arret.nom}` : p.arret.nom}`);
+  // Info trafic : le retard du départ affiché, puis les alertes, en toutes lettres.
+  const retard = p.depart.retard_min > 0 ? ` · retard ${p.depart.retard_min} min` : '';
+  const alertes = (d.trafic?.alertes ?? []).some((x) => x.source === p.arret.source && x.arrets?.includes(p.arret.id)) ? ' · ⚠️ info trafic' : '';
+  ecrire('carte-bus-detail', `${libelleLigne(p.depart)} · ${p.arret.train ? `Gare de ${p.arret.nom}` : p.arret.nom}${retard}${alertes}`);
 }
 async function carteCarburant() {
   const d = await json('api/carburants').catch(() => null);
