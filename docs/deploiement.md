@@ -53,7 +53,7 @@ psql "<base cible>" -v ON_ERROR_STOP=1 -v migrations="$(ls db/migrations/*.sql |
 
 | Secret | Valeur |
 | --- | --- |
-| `RECETTE_DATABASE_URL` | Render → base `tav-recette-base` → **External Database URL** |
+| `RECETTE_DATABASE_URL` | Render → base `tav-recette-base` → **External Database URL**, suivie de `?sslmode=require` (Render refuse une connexion externe non chiffrée) |
 | `SAUVEGARDE_PHRASE` | une phrase longue, gardée hors du dépôt (sans elle, la copie est illisible) |
 | `RENDER_DEPLOY_HOOK` | facultatif : Render → service `tav-recette` → Settings → *Deploy Hook* (redémarrage après une restauration) |
 

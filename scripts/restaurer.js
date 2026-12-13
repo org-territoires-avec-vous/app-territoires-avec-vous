@@ -56,8 +56,17 @@ try {
 const dossier = mkdtempSync(join(tmpdir(), 'tav-restauration-'));
 try {
   const sql = join(dossier, 'restaure.sql');
+  // Sommaire de la copie, sans les « DEFAULT ACL » : privilèges par défaut que
+  // l’hébergeur pose pour SES rôles (Render : ALTER DEFAULT PRIVILEGES FOR ROLE
+  // de son administrateur). Le propriétaire n’a pas le droit de les recréer
+  // (« permission denied to change default privileges ») ; aucune migration
+  // n’en pose, ce ne sont pas des données de l’application.
+  const sommaire = spawnSync('pg_restore', ['-l', fichier], { encoding: 'utf8' });
+  if (sommaire.status !== 0) arreter(`copie illisible (pg_restore, code ${sommaire.status}) ${sommaire.stderr}`);
+  const listeToc = join(dossier, 'sommaire.txt');
+  writeFileSync(listeToc, sommaire.stdout.split('\n').filter((l) => !/ DEFAULT ACL /.test(l)).join('\n'));
   // Le propriétaire est celui de la connexion (pas de SET ROLE) ; les droits de tav_app sont rendus.
-  const liste = spawnSync('pg_restore', ['--no-owner', '-f', sql, fichier], { stdio: 'inherit' });
+  const liste = spawnSync('pg_restore', ['--no-owner', '-L', listeToc, '-f', sql, fichier], { stdio: 'inherit' });
   if (liste.status !== 0) arreter(`copie illisible (pg_restore, code ${liste.status})`);
   if (majeure < 17) {
     const lignes = readFileSync(sql, 'utf8').split('\n');
