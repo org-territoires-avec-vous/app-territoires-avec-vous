@@ -12,7 +12,7 @@
 // Refus : rôle tav_app absent (les droits de la copie ne pourraient pas être
 // rendus : démarrer le service une fois), base de production.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
@@ -29,12 +29,10 @@ function arreter(message) {
   process.exit(1);
 }
 
-// Client de la version du SERVEUR : la copie est convertie en SQL par
-// pg_restore, qui écrit le SQL de SA version. Un pg_restore 17 face à un
-// serveur 16 émet « SET transaction_timeout », que le serveur refuse (vu en CI,
-// où le client par défaut est le 17).
-let pgRestore = 'pg_restore';
-let psql = 'psql';
+// Version du serveur : la copie est convertie en SQL par pg_restore, qui écrit
+// le SQL de SA version, sans connaître le serveur. Un client 17 ou plus émet
+// « SET transaction_timeout », qu’un serveur 16 refuse (vu en CI : client 18).
+let majeure;
 const client = new pg.Client({ connectionString: url });
 await client.connect();
 try {
@@ -42,13 +40,7 @@ try {
     SELECT current_setting('server_version_num')::int / 10000 AS majeure,
            EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tav_app') AS app,
            to_regprocedure('app.environnement()') IS NOT NULL AS env`);
-  const bin = `/usr/lib/postgresql/${r.majeure}/bin`;
-  if (existsSync(`${bin}/pg_restore`)) { pgRestore = `${bin}/pg_restore`; psql = `${bin}/psql`; }
-  const version = spawnSync(pgRestore, ['--version'], { encoding: 'utf8' }).stdout ?? '';
-  const versionClient = Number(version.match(/ (\d+)\./)?.[1]);
-  if (!(versionClient <= r.majeure)) {
-    arreter(`pg_restore ${versionClient || '?'} plus récent que le serveur ${r.majeure} : mettre le client ${r.majeure} en tête du PATH`);
-  }
+  majeure = r.majeure;
   if (!r.app) arreter('rôle tav_app absent ; démarrer le service une fois (il le crée), puis relancer');
   if (r.env) {
     await client.query('BEGIN');
@@ -65,14 +57,18 @@ const dossier = mkdtempSync(join(tmpdir(), 'tav-restauration-'));
 try {
   const sql = join(dossier, 'restaure.sql');
   // Le propriétaire est celui de la connexion (pas de SET ROLE) ; les droits de tav_app sont rendus.
-  const liste = spawnSync(pgRestore, ['--no-owner', '-f', sql, fichier], { stdio: 'inherit' });
+  const liste = spawnSync('pg_restore', ['--no-owner', '-f', sql, fichier], { stdio: 'inherit' });
   if (liste.status !== 0) arreter(`copie illisible (pg_restore, code ${liste.status})`);
+  if (majeure < 17) {
+    const lignes = readFileSync(sql, 'utf8').split('\n');
+    writeFileSync(sql, lignes.filter((l) => !l.startsWith('SET transaction_timeout ')).join('\n'));
+  }
 
   // DROP OWNED vide public (qui appartient à pg_database_owner). Si le
   // propriétaire possédait public lui-même, le schéma disparaît : on le recrée
   // avec l’accès par défaut de PostgreSQL (USAGE à tous), que la copie ne porte
   // pas — sans lui, tav_app ne voit plus aucune table.
-  const r = spawnSync(psql, [
+  const r = spawnSync('psql', [
     '-X', '-q', '--single-transaction', '-v', 'ON_ERROR_STOP=1',
     '-c', 'SET client_min_messages = warning',
     '-c', 'DROP OWNED BY CURRENT_USER',
