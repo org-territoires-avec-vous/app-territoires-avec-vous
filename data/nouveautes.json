@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.34",
+    "date": "2026-12-13",
+    "points": [
+      "Bus et trains : l’info trafic des trains SNCF — retards, trains supprimés et perturbations sur les lignes qui passent près de chez vous, mise à jour toutes les deux minutes."
+    ]
+  },
+  {
     "version": "0.33",
     "date": "2026-12-13",
     "points": [
