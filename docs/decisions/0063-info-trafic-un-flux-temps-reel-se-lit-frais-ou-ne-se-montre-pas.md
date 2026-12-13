@@ -5,7 +5,7 @@
 - **Décision** :
   - **Flux GTFS-RT, lus par la plateforme** toutes les deux minutes (`lib/transports-rt.js`, lancée chaque minute par `lib/taches.js`, 110 s d’écart au moins, 5 min après un échec), jamais pendant une requête d’habitant. Lecture **sans dépendance** (`lib/gtfs-rt.js` : protobuf lu champ par champ, par numéro).
   - **Les flux sont des lignes de `transport_flux`**, rattachées à une source d’horaires : un réseau s’ajoute par une ligne, après `node scripts/tester-flux-rt.js <flux> <archive GTFS>` (lecture, fraîcheur, **taux de rapprochement** des trajets). SNCF : `sncf-all-gtfs-rt-trip-updates` et `sncf-gtfs-rt-service-alerts` sur `proxy.transport.data.gouv.fr`. ⚠️ Ces adresses n’ont pas pu être vérifiées depuis le développement (hôte bloqué) : à confirmer en recette avec le script.
-  - **Rapprochement** : même trajet (`trip_id`), même jour de service (`start_date`), même quai. Les départs lus dans les horaires gardent pour cela trajet, jour de service, quai, ligne et rang (`transport_depart`, migration `0041`). Retard de l’arrêt, sinon **propagé** depuis le dernier arrêt précédent qui en donne un (règle de la spécification), sinon retard du trajet entier ; un flux qui ne donne que l’heure est comparé à l’horaire, à l’heure de Paris.
+  - **Rapprochement** : même trajet (`trip_id`), même jour de service (`start_date`), même quai. Les départs lus dans les horaires gardent pour cela trajet, jour de service, quai, ligne et rang (`transport_depart`, migration `0042`). Retard de l’arrêt, sinon **propagé** depuis le dernier arrêt précédent qui en donne un (règle de la spécification), sinon retard du trajet entier ; un flux qui ne donne que l’heure est comparé à l’horaire, à l’heure de Paris.
   - **Alertes** gardées si elles touchent une ligne, un arrêt (quai ou zone) ou un trajet de nos horaires, puis montrées si elles touchent un **arrêt affiché** de la commune ; période en cours, sinon la prochaine (7 jours). Une alerte du seul réseau (sans ligne ni arrêt) n’est pas gardée : on ne saurait pas à qui elle s’adresse. Lien gardé s’il est en `https`.
   - **Rien d’inventé** :
     - l’absence d’un trajet dans le flux ne vaut **pas** « à l’heure » (un flux ne liste souvent que les trajets perturbés) : l’horaire théorique reste seul ; « À l’heure » n’apparaît que si le flux donne un retard nul ;
@@ -17,5 +17,5 @@
   - Écart avec MAT : MAT n’a pas d’info trafic (horaires recopiés dans son code).
 - **Conséquences** :
   - La production doit joindre `proxy.transport.data.gouv.fr`. Volume : deux flux nationaux SNCF relus toutes les deux minutes (720 lectures par jour et par flux) ; à surveiller en recette, l’intervalle se règle dans `app.transports_flux_a_lire()`.
-  - Les horaires lus avant la migration `0041` n’ont ni trajet ni quai : la source est relue au premier passage de la tâche, sans attendre 20 h.
+  - Les horaires lus avant la migration `0042` n’ont ni trajet ni quai : la source est relue au premier passage de la tâche, sans attendre 20 h.
   - **Rémi** : ajouter une ligne `transport_flux` si la Région publie un flux et que le script le rapproche des horaires ; aucun code à écrire.

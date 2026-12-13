@@ -147,7 +147,7 @@ export const ROUTES_PUBLICATIONS = [
       );
       // Déchetteries du territoire, pour choisir celle par défaut (décision 0047).
       const { rows: dechetteries } = await q.query('SELECT id, nom FROM dechetterie WHERE actif ORDER BY nom');
-      return { ...(p ?? { bandeau_territoire: true, agenda_ical_url: null, agenda_ical_le: null, agenda_ical_etat: null, dechetterie_defaut: null, rayon_evenements_km: 20 }), dechetteries };
+      return { ...(p ?? { bandeau_territoire: true, agenda_ical_url: null, agenda_ical_le: null, agenda_ical_etat: null, dechetterie_defaut: null, rayon_evenements_km: 15 }), dechetteries };
     },
   },
   {

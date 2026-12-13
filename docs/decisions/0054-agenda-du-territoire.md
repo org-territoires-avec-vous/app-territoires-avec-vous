@@ -13,3 +13,4 @@
   - 300 manifestations au plus par réponse : largement au-dessus d’un territoire de 25 communes ; à paginer si un territoire le dépasse.
   - Les identifiants des onglets de l’agenda sont préfixés (`agenda-onglet-*`) : deux écrans à onglets « Ma commune » coexistent dans la page. Les tests qui cherchent un onglet par son nom doivent se limiter à leur écran.
   - Tests : `tests/db/agenda-territoire.test.js` (autre territoire, commune non servie, brouillon, passé, actualité, cibles du territoire, contexte non public, distance, bornes du rayon), `tests/e2e/agenda-territoire.test.js` (onglets, origine et distance affichées, filtre et absence nommée, clavier, axe, 12 px, 24 px).
+- **Révision du 13 décembre 2026 (porteur)** : rayon par défaut ramené à **15 km** (migration `0041`, voir décision 0058) ; les communes restées à 20 passent à 15.
