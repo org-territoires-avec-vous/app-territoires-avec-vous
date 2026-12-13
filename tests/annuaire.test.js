@@ -133,3 +133,18 @@ test('MEL : fiches de l’annuaire retenues pour une question', async () => {
   assert.deepEqual(annuairePertinent(f, 'entreprise', normaliser('Une boulangerie ouverte ?')).map((x) => x.nom), ['BOULANGERIE DU CENTRE']);
   assert.deepEqual(annuairePertinent(f, 'entreprise', normaliser('Horaires de la mairie')), []);
 });
+
+test('demande d’un intéressé : identifiants, champs, déclaration', async () => {
+  const { lireDemande, texteRecap } = await import('../lib/annuaire-interesses.js');
+  assert.match(lireDemande({ genre: 'entreprise', action: 'retirer', cle: 'siret:00000000100011', identifiant: '123' }).erreur, /SIRET/);
+  assert.match(lireDemande({ genre: 'association', action: 'retirer', cle: 'nom:chorale', identifiant: '12345' }).erreur, /RNA/);
+  assert.match(lireDemande({ genre: 'entreprise', action: 'declarer', identifiant: '00000000100011' }).erreur, /association/);
+  assert.match(lireDemande({ genre: 'association', action: 'completer', cle: 'nom:chorale', identifiant: 'W451000001' }).erreur, /au moins un/);
+  assert.match(lireDemande({ genre: 'association', action: 'completer', cle: 'nom:chorale', identifiant: 'W451000001', site: 'http://x.fr' }).erreur, /https/);
+  assert.match(lireDemande({ genre: 'association', action: 'completer', cle: 'nom:chorale', identifiant: 'W451000001', telephone: 'appelez-moi' }).erreur, /téléphone/);
+  const r = lireDemande({ genre: 'association', action: 'declarer', identifiant: ' w451 000 099 ', nom: ' Club ', email: 'A@B.fr', cle: 'nom:autre' });
+  assert.deepEqual(r, { genre: 'association', action: 'declarer', cle: 'rna:W451000099', identifiant: 'W451000099', email: 'a@b.fr', donnees: { nom: 'Club' } });
+  assert.deepEqual(lireDemande({ genre: 'entreprise', action: 'retirer', cle: 'siret:00000000100011', identifiant: '000 000 001 00011', description: 'ignoré' }).donnees, {});
+  assert.equal(texteRecap('X', null, []), null);
+  assert.match(texteRecap('X', 'h/x/', [{ action: 'retirer', nom: 'N', genre: 'entreprise', par_email: 'a@b.fr' }]), /Retraits demandés \(fiches masquées\) \(1\)\n   • N \(entreprise\) — par a@b\.fr/);
+});

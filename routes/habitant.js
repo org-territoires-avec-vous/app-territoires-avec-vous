@@ -16,6 +16,7 @@ import { CATEGORIES_MEL } from '../lib/mel-categories.js';
 import { CATEGORIES as CATEGORIES_SERVICE } from '../lib/services.js';
 import { dateParis, passages } from '../lib/marches.js';
 import { positionArrondie } from '../lib/carburants.js';
+import { empreinte, lireDemande, mailCode, nouveauCode, nouvelleDemande } from '../lib/annuaire-interesses.js';
 import { CATEGORIES as CATEGORIES_IDEE, ICONES as ICONES_IDEE, STATUTS as STATUTS_IDEE, lireIdee } from '../lib/idees.js';
 
 const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos, p.video_media,
@@ -133,8 +134,42 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
       genre,
       lu_le: (genre === 'association' ? p?.associations_le : p?.entreprises_le) ?? null,
       source_url: genre === 'association' ? (p?.associations_url ?? null) : null,
-      fiches: rows.map(({ source, source_url: _s, lu_le: _l, ...f }) => f),
+      fiches: rows.map(({ source, source_url: _s, lu_le: _l, ...f }) => ({ ...f, declaree: source === 'declaration' })),
     };
+  }));
+
+  // « C’est mon entreprise / mon association », « Mon association n’y est pas »
+  // (T31, décision 0068) : la demande envoie un code, la confirmation applique.
+  // L’adresse du code est choisie par la base (adresse connue d’abord) ; la
+  // réponse ne la montre que masquée.
+  router.post('/api/annuaire/demande', avecCommune(async (q, req) => {
+    const d = lireDemande(req.body);
+    if (d.erreur) return { statut: 400, corps: { erreur: d.erreur } };
+    const demande = nouvelleDemande();
+    const code = nouveauCode();
+    const { rows: [r] } = await q.query(
+      'SELECT * FROM app.annuaire_demander($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+      [d.genre, d.cle, d.action, d.identifiant, d.donnees, d.email, req.ip ?? '', empreinte(demande), code],
+    );
+    if (r.etat === 'limite') return { statut: 429, corps: { erreur: 'trop de demandes, réessayez dans une heure' } };
+    if (r.etat === 'introuvable') return { statut: 404, corps: { erreur: 'fiche introuvable, ou numéro SIRET qui ne correspond pas' } };
+    if (r.etat === 'existe') return { statut: 409, corps: { erreur: 'cette association figure déjà dans l’annuaire' } };
+    if (r.etat === 'email') return { statut: 400, corps: { erreur: 'adresse e-mail attendue pour recevoir le code' } };
+    const { rows: [c] } = await q.query('SELECT nom FROM commune WHERE id = app.commune()');
+    const { rows: [f] } = await q.query('SELECT nom FROM app.annuaire($1) WHERE cle = $2', [d.genre, d.cle]);
+    const m = mailCode(c.nom, f?.nom ?? d.donnees.nom ?? '', d.action, code);
+    if (!envoyerMail) return { statut: 503, corps: { erreur: 'envoi des e-mails indisponible' } };
+    await envoyerMail({ a: r.destination, sujet: m.sujet, texte: m.texte });
+    return { demande, envoye_a: r.affichee, adresse_connue: r.connue };
+  }));
+
+  router.post('/api/annuaire/confirmer', avecCommune(async (q, req) => {
+    const demande = String(req.body?.demande ?? '');
+    const code = String(req.body?.code ?? '').replace(/\s/g, '');
+    if (!B64URL.test(demande) || !/^[0-9]{6}$/.test(code)) return { statut: 400, corps: { erreur: 'code à 6 chiffres attendu' } };
+    const { rows: [r] } = await q.query('SELECT app.annuaire_confirmer($1, $2) AS action', [empreinte(demande), code]);
+    if (!r.action) return { statut: 400, corps: { erreur: 'code incorrect ou expiré' } };
+    return { action: r.action };
   }));
 
   // Marchés du territoire (T27, décision 0057) : ceux de toutes les communes

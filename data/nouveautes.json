@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.41",
+    "date": "2026-12-13",
+    "points": [
+      "Associations et entreprises : chacune peut compléter sa fiche (présentation, téléphone, site) ou en demander le retrait, avec un code reçu par e-mail ; une association absente de la liste peut s’y ajouter."
+    ]
+  },
+  {
     "version": "0.40",
     "date": "2026-12-13",
     "points": [

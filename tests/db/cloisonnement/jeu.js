@@ -239,6 +239,23 @@ export const TABLES = [
     ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), genre: 'entreprise', cle: `siret:9900000000000${k.length}`, nom: `Essai ${k}`, motif: 'essai' }),
     neuve: () => ({ cle: 'siret:99000000009999' }),
   },
+  {
+    // T31, seconde partie : ce qu’un intéressé a ajouté, ses demandes (codes),
+    // le journal de ses gestes pour la mairie.
+    table: 'annuaire_complement', portee: 'commune',
+    ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), genre: 'association', cle: `nom:essai ${k.toLowerCase()}`, identifiant: 'W000000001', par_email: `asso-${k.toLowerCase()}@essai.invalid` }),
+    neuve: () => ({ cle: 'nom:essai neuve' }),
+  },
+  {
+    table: 'annuaire_demande', portee: 'commune',
+    ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), genre: 'association', cle: `nom:essai ${k.toLowerCase()}`, action: 'retirer', identifiant: 'W000000001',
+      destination: 'asso@essai.invalid', demande_hash: Buffer.from(`demande-${k}`), code_hash: Buffer.from('code'), expire_le: new Date(Date.now() + 900_000) }),
+    neuve: () => ({ demande_hash: Buffer.from('demande-neuve') }),
+  },
+  {
+    table: 'annuaire_evenement', portee: 'commune',
+    ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), genre: 'association', cle: `nom:essai ${k.toLowerCase()}`, nom: `Essai ${k}`, action: 'completer', par_email: 'asso@essai.invalid' }),
+  },
 ];
 
 // Valeurs par défaut des descripteurs.

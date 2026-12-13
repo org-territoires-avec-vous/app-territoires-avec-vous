@@ -238,6 +238,77 @@ function rechercheAnnuaire(id, libelle, cartes, compte) {
   });
   return [el('p', { class: 'recherche-annuaire' }, el('label', { for: id, texte: libelle }), champRecherche), statut];
 }
+// « C’est mon association / mon entreprise » et « Mon association n’y est
+// pas » : deux étapes, la demande (un code part par e-mail) puis le code. Le
+// code part à l’adresse déjà connue de la fiche s’il y en a une : la réponse
+// ne la montre que masquée. Rien n’attend la mairie.
+let numeroFormulaire = 0;
+function formulaireInteresse(genre, fiche, rafraichir) {
+  const n = (numeroFormulaire += 1);
+  const id = (k) => `interesse-${n}-${k}`;
+  const declarer = !fiche;
+  const asso = genre === 'association';
+  const champ = (k, libelle, attrs = {}, aide = null) => el('p', {},
+    el('label', { for: id(k), texte: libelle }),
+    el(attrs.multiligne ? 'textarea' : 'input', { id: id(k), name: k, ...(attrs.multiligne ? { rows: '3', maxlength: '1000' } : { type: 'text' }), ...Object.fromEntries(Object.entries(attrs).filter(([a]) => a !== 'multiligne')) }),
+    ...(aide ? [el('span', { class: 'aide', texte: aide })] : []));
+  const statut = el('p', { role: 'status', class: 'aide' });
+  const choix = declarer ? null : el('fieldset', {},
+    el('legend', { texte: 'Je souhaite' }),
+    el('p', {}, el('input', { type: 'radio', name: id('action'), id: id('completer'), value: 'completer', checked: '' }),
+      el('label', { for: id('completer'), texte: ' compléter la fiche' })),
+    el('p', {}, el('input', { type: 'radio', name: id('action'), id: id('retirer'), value: 'retirer' }),
+      el('label', { for: id('retirer'), texte: ' demander le retrait de la fiche' })));
+  const complements = el('div', {},
+    ...(declarer ? [champ('nom', 'Nom de l’association', { required: '', maxlength: '200' }), champ('activite', 'Activité (facultatif)', { maxlength: '200' })] : []),
+    champ('description', 'Présentation (facultatif)', { multiligne: true }),
+    champ('telephone', 'Téléphone à afficher (facultatif)', { type: 'tel', maxlength: '30', autocomplete: 'off' }),
+    champ('email_public', 'E-mail à afficher (facultatif)', { type: 'email', maxlength: '254', autocomplete: 'off' }),
+    champ('site', 'Site internet à afficher (facultatif, en https)', { type: 'url', maxlength: '500' }));
+  choix?.addEventListener('change', () => { complements.hidden = choix.querySelector('input:checked').value === 'retirer'; });
+  const demande = el('form', {},
+    champ('identifiant', asso ? 'Numéro RNA de l’association (commence par W)' : 'Numéro SIRET de l’établissement (14 chiffres)',
+      { required: '', maxlength: '20', autocomplete: 'off' }, asso ? 'Il figure sur le récépissé de la préfecture et sur le Journal officiel.' : 'Il figure sur vos factures et sur l’avis de situation Sirene.'),
+    ...(choix ? [choix] : []), complements,
+    champ('email', 'Votre adresse e-mail, pour recevoir le code', { type: 'email', maxlength: '254', autocomplete: 'email' },
+      'Si la fiche porte déjà une adresse e-mail, c’est à elle que le code est envoyé.'),
+    el('button', { type: 'submit', texte: 'Recevoir le code' }));
+  const confirmation = el('form', { hidden: '' },
+    champ('code', 'Code reçu par e-mail (6 chiffres)', { inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '7', required: '' }),
+    el('button', { type: 'submit', texte: 'Valider' }));
+  let jeton = null;
+  demande.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const v = (k) => demande.elements[k]?.value ?? '';
+    const action = declarer ? 'declarer' : choix.querySelector('input:checked').value;
+    const corps = { genre, action, cle: fiche?.cle, identifiant: v('identifiant'), email: v('email'),
+      ...(action !== 'retirer' && { nom: v('nom'), activite: v('activite'), description: v('description'), telephone: v('telephone'), email_public: v('email_public'), site: v('site') }) };
+    statut.textContent = 'Envoi…';
+    const r = await fetch('api/annuaire/demande', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps) }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    if (!r?.ok) { statut.textContent = d?.erreur ? `Impossible : ${d.erreur}.` : 'Envoi impossible, réessayez plus tard.'; return; }
+    jeton = d.demande;
+    demande.hidden = true;
+    confirmation.hidden = false;
+    statut.textContent = `Un code a été envoyé à ${d.envoye_a}${d.adresse_connue ? ', l’adresse déjà connue de cette fiche' : ''}. Il est valable 15 minutes.`;
+    confirmation.elements.code.focus();
+  });
+  confirmation.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const r = await fetch('api/annuaire/confirmer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ demande: jeton, code: confirmation.elements.code.value }) }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    if (!r?.ok) { statut.textContent = d?.erreur ? `Impossible : ${d.erreur}.` : 'Validation impossible, réessayez.'; return; }
+    confirmation.hidden = true;
+    statut.textContent = { completer: 'C’est fait : la fiche est complétée.', retirer: 'C’est fait : la fiche est retirée de l’annuaire.', declarer: 'C’est fait : l’association est publiée.' }[d.action];
+    setTimeout(rafraichir, 1500);
+  });
+  const resume = declarer ? 'Votre association n’y est pas ?' : (asso ? 'C’est mon association' : 'C’est mon entreprise');
+  return el('details', { class: 'interesse' }, el('summary', { texte: resume }), demande, confirmation, statut);
+}
+const recharger = (chemin, fn) => () => { lectures.delete(chemin); fn(); };
+const mentionComplete = (f, asso) => (f.declaree ? [el('p', { class: 'aide', texte: 'Déclarée par l’association.' })]
+  : f.complete ? [el('p', { class: 'aide', texte: asso ? 'Complété par l’association.' : 'Complété par l’entreprise.' })] : []);
+
 const texteRecherche = (f) => [f.nom, f.activite, f.description].filter(Boolean).join(' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 async function associations() {
@@ -247,16 +318,19 @@ async function associations() {
   try { r = await json('api/annuaire/associations'); } catch {
     zone.replaceChildren(el('h2', { texte: 'Associations' }), el('p', { texte: INDISPONIBLE })); return;
   }
+  const rafraichir = recharger('api/annuaire/associations', associations);
+  const declarer = formulaireInteresse('association', null, rafraichir);
   if (!r.fiches.length) {
     zone.replaceChildren(el('h2', { texte: 'Associations' }),
-      el('div', { class: 'etat-vide' }, el('p', { texte: 'La liste des associations n’est pas encore publiée par la mairie.' })));
+      el('div', { class: 'etat-vide' }, el('p', { texte: 'La liste des associations n’est pas encore publiée par la mairie.' })), declarer);
     return;
   }
   const cartes = r.fiches.map((f) => {
     const c = el('article', { class: 'publication service' },
       el('h3', { texte: f.nom }),
+      ...(f.activite && f.declaree ? [el('p', { texte: f.activite })] : []),
       ...(f.description ? [el('p', { texte: f.description })] : []),
-      ...contactsAnnuaire(f));
+      ...contactsAnnuaire(f), ...mentionComplete(f, true), formulaireInteresse('association', f, rafraichir));
     c.dataset.texte = texteRecherche(f);
     return c;
   });
@@ -266,7 +340,7 @@ async function associations() {
     ...(r.source_url ? [el('p', { class: 'lien-source' }, el('a', { href: r.source_url, rel: 'noopener' },
       el('span', { 'aria-hidden': 'true', texte: '🔗 ' }), 'Page des associations sur le site de la commune'))] : []),
     ...rechercheAnnuaire('recherche-associations', 'Rechercher une association', cartes, []),
-    ...cartes);
+    ...cartes, declarer);
 }
 
 async function entreprises() {
@@ -293,7 +367,7 @@ async function entreprises() {
         el('h4', { texte: f.nom }),
         ...(f.adresse ? [el('p', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), f.adresse)] : []),
         ...(f.description ? [el('p', { texte: f.description })] : []),
-        ...contactsAnnuaire(f));
+        ...contactsAnnuaire(f), ...mentionComplete(f, false), formulaireInteresse('entreprise', f, recharger('api/annuaire/entreprises', entreprises)));
       c.dataset.texte = texteRecherche(f);
       return c;
     });
