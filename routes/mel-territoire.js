@@ -5,6 +5,7 @@
 import { withContext } from '../db/contexte.js';
 import { journaliser } from '../lib/intervention.js';
 import { communesAyantReponse, lireRefus, lireValidation, suggestions } from '../lib/faq-partage.js';
+import { modelesPour } from '../lib/mel-modeles.js';
 
 const contexteTerritoire = (a) => ({ role: a.role, territoire: a.territoire_id ?? '', utilisateur: a.utilisateur_id });
 const avecTerritoire = (fn) => async (req, { pool }) => withContext(pool, contexteTerritoire(req.admin), (q) => fn(q, req));
@@ -14,6 +15,15 @@ function lireEntree(b = {}) {
   if (v.erreur) return v;
   if (b.active !== undefined && typeof b.active !== 'boolean') return { erreur: 'active : oui ou non' };
   return { ...v, active: b.active ?? true };
+}
+
+// Modèles proposés au territoire (décision 0060) : son SIREN, ou le département d’une de ses communes.
+async function modelesDuTerritoire(q) {
+  const { rows: [t] } = await q.query('SELECT siren FROM territoire WHERE id = app.territoire()');
+  const { rows } = await q.query(
+    'SELECT DISTINCT btrim(departement) AS d FROM commune WHERE territoire_id = app.territoire() AND departement IS NOT NULL',
+  );
+  return t ? modelesPour({ siren: t.siren, departements: rows.map((r) => r.d) }) : [];
 }
 
 const proposition = (q, id) => q.query(
@@ -31,7 +41,7 @@ export const ROUTES_MEL_TERRITOIRE = [
           WHERE f.commune_id IS NOT NULL`,
       );
       const { rows: territoire } = await q.query(
-        `SELECT id, question, reponse, source, active, maj_le, service_id IS NOT NULL AS service
+        `SELECT id, question, reponse, source, active, maj_le, service_id IS NOT NULL AS service, modele
            FROM faq_entree WHERE territoire_id = app.territoire() AND commune_id IS NULL ORDER BY active DESC, question`,
       );
       const { rows: propositions } = await q.query(
@@ -40,7 +50,11 @@ export const ROUTES_MEL_TERRITOIRE = [
           ORDER BY (p.statut <> 'proposee'), p.cree_le DESC LIMIT 200`,
       );
       const enAttente = propositions.filter((p) => p.statut === 'proposee');
+      const ajoutes = new Set(territoire.map((e) => e.modele).filter(Boolean));
+      const modeles = (await modelesDuTerritoire(q))
+        .map((m) => ({ id: m.id, question: m.question, reponse: m.reponse, origine: m.origine, ajoute: ajoutes.has(m.id) }));
       return {
+        modeles,
         propositions: propositions.map((p) => ({ ...p, communes_avec_reponse: communesAyantReponse(p.question, communes, p.commune_id) })),
         entrees: territoire,
         suggestions: suggestions(communes, { territoire: territoire.filter((t) => t.active), enAttente }),
@@ -80,6 +94,25 @@ export const ROUTES_MEL_TERRITOIRE = [
         [p.id, r.motif, req.admin.utilisateur_id]);
       await journaliser(q, req.admin, null, { action: 'mel.refuser_partage', cible: p.id, detail: { commune: p.commune_id } });
       return { statut: 200, corps: { statut: 'refusee' } };
+    }),
+  },
+  {
+    // Modèles de FAQ du territoire (décision 0060) : ajout en un clic d’une
+    // règle de son département ou de son intercommunalité, une seule fois.
+    methode: 'post', chemin: '/api/admin/territoire/mel/modeles/:modele',
+    roles: ['admin_territoire'],
+    executer: avecTerritoire(async (q, req) => {
+      const m = (await modelesDuTerritoire(q)).find((x) => x.id === req.params.modele);
+      if (!m) return { statut: 400, corps: { erreur: 'modèle inconnu pour ce territoire' } };
+      const { rows: [e] } = await q.query(
+        `INSERT INTO faq_entree (territoire_id, commune_id, question, motif, reponse, priorite, source, modele)
+         VALUES ($1, NULL, $2, $3, $4, 80, 'reprise_mat', $5)
+         ON CONFLICT (territoire_id, modele) WHERE modele IS NOT NULL DO NOTHING RETURNING id`,
+        [req.admin.territoire_id, m.question, m.motif, m.reponse, m.id],
+      );
+      if (!e) return { statut: 409, corps: { erreur: 'modèle déjà ajouté à la FAQ du territoire' } };
+      await journaliser(q, req.admin, null, { action: 'mel.modele_territoire', cible: e.id, detail: { modele: m.id } });
+      return { statut: 201, corps: { id: e.id } };
     }),
   },
   {

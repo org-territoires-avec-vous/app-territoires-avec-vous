@@ -195,6 +195,7 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 - Super-admin : `GET /api/admin/plateforme/mel/consommation` (coût par mois, budget, `ia_configuree`) ; écran « Budget de l’IA » de l’onglet Supervision. Droit de lecture accordé en migration 0025 (la route répondait 500 depuis l’origine).
 - Mistral : `MISTRAL_API_KEY`, `MISTRAL_MODEL`, `MISTRAL_BUDGET_MENSUEL_EUR`, `MISTRAL_PRIX_ENTREE_EUR`, `MISTRAL_PRIX_SORTIE_EUR` ; un seul manquant ⇒ pas d’IA. Tests sans réseau : IA simulée (`tests/db/mel.test.js`).
 - Tâche horaire : purge des questions de plus de 30 jours ; à partir de 7 h (Paris), mail de correction des questions de la veille aux admins de la commune.
+- Tronc commun (décision 0060) : règles nationales en FAQ de la plateforme (migrations `0012` et `0035`) ; règles d’un département ou d’une intercommunalité en **modèles** (`data/mel-modeles.json`, `lib/mel-modeles.js`), proposés à l’intercommunalité selon son SIREN ou le département de ses communes : `GET /api/admin/territoire/mel` → `modeles[{id, question, reponse, origine, ajoute}]`, `POST /api/admin/territoire/mel/modeles/:modele` (201 ; 409 déjà ajouté ; 400 hors de son territoire). Tests : `tests/mel-modeles.test.js`, `tests/db/mel-tronc-commun.test.js`.
 
 ### Formulaire d’arrivée (T20, décision 0030)
 
