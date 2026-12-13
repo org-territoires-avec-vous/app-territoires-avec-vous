@@ -23,3 +23,4 @@
   - Recette seulement. En production, la restauration est celle de la base managée (décision 0053).
   - La sauvegarde de nuit (décision 0059) restaure elle aussi par `scripts/restaurer.js` : la restauration réelle est donc exercée chaque nuit. Raison immédiate : le runner n’a que le client PostgreSQL 18, et `pg_restore -d` envoyait au serveur 16 un `SET transaction_timeout` qu’il refuse (premier passage réel, 13 décembre 2026).
   - Depuis GitHub, Render exige le chiffrement : `RECETTE_DATABASE_URL` se termine par `?sslmode=require` (sans lui : « SSL/TLS required »).
+  - Les « DEFAULT ACL » de la copie sont **écartés** à la restauration : Render pose des privilèges par défaut pour son propre administrateur, que `tav_migrator` n’a pas le droit de recréer (« permission denied to change default privileges », deuxième passage réel). Aucune migration n’en pose. La CI en crée un pour un autre rôle, afin que ce cas reste vérifié par `tests/db/sauvegarde.test.js`.

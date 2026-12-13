@@ -61,6 +61,11 @@ jobs:
             psql -h localhost -U postgres -d tav -v ON_ERROR_STOP=1 \
               -v mdp_migrator=ci -v mdp_app=ci -f scripts/ci-roles.sql
           done
+      - name: Comme chez Render, un privilège par défaut d’un autre rôle (décision 0064)
+        # La restauration doit l’ignorer : tav_migrator n’a pas le droit de le recréer.
+        run: |
+          psql -h localhost -U postgres -d tav -v ON_ERROR_STOP=1 \
+            -c 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT ON TABLES TO tav_migrator'
       - name: Migrations (deux fois, la seconde n’applique rien)
         run: |
           npm run migrate
