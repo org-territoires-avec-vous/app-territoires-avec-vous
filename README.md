@@ -196,7 +196,7 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 
 ### Entreprises et associations (T31, décision 0068)
 
-- Tâche horaire (`lib/annuaire.js`, lancée par `lib/taches.js`) : trois communes par genre et par tour, relues chaque semaine, retentées le lendemain après un échec (`app.annuaires_a_lire()`). Publication **sans relecture**.
+- Tâche horaire (`lib/annuaire.js`, lancée par `lib/taches.js`) : dix communes par genre et par tour (un premier tour 2 min 30 après le démarrage), relues chaque semaine, retentées le lendemain après un échec (`app.annuaires_a_lire()`). Publication **sans relecture**.
 - Associations (`lib/annuaire-site.js`) : page « associations » du site de la commune, cherchée depuis le site internet de la fiche mairie (relevé dans l’Annuaire de l’administration, ou saisi) ou saisie par la mairie ; lecture par le scanner de `lib/scan-site.js` (mêmes garde-fous SSRF, 15 pages au plus, liens « associations » d’abord). Mot pour mot, sans IA : listes, tableaux ou intertitres ; contacts pris dans le bloc de l’association seulement.
 - Entreprises (`lib/annuaire-sirene.js`) : API Recherche d’entreprises (Sirene), établissements actifs et diffusibles **situés dans la commune**, codes NAF retenus (commerce, artisanat, restauration, santé…), nom = enseigne ou nom commercial ; entrepreneur individuel sans enseigne écarté (ce serait le nom d’une personne).
 - Garde-fous : site injoignable (aucune page lue) = panne ; page lue sans association = échec, jamais « 0 » ; liste réduite de plus de moitié (4 fiches au moins avant) refusée, « anomalie » ; dans les trois cas la liste précédente reste et, si elle existait, une alerte part au super-admin (une par jour, `annuaire:<genre>:<commune>:AAAA-MM-JJ`).
