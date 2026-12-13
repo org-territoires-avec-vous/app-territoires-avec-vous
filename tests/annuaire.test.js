@@ -1,0 +1,135 @@
+// Annuaire (T31, décision 0068) : lecture des pages d’associations et de
+// Sirene, sans réseau ni base.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { extraireAssociations, choisirPage, nomPlausible, cleNom, contacts } from '../lib/annuaire-site.js';
+import { activite, versFiches, lireEntreprises, PAGES_MAX } from '../lib/annuaire-sirene.js';
+import { aRelire, RELIRE_MS, RETENTER_MS } from '../lib/annuaire.js';
+import { lirePage } from '../lib/scan-site.js';
+import { PAGE_LISTE, PAGE_INTERTITRES, PAGE_TABLEAU, PAGE_VIDE, SIRENE } from './fixtures/annuaire.js';
+
+const URL_PAGE = 'https://www.commune-fictive.invalid/vie-associative/';
+const noms = (l) => l.map((a) => a.nom);
+
+test('liste sous des rubriques : les éléments sont les associations, pas les rubriques', () => {
+  const a = extraireAssociations(PAGE_LISTE, URL_PAGE);
+  assert.deepEqual(noms(a), ['Football Club Fictif', 'Tennis de table', 'Chorale des Trois Rivières', 'Comité des fêtes']);
+  assert.equal(a[0].description, 'école de foot dès 5 ans – 02 00 00 00 01');
+  assert.equal(a[0].telephone, '02 00 00 00 01');
+  assert.equal(a[1].email, 'tt@essai.invalid');
+  assert.equal(a[2].site, 'https://chorale.essai.invalid/');
+  assert.equal(a[3].telephone, '+33200000002');
+});
+
+test('menus et pied de page ne sont jamais lus', () => {
+  const a = extraireAssociations(PAGE_LISTE, URL_PAGE);
+  assert.ok(!noms(a).includes('Accueil'));
+  assert.ok(!noms(a).some((n) => /mairie|contact/i.test(n)));
+});
+
+test('une association par intertitre : texte mot pour mot, contacts de son bloc seulement', () => {
+  const a = extraireAssociations(PAGE_INTERTITRES, URL_PAGE);
+  assert.deepEqual(noms(a), ['Amicale des anciens', 'Club de randonnée']);
+  assert.equal(a[0].telephone, '06 00 00 00 03');
+  assert.equal(a[0].email, 'amicale@essai.invalid');
+  assert.match(a[0].description, /^Rencontres et sorties pour les aînés de la commune\./);
+  assert.equal(a[1].telephone, null);
+  assert.equal(a[1].email, null);
+  assert.equal(a[1].site, 'https://rando.essai.invalid/');
+});
+
+test('tableau : première cellule = nom, la suite = description', () => {
+  const a = extraireAssociations(PAGE_TABLEAU, URL_PAGE);
+  assert.deepEqual(noms(a), ['Gym volontaire', 'Bibliothèque associative']);
+  assert.equal(a[0].telephone, '02 00 00 00 04');
+  assert.equal(a[1].email, 'biblio@essai.invalid');
+});
+
+test('page sans liste lisible : aucune association (l’appelant en fait un échec)', () => {
+  assert.deepEqual(extraireAssociations(PAGE_VIDE, URL_PAGE), []);
+});
+
+test('noms : rubriques, contacts et phrases écartés', () => {
+  for (const n of ['Sport', 'Associations sportives', 'Vie associative', 'Contact', 'Président : M. X', 'contact@essai.invalid', '02 00 00 00 05', 'Partager'])
+    assert.equal(nomPlausible(n), false, n);
+  for (const n of ['Comité des fêtes', 'ASL Fictive', 'Les Amis du Patrimoine']) assert.equal(nomPlausible(n), true, n);
+  assert.equal(cleNom('Comité des Fêtes !'), 'nom:comite des fetes');
+});
+
+test('un lien vers une page du site communal n’est pas « le site » de l’association', () => {
+  const c = contacts('<a href="https://www.commune-fictive.invalid/asso/foot">Foot</a> <a href="https://foot.essai.invalid/">site</a>', URL_PAGE);
+  assert.equal(c.site, 'https://foot.essai.invalid/');
+});
+
+test('choix de la page : celle qui est désignée et qui liste des associations', () => {
+  const pages = [
+    { url: 'https://www.commune-fictive.invalid/', html: '<h1>Accueil</h1>' },
+    { url: 'https://www.commune-fictive.invalid/associations-ancienne/', html: PAGE_VIDE },
+    { url: URL_PAGE, html: PAGE_LISTE },
+    { url: 'https://www.commune-fictive.invalid/mairie/', html: PAGE_TABLEAU },
+  ].map((p) => ({ ...p, ...lirePage(p.html) }));
+  const c = choisirPage(pages);
+  assert.equal(c.url, URL_PAGE);
+  assert.equal(c.associations.length, 4);
+  assert.equal(choisirPage([pages[0]]), null);
+  // Page désignée mais vide : elle est rendue (l’appelant en fait un échec, jamais « 0 »).
+  assert.deepEqual(choisirPage([pages[1]]), { url: pages[1].url, associations: [] });
+});
+
+test('Sirene : activités retenues et écartées', () => {
+  assert.equal(activite('47.11B'), 'Commerce de détail');
+  assert.equal(activite('49.32Z'), 'Taxi');
+  assert.equal(activite('49.41A'), null); // transport de marchandises
+  assert.equal(activite('81.30Z'), 'Paysagiste');
+  for (const c of ['68.20B', '64.20Z', '70.10Z', '66.19B', '65.12Z', '62.01Z', 'X', null]) assert.equal(activite(c), null, String(c));
+});
+
+test('Sirene : établissements actifs, diffusibles, de la commune ; jamais un nom de personne', () => {
+  const f = versFiches(SIRENE.results, '99601');
+  assert.deepEqual(f.map((x) => [x.cle, x.nom, x.activite]), [
+    ['siret:00000000100011', 'ÉPICERIE DU BOURG', 'Commerce de détail'],
+    ['siret:00000000500015', 'COIFF’ADOM', 'Services à la personne (coiffure, beauté…)'],
+    ['siret:00000000700017', 'LA TABLE', 'Restauration'],
+  ]);
+  assert.ok(!JSON.stringify(f).includes('EXEMPLE'), 'aucun nom de personne ni dénomination d’entreprise individuelle');
+});
+
+test('Sirene : pagination, et une réponse hors format est une panne', async () => {
+  const appels = [];
+  const f = async (u) => { appels.push(new URL(u)); const page = Number(new URL(u).searchParams.get('page'));
+    return new Response(JSON.stringify({ ...SIRENE, page, total_pages: 2 }), { headers: { 'content-type': 'application/json' } }); };
+  const r = await lireEntreprises('99601', { fetch: f, pauseMs: 0 });
+  assert.equal(appels.length, 2);
+  assert.equal(appels[0].searchParams.get('code_commune'), '99601');
+  assert.equal(appels[0].searchParams.get('etat_administratif'), 'A');
+  assert.equal(appels[0].searchParams.get('per_page'), '25');
+  assert.equal(r.fiches.length, 6);
+  assert.equal(r.tronquee, false);
+  await assert.rejects(lireEntreprises('99601', { fetch: async () => new Response('{}'), pauseMs: 0 }), /sans liste/);
+  await assert.rejects(lireEntreprises('99601', { fetch: async () => new Response('', { status: 429 }), pauseMs: 0 }), /HTTP 429/);
+  // Au-delà de PAGES_MAX pages : liste tronquée, et l’état le dira.
+  let n = 0;
+  const g = async () => { n += 1; return new Response(JSON.stringify({ results: [], total_pages: 999 })); };
+  assert.equal((await lireEntreprises('99601', { fetch: g, pauseMs: 0 })).tronquee, true);
+  assert.equal(n, PAGES_MAX);
+});
+
+test('rythme : une lecture par semaine, un échec retenté le lendemain', () => {
+  const t = new Date('2026-12-13T12:00:00Z');
+  const il_y_a = (ms) => new Date(t - ms);
+  assert.equal(aRelire(null, null, t), true);
+  assert.equal(aRelire(il_y_a(RELIRE_MS - 60_000), il_y_a(RELIRE_MS - 60_000), t), false);
+  assert.equal(aRelire(il_y_a(RELIRE_MS), il_y_a(RELIRE_MS), t), true);
+  // Échec il y a 2 h, jamais réussi : pas avant demain.
+  assert.equal(aRelire(null, il_y_a(2 * 3600_000), t), false);
+  assert.equal(aRelire(null, il_y_a(RETENTER_MS), t), true);
+});
+
+test('MEL : fiches de l’annuaire retenues pour une question', async () => {
+  const { annuairePertinent } = await import('../lib/mel.js');
+  const { normaliser } = await import('../lib/mel.js');
+  const f = [{ nom: 'BOULANGERIE DU CENTRE', activite: 'Commerce de détail' }, { nom: 'GARAGE MARTIN', activite: 'Automobile' }];
+  assert.equal(annuairePertinent(f, 'entreprise', normaliser('Quels commerces ?')).length, 2);
+  assert.deepEqual(annuairePertinent(f, 'entreprise', normaliser('Une boulangerie ouverte ?')).map((x) => x.nom), ['BOULANGERIE DU CENTRE']);
+  assert.deepEqual(annuairePertinent(f, 'entreprise', normaliser('Horaires de la mairie')), []);
+});

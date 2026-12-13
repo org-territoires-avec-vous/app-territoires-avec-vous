@@ -12,6 +12,7 @@
 //   • sourcesFiche : sources du préremplissage de la fiche (lib/sources-fiche.js) ;
 //   • sourceDechetteries : import des déchetteries depuis Publidata (lib/publidata.js) ;
 //   • scannerSite : lecture du site de la commune pour proposer une FAQ (lib/scan-site.js) ;
+//   • fetchAnnuaire, lookupAnnuaire : lecture de l’annuaire (site communal, Sirene ; T31) — tests ;
 //   • sourcesEnvironnement : météo, vigilance, risques, eau (lib/environnement.js) ;
 //   • hotePlateforme : adresse de la console du super-admin (PLATFORM_ADMIN_HOST).
 import express from 'express';
@@ -56,6 +57,9 @@ export function construireApp({
   clePush = process.env.VAPID_PUBLIC_KEY || null,
   fetchAgenda = fetch,
   cleOpenAgenda = process.env.OPENAGENDA_API_KEY || null,
+  fetchAnnuaire = null,
+  lookupAnnuaire = null,
+  limiteAnnuaire,
   hotePlateforme = process.env.PLATFORM_ADMIN_HOST || null,
   limitesConnexion,
   limiteSignalements,
@@ -87,7 +91,7 @@ export function construireApp({
   app.use(renouvelerSession);
   app.use(express.json({ limit: '100kb' }));
   app.use(routesConnexion(obtenirPool, { envoyerMail, hotePlateforme, ...(limitesConnexion && { limites: limitesConnexion }) }));
-  app.use(routesAdmin(obtenirPool, { hotePlateforme, recupererEpci, envoyerMail, sourcesFiche, sourceDechetteries, scannerSite, stockage, envoyerPush, fetchAgenda, cleOpenAgenda }));
+  app.use(routesAdmin(obtenirPool, { hotePlateforme, recupererEpci, envoyerMail, sourcesFiche, sourceDechetteries, scannerSite, stockage, envoyerPush, fetchAgenda, cleOpenAgenda, fetchAnnuaire, lookupAnnuaire, ...(limiteAnnuaire && { limiteAnnuaire }) }));
   app.use(routesHabitant(obtenirPool, { stockage, clePush, envoyerMail, sourcesEnvironnement, sourcesFiche, ia, ...(limiteSignalements && { limiteSignalements }), ...(limiteMel && { limiteMel }), ...(trouverCommune && { trouverCommune }) }));
   app.use(routesCommune(obtenirPool, { stockage }));
   app.use((_req, res) => introuvable(res));

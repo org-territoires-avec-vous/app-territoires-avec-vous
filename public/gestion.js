@@ -356,7 +356,8 @@ const ACTIONS = { 'idee.suite': 'Idée : suite donnée', 'signalement.categories
   'relais.ajouter': 'Actualité du territoire relayée', 'relais.retirer': 'Relais retiré', 'fiche.saisir': 'Fiche mairie modifiée', 'fiche.valider': 'Fiche mairie vérifiée',
   'identite.modifier': 'Apparence modifiée', 'accueil.modifier': 'Accueil modifié', 'preferences.modifier': 'Réglages modifiés', 'mel.arbre': 'Arbre de MEL modifié',
   'mel.corriger': 'Réponse de MEL corrigée', 'mel.valider': 'Réponse de MEL validée', 'mel.supprimer': 'Question à MEL supprimée',
-  'arrivee.faq': 'FAQ d’arrivée', 'arrivee.valider': 'Étape d’arrivée validée', 'arrivee.terminer': 'Arrivée terminée' };
+  'annuaire.masquer': 'Fiche de l’annuaire masquée', 'annuaire.afficher': 'Fiche de l’annuaire affichée de nouveau', 'annuaire.page': 'Page des associations modifiée',
+  'annuaire.lire': 'Annuaire relu', 'arrivee.faq': 'FAQ d’arrivée', 'arrivee.valider': 'Étape d’arrivée validée', 'arrivee.terminer': 'Arrivée terminée' };
 const chiffre = (valeur, libelle, precision) => elt('li', {},
   elt('span', { class: 'valeur', texte: String(valeur) }), elt('span', { class: 'libelle', texte: libelle }),
   precision ? elt('span', { class: 'precision', texte: precision }) : null);
@@ -489,6 +490,7 @@ CHARGEURS['onglet-mairie'] = async function mairie(p) {
     champ('fiche-adresse', 'Adresse de la mairie', zoneTexte('fiche-adresse', { rows: 2, maxlength: 300 }), provenance('adresse_mairie')),
     champ('fiche-telephone', 'Téléphone', entree('fiche-telephone', { type: 'tel', maxlength: 30, value: c.telephone.valeur ?? '' }), provenance('telephone')),
     champ('fiche-email', 'E-mail', entree('fiche-email', { type: 'email', maxlength: 254, value: c.email.valeur ?? '' }), provenance('email')),
+    champ('fiche-site', 'Site internet de la mairie (sa page « associations » alimente l’annuaire)', entree('fiche-site', { type: 'url', maxlength: 500, value: c.site_internet?.valeur ?? '' }), provenance('site_internet')),
     elt('h3', { texte: 'Horaires d’ouverture' }), elt('p', { class: 'aide', texte: provenance('horaires') }), horaires,
     elt('button', { type: 'submit' }, 'Enregistrer la fiche'));
   form.querySelector('#fiche-adresse').value = c.adresse_mairie.valeur ?? '';
@@ -496,7 +498,7 @@ CHARGEURS['onglet-mairie'] = async function mairie(p) {
     e.preventDefault();
     const v = (id) => document.getElementById(id).value.trim() || null;
     agir(st, 'Fiche enregistrée : elle s’affiche sur l’accueil.', () => api('fiche', 'PUT', {
-      adresse_mairie: v('fiche-adresse'), telephone: v('fiche-telephone'), email: v('fiche-email'), horaires: lireHoraires(horaires),
+      adresse_mairie: v('fiche-adresse'), telephone: v('fiche-telephone'), email: v('fiche-email'), site_internet: v('fiche-site'), horaires: lireHoraires(horaires),
     }), () => recharger(p));
   });
   const aVerifier = Object.entries(c).filter(([, x]) => x.etat === 'a_verifier').map(([k]) => k);
@@ -1194,6 +1196,59 @@ CHARGEURS['onglet-transports'] = async function transports(p) {
     elt('h3', { texte: `Affichés aux habitants (${affiches.length})` }), affiches.length ? elt('ul', { class: 'lignes' }, ...affiches.map(ligne)) : vide('Aucun arrêt affiché.'),
     elt('h3', { texte: `Autres arrêts à 10 km au plus (${autres.length})` }), autres.length ? elt('ul', { class: 'lignes' }, ...autres.map(ligne)) : vide('Aucun autre arrêt.'),
     elt('h3', { texte: 'Sources' }), elt('ul', {}, ...sources));
+};
+
+// Annuaire (T31, décision 0068) : publié sans relecture. La mairie n’a rien à
+// valider ; elle peut masquer une fiche (motif obligatoire), indiquer la page
+// de ses associations et relancer une lecture.
+CHARGEURS['onglet-annuaire'] = async function annuaire(p) {
+  const d = await api('annuaire');
+  const st = etat('annuaire-etat');
+  const masquer = (genre, f) => {
+    const id = `motif-${genre}-${f.cle.replace(/[^a-z0-9]/g, '-')}`;
+    const motif = entree(id, { maxlength: 300, required: true });
+    const form = elt('form', { class: 'masquer', 'data-libre': true, onsubmit: (e) => {
+      e.preventDefault();
+      agir(st, `« ${f.nom} » masqué.`, () => api('annuaire/masquer', 'POST', { genre, cle: f.cle, motif: motif.value }), () => recharger(p));
+    } }, champ(id, `Motif (visible de la mairie seulement)`, motif), elt('button', { type: 'submit', texte: 'Masquer' }));
+    return elt('details', {}, elt('summary', { texte: `Masquer « ${f.nom} »` }), form);
+  };
+  const afficher = (genre, f) => bouton('Afficher à nouveau', () => agir(st, `« ${f.nom} » de nouveau affiché.`,
+    () => api('annuaire/afficher', 'POST', { genre, cle: f.cle }), () => recharger(p)), { 'aria-label': `Afficher à nouveau « ${f.nom} »` });
+  const ligne = (genre) => (f) => elt('li', {},
+    elt('span', { class: 'titre', texte: f.nom }),
+    elt('span', { class: 'meta', texte: [f.activite, f.adresse, f.masque_motif ? `masqué : ${f.masque_motif}` : 'affiché'].filter(Boolean).join(' · ') }),
+    f.masque_motif ? afficher(genre, f) : masquer(genre, f));
+  const bloc = (titre, genre, s) => {
+    const affichees = s.fiches.filter((f) => !f.masque_motif).length;
+    return elt('details', { open: s.fiches.length <= 20 },
+      elt('summary', { texte: `${titre} : ${affichees} affichée(s), ${s.fiches.length - affichees} masquée(s)` }),
+      s.fiches.length ? elt('ul', { class: 'lignes' }, ...s.fiches.map(ligne(genre))) : vide('Aucune fiche lue pour le moment.'));
+  };
+  const etatSource = (s) => `${s.le ? `Dernière lecture appliquée : ${date(s.le)}` : 'Jamais lue avec succès'}${s.etat ? ` (${s.etat}).` : '.'}`;
+  const page = entree('annuaire-page', { value: d.associations.page ?? '', inputmode: 'url', autocomplete: 'off', maxlength: 500 });
+  const formPage = elt('form', { onsubmit: (e) => {
+    e.preventDefault();
+    agir(st, 'Adresse enregistrée.', () => api('annuaire/page', 'PUT', { associations_page: page.value.trim() || null }), () => recharger(p));
+  } }, champ('annuaire-page', 'Adresse de la page des associations (facultatif)', page,
+    'Laissée vide, la page est cherchée sur le site de la mairie. À renseigner si elle n’est pas trouvée.'),
+  elt('button', { type: 'submit', texte: 'Enregistrer l’adresse' }));
+  remplir(p, elt('h2', { texte: 'Annuaire' }), st,
+    elt('p', { class: 'aide', texte: 'Les associations sont lues sur la page de votre site qui les présente, les entreprises dans le répertoire Sirene de l’Insee. Tout est publié sans relecture et relu chaque semaine : vous n’avez rien à valider. Vous pouvez masquer une fiche, avec un motif.' }),
+    elt('h3', { texte: 'Associations' }),
+    elt('p', { texte: d.site_internet ? `Site de la mairie : ${d.site_internet}` : 'Site de la mairie : non renseigné (onglet « Fiche mairie »).' }),
+    d.associations.url ? elt('p', { texte: `Page lue : ${d.associations.url}` }) : null,
+    elt('p', { texte: etatSource(d.associations) }),
+    formPage,
+    bouton('Lire les associations maintenant', () => agir(st, 'Lecture terminée.', () => api('annuaire/lire', 'POST', { genre: 'association' }).then((r) => { if (!r.ok) throw new Error(r.etat); }), () => recharger(p))),
+    bloc('Associations', 'association', d.associations),
+    elt('h3', { texte: 'Entreprises' }),
+    elt('p', { texte: etatSource(d.entreprises) }),
+    bouton('Lire les entreprises maintenant', () => agir(st, 'Lecture terminée.', () => api('annuaire/lire', 'POST', { genre: 'entreprise' }).then((r) => { if (!r.ok) throw new Error(r.etat); }), () => recharger(p))),
+    bloc('Entreprises', 'entreprise', d.entreprises),
+    d.masques_hors_source.length ? elt('h3', { texte: 'Masquées, absentes de la dernière lecture' }) : null,
+    d.masques_hors_source.length ? elt('ul', { class: 'lignes' }, ...d.masques_hors_source.map((f) => elt('li', {},
+      elt('span', { class: 'titre', texte: f.nom }), elt('span', { class: 'meta', texte: `masqué : ${f.masque_motif}` }), afficher(f.genre, f)))) : null);
 };
 
 CHARGEURS['onglet-marches'] = async function marches(p) {

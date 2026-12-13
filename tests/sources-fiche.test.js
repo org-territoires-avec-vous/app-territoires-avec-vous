@@ -11,6 +11,7 @@ test('annuaire : la mairie (pas la mairie déléguée), adresse physique, horair
   const { champs } = normaliserAnnuaire(ANNUAIRE);
   assert.equal(champs.adresse_mairie, '1 place de la Mairie, 99600 Fictive');
   assert.equal(champs.telephone, '01 00 00 00 01');
+  assert.equal(champs.site_internet, 'https://www.commune-fictive.invalid/');
   assert.equal(champs.email, 'mairie@essai.invalid');
   assert.deepEqual(champs.horaires, [
     { du: 'Lundi', au: 'Vendredi', plages: [{ debut: '08:30', fin: '12:00' }, { debut: '14:00', fin: '17:30' }], commentaire: null },
