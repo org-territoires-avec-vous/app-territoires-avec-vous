@@ -90,6 +90,10 @@ test('restauration en place : une ligne ajoutée après la copie disparaît, tou
   assert.equal(ecart.status, 1);
 
   const r = lancer('scripts/restaurer.js', dump);
+  if (r.status !== 0) {
+    // Ne pas laisser l’écart aux tests suivants.
+    await avecProprietaire((c) => c.query(`DELETE FROM migration.appliquee WHERE nom = '9999_ecart.sql'`));
+  }
   assert.equal(r.status, 0, r.stderr);
   const ok = lancer('scripts/comparer-restauration.js', fichier);
   assert.equal(ok.status, 0, ok.stderr);
