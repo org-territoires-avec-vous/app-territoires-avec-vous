@@ -17,7 +17,7 @@
 | Alertes de la comcom | **Aucune** pour l’instant : la comcom publie seulement dans sa rubrique « Terres du Val de Loire » ; à revoir plus tard |
 | Ordre des lancements | Meung-sur-Loire et Rozières-en-Beauce **lancées ensemble** |
 | Règles PLU | En base, saisies par le super-admin (décision 0013) |
-| REMI (transports) | Abandonné pour l’instant : trop de cas différents ; à réétudier plus tard |
+| REMI (transports) | Repris par les **données ouvertes** (GTFS Rémi et SNCF), jamais par les fiches ; temps réel plus tard (décision 0061) |
 | Second développeur | Arrive **après le projet**, pour la maintenance ; d’ici là, relecture de chaque PR par Claude |
 
 ## Risques

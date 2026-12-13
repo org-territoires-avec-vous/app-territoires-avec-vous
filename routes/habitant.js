@@ -168,6 +168,31 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     return carburants(q, a, position);
   }));
 
+  // Bus et trains (T30, décision 0061) : les arrêts affichés pour la commune
+  // (automatiques, affinés par la mairie) et leurs départs sur 7 jours, lus en
+  // base — jamais aux sources pendant la requête. Chaque source dit quand elle
+  // a été lue : des horaires anciens se voient.
+  router.get('/api/transports', avecCommune(async (q, _req, a) => {
+    const aujourdhui = heureDeParis(new Date()).date;
+    const fin = new Date(`${aujourdhui}T12:00:00Z`); fin.setUTCDate(fin.getUTCDate() + 6);
+    const { rows: arrets } = await q.query('SELECT source, id, nom, train, distance_km FROM app.transports_arrets() WHERE affiche');
+    const { rows: departs } = await q.query('SELECT * FROM app.transports_departs($1, $2)', [aujourdhui, fin.toISOString().slice(0, 10)]);
+    const { rows: sources } = await q.query('SELECT * FROM app.transports_sources()');
+    const { rows: [c] } = await q.query('SELECT nom, latitude IS NOT NULL AS situee FROM commune WHERE id = $1', [a.commune_id]);
+    const utiles = new Set(arrets.map((x) => x.source));
+    return {
+      commune: c?.nom ?? null,
+      mairie_situee: Boolean(c?.situee),
+      aujourdhui,
+      sources: sources.filter((s) => utiles.has(s.id)),
+      arrets: arrets.map((x) => ({
+        ...x, distance_km: x.distance_km === null ? null : Number(x.distance_km),
+        departs: departs.filter((d) => d.source === x.source && d.arret_id === x.id)
+          .map(({ source: _s, arret_id: _a, ...d }) => d),
+      })),
+    };
+  }));
+
   // L’agenda de la commune : ses événements (y compris importés) et ceux du territoire qu’elle relaie.
   router.get('/api/agenda', avecCommune(async (q, _req, a) => {
     const { rows } = await q.query(

@@ -15,6 +15,7 @@
 import { ambiance, etatMairie, fetes, heureDeParis, heureFr, libelleJours, numeroJour, pictoMeteo } from './essentiel.js';
 import { feteDuJour, libelleFete } from './fete-du-jour.js';
 import { LIBELLES as CARBURANTS, ORDRE as ORDRE_CARBURANTS, ageJours, distanceFr, jourMoisFr, libelleAge, nomStation, ordonner, prixFr, releveFr } from './carburants.js';
+import { libelleJour, libelleLigne, planning, prochainsParDirection, quand as quandDepart, semaine, toutProchain } from './transports.js';
 
 const enregistrement = 'serviceWorker' in navigator
   ? navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => null)
@@ -431,6 +432,83 @@ async function carburants() {
     etat, liste,
     el('p', { class: 'aide', texte: `Prix du flux public national${d.lu_le ? `, lu le ${dateFr(d.lu_le)}` : ''}. Chaque station déclare ses prix elle-même, carburant par carburant.` }));
   afficher();
+}
+
+// Bus et trains (T30, décision 0061), repris de l’écran « Bus Rémi » de MAT :
+// prochains départs de chaque arrêt, puis planning sur 7 jours, arrêt par
+// arrêt, une ligne par direction. Les horaires viennent des sources publiques
+// (Rémi, SNCF), lus chaque jour par la plateforme : leur date de lecture est
+// toujours dite, et les retards ne sont pas connus. Hors ligne : les derniers
+// horaires gardés sur le téléphone, avec leur date.
+const CLE_TRANSPORTS = `tav_transports:${new URL('.', location.href).pathname}`;
+const maintenantParis = () => {
+  const p = heureDeParis(new Date());
+  return { date: p.date, heure: `${String(Math.floor(p.minutes / 60)).padStart(2, '0')}:${String(p.minutes % 60).padStart(2, '0')}` };
+};
+async function lireTransports() {
+  const d = await json('api/transports').catch(() => null);
+  if (d) { try { localStorage.setItem(CLE_TRANSPORTS, JSON.stringify({ le: new Date().toISOString(), d })); } catch { /* affiché quand même */ } return { d, hors: null }; }
+  try { const v = JSON.parse(localStorage.getItem(CLE_TRANSPORTS) ?? 'null'); return v?.d?.arrets ? { d: v.d, hors: v.le } : { d: null, hors: null }; } catch { return { d: null, hors: null }; }
+}
+async function transports() {
+  const zone = $('#transports');
+  if (!zone) return;
+  const titre = el('h2', { texte: 'Bus et trains' });
+  const { d, hors } = await lireTransports();
+  if (!d) { zone.replaceChildren(titre, el('p', { texte: INDISPONIBLE })); return; }
+  const ici = maintenantParis();
+  const nomArret = (a) => (a.train ? `Gare de ${a.nom}` : a.nom);
+  const distance = (a) => (a.distance_km === null ? '' : `À ${distanceFr(a.distance_km)} de la mairie, à vol d’oiseau`);
+  const blocs = [];
+  if (hors) blocs.push(el('p', { role: 'status', class: 'aide', texte: `Hors ligne : derniers horaires gardés sur ce téléphone, lus le ${dateFr(hors)}.` }));
+  if (!d.arrets.length) {
+    blocs.push(el('div', { class: 'etat-vide' }, el('p', { texte: d.mairie_situee
+      ? 'Aucun arrêt de car ni gare près de la mairie dans les horaires publiés.'
+      : 'Position de la mairie inconnue : les arrêts proches ne peuvent pas être choisis.' })));
+  } else {
+    blocs.push(el('h3', { texte: 'Prochains départs' }));
+    for (const a of d.arrets) {
+      const prochains = prochainsParDirection(a.departs, ici);
+      blocs.push(el('article', { class: 'publication transport-arret' },
+        el('h3', {}, el('span', { 'aria-hidden': 'true', texte: a.train ? '🚆 ' : '🚌 ' }), nomArret(a)),
+        ...(distance(a) ? [el('p', { class: 'date', texte: distance(a) })] : []),
+        prochains.length
+          ? el('ul', { class: 'transport-departs' }, ...prochains.map((x) => el('li', {},
+            el('span', { class: 'direction', texte: `${libelleLigne(x)} → ${x.destination ?? 'destination non précisée'}` }),
+            el('span', { class: 'heures', texte: quandDepart(x, ici) }))))
+          : el('p', { texte: 'Aucun départ dans les 7 prochains jours.' })));
+    }
+    // Transport à la demande : un lien vers le réseau, sans horaire recopié (MAT les écrivait à la main).
+    for (const s of d.sources.filter((x) => x.lien_tad)) {
+      blocs.push(el('article', { class: 'publication' },
+        el('h3', {}, el('span', { 'aria-hidden': 'true', texte: '🚐 ' }), 'Transport à la demande'),
+        el('p', { texte: `Le réseau ${s.libelle} propose aussi un transport à la demande, sur réservation : jours, secteurs et réservation sur son site.` }),
+        el('p', {}, el('a', { href: s.lien_tad, target: '_blank', rel: 'noopener', texte: 'Réserver · En savoir plus' }))));
+    }
+    blocs.push(el('h3', { texte: 'Planning sur 7 jours' }));
+    for (const jour of semaine(d.aujourdhui)) {
+      const arrets = d.arrets.map((a) => {
+        const p = planning(a.departs, jour);
+        return [el('h4', { texte: nomArret(a) }), p.length
+          ? el('ul', { class: 'transport-departs' }, ...p.map((x) => el('li', {},
+            el('span', { class: 'direction', texte: `${libelleLigne(x)} → ${x.destination ?? 'destination non précisée'}` }),
+            el('span', { class: 'heures', texte: x.heures.join(' · ') }))))
+          : el('p', { texte: 'Aucun départ.' })];
+      }).flat();
+      blocs.push(el('article', { class: `publication transport-jour${jour === d.aujourdhui ? ' aujourdhui' : ''}` },
+        el('h3', { texte: libelleJour(jour, d.aujourdhui) }), ...arrets));
+    }
+  }
+  // Les sources, toujours datées ; une lecture ancienne ou en échec se dit.
+  for (const s of d.sources) {
+    const lu = s.reussite_le ? `lus le ${dateFr(s.reussite_le)}` : 'pas encore lus';
+    const vieux = !s.reussite_le || Date.now() - Date.parse(s.reussite_le) > 3 * 86_400_000
+      || (s.echec_le && Date.parse(s.echec_le) > Date.parse(s.reussite_le));
+    blocs.push(el('p', { class: 'aide' },
+      `Horaires théoriques publiés par ${s.libelle}, ${lu}.${vieux ? ' La dernière mise à jour n’a pas abouti : ils peuvent avoir changé.' : ''} Retards et suppressions ne sont pas affichés.`,
+      ...(s.site ? [' ', el('a', { href: s.site, target: '_blank', rel: 'noopener', texte: 'Site officiel' })] : [])));
+  }
+  zone.replaceChildren(titre, ...blocs);
 }
 
 async function bandeau() {
@@ -1144,6 +1222,26 @@ async function carteDechets() {
   ecrire('carte-dechets-detail', d.nom);
 }
 
+// Bus et carburant côte à côte, comme MAT (décision 0061).
+async function carteBus() {
+  const { d } = await lireTransports();
+  if (!d) { ecrire('carte-bus', INDISPO_COURT); ecrire('carte-bus-detail', ''); return; }
+  const ici = maintenantParis();
+  const p = toutProchain(d.arrets, ici);
+  if (!p) { ecrire('carte-bus', d.arrets.length ? 'Aucun départ prévu' : 'Aucun arrêt proche'); ecrire('carte-bus-detail', ''); return; }
+  ecrire('carte-bus', `${quandDepart(p.depart, ici)} → ${p.depart.destination ?? '?'}`);
+  ecrire('carte-bus-detail', `${libelleLigne(p.depart)} · ${p.arret.train ? `Gare de ${p.arret.nom}` : p.arret.nom}`);
+}
+async function carteCarburant() {
+  const d = await json('api/carburants').catch(() => null);
+  if (!d) { ecrire('carte-carburant', INDISPO_COURT); ecrire('carte-carburant-detail', ''); return; }
+  const c = (() => { try { const v = localStorage.getItem(CLE_CARBURANT); return CARBURANTS[v] ? v : 'gazole'; } catch { return 'gazole'; } })();
+  const [v] = ordonner(d.stations, c, 'prix').classees;
+  if (!v) { ecrire('carte-carburant', `Aucun prix de ${CARBURANTS[c]}`); ecrire('carte-carburant-detail', ''); return; }
+  ecrire('carte-carburant', `${CARBURANTS[c]} ${prixFr(v.prix)}`);
+  ecrire('carte-carburant-detail', `${nomStation(v.station)} — ${libelleAge(ageJours(v.maj)).toLowerCase()}`);
+}
+
 async function carteAgenda(maintenant) {
   let r;
   try { r = await json('api/agenda'); } catch { r = null; }
@@ -1304,6 +1402,8 @@ async function essentiel() {
   ecrire('date-du-jour', new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }).format(maintenant));
   ecrire('fete-du-jour', libelleFete(feteDuJour(maintenant)));
   carteMairie(heureDeParis(maintenant));
+  carteBus().catch(() => {});
+  carteCarburant().catch(() => {});
   const [m, , feteLocale] = await Promise.all([carteMeteo(), carteDechets(), carteAgenda(maintenant)]);
   dessinerCiel(m, feteLocale, maintenant);
   setInterval(() => {
@@ -1526,4 +1626,4 @@ fenetres();
 bandeauInstallation();
 suivreLecture();
 guideArrivee();
-for (const f of [installation, essentiel, bandeau, actualites, communes, services, marches, carburants, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
+for (const f of [installation, essentiel, bandeau, actualites, communes, services, marches, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});

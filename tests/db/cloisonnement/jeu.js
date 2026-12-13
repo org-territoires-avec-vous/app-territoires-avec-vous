@@ -220,6 +220,13 @@ export const TABLES = [
     ligne: (k) => ({ territoire_id: TERRITOIRES[k].id, station_id: '99000001', nom: `Station ${k}` }),
     neuve: () => ({ station_id: '99009999' }),
   },
+  {
+    // Bus et trains (T30) : le choix d’affichage d’un arrêt, fait par la mairie
+    // pour SA commune (clé : commune, source, arrêt ; pas d’id).
+    table: 'transport_choix', portee: 'commune',
+    ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), source: 'remi', arret_id: `ESSAI:StopPlace:${k}`, affiche: true }),
+    neuve: () => ({ arret_id: 'ESSAI:StopPlace:neuve' }),
+  },
 ];
 
 // Valeurs par défaut des descripteurs.

@@ -110,7 +110,7 @@ Stockage objet compatible S3. Clés `t/{siren}/c/{insee}/{type}/{uuid}.{ext}`. E
 2. FAQ en base : commune, puis territoire, puis plateforme (règles nationales issues des `DIRECT_RULES`).
 3. Arbre de décision de la commune (en base, une seule copie).
 4. Cache des réponses par commune.
-5. Mistral (seul fournisseur ; aucune lecture de PDF externe comme le REMI de MAT, reportée), avec contexte limité à la fiche commune, à la FAQ et aux informations du territoire ; budget mensuel plafonné.
+5. Mistral (seul fournisseur ; aucune lecture de PDF externe comme le REMI de MAT : les horaires de cars et de trains viennent des données ouvertes GTFS, décision 0061), avec contexte limité à la fiche commune, à la FAQ et aux informations du territoire ; budget mensuel plafonné.
 6. Chaque question est journalisée 30 jours avec son origine (`faq`, `arbre`, `cache`, `ia` à vérifier, `aucune`) pour le mail de correction (BF-55). « Corriger » crée l’entrée de FAQ. Détail : décision 0027.
 
 ## 9. Environnements et CI
