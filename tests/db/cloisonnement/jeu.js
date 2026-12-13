@@ -227,6 +227,18 @@ export const TABLES = [
     ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), source: 'remi', arret_id: `ESSAI:StopPlace:${k}`, affiche: true }),
     neuve: () => ({ arret_id: 'ESSAI:StopPlace:neuve' }),
   },
+  {
+    // Annuaire (T31) : fiches lues au site de la commune ou dans Sirene,
+    // écrites par l’import seul ; masques posés par la mairie.
+    table: 'annuaire_fiche', portee: 'commune',
+    ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), genre: 'association', cle: `nom:essai ${k.toLowerCase()}`, nom: `Essai ${k}`, source: 'site_commune' }),
+    neuve: () => ({ cle: 'nom:essai neuve' }),
+  },
+  {
+    table: 'annuaire_masque', portee: 'commune',
+    ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), genre: 'entreprise', cle: `siret:9900000000000${k.length}`, nom: `Essai ${k}`, motif: 'essai' }),
+    neuve: () => ({ cle: 'siret:99000000009999' }),
+  },
 ];
 
 // Valeurs par défaut des descripteurs.

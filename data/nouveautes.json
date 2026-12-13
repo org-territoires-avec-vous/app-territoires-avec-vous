@@ -1,9 +1,16 @@
 [
   {
-    "version": "0.39",
+    "version": "0.40",
     "date": "2026-12-13",
     "points": [
       "Personnalisation : la fenêtre reprend celle de MAT — panneau crème, réglages en cartes blanches, aperçu teinté — au lieu d’un blanc sur blanc peu lisible."
+    ]
+  },
+  {
+    "version": "0.39",
+    "date": "2026-12-13",
+    "points": [
+      "Associations et entreprises : les associations telles que la mairie les présente sur le site de la commune, et les commerces, artisans et services de la commune d’après le répertoire Sirene ; MEL sait aussi y répondre."
     ]
   },
   {

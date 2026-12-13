@@ -15,6 +15,7 @@ import { ROUTES_SERVICES } from './services.js';
 import { ROUTES_MARCHES } from './marches.js';
 import { ROUTES_CARBURANTS } from './carburants.js';
 import { ROUTES_TRANSPORTS } from './transports.js';
+import { ROUTES_ANNUAIRE } from './annuaire.js';
 import { ROUTES_MEL_TERRITOIRE } from './mel-territoire.js';
 import { ROUTES_PUBLICATIONS } from './publications.js';
 import { ROUTES_SIGNALEMENTS } from './signalements.js';
@@ -404,6 +405,7 @@ export const ROUTES_ADMIN = [
   ...ROUTES_MEL_TERRITOIRE,
   ...ROUTES_CARBURANTS,
   ...ROUTES_TRANSPORTS,
+  ...ROUTES_ANNUAIRE,
 ];
 
 // Deux formes de route : traiter(q, req) s’exécute dans le contexte RLS de

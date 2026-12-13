@@ -1,4 +1,4 @@
-# 0067 — Entreprises et associations : publiées sans relecture, lues dans les sources que d’autres tiennent à jour
+# 0068 — Entreprises et associations : publiées sans relecture, lues dans les sources que d’autres tiennent à jour
 
 - **Statut** : accepté (13 décembre 2026, demande du porteur, écarts avec MAT validés)
 - **Contexte** :
@@ -37,3 +37,8 @@
   - `recherche-entreprises.api.gouv.fr` et les sites communaux sont injoignables depuis l’environnement de développement : tests sur des pages et des réponses enregistrées. **À vérifier en recette** sur cinq sites réels du territoire, de structures différentes, avant d’ouvrir la tuile.
   - L’e-mail ou le téléphone d’un président, publié par la mairie sur son site, est repris tel quel. Sa demande de retrait passe par le bouton de la fiche.
   - Une association qui ne figure ni sur le site ni dans les déclarations n’apparaît pas : c’est voulu, rien n’est deviné.
+- **Mise en œuvre (T31, première partie)** :
+  - Adresse du site : champ `site_internet` de la fiche mairie, relevé dans l’Annuaire de l’administration (https seulement) ou saisi par la mairie.
+  - Un site qui ne répond pas du tout (aucune page lue) est une **panne**, pas « aucune page associations » : sinon une coupure se lirait comme une commune sans page.
+  - Une mairie n’écrit jamais une fiche (RLS : la tâche et le super-admin seuls) ; elle masque, avec un motif.
+  - Reste pour la seconde partie : « C’est mon entreprise / mon association », « Mon association n’y est pas », saisie de complément dans la console, récapitulatif du mail quotidien.
