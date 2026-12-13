@@ -2,7 +2,7 @@
 // Sirene, sans réseau ni base.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extraireAssociations, choisirPage, nomPlausible, cleNom, contacts } from '../lib/annuaire-site.js';
+import { extraireAssociations, choisirPage, nomPlausible, cleNom, contacts, liensPagination, fusionnerPages } from '../lib/annuaire-site.js';
 import { activite, versFiches, lireEntreprises, PAGES_MAX } from '../lib/annuaire-sirene.js';
 import { aRelire, RELIRE_MS, RETENTER_MS } from '../lib/annuaire.js';
 import { lirePage } from '../lib/scan-site.js';
@@ -73,7 +73,7 @@ test('choix de la page : celle qui est désignée et qui liste des associations'
   assert.equal(c.associations.length, 4);
   assert.equal(choisirPage([pages[0]]), null);
   // Page désignée mais vide : elle est rendue (l’appelant en fait un échec, jamais « 0 »).
-  assert.deepEqual(choisirPage([pages[1]]), { url: pages[1].url, associations: [] });
+  assert.deepEqual(choisirPage([pages[1]]), { url: pages[1].url, html: PAGE_VIDE, associations: [] });
 });
 
 test('Sirene : activités retenues et écartées', () => {
@@ -147,4 +147,24 @@ test('demande d’un intéressé : identifiants, champs, déclaration', async ()
   assert.deepEqual(lireDemande({ genre: 'entreprise', action: 'retirer', cle: 'siret:00000000100011', identifiant: '000 000 001 00011', description: 'ignoré' }).donnees, {});
   assert.equal(texteRecap('X', null, []), null);
   assert.match(texteRecap('X', 'h/x/', [{ action: 'retirer', nom: 'N', genre: 'entreprise', par_email: 'a@b.fr' }]), /Retraits demandés \(fiches masquées\) \(1\)\n   • N \(entreprise\) — par a@b\.fr/);
+});
+
+test('pagination : pages de la même liste suivies, fiches et autres rubriques écartées', () => {
+  const h = `<head><link rel="next" href="/associations/page/2/"></head>
+    <a href="/associations/page/2/">2</a><a href="/associations/page/3/">3</a>
+    <a href="/associations/page/2/" aria-label="Page suivante"><svg></svg></a>
+    <a href="/associations/?lettre=B">B</a><a href="/associations/club-de-foot/">Club de foot</a>
+    <a href="/agenda/">Suivant</a><a href="https://ailleurs.invalid/associations/page/2/">2</a>
+    <a href="/associations/#haut">Haut de page</a>`;
+  assert.deepEqual(liensPagination(h, 'https://www.commune.invalid/associations/'), [
+    'https://www.commune.invalid/associations/page/2/',
+    'https://www.commune.invalid/associations/page/3/',
+    'https://www.commune.invalid/associations/?lettre=B',
+  ]);
+  // Drupal (?page=1) et Joomla (?start=20), libellé « Suivant › ».
+  assert.deepEqual(liensPagination('<a href="?page=1">Suivant ›</a><a href="/vie/associations/club">Club</a>', 'https://www.commune.invalid/vie/associations'),
+    ['https://www.commune.invalid/vie/associations?page=1']);
+  assert.deepEqual(liensPagination('<a href="/index.php?id=8&amp;start=20">»</a><a href="/index.php?id=9">2</a>', 'https://www.commune.invalid/index.php?id=8'),
+    ['https://www.commune.invalid/index.php?id=8&start=20']);
+  assert.deepEqual(fusionnerPages([[{ nom: 'Club A' }, { nom: 'Club B' }], [{ nom: 'club a' }, { nom: 'Club C' }]]).map((a) => a.nom), ['Club A', 'Club B', 'Club C']);
 });

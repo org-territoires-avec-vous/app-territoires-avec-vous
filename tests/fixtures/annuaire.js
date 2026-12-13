@@ -92,3 +92,21 @@ export const SIRENE = {
   ],
   total_results: 8, page: 1, per_page: 25, total_pages: 1,
 };
+
+// 5. Une liste découpée en pages (« 1 2 3 Suivant ›»), à la façon des sites
+// WordPress et Drupal : `?page=N`, chaque page renvoie aux autres.
+const pagination = (n) => `<nav class="pagination" aria-label="Pagination">${[1, 2, 3].map((i) => (i === n ? `<span>${i}</span>` : `<a href="/vie-associative/${i === 1 ? '' : `?page=${i}`}">${i}</a>`)).join(' ')}${n < 3 ? ` <a href="/vie-associative/?page=${n + 1}" rel="next">Suivant ›</a>` : ''}</nav>`;
+const pagePaginee = (n, items) => `<html><head><title>Vie associative</title>${n < 3 ? `<link rel="next" href="/vie-associative/?page=${n + 1}">` : ''}</head><body><main>
+<h1>Vie associative</h1>
+<ul>${items.map((x) => `<li><strong>${x}</strong> – activités toute l’année</li>`).join('')}</ul>
+<a href="/vie-associative/fiche-club">Voir la fiche du club</a>
+${pagination(n)}</main></body></html>`;
+export const PAGES_PAGINEES = {
+  1: pagePaginee(1, ['Football Club Fictif', 'Tennis de table']),
+  2: pagePaginee(2, ['Chorale des Trois Rivières', 'Comité des fêtes']),
+  3: pagePaginee(3, ['Club de pétanque', 'Football Club Fictif']),
+};
+
+// 6. Une mauvaise page, saisie par erreur : dix « associations » qui n’en sont pas.
+export const PAGE_MAUVAISE = `<html><head><title>Commerces</title></head><body><main><h1>Commerces</h1>
+<ul>${Array.from({ length: 10 }, (_, i) => `<li><strong>Commerce fictif ${'ABCDEFGHIJ'[i]}</strong> – ouvert du mardi au samedi</li>`).join('')}</ul></main></body></html>`;

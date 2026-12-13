@@ -16,7 +16,7 @@ import { creerPool } from '../../db/contexte.js';
 import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { tacheAnnuaire } from '../../lib/annuaire.js';
 import { repondre } from '../../lib/mel.js';
-import { ACCUEIL, PAGE_LISTE, PAGE_VIDE, SIRENE } from '../fixtures/annuaire.js';
+import { ACCUEIL, PAGE_LISTE, PAGE_VIDE, PAGES_PAGINEES, PAGE_MAUVAISE, SIRENE } from '../fixtures/annuaire.js';
 
 const url = urlBase('DATABASE_URL');
 const urlProprietaire = urlBase('DATABASE_MIGRATOR_URL');
@@ -34,6 +34,8 @@ const ADMINS = {
 
 // Le site de A et Sirene, simulés. `pageAsso` : ce que sert la page des associations.
 let pageAsso = PAGE_LISTE; let sireneEnPanne = false; let siteEnPanne = false;
+// `suite` : pages `?page=N` de la liste ; `suiteEnPanne` : la page N ne répond pas.
+let suite = null; let suiteEnPanne = null;
 const html = (t) => new Response(t, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
 async function fetchAnnuaire(adresse) {
   const u = new URL(adresse);
@@ -44,7 +46,13 @@ async function fetchAnnuaire(adresse) {
   }
   if (u.hostname !== 'www.annuaire-a.invalid' || siteEnPanne) return new Response('', { status: 503 });
   if (u.pathname === '/') return html(ACCUEIL);
+  if (u.pathname === '/vie-associative/' && suite) {
+    const n = Number(u.searchParams.get('page') ?? 1);
+    if (n === suiteEnPanne) return new Response('', { status: 503 });
+    return suite[n] ? html(suite[n]) : new Response('', { status: 404 });
+  }
   if (u.pathname === '/vie-associative/') return html(pageAsso);
+  if (u.pathname === '/mauvaise/') return html(PAGE_MAUVAISE);
   return html('<html><head><title>Autre</title></head><body><main><h1>Autre</h1></main></body></html>');
 }
 const lookupAnnuaire = async () => [{ address: '203.0.113.10', family: 4 }];
@@ -210,6 +218,54 @@ test('page des associations : adresse en https seulement ; lue telle quelle', op
   assert.equal(r.status, 200);
   assert.equal((await lire('association')).corps.ok, true);
   assert.equal((await admin('A', '/api/admin/annuaire/page', { associations_page: null }, 'PUT')).corps.associations_page, null);
+  assert.equal((await lire('association')).corps.ok, true);
+});
+
+test('liste en plusieurs pages : « 2 », « 3 », « Suivant » lus, sans doublon ; une page en panne ⇒ rien retiré', opts, async () => {
+  suite = PAGES_PAGINEES;
+  try {
+    const r = await lire('association');
+    assert.equal(r.corps.ok, true, r.corps.etat);
+    assert.match(r.corps.etat, /^5 association\(s\) publiée\(s\) sur 3 pages/);
+    assert.deepEqual((await nomsHabitant()).sort(), ['Chorale des Trois Rivières', 'Club de pétanque', 'Comité des fêtes', 'Football Club Fictif', 'Tennis de table']);
+    // La page 3 ne répond plus : la liste n’est pas lue à moitié.
+    suiteEnPanne = 3;
+    const r2 = await lire('association');
+    assert.equal(r2.corps.ok, false);
+    assert.match(r2.corps.etat, /^indisponible : page 3 de la liste injoignable/);
+    assert.ok((await nomsHabitant()).includes('Club de pétanque'), 'rien n’est retiré');
+  } finally { suite = null; suiteEnPanne = null; }
+  assert.equal((await lire('association')).corps.ok, true);
+  assert.equal((await nomsHabitant()).length, 4);
+});
+
+test('mauvaise adresse de page : la corriger retire ce qui y a été lu, sans garde-fou de chute ; les masques restent', opts, async () => {
+  const comite = (await admin('A', '/api/admin/annuaire')).corps.associations.fiches.find((x) => x.nom === 'Comité des fêtes');
+  assert.equal((await admin('A', '/api/admin/annuaire/masquer', { genre: 'association', cle: comite.cle, motif: 'Dissoute' })).status, 200);
+  assert.equal((await admin('A', '/api/admin/annuaire/page', { associations_page: `${SITE}mauvaise/` }, 'PUT')).corps.retirees, 4);
+  assert.equal((await lire('association')).corps.ok, true);
+  assert.equal((await nomsHabitant()).length, 10);
+  // Corrigée : les dix fiches de la mauvaise page s’en vont, la bonne est lue
+  // (4 contre 10 aurait été refusé comme une chute).
+  const r = await admin('A', '/api/admin/annuaire/page', { associations_page: `${SITE}vie-associative/` }, 'PUT');
+  assert.equal(r.corps.retirees, 10);
+  const vue = (await admin('A', '/api/admin/annuaire')).corps.associations;
+  assert.equal(vue.fiches.length, 0);
+  assert.equal(vue.url, null);
+  assert.match(vue.etat, /10 association\(s\) lue\(s\) sur l’ancienne page retirée\(s\)/);
+  assert.equal((await nomsHabitant()).length, 0);
+  // Même adresse renvoyée : rien n’est retiré.
+  assert.equal((await lire('association')).corps.ok, true);
+  assert.equal((await admin('A', '/api/admin/annuaire/page', { associations_page: `${SITE}vie-associative/` }, 'PUT')).corps.retirees, 0);
+  assert.deepEqual((await nomsHabitant()).sort(), ['Chorale des Trois Rivières', 'Football Club Fictif', 'Tennis de table'], 'le masque a survécu');
+  // B ne touche pas à A.
+  assert.equal((await admin('B', '/api/admin/annuaire/page', { associations_page: `${SITE}mauvaise/` }, 'PUT')).corps.retirees, 0);
+  assert.equal((await nomsHabitant()).length, 3);
+  await admin('B', '/api/admin/annuaire/page', { associations_page: null }, 'PUT');
+  assert.equal((await admin('A', '/api/admin/annuaire/afficher', { genre: 'association', cle: comite.cle })).status, 200);
+  assert.equal((await admin('A', '/api/admin/annuaire/page', { associations_page: null }, 'PUT')).corps.retirees, 4);
+  assert.equal((await lire('association')).corps.ok, true);
+  assert.equal((await nomsHabitant()).length, 4);
 });
 
 test('cloisonnement en base : le public ne lit pas les tables ; B ne lit ni n’écrit A', opts, async () => {

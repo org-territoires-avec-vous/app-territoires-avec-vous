@@ -1231,9 +1231,9 @@ CHARGEURS['onglet-annuaire'] = async function annuaire(p) {
   const page = entree('annuaire-page', { value: d.associations.page ?? '', inputmode: 'url', autocomplete: 'off', maxlength: 500 });
   const formPage = elt('form', { onsubmit: (e) => {
     e.preventDefault();
-    agir(st, 'Adresse enregistrée.', () => api('annuaire/page', 'PUT', { associations_page: page.value.trim() || null }), () => recharger(p));
+    agir(st, 'Adresse enregistrée. Si elle a changé, les associations lues sur l’ancienne page sont retirées : lancez la lecture.', () => api('annuaire/page', 'PUT', { associations_page: page.value.trim() || null }), () => recharger(p));
   } }, champ('annuaire-page', 'Adresse de la page des associations (facultatif)', page,
-    'Laissée vide, la page est cherchée sur le site de la mairie. À renseigner si elle n’est pas trouvée.'),
+    'Laissée vide, la page est cherchée sur le site de la mairie. À renseigner si elle n’est pas trouvée ou si ce n’est pas la bonne. Les pages suivantes de la liste (« 2 », « 3 », « Suivant ») sont lues aussi. Changer ou effacer l’adresse retire les associations lues sur l’ancienne page.'),
   elt('button', { type: 'submit', texte: 'Enregistrer l’adresse' }));
   remplir(p, elt('h2', { texte: 'Annuaire' }), st,
     elt('p', { class: 'aide', texte: 'Les associations sont lues sur la page de votre site qui les présente, les entreprises dans le répertoire Sirene de l’Insee. Tout est publié sans relecture et relu chaque semaine : vous n’avez rien à valider. Vous pouvez masquer une fiche, avec un motif. Les entreprises et les associations peuvent compléter leur fiche ou en demander le retrait : vous en êtes informé chaque matin par e-mail, et « Afficher à nouveau » rétablit une fiche retirée à tort.' }),
