@@ -1,0 +1,21 @@
+# 0065 — Catégories de MEL : les questions communes se parcourent comme l’arbre de MAT
+
+- **Statut** : accepté (13 décembre 2026, demande du porteur)
+- **Contexte** :
+  - Le tronc commun (décision 0060) a mis les questions communes en FAQ (plateforme, modèles du territoire). Une FAQ n’avait pas de catégorie : ces réponses servaient quand on écrivait une question, mais l’écran MEL n’affichait rien à parcourir.
+  - Les catégories n’existaient que dans l’arbre d’une commune (`mel_arbre`), vide pour toute commune qui ouvre.
+  - MAT ouvre MEL sur sept catégories (`data/mel-tree.json` : Urbanisme & Construction, Habitat & démarches, Enfance & Jeunesse, Démarches Administratives, Déchets & Propreté, Numérique & Internet, Services divers) et « Autre question », qui ouvre la saisie libre.
+- **Décision** :
+  - `faq_entree` porte une `categorie` (liste fermée de MAT, vérifiée en base et dans `lib/mel-categories.js`) et une `icone` facultative (migration `0043`). Sans catégorie, une entrée répond toujours, sans être rangée.
+  - Les 17 règles de la plateforme sont rangées par la migration. Chaque modèle (`data/mel-modeles.json`) porte sa catégorie, **obligatoire**. Les modèles déjà ajoutés à un territoire sont rangés eux aussi.
+  - L’écran MEL suit MAT : grille de catégories, puis la liste des questions avec « ← Retour », la réponse sans rien écrire, « Question complémentaire ? Parler à MEL » et « Autre question ou cas particulier… ». Le formulaire libre est masqué jusqu’à ce choix. Sans aucune catégorie, il s’affiche d’emblée. L’arbre de la commune reste sous la grille (« Questions fréquentes »).
+  - **Parcourir = demander** : la réponse affichée sous une question est celle que MEL donnerait à cette question écrite telle quelle (`rangerParCategorie`, même ordre que `repondre`). La réponse propre d’une commune ou de son territoire l’emporte donc sur celle de la plateforme, même si elle n’est pas rangée ; une même réponse ne s’affiche qu’une fois ; une catégorie vide n’est pas proposée.
+  - Console : un choix « Catégorie dans MEL » dans chaque formulaire de FAQ (mairie, intercommunalité). Une proposition validée garde la catégorie de la mairie, sauf choix de l’intercommunalité. Une modification qui ne dit rien de la catégorie la laisse inchangée (« Retirer ma réponse locale » ne la perd pas).
+- **Écarts avec MAT** :
+  - Pas d’adresse ni de zone du PLU à saisir avant l’urbanisme : les règles d’une zone sont dans l’écran Urbanisme.
+  - Pas de catégorie « Enfance » remplie par défaut : rien de national. Elle apparaît dès qu’une entrée y est rangée (LAEP, école d’une commune).
+  - Libellé « Réponse » en 12 px (MAT : 10,9 px, sous le plancher).
+- **Conséquences** :
+  - Ajouter une catégorie, c’est changer la liste **aux deux endroits** (`lib/mel-categories.js` et une migration) ; `tests/mel-categories.test.js` refuse qu’elles divergent.
+  - Un modèle sans catégorie fait échouer le chargement du fichier.
+  - `tests/db/mel-categories.test.js` vérifie, pour chaque question rangée, que la réponse affichée est mot pour mot celle de `POST api/mel`.

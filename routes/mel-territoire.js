@@ -6,6 +6,7 @@ import { withContext } from '../db/contexte.js';
 import { journaliser } from '../lib/intervention.js';
 import { communesAyantReponse, lireRefus, lireValidation, suggestions } from '../lib/faq-partage.js';
 import { modelesPour } from '../lib/mel-modeles.js';
+import { CATEGORIES_MEL, lireCategorie } from '../lib/mel-categories.js';
 
 const contexteTerritoire = (a) => ({ role: a.role, territoire: a.territoire_id ?? '', utilisateur: a.utilisateur_id });
 const avecTerritoire = (fn) => async (req, { pool }) => withContext(pool, contexteTerritoire(req.admin), (q) => fn(q, req));
@@ -14,7 +15,9 @@ function lireEntree(b = {}) {
   const v = lireValidation(b);
   if (v.erreur) return v;
   if (b.active !== undefined && typeof b.active !== 'boolean') return { erreur: 'active : oui ou non' };
-  return { ...v, active: b.active ?? true };
+  const c = lireCategorie(b.categorie);
+  if (c.erreur) return { erreur: c.erreur };
+  return { ...v, active: b.active ?? true, categorie: c.categorie };
 }
 
 // Modèles proposés au territoire (décision 0060) : son SIREN, ou le département d’une de ses communes.
@@ -41,19 +44,21 @@ export const ROUTES_MEL_TERRITOIRE = [
           WHERE f.commune_id IS NOT NULL`,
       );
       const { rows: territoire } = await q.query(
-        `SELECT id, question, reponse, source, active, maj_le, service_id IS NOT NULL AS service, modele
+        `SELECT id, question, reponse, source, active, maj_le, service_id IS NOT NULL AS service, modele, categorie
            FROM faq_entree WHERE territoire_id = app.territoire() AND commune_id IS NULL ORDER BY active DESC, question`,
       );
       const { rows: propositions } = await q.query(
-        `SELECT p.id, p.question, p.reponse, p.commentaire, p.statut, p.motif_refus, p.cree_le, p.traite_le, p.commune_id, c.nom AS commune
+        `SELECT p.id, p.question, p.reponse, p.commentaire, p.statut, p.motif_refus, p.cree_le, p.traite_le, p.commune_id, c.nom AS commune,
+                (SELECT f.categorie FROM faq_entree f WHERE f.id = p.faq_id) AS categorie
            FROM faq_proposition p JOIN commune c ON c.id = p.commune_id AND c.territoire_id = p.territoire_id
           ORDER BY (p.statut <> 'proposee'), p.cree_le DESC LIMIT 200`,
       );
       const enAttente = propositions.filter((p) => p.statut === 'proposee');
       const ajoutes = new Set(territoire.map((e) => e.modele).filter(Boolean));
       const modeles = (await modelesDuTerritoire(q))
-        .map((m) => ({ id: m.id, question: m.question, reponse: m.reponse, origine: m.origine, ajoute: ajoutes.has(m.id) }));
+        .map((m) => ({ id: m.id, question: m.question, reponse: m.reponse, origine: m.origine, categorie: m.categorie, ajoute: ajoutes.has(m.id) }));
       return {
+        categories: CATEGORIES_MEL,
         modeles,
         propositions: propositions.map((p) => ({ ...p, communes_avec_reponse: communesAyantReponse(p.question, communes, p.commune_id) })),
         entrees: territoire,
@@ -71,9 +76,14 @@ export const ROUTES_MEL_TERRITOIRE = [
       if (p.statut !== 'proposee') return { statut: 409, corps: { erreur: 'proposition déjà traitée' } };
       const v = lireValidation(req.body);
       if (v.erreur) return { statut: 400, corps: { erreur: v.erreur } };
+      const c = lireCategorie(req.body?.categorie);
+      if (c.erreur) return { statut: 400, corps: { erreur: c.erreur } };
+      // Sans choix de l’intercommunalité, la catégorie est celle de l’entrée proposée (décision 0065).
+      const { rows: [source] } = await q.query('SELECT categorie, icone FROM faq_entree WHERE id = $1', [p.faq_id]);
       const { rows: [e] } = await q.query(
-        `INSERT INTO faq_entree (territoire_id, commune_id, question, reponse, priorite, source) VALUES ($1, NULL, $2, $3, 80, 'partage') RETURNING id`,
-        [req.admin.territoire_id, v.question, v.reponse],
+        `INSERT INTO faq_entree (territoire_id, commune_id, question, reponse, priorite, source, categorie, icone)
+         VALUES ($1, NULL, $2, $3, 80, 'partage', $4, $5) RETURNING id`,
+        [req.admin.territoire_id, v.question, v.reponse, req.body?.categorie === undefined ? (source?.categorie ?? null) : c.categorie, source?.icone ?? null],
       );
       await q.query(`UPDATE faq_proposition SET statut = 'validee', entree_id = $2, traite_par = $3, traite_le = now() WHERE id = $1`,
         [p.id, e.id, req.admin.utilisateur_id]);
@@ -105,10 +115,10 @@ export const ROUTES_MEL_TERRITOIRE = [
       const m = (await modelesDuTerritoire(q)).find((x) => x.id === req.params.modele);
       if (!m) return { statut: 400, corps: { erreur: 'modèle inconnu pour ce territoire' } };
       const { rows: [e] } = await q.query(
-        `INSERT INTO faq_entree (territoire_id, commune_id, question, motif, reponse, priorite, source, modele)
-         VALUES ($1, NULL, $2, $3, $4, 80, 'reprise_mat', $5)
+        `INSERT INTO faq_entree (territoire_id, commune_id, question, motif, reponse, priorite, source, modele, categorie, icone)
+         VALUES ($1, NULL, $2, $3, $4, 80, 'reprise_mat', $5, $6, $7)
          ON CONFLICT (territoire_id, modele) WHERE modele IS NOT NULL DO NOTHING RETURNING id`,
-        [req.admin.territoire_id, m.question, m.motif, m.reponse, m.id],
+        [req.admin.territoire_id, m.question, m.motif, m.reponse, m.id, m.categorie, m.icone],
       );
       if (!e) return { statut: 409, corps: { erreur: 'modèle déjà ajouté à la FAQ du territoire' } };
       await journaliser(q, req.admin, null, { action: 'mel.modele_territoire', cible: e.id, detail: { modele: m.id } });
@@ -123,8 +133,9 @@ export const ROUTES_MEL_TERRITOIRE = [
       const l = lireEntree(req.body);
       if (l.erreur) return { statut: 400, corps: { erreur: l.erreur } };
       const { rows: [e] } = await q.query(
-        `INSERT INTO faq_entree (territoire_id, commune_id, question, reponse, priorite, source, active) VALUES ($1, NULL, $2, $3, 80, 'saisie', $4) RETURNING id`,
-        [req.admin.territoire_id, l.question, l.reponse, l.active],
+        `INSERT INTO faq_entree (territoire_id, commune_id, question, reponse, priorite, source, active, categorie)
+         VALUES ($1, NULL, $2, $3, 80, 'saisie', $4, $5) RETURNING id`,
+        [req.admin.territoire_id, l.question, l.reponse, l.active, l.categorie],
       );
       await journaliser(q, req.admin, null, { action: 'mel.faq_territoire', cible: e.id });
       return { statut: 201, corps: { id: e.id } };
@@ -143,7 +154,10 @@ export const ROUTES_MEL_TERRITOIRE = [
       if (e.service_id) return { statut: 409, corps: { erreur: 'entrée d’un service intercommunal : modifiez la fiche du service' } };
       const l = lireEntree(req.body);
       if (l.erreur) return { statut: 400, corps: { erreur: l.erreur } };
-      await q.query('UPDATE faq_entree SET question = $2, reponse = $3, active = $4, maj_le = now() WHERE id = $1', [e.id, l.question, l.reponse, l.active]);
+      // Catégorie absente du corps : inchangée.
+      await q.query(`UPDATE faq_entree SET question = $2, reponse = $3, active = $4,
+                       categorie = CASE WHEN $6 THEN categorie ELSE $5 END, maj_le = now() WHERE id = $1`,
+        [e.id, l.question, l.reponse, l.active, l.categorie, req.body?.categorie === undefined]);
       await journaliser(q, req.admin, null, { action: 'mel.faq_territoire', cible: e.id, detail: { active: l.active } });
       return { statut: 200, corps: { id: e.id } };
     }),
