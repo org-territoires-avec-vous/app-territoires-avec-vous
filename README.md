@@ -177,6 +177,14 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 - Sources (`lib/environnement.js`) : Open-Meteo et VigiEau au point de la mairie, Géorisques par code INSEE, vigilance Météo-France par département (`METEOFRANCE_VIGILANCE_URL`, `METEOFRANCE_API_TOKEN`), crues tirées de cette vigilance. Cache en mémoire par commune.
 - Tests sans réseau : `tests/fixtures/environnement.js` (formats réels), `tests/environnement.test.js`, `tests/db/environnement.test.js`, `tests/e2e/meteo.test.js`. Les autres E2E injectent `sourcesEnvHorsLigne`.
 
+### Bus et trains (T30, décision 0062)
+
+- Tâche horaire (`lib/transports.js`, lancée par `lib/taches.js`, une première fois 90 s après le démarrage) : archives GTFS des sources de `transport_source` (Rémi, SNCF), lues par `lib/gtfs.js` sans dépendance, pour les seules sources utiles aux communes servies (`app.transports_a_lire()`, rien à relire moins de 20 h après une lecture réussie) ; arrêts à 12 km d’une mairie et 14 jours de départs, écrits tout ou rien par `app.transports_importer()`. Panne ou horaires périmés : derniers horaires gardés, alerte au super-admin au-delà de 2 jours (`transports:<source>:AAAA-MM-JJ`).
+- Habitant : `GET api/transports` (arrêts affichés, 7 jours de départs, sources et date de lecture). Écran `#transports` (`public/transports.js` pour les règles) : prochains départs par arrêt et par direction, planning sur 7 jours, transport à la demande en lien ; bandeau « Bus » à côté du bandeau carburant sur l’accueil ; hors ligne, derniers horaires gardés sur le téléphone. Tuile facultative (module `transports`).
+- Mairie, onglet « Bus et trains » : `GET api/admin/transports`, `PUT api/admin/transports/arret` `{source, id, affiche: true|false|null}` (`null` = revenir à l’automatique) ; journal `transports.arret`.
+- Base : migration `0037_transports.sql` (`transport_source`, `transport_arret`, `transport_depart` : données publiques, écrites par les seules fonctions de la tâche ; `transport_choix` : par commune).
+- Tests : `tests/transports.test.js` (ZIP, calendrier, après minuit, destination, périmé), `tests/db/transports.test.js`, `tests/e2e/transports.test.js` (archives fabriquées : `tests/fixtures/gtfs.js`).
+
 ### Déchetteries (T16, décision 0025)
 
 - Comcom (`routes/dechetteries.js`, admin du territoire) : `GET`/`POST /api/admin/territoire/dechetteries`, `PUT …/:id` `{nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver, dechets_acceptes, actif}` (horaires `[{jour 1–7, ouverture, fermeture}]`, bascules `MM-JJ`), `PUT …/:id/fermetures` `{fermetures: [{du, au, motif}]}`.

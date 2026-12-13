@@ -1130,6 +1130,36 @@ function formulaireAnnulation(px, m, st, p) {
   return form;
 }
 
+// Commune — Bus et trains (T30, décision 0062) : les arrêts sont choisis
+// automatiquement (car à 2 km au plus de la mairie, les deux gares les mieux
+// desservies à 10 km au plus) ; la mairie affiche ou masque un arrêt, ou revient
+// à l’automatique. Aucun horaire n’est saisi : ils viennent des sources publiques.
+CHARGEURS['onglet-transports'] = async function transports(p) {
+  const d = await api('transports');
+  const st = etat('transports-etat');
+  const choisir = (a, affiche, message) => agir(st, message, () => api('transports/arret', 'PUT', { source: a.source, id: a.id, affiche }), () => recharger(p));
+  const nom = (a) => (a.train ? `Gare de ${a.nom}` : a.nom);
+  const ligne = (a) => {
+    const origine = a.choix === null ? 'choix automatique' : 'choix de la mairie';
+    return elt('li', {},
+      elt('span', { class: 'titre', texte: nom(a) }),
+      elt('span', { class: 'meta', texte: `${a.train ? 'Gare' : 'Arrêt de car'} · ${String(a.distance_km).replace('.', ',')} km de la mairie · ${a.affiche ? 'affiché' : 'masqué'} (${origine})` }),
+      a.affiche
+        ? bouton('Masquer', () => choisir(a, false, `« ${nom(a)} » masqué.`), { 'aria-label': `Masquer « ${nom(a)} »` })
+        : bouton('Afficher', () => choisir(a, true, `« ${nom(a)} » affiché.`), { 'aria-label': `Afficher « ${nom(a)} »` }),
+      a.choix === null ? null
+        : bouton('Revenir à l’automatique', () => choisir(a, null, `« ${nom(a)} » : retour au choix automatique.`), { class: 'secondaire', 'aria-label': `Revenir au choix automatique pour « ${nom(a)} »` }));
+  };
+  const affiches = d.arrets.filter((a) => a.affiche);
+  const autres = d.arrets.filter((a) => !a.affiche);
+  const sources = d.sources.map((s) => elt('li', { texte: `${s.libelle} : ${s.reussite_le ? `lu le ${date(s.reussite_le)}` : 'pas encore lu'}${s.echec_le && (!s.reussite_le || s.echec_le > s.reussite_le) ? ` — dernier échec le ${date(s.echec_le)}` : ''}` }));
+  remplir(p, elt('h2', { texte: 'Bus et trains' }), st,
+    elt('p', { class: 'aide', texte: 'Les horaires viennent des données publiques de la Région (cars Rémi) et de la SNCF, relues chaque jour : vous n’avez rien à saisir. Les arrêts sont choisis automatiquement (car à 2 km au plus de la mairie, les deux gares les mieux desservies à 10 km au plus) ; affichez ou masquez-en ici.' }),
+    elt('h3', { texte: `Affichés aux habitants (${affiches.length})` }), affiches.length ? elt('ul', { class: 'lignes' }, ...affiches.map(ligne)) : vide('Aucun arrêt affiché.'),
+    elt('h3', { texte: `Autres arrêts à 10 km au plus (${autres.length})` }), autres.length ? elt('ul', { class: 'lignes' }, ...autres.map(ligne)) : vide('Aucun autre arrêt.'),
+    elt('h3', { texte: 'Sources' }), elt('ul', {}, ...sources));
+};
+
 CHARGEURS['onglet-marches'] = async function marches(p) {
   const { marches: liste } = await api('marches');
   const st = etat('marches-etat');
