@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.37",
+    "date": "2026-12-13",
+    "points": [
+      "Agenda : une mairie peut brancher un agenda OpenAgenda, par exemple celui de l’office de tourisme ; seules les manifestations de la commune sont reprises, sans doublon avec celles déjà annoncées."
+    ]
+  },
+  {
+    "version": "0.36",
+    "date": "2026-12-13",
+    "points": [
+      "MEL : comme dans MAT, les questions courantes se parcourent par catégorie (urbanisme, démarches, numérique…) ; la réponse s’affiche sans rien écrire, et « Autre question » permet toujours de demander librement."
+    ]
+  },
+  {
     "version": "0.35",
     "date": "2026-12-13",
     "points": [

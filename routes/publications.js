@@ -5,6 +5,7 @@ import { contexteAdmin, UUID } from '../lib/acces.js';
 import { journaliser } from '../lib/intervention.js';
 import { notifierPublication } from '../lib/push.js';
 import { importerAgenda } from '../lib/agenda.js';
+import { importerOpenAgenda, lireIdentifiant } from '../lib/openagenda.js';
 
 const texte = (v, max) => (typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null);
 const date = (v) => {
@@ -107,7 +108,7 @@ export const ROUTES_PUBLICATIONS = [
         `SELECT id, source_ical IS NOT NULL AS importe FROM publication WHERE id = $1 AND canal = 'commune'`, [req.params.id],
       );
       if (!p) return { statut: 404, corps: { erreur: 'introuvable' } };
-      if (p.importe) return { statut: 409, corps: { erreur: 'événement importé d’un agenda iCal : non modifiable' } };
+      if (p.importe) return { statut: 409, corps: { erreur: 'événement importé d’un agenda (iCal ou OpenAgenda) : non modifiable' } };
       await q.query(`UPDATE publication SET statut = 'archivee' WHERE id = $1`, [p.id]);
       await journaliser(q, req.admin, req.admin.commune_id, { action: 'publication.archiver', cible: p.id });
       return { statut: 200, corps: { id: p.id, statut: 'archivee' } };
@@ -143,11 +144,12 @@ export const ROUTES_PUBLICATIONS = [
     roles: ['admin_commune'],
     traiter: async (q, req) => {
       const { rows: [p] } = await q.query(
-        'SELECT bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat, dechetterie_defaut, rayon_evenements_km FROM commune_preference WHERE commune_id = $1', [req.admin.commune_id],
+        `SELECT bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat, agenda_openagenda, agenda_openagenda_le, agenda_openagenda_etat,
+                dechetterie_defaut, rayon_evenements_km FROM commune_preference WHERE commune_id = $1`, [req.admin.commune_id],
       );
       // Déchetteries du territoire, pour choisir celle par défaut (décision 0047).
       const { rows: dechetteries } = await q.query('SELECT id, nom FROM dechetterie WHERE actif ORDER BY nom');
-      return { ...(p ?? { bandeau_territoire: true, agenda_ical_url: null, agenda_ical_le: null, agenda_ical_etat: null, dechetterie_defaut: null, rayon_evenements_km: 15 }), dechetteries };
+      return { ...(p ?? { bandeau_territoire: true, agenda_ical_url: null, agenda_ical_le: null, agenda_ical_etat: null, agenda_openagenda: null, agenda_openagenda_le: null, agenda_openagenda_etat: null, dechetterie_defaut: null, rayon_evenements_km: 15 }), dechetteries };
     },
   },
   {
@@ -161,6 +163,9 @@ export const ROUTES_PUBLICATIONS = [
       const ical = b.agenda_ical_url;
       const dech = b.dechetterie_defaut;
       const rayon = b.rayon_evenements_km;
+      // Agenda OpenAgenda (décision 0066) : identifiant, ou adresse qui le contient ; null pour le retirer.
+      const oa = b.agenda_openagenda === undefined ? null : lireIdentifiant(b.agenda_openagenda);
+      if (oa?.erreur) return { statut: 400, corps: { erreur: oa.erreur } };
       // Rayon de « Autour de nous » dans l’agenda du territoire (décision 0054).
       if (rayon !== undefined && !(Number.isInteger(rayon) && rayon >= 1 && rayon <= 100)) {
         return { statut: 400, corps: { erreur: 'rayon_evenements_km : entier de 1 à 100 attendu' } };
@@ -187,9 +192,13 @@ export const ROUTES_PUBLICATIONS = [
              bandeau_territoire = CASE WHEN $2::boolean IS NULL THEN bandeau_territoire ELSE $2 END,
              agenda_ical_url = CASE WHEN $3 THEN $4 ELSE agenda_ical_url END,
              dechetterie_defaut = CASE WHEN $5 THEN $6::uuid ELSE dechetterie_defaut END,
-             rayon_evenements_km = coalesce($7::smallint, rayon_evenements_km)
-           WHERE commune_id = $1 RETURNING bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat, dechetterie_defaut, rayon_evenements_km`,
-          [a.commune_id, bandeau ?? null, ical !== undefined, ical ?? null, dech !== undefined, dech ?? null, rayon ?? null],
+             rayon_evenements_km = coalesce($7::smallint, rayon_evenements_km),
+             agenda_openagenda = CASE WHEN $8 THEN $9 ELSE agenda_openagenda END,
+             agenda_openagenda_etat = CASE WHEN $8 AND agenda_openagenda IS DISTINCT FROM $9 THEN NULL ELSE agenda_openagenda_etat END,
+             agenda_openagenda_le = CASE WHEN $8 AND agenda_openagenda IS DISTINCT FROM $9 THEN NULL ELSE agenda_openagenda_le END
+           WHERE commune_id = $1 RETURNING bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat,
+             agenda_openagenda, agenda_openagenda_le, agenda_openagenda_etat, dechetterie_defaut, rayon_evenements_km`,
+          [a.commune_id, bandeau ?? null, ical !== undefined, ical ?? null, dech !== undefined, dech ?? null, rayon ?? null, oa !== null, oa?.agenda ?? null],
         );
         await journaliser(q, a, a.commune_id, { action: 'preferences.modifier', detail: { bandeau_territoire: p.bandeau_territoire, rayon_evenements_km: p.rayon_evenements_km } });
         return { statut: 200, corps: p };
@@ -207,6 +216,22 @@ export const ROUTES_PUBLICATIONS = [
       if (!p?.agenda_ical_url) return { statut: 409, corps: { erreur: 'aucun agenda iCal déclaré' } };
       const r = await importerAgenda(pool, { commune_id: a.commune_id, territoire_id: a.territoire_id, url: p.agenda_ical_url }, { fetch: fetchAgenda });
       return { statut: r.ok ? 200 : 502, corps: r };
+    },
+  },
+  {
+    // Import OpenAgenda à la demande (décision 0066) ; la tâche horaire le refait toutes les 3 heures.
+    methode: 'post', chemin: '/api/admin/agenda/openagenda/importer',
+    roles: ['admin_commune'],
+    executer: async (req, { pool, fetchAgenda, cleOpenAgenda }) => {
+      const a = req.admin;
+      const { rows: [p] } = await withContext(pool, contexteAdmin(a), (q) => q.query(
+        `SELECT p.agenda_openagenda, c.code_insee, c.nom FROM commune_preference p JOIN commune c ON c.id = p.commune_id
+          WHERE p.commune_id = $1`, [a.commune_id],
+      ));
+      if (!p?.agenda_openagenda) return { statut: 409, corps: { erreur: 'aucun agenda OpenAgenda déclaré' } };
+      const r = await importerOpenAgenda(pool, { commune_id: a.commune_id, territoire_id: a.territoire_id, agenda: p.agenda_openagenda, code_insee: p.code_insee, nom: p.nom },
+        { fetch: fetchAgenda, cle: cleOpenAgenda });
+      return r.ok ? { statut: 200, corps: r } : { statut: 502, corps: { ...r, erreur: r.etat } };
     },
   },
 ];
