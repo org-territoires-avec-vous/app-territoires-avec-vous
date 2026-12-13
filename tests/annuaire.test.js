@@ -168,3 +168,16 @@ test('pagination : pages de la même liste suivies, fiches et autres rubriques �
     ['https://www.commune.invalid/index.php?id=8&start=20']);
   assert.deepEqual(fusionnerPages([[{ nom: 'Club A' }, { nom: 'Club B' }], [{ nom: 'club a' }, { nom: 'Club C' }]]).map((a) => a.nom), ['Club A', 'Club B', 'Club C']);
 });
+
+test('bandeau de cookies : jamais lu comme des associations', () => {
+  const h = `<html><body>
+    <div id="didomi-host"><div class="didomi-popup"><h2>En savoir plus sur ces finalités</h2><p>Nous utilisons des traceurs.</p>
+      <div><h3>Gérer les options</h3><p>Choisissez.</p></div><ul><li><strong>Mesure d’audience</strong></li><li><strong>Publicité personnalisée</strong></li></ul></div></div>
+    <div role="dialog" aria-modal="true"><h2>Paramètres des cookies</h2><p>Tout accepter</p></div>
+    <main><h1>Associations</h1><ul><li><strong>Club de foot</strong> – dès 5 ans</li><li><strong>Gym volontaire</strong></li></ul></main>
+    <section class="bandeau-cookies"><h3>Tout refuser</h3><p>x</p></section></body></html>`;
+  assert.deepEqual(extraireAssociations(h, 'https://www.commune.invalid/associations/').map((a) => a.nom), ['Club de foot', 'Gym volontaire']);
+  // Sans <main> : la page entière est lue, le bandeau retiré quand même.
+  assert.deepEqual(extraireAssociations('<body><div class="cmplz-cookiebanner"><h2>Gérer le consentement</h2><p>x</p></div><h2>Amicale des aînés</h2><p>Rencontres le jeudi.</p></body>', 'https://www.commune.invalid/a/').map((a) => a.nom), ['Amicale des aînés']);
+  for (const n of ['En savoir plus sur ces finalités', 'Gérer les options', 'Tout accepter', 'Continuer sans accepter', 'Mesure d’audience']) assert.equal(nomPlausible(n), false, n);
+});

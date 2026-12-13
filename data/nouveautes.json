@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.43",
+    "date": "2026-12-13",
+    "points": [
+      "Associations : le bandeau des cookies du site de la commune n’est plus lu comme une liste d’associations."
+    ]
+  },
+  {
     "version": "0.42",
     "date": "2026-12-13",
     "points": [
