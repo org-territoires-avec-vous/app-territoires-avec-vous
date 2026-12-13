@@ -754,12 +754,23 @@ CHARGEURS['onglet-territoire-mel'] = async function melTerritoire(p) {
     const id = `ft-${e.id.slice(0, 8)}`;
     ulE.append(elt('li', {},
       elt('span', { class: 'titre', texte: e.question }),
-      elt('span', { class: 'meta' }, `${e.service ? 'fiche d’un service intercommunal' : (SOURCES_FAQ[e.source] ?? e.source)} · ${date(e.maj_le)} `, e.active ? null : elt('span', { class: 'badge rouge', texte: 'retirée' })),
+      elt('span', { class: 'meta' }, `${e.service ? 'fiche d’un service intercommunal' : (e.modele ? 'modèle' : (SOURCES_FAQ[e.source] ?? e.source))} · ${date(e.maj_le)} `, e.active ? null : elt('span', { class: 'badge rouge', texte: 'retirée' })),
       elt('p', { texte: e.reponse }),
       e.service ? elt('p', { class: 'aide', texte: 'Elle suit la fiche du service (onglet Services).' })
         : elt('details', {}, elt('summary', { texte: 'Modifier ou retirer' }),
           formulaireFaq(id, e, 'Enregistrer', (v) => agir(st, 'FAQ du territoire mise à jour.', () => api(`territoire/mel/faq/${e.id}`, 'PUT', v), () => recharger(p))))));
   }
+  // Modèles (décision 0060) : règles du département ou de l’intercommunalité, reprises de MAT.
+  const ulM = elt('ul', { class: 'lignes' }, ...d.modeles.map((m) => {
+    const bouton = elt('button', { type: 'button' }, `Ajouter « ${m.question} »`);
+    bouton.addEventListener('click', () => agir(st, 'Ajouté : MEL l’utilise dans toutes les communes sans réponse propre. Vous pouvez le modifier ci-dessus.',
+      () => api(`territoire/mel/modeles/${m.id}`, 'POST', {}), () => recharger(p)));
+    return elt('li', {},
+      elt('span', { class: 'titre', texte: m.question }),
+      elt('span', { class: 'meta', texte: m.origine }),
+      elt('p', { texte: m.reponse }),
+      m.ajoute ? elt('p', { class: 'aide', texte: 'Déjà dans la FAQ du territoire.' }) : bouton);
+  }));
   const ajout = formulaireFaq('ft-nouvelle', {}, 'Ajouter à la FAQ du territoire',
     (v) => agir(st, 'Ajoutée : MEL l’utilise dans toutes les communes sans réponse propre.', () => api('territoire/mel/faq', 'POST', v), () => recharger(p)));
   const ulS = elt('ul', { class: 'lignes' }, ...d.suggestions.map((x) => elt('li', {},
@@ -769,6 +780,9 @@ CHARGEURS['onglet-territoire-mel'] = async function melTerritoire(p) {
     elt('h3', { texte: `Propositions des mairies à traiter (${attente.length})` }), attente.length ? ulP : vide('Aucune proposition en attente.'),
     elt('h3', { texte: `FAQ du territoire (${d.entrees.length})` }), d.entrees.length ? ulE : vide('Aucune entrée du territoire.'),
     ajout,
+    elt('h3', { texte: `Modèles pour votre territoire (${d.modeles.length})` }),
+    elt('p', { class: 'aide', texte: 'Règles de votre département ou de votre intercommunalité, reprises de MAT. Relisez-les : une fois ajoutées, vous pouvez les modifier ou les retirer.' }),
+    d.modeles.length ? ulM : vide('Aucun modèle pour votre territoire.'),
     elt('h3', { texte: `Candidates au partage (${d.suggestions.length})` }),
     elt('p', { class: 'aide', texte: 'Questions auxquelles au moins deux communes ont chacune leur réponse.' }),
     d.suggestions.length ? ulS : vide('Aucune pour l’instant.'),

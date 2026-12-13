@@ -29,6 +29,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Déchetteries (sites du territoire, horaires été/hiver, ouverte/fermée à l’heure de Paris) | `docs/decisions/0025-…` puis `README.md` (T16) |
 | Urbanisme : zone au point, règles du PLU (super-admin seul), commune sans PLU | `docs/decisions/0013-…`, `0026-…` puis `README.md` (T17) |
 | MEL : ordre FAQ → arbre → cache → Mistral, règles nationales en FAQ plateforme, budget, mail de correction, purge 30 jours | `docs/decisions/0008-…`, `0027-…` puis `README.md` (T18) |
+| Tronc commun de MEL : national en FAQ de la plateforme ; règles d’un département ou d’une intercommunalité en **modèles** (`data/mel-modeles.json`, rattachés à un département ou à un SIREN relevé, jamais deviné) que l’intercommunalité ajoute en un clic | `docs/decisions/0060-…` puis `lib/mel-modeles.js` et `tests/db/mel-tronc-commun.test.js` |
 | Supervision : mail quotidien, alertes immédiates (une fois par clé), anomalies des espaces admin | `docs/decisions/0028-…` puis `README.md` (T19) |
 | L’essentiel de l’accueil (cartes Mairie, Météo, Déchets, Prochaine manifestation), Urgences, Personnalisation, ciel météo et festif | `docs/decisions/0031-…` puis `public/essentiel.js` et `README.md` |
 | Version bureau (≥ 1024 px) : même page, colonnes équilibrées, parité des écrans, écart ≤ 25 % | `docs/decisions/0029-…` puis `README.md` (T23) |

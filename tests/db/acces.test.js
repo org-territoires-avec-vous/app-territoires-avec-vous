@@ -138,6 +138,7 @@ const concret = (r, k = 'A') => r.chemin
   .replace(':id', r.ressource ? RESSOURCES[r.ressource][k] : SIG.A)
   .replace(':siren', '999999999')
   .replace(':station', '99000001')
+  .replace(':modele', 'bruit-loiret')
   .replace(':publication', PUB[k]);
 
 test('le registre déclare des rôles connus, et au moins une route par portée', () => {

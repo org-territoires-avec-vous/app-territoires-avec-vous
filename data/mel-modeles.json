@@ -1,0 +1,50 @@
+[
+  {
+    "id": "bruit-loiret",
+    "portee": { "departement": "45" },
+    "origine": "Arrêté préfectoral du Loiret du 1er mars 1999 (repris de MAT)",
+    "question": "Quels sont les horaires autorisés pour tondre ou bricoler ?",
+    "motif": "tapage|nuisance.{0,3}sonore|nuisances.{0,3}sonore|bruit.{0,15}voisin|voisin.{0,15}bruit|tond(re|eus|s|u|ez|ent)|tonte|debroussaill|tronconneus|taille.haie|(bruit|bruyant|sonore|perceus|meuleus|marteau.piqueur|souffleur|karcher|nettoyeur.{0,15}pression|\\bscie|bricol|jardinage).*(heure|horaire|quand|autoris|interdit|droit|permis|puis.je|peut.on|plage|dimanche|samedi|ferie|nuit|soir|matin)|(heure|horaire|quand|autoris|interdit|droit|permis|puis.je|peut.on|plage|dimanche|samedi|ferie|nuit|soir|matin).*(bruit|bruyant|sonore|perceus|meuleus|marteau.piqueur|souffleur|karcher|nettoyeur.{0,15}pression|\\bscie|bricol|jardinage)",
+    "reponse": "Les travaux de bricolage et de jardinage bruyants (tondeuse, taille-haie, tronçonneuse, perceuse, nettoyeur haute pression…) sont encadrés dans le Loiret par l’arrêté préfectoral du 1er mars 1999 relatif à la lutte contre les bruits de voisinage. Ils sont autorisés uniquement : du lundi au vendredi de 8 h 30 à 12 h et de 14 h 30 à 19 h 30 ; le samedi de 9 h à 12 h et de 15 h à 19 h ; le dimanche et les jours fériés de 10 h à 12 h. En dehors de ces plages, ils sont interdits. Ces horaires ne valent que pour les outils bruyants : la règle générale s’applique en permanence, de jour comme de nuit — aucun bruit ne doit, par sa durée, sa répétition ou son intensité, porter atteinte à la tranquillité du voisinage. Le tapage nocturne est puni comme une contravention de 3ᵉ classe. En cas de gêne, parlez-en d’abord à votre voisin ; si cela ne suffit pas, la mairie de {commune} peut intervenir, et la gendarmerie peut être appelée pour un trouble en cours."
+  },
+  {
+    "id": "fibre-loiret",
+    "portee": { "departement": "45" },
+    "origine": "Réseau public fibre du Loiret, Lysséo (repris de MAT, décision MAT ADR-0013)",
+    "question": "Comment avoir la fibre ?",
+    "motif": "^(?!.*(aide|subvention|financ|prime|rembours|\\basp\\b|attestation)).*(fibre|eligibilit|lysseo|xpfibre|loiret.thd|raccordabl)",
+    "reponse": "Lysséo est le réseau public fibre du Loiret : il construit et gère l’infrastructure en délégation de service public du Département, mais ne vend aucun abonnement — les offres sont celles des opérateurs commerciaux présents sur le réseau. 1) Construction neuve : votre adresse n’est pas automatiquement connue de l’opérateur d’infrastructure. Tant qu’elle n’y figure pas comme « raccordable », aucun opérateur ne peut enregistrer votre commande. Déclarez-la auprès de XpFibre / Loiret THD sur https://www.xpfibre.com/loiret-thd — ou via le site de Lysséo https://lysseo.fr — en joignant votre permis de construire, votre certificat de numérotation et un plan de masse localisant le regard et les fourreaux en limite de propriété. 2) Une fois l’adresse déclarée éligible, souscrivez auprès de l’opérateur de votre choix : c’est son prestataire qui tire la fibre du point de branchement de la voirie jusqu’au logement, en empruntant vos fourreaux existants — leur bon état relève du propriétaire sur la partie privative. 3) La mairie de {commune} vérifie de son côté que la numérotation de votre parcelle a bien été transmise à la Base Adresse Nationale, condition nécessaire à la prise en compte par l’opérateur d’infrastructure."
+  },
+  {
+    "id": "dechetteries-cctvl",
+    "portee": { "epci": "200070183" },
+    "origine": "Communauté de communes des Terres du Val de Loire (repris de MAT)",
+    "question": "Comment accéder aux déchetteries ?",
+    "motif": "(inscription|inscrire|plaque|immatriculation|acces|badge|carte).*dechetterie|dechetterie.*(inscription|inscrire|plaque|immatriculation|acces|badge|carte|comment|acceder|utiliser)|(comment|puis je|faut il|peut on).*dechetterie",
+    "reponse": "Pour accéder aux déchetteries de la Communauté de communes des Terres du Val de Loire, une inscription préalable est obligatoire : l’entrée se fait par lecture automatique de la plaque d’immatriculation. Inscrivez-vous sur le portail des usagers — https://portail-usagers.ccterresduvaldeloire.fr — avec un justificatif de domicile et la carte grise du véhicule, et enregistrez la plaque sans tiret (exemple : AA123BB). Une seule inscription vaut pour toutes les déchetteries de la communauté de communes. Renseignements : 02 38 44 59 35. Les horaires de chaque déchetterie sont dans l’écran « Déchets » de l’application."
+  },
+  {
+    "id": "spanc-cctvl",
+    "portee": { "epci": "200070183" },
+    "origine": "Communauté de communes des Terres du Val de Loire (repris de MAT)",
+    "question": "Qui contrôle ma fosse septique ?",
+    "motif": "spanc|fosse.septique|assainissement.non.collectif|assainissement individuel|eaux usees|vidange|epandage|micro.?station",
+    "reponse": "L’assainissement non collectif (fosse septique, micro-station…) est contrôlé par le SPANC de la Communauté de communes des Terres du Val de Loire : toute habitation non raccordée au réseau public doit faire contrôler son installation. Contact : 02 38 44 59 35 — assainissement@ccterresduvaldeloire.fr. Le portail de facturation est https://portail-usagers.ccterresduvaldeloire.fr"
+  },
+  {
+    "id": "opah-cctvl",
+    "portee": { "epci": "200070183" },
+    "origine": "Communauté de communes des Terres du Val de Loire (repris de MAT)",
+    "question": "Y a-t-il des aides pour rénover mon logement ?",
+    "motif": "\\bopah\\b|renovation|travaux.{0,10}logement|aide.{0,10}logement|soliha|amelioration.{0,10}habitat|maprimerenov|isolation",
+    "reponse": "La Communauté de communes des Terres du Val de Loire propose une OPAH (opération programmée d’amélioration de l’habitat) pour aider les ménages modestes à rénover leur logement (rénovation énergétique, lutte contre l’habitat indigne). Contactez SOLIHA, l’opérateur désigné : 02 38 77 87 21 — contact.loiret@soliha.fr. L’accompagnement est gratuit et sans engagement ; des aides nationales comme MaPrimeRénov’ peuvent aussi être mobilisées."
+  },
+  {
+    "id": "laep-cctvl",
+    "portee": { "epci": "200070183" },
+    "origine": "Communauté de communes des Terres du Val de Loire (repris de MAT, décision MAT ADR-0028)",
+    "question": "Qu’est-ce que le LAEP ?",
+    "motif": "\\blaep\\b|lieu.{0,6}accueil.{0,6}enfants?.{0,6}parents?|accueil.{0,4}enfants?.{0,4}parents?",
+    "reponse": "Le LAEP (lieu d’accueil enfants-parents) est un service itinérant de la Communauté de communes des Terres du Val de Loire. Il accueille les enfants de moins de 6 ans accompagnés d’un parent, d’un grand-parent ou d’un adulte référent, ainsi que les futurs parents : un lieu d’écoute, d’échanges, de jeux et de rencontres. C’est gratuit, confidentiel et sans inscription. Ce n’est pas un mode de garde : l’adulte reste avec l’enfant pendant tout l’accueil. Le LAEP se déplace sur Beauce la Romaine, Beaugency, Cléry-Saint-André et Meung-sur-Loire ; pour les jours et les horaires, renseignez-vous auprès du service : 06 62 65 59 04 — laep@ccterresduvaldeloire.fr — https://www.ccterresduvaldeloire.fr/laep-lieu-accueil-enfants-parents/"
+  }
+]
