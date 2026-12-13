@@ -15,7 +15,7 @@ import { ajouterJours, dateParis, jourIso } from '../../lib/marches.js';
 const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
 
-const T = uid(8901); const T2 = uid(8902);
+const T = uid(8901); const T2 = uid(8902); const T3 = uid(8903); const P = uid(8915);
 const A = uid(8911); const B = uid(8912); const C = uid(8913); const Z = uid(8914);
 const U = uid(8991);
 const HOTE = 'marches.essai.invalid';
@@ -23,12 +23,13 @@ const ADMINS = {
   A: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: A },
   B: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: B },
   Z: { utilisateur_id: U, role: 'admin_commune', territoire_id: T2, commune_id: Z },
+  P: { utilisateur_id: U, role: 'admin_commune', territoire_id: T3, commune_id: P },
 };
 
 let pool; let serveur; let port;
 
 async function nettoyer(c) {
-  for (const t of [T, T2]) {
+  for (const t of [T, T2, T3]) {
     await c.query('DELETE FROM marche WHERE territoire_id = $1', [t]);
     await c.query('DELETE FROM domaine WHERE territoire_id = $1', [t]);
   }
@@ -39,7 +40,11 @@ before(async () => {
   await enSuperAdmin(url, async (c) => {
     await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000891', 'CC Marchés', true), ($2, '999000892', 'CC Ailleurs marchés', true)
                    ON CONFLICT (id) DO NOTHING`, [T, T2]);
+    // Territoire au SIREN des marchés proposés (data/marches-modeles.json), commune homonyme.
+    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '200070183', 'CC Marchés proposés', true) ON CONFLICT (id) DO NOTHING`, [T3]);
     await nettoyer(c);
+    await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut, latitude, longitude)
+                   VALUES ($1, $2, '99895', 'Beaugency', 'marche-p', true, 'active', 47.78, 1.63) ON CONFLICT (id) DO NOTHING`, [P, T3]);
     await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut, latitude, longitude) VALUES
                      ($1, $5, '99891', 'Marché A', 'marche-a', true, 'active', 47.8, 1.7),
                      ($2, $5, '99892', 'Marché B', 'marche-b', true, 'active', 47.9, 1.8),
@@ -48,7 +53,8 @@ before(async () => {
                    ON CONFLICT (id) DO NOTHING`, [A, B, C, Z, T, T2]);
     await c.query(`INSERT INTO utilisateur (id, email, nom) VALUES ($1, 'marches-8991@essai.invalid', 'Admin marchés') ON CONFLICT (id) DO NOTHING`, [U]);
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES
-                     ($1, '/marche-a/', $2, $3, 'provisoire'), ($1, '/marche-z/', $4, $5, 'provisoire')`, [HOTE, T, A, T2, Z]);
+                     ($1, '/marche-a/', $2, $3, 'provisoire'), ($1, '/marche-z/', $4, $5, 'provisoire'),
+                     ($1, '/marche-p/', $6, $7, 'provisoire')`, [HOTE, T, A, T2, Z, T3, P]);
     // Commune importée (pas encore servie) : son marché n’apparaît nulle part.
     await c.query(`INSERT INTO marche (territoire_id, commune_id, nom, lieu, jours, heure_debut, heure_fin) VALUES ($1, $2, 'Marché non servi', 'Place', '{1,2,3,4,5,6,7}', '08:00', '12:00')`, [T, C]);
   });
@@ -164,4 +170,40 @@ test('la fonction d’entrée ne rend rien hors du contexte public', opts, async
   const n = await withContext(pool, { role: 'admin_commune', territoire: T, commune: A, utilisateur: U },
     (q) => q.query('SELECT count(*)::int AS n FROM app.marches_territoire()').then((x) => x.rows[0].n));
   assert.equal(n, 0);
+});
+
+// Décision 0067 : marchés relevés par l’office de tourisme, proposés à la seule
+// commune homonyme du territoire au bon SIREN, ajoutés par la mairie avec leur source.
+test('marchés proposés : la bonne commune seulement, ajout en un clic, une fois', opts, async () => {
+  const avant = (await admin('P', '/api/admin/marches')).corps.proposes;
+  assert.deepEqual(avant.map((m) => m.id).sort(), ['beaugency-mardi', 'beaugency-mercredi', 'beaugency-samedi']);
+  assert.deepEqual((await admin('A', '/api/admin/marches')).corps.proposes, [], 'autre territoire : rien');
+  assert.equal((await admin('A', '/api/admin/marches/proposes', { modele: 'beaugency-mardi' })).status, 400);
+  assert.equal((await admin('P', '/api/admin/marches/proposes', { modele: 'inconnu' })).status, 400);
+  const r = await admin('P', '/api/admin/marches/proposes', { modele: 'beaugency-mardi' });
+  assert.equal(r.status, 201, JSON.stringify(r.corps));
+  assert.equal((await admin('P', '/api/admin/marches/proposes', { modele: 'beaugency-mardi' })).status, 400, 'pas deux fois');
+  const apres = (await admin('P', '/api/admin/marches')).corps;
+  assert.deepEqual(apres.proposes.map((m) => m.id).sort(), ['beaugency-mercredi', 'beaugency-samedi']);
+  const m = apres.marches.find((x) => x.id === r.corps.id);
+  assert.deepEqual([m.nom, m.lieu, m.jours, m.heure_debut, m.heure_fin, m.modele], ['Marché du mardi', 'Quartier Garambault', [2], '08:00', '12:00', 'beaugency-mardi']);
+  assert.equal(m.source.url, 'https://www.tourisme-terresduvaldeloire.fr/marches/');
+  const h = (await habitant('marche-p')).corps.marches.find((x) => x.id === r.corps.id);
+  assert.deepEqual(h.source, m.source, 'l’habitant voit la source et la date du relevé');
+  const j = await enSuperAdmin(url, (c) => c.query('SELECT action, detail FROM journal_admin WHERE cible = $1', [r.corps.id]).then((x) => x.rows));
+  assert.deepEqual(j.map((x) => [x.action, x.detail.modele]), [['marche.creer', 'beaugency-mardi']]);
+});
+
+test('marché proposé : masqué, il garde sa source ; modifié, il la perd et ne revient pas', opts, async () => {
+  const { marches } = (await admin('P', '/api/admin/marches')).corps;
+  const m = marches.find((x) => x.modele === 'beaugency-mardi');
+  const corps = { nom: m.nom, lieu: m.lieu, jours: m.jours, heure_debut: m.heure_debut, heure_fin: m.heure_fin };
+  assert.equal((await admin('P', `/api/admin/marches/${m.id}`, { ...corps, actif: false }, 'PUT')).status, 200);
+  let x = (await admin('P', '/api/admin/marches')).corps;
+  assert.ok(x.marches.find((y) => y.id === m.id).source, 'masquer ne change rien de ce que dit la source');
+  assert.ok(!x.proposes.some((p) => p.id === 'beaugency-mardi'), 'masqué : pas reproposé');
+  assert.equal((await admin('P', `/api/admin/marches/${m.id}`, { ...corps, heure_fin: '12:30' }, 'PUT')).status, 200);
+  x = (await admin('P', '/api/admin/marches')).corps;
+  assert.equal(x.marches.find((y) => y.id === m.id).source, null, 'modifié : c’est la mairie qui le dit');
+  assert.ok(!x.proposes.some((p) => p.id === 'beaugency-mardi'));
 });

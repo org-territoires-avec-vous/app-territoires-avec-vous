@@ -1197,8 +1197,20 @@ CHARGEURS['onglet-transports'] = async function transports(p) {
 };
 
 CHARGEURS['onglet-marches'] = async function marches(p) {
-  const { marches: liste } = await api('marches');
+  const { marches: liste, proposes } = await api('marches');
   const st = etat('marches-etat');
+  const horaire = (m) => `${m.jours.map((j) => JOURS_COURTS[j - 1].toLowerCase()).join(', ')} · ${m.heure_debut}–${m.heure_fin}`;
+  // Relevés par l’office de tourisme (décision 0067) : rien n’est affiché sans la mairie.
+  const blocProposes = proposes.length ? [
+    elt('h3', { texte: `Proposés par l’office de tourisme (${proposes.length})` }),
+    elt('p', { class: 'aide', texte: 'Ces marchés figurent sur la page de l’office de tourisme. Vérifiez-les, puis ajoutez-les : ils s’afficheront avec le lien vers cette page. Si vous les modifiez ensuite, le lien disparaît.' }),
+    elt('ul', { class: 'lignes' }, ...proposes.map((m) => elt('li', {},
+      elt('span', { class: 'titre', texte: m.nom }),
+      elt('span', { class: 'meta', texte: `${horaire(m)} · ${m.lieu} · relevé le ${jourDate(m.source.releve)}` }),
+      elt('a', { href: m.source.url, rel: 'noopener', target: '_blank', texte: `${m.source.libelle} (nouvelle fenêtre)` }),
+      bouton('Ajouter', () => agir(st, `« ${m.nom} » ajouté.`, () => api('marches/proposes', 'POST', { modele: m.id }), () => recharger(p)),
+        { 'aria-label': `Ajouter « ${m.nom} » (${m.lieu})` })))),
+  ] : [];
   const nouveau = formulaireMarche('mar-nouveau', null, 'Enregistrer le marché',
     (corps) => agir(st, 'Marché enregistré.', () => api('marches', 'POST', corps), () => recharger(p)));
   const ul = elt('ul', { class: 'lignes' });
@@ -1211,7 +1223,7 @@ CHARGEURS['onglet-marches'] = async function marches(p) {
         { class: 'secondaire', 'aria-label': `Rétablir le ${jourDate(a.date)} (« ${m.nom} »)` }))));
     ul.append(elt('li', {},
       elt('span', { class: 'titre', texte: m.nom }),
-      elt('span', { class: 'meta', texte: `${m.jours.map((j) => JOURS_COURTS[j - 1].toLowerCase()).join(', ')} · ${m.heure_debut}–${m.heure_fin} · ${periode} · ${m.actif ? 'affiché' : 'masqué'}` }),
+      elt('span', { class: 'meta', texte: `${horaire(m)} · ${periode} · ${m.actif ? 'affiché' : 'masqué'}${m.source ? ` · source : ${m.source.libelle}` : ''}` }),
       m.annulations.length ? annulations : null,
       elt('details', {}, elt('summary', { texte: 'Annuler une date' }), formulaireAnnulation(`mar-${id}-ann`, m, st, p)),
       elt('details', {}, elt('summary', { texte: 'Modifier' }),
@@ -1220,6 +1232,7 @@ CHARGEURS['onglet-marches'] = async function marches(p) {
   }
   remplir(p, elt('h2', { texte: 'Marchés' }), st,
     elt('p', { class: 'aide', texte: 'Les marchés saisis ici s’affichent dans l’écran « Marchés » de la commune et de tout le territoire. Un marché qui s’arrête se masque ; une date annulée reste affichée, avec son motif.' }),
+    ...blocProposes,
     elt('details', {}, elt('summary', { texte: 'Ajouter un marché' }), nouveau),
     elt('h3', { texte: 'Marchés de la commune' }), liste.length ? ul : vide('Aucun marché.'));
 };
