@@ -117,13 +117,13 @@ Stockage objet compatible S3. Clés `t/{siren}/c/{insee}/{type}/{uuid}.{ext}`. E
 
 | Branche | Environnement | Déploiement |
 | --- | --- | --- |
-| `develop` | Recette : Render, région Francfort, offre gratuite (décision 0016), **données fictives uniquement** | Automatique si la CI est verte |
+| `develop` (`main` tant qu’aucune production n’existe) | Recette : Render, région Francfort, offre gratuite (décision 0016), **données fictives uniquement** | Automatique si la CI est verte |
 | `main` | Production : Scaleway, Paris (décision 0053) — Serverless Containers, PostgreSQL managé, Object Storage, TEM | Manuel, après recette, bloqué si un test échoue |
 
 Socle en place (T01) : contrôles d’apostrophe et de `.env.example`, tests sans service, PostgreSQL 16 et migrations, gitleaks (décision 0017) ; détail dans `README.md`.
 
 Pipeline GitHub Actions cible : lint et contrôles (apostrophe, aucune requête hors `withContext`, aucun secret) → **tests de cloisonnement** → tests d’API par rôle → tests unitaires → E2E Playwright sur deux communes fictives (réseau externe coupé) → audit d’accessibilité → build de l’image → déploiement.
-Sauvegardes : quotidiennes (service managé + `pg_dump` vers un second compartiment), restauration testée chaque trimestre en recette.
+Sauvegardes : production, celles de la base managée (décision 0053) ; recette, copie chaque nuit **restaurée aussitôt et comptée table par table** (`sauvegarde-recette.yml`, décision 0059). ⛔ `pg_dump` seul ne sauvegarde pas une base à RLS forcée : `scripts/sauvegarder.js`.
 
 ## 10. Reprise de Mézières
 

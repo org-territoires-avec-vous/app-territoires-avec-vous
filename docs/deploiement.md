@@ -6,7 +6,7 @@ Une seule image Docker pour tous les environnements ; tout se règle par variabl
 
 Données **fictives uniquement** : la base refuse toute autre donnée (décision 0032).
 
-1. Créer la branche `develop` à partir de `main` (Render déploie cette branche).
+1. Render déploie `main` tant qu’aucune production n’existe (ensuite : `develop`, décision 0059).
 2. Render → **New → Blueprint** → ce dépôt : `render.yaml` crée le service `tav-recette` et la base `tav-recette-base` (Francfort, PostgreSQL 16).
 3. Saisir les variables marquées `sync: false` :
 
@@ -34,12 +34,30 @@ Limites de l’offre gratuite : le service s’endort après inactivité (premie
 MDP_LOCAL=… MDP_APP_LOCAL=… docker compose -f deploy/docker-compose.yml up --build
 ```
 
-## Sauvegarde et restauration
+## Sauvegarde et restauration (décision 0059)
+
+⛔ Ne pas utiliser `pg_dump` seul : la RLS est forcée, le propriétaire y est soumis. `pg_dump` nu échoue, et `pg_dump --enable-row-security` réussit **avec des tables vides**.
 
 ```sh
-pg_dump -Fc "$DATABASE_MIGRATOR_URL" > tav.dump
-pg_restore --no-owner --role=tav_migrator -d "$DATABASE_MIGRATOR_URL" tav.dump
+# Copie (contexte super-admin) + comptes réels de chaque table (tav.dump.lignes.json)
+DATABASE_MIGRATOR_URL=… node scripts/sauvegarder.js tav.dump
+
+# Restauration dans une base VIDE dont tav_migrator est propriétaire (rôles : scripts/ci-roles.sql)
+pg_restore --no-owner --role=tav_migrator --exit-on-error -d "<base vide>" tav.dump
+DATABASE_MIGRATOR_URL="<base vide>" node scripts/comparer-restauration.js tav.dump.lignes.json
+psql "<base vide>" -v ON_ERROR_STOP=1 -v migrations="$(ls db/migrations/*.sql | wc -l)" -f scripts/verifier-restauration.sql
 ```
+
+**Recette : chaque nuit, automatiquement** (`.github/workflows/sauvegarde-recette.yml`). Le workflow copie la base, la chiffre, la restaure dans une base jetable, compare les comptes, vérifie la base, puis démarre l’application et vérifie qu’elle sert une commune. Il garde ensuite la copie chiffrée 14 jours. Deux secrets GitHub (Settings → Secrets and variables → Actions) :
+
+| Secret | Valeur |
+| --- | --- |
+| `RECETTE_DATABASE_URL` | Render → base `tav-recette-base` → **External Database URL** |
+| `SAUVEGARDE_PHRASE` | une phrase longue, gardée hors du dépôt (sans elle, la copie est illisible) |
+
+Récupérer une copie : Actions → « Sauvegarde de la recette » → passage du jour → artefact, puis `gpg -d tav.dump.gpg > tav.dump`.
+
+La base gratuite de Render **expire 30 jours après sa création**. Pour la recréer : nouvelle base, puis restauration de la dernière copie (ci-dessus), puis mise à jour de `DATABASE_MIGRATOR_URL` et du secret `RECETTE_DATABASE_URL`.
 
 Restaurer une base de production en recette est refusé au démarrage (données non fictives).
 
