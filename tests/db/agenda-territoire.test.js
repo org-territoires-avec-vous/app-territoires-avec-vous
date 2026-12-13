@@ -112,7 +112,7 @@ test('A voit toutes les manifestations publiées et à venir du territoire, dans
   const r = await habitant('a', 'api/agenda/territoire');
   assert.equal(r.status, 200);
   assert.equal(r.corps.territoire, 'Territoire agenda');
-  assert.equal(r.corps.rayon_km, 20, 'rayon par défaut (BF-31)');
+  assert.equal(r.corps.rayon_km, 15, 'rayon par défaut (BF-31 ; 15 km depuis le 13 décembre 2026)');
   assert.deepEqual(r.corps.evenements.map((e) => [e.titre, e.canal, e.commune, e.ici]), [
     ['Forum du territoire', 'territoire', null, false],
     ['Brocante de B', 'commune', 'Agenda B', false],
@@ -172,7 +172,7 @@ test('rayon : réglé par la mairie (1 à 100 km), sans effet sur une autre comm
   assert.equal(r.corps.rayon_evenements_km, 5);
   assert.equal(r.corps.bandeau_territoire, true, 'les autres réglages sont conservés');
   assert.equal((await habitant('a', 'api/agenda/territoire')).corps.rayon_km, 5);
-  assert.equal((await habitant('b', 'api/agenda/territoire')).corps.rayon_km, 20);
+  assert.equal((await habitant('b', 'api/agenda/territoire')).corps.rayon_km, 15);
   await assert.rejects(
     enSuperAdmin(url, (c) => c.query('UPDATE commune_preference SET rayon_evenements_km = 0 WHERE commune_id = $1', [A])),
     /commune_preference_rayon_check/, 'la base refuse aussi',

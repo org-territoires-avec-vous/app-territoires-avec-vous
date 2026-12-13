@@ -199,7 +199,7 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
   const ical = entree('pref-ical', { type: 'url', value: prefs.agenda_ical_url ?? '', placeholder: 'https://' });
   // Rayon de « Autour de nous » dans l’agenda du territoire (décision 0054).
   const RAYONS = [5, 10, 15, 20, 30, 50];
-  const rayonActuel = prefs.rayon_evenements_km ?? 20;
+  const rayonActuel = prefs.rayon_evenements_km ?? 15;
   const rayon = choixListe('pref-rayon', [...new Set([...RAYONS, rayonActuel])].sort((x, y) => x - y).map((k) => [String(k), `${k} km`]), String(rayonActuel));
   rayon.addEventListener('change', () => agir(st, 'Rayon enregistré.', () => api('preferences', 'PUT', { rayon_evenements_km: Number(rayon.value) })));
   remplir(p, 

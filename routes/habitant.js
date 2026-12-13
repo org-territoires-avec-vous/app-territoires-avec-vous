@@ -96,7 +96,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     const { rows: [p] } = await q.query('SELECT rayon_evenements_km FROM commune_preference WHERE commune_id = $1', [a.commune_id]);
     return {
       territoire: t?.nom ?? null,
-      rayon_km: p?.rayon_evenements_km ?? 20,
+      rayon_km: p?.rayon_evenements_km ?? 15,
       evenements: rows.map(({ photos: ph, distance_km: d, ...e }) => ({
         ...e,
         ici: e.commune_id === a.commune_id,
@@ -128,7 +128,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     const aujourdhui = dateParis();
     return {
       territoire: t?.nom ?? null,
-      rayon_km: p?.rayon_evenements_km ?? 20,
+      rayon_km: p?.rayon_evenements_km ?? 15,
       aujourdhui,
       marches: rows.map(({ distance_km: d, ...m }) => ({
         ...m, ici: m.commune_id === a.commune_id, distance_km: d === null ? null : Number(d), passages: passages(m, aujourdhui),
@@ -143,18 +143,23 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   async function carburants(q, a, position) {
     const { rows } = await q.query('SELECT * FROM app.carburants_autour($1, $2)', [position?.latitude ?? null, position?.longitude ?? null]);
     const { rows: [c] } = await q.query(
-      `SELECT c.nom, c.latitude IS NOT NULL AS situee, coalesce(p.rayon_evenements_km, 20) AS rayon, app.carburants_flux() AS lu_le
+      `SELECT c.nom, c.latitude AS lat, c.longitude AS lon, c.latitude IS NOT NULL AS situee, coalesce(p.rayon_evenements_km, 15) AS rayon, app.carburants_flux() AS lu_le
          FROM commune c LEFT JOIN commune_preference p ON p.commune_id = c.id WHERE c.id = $1`, [a.commune_id],
     );
     return {
       commune: c?.nom ?? null,
-      rayon_km: c?.rayon ?? 20,
+      rayon_km: c?.rayon ?? 15,
       autour: position ? 'moi' : 'mairie',
+      // Le point autour duquel on cherche, pour la carte : la mairie, ou la
+      // position déjà arrondie de « Autour de moi » (renvoyée, jamais écrite).
+      centre: position ?? (c?.situee ? { latitude: Number(c.lat), longitude: Number(c.lon) } : null),
       mairie_situee: Boolean(c?.situee),
       lu_le: c?.lu_le ?? null,
       stations: rows.map((s) => ({
         ...s,
         distance_km: s.distance_km === null ? null : Number(s.distance_km),
+        latitude: s.latitude === null ? null : Number(s.latitude),
+        longitude: s.longitude === null ? null : Number(s.longitude),
         prix: s.prix.map((x) => ({ ...x, prix: Number(x.prix) })),
       })),
     };

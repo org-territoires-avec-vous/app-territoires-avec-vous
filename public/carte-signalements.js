@@ -5,7 +5,7 @@
 //
 // Leaflet est auto-hébergé (vendor/leaflet, licence BSD-2) et chargé à la
 // demande ; le fond est le Plan IGN (Géoplateforme), pas OpenStreetMap.
-// Partagé par l’application (écran Signaler) et la console de la commune.
+// Partagé par l’application (écrans Signaler et Carburants) et la console de la commune.
 const TUILES = 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
 const ATTRIBUTION = '© <a href="https://www.ign.fr/">IGN</a> – Géoplateforme';
 
@@ -18,7 +18,7 @@ export const STATUTS_CARTE = {
 };
 
 let chargement = null;
-function chargerLeaflet() {
+export function chargerLeaflet() {
   if (globalThis.L) return Promise.resolve(globalThis.L);
   chargement ??= new Promise((ok, ko) => {
     const css = document.createElement('link');
@@ -70,4 +70,33 @@ export async function dessinerCarte(conteneur, points) {
   groupe.addTo(carte);
   carte.fitBounds(groupe.getBounds(), { padding: [24, 24], maxZoom: 16 });
   return true;
+}
+
+// Carte des stations-service (écran Carburants, porteur, 13 décembre 2026) :
+// une étiquette par station avec le prix du carburant choisi, le point de
+// recherche (mairie ou « vous »), et une bulle par station : nom, prix, âge du
+// relevé, distance. La liste reste l’information complète ; la carte la
+// double. `vues` : [{ station, prix, maj, libelle }] ; `centre` : { latitude,
+// longitude, libelle } ou null. Rend la carte Leaflet (à retirer par
+// .remove() avant de redessiner), ou null sans station localisée.
+export async function dessinerCarteStations(conteneur, vues, centre) {
+  const situees = vues.filter((v) => Number.isFinite(v.station.latitude) && Number.isFinite(v.station.longitude));
+  if (!situees.length) return null;
+  const L = await chargerLeaflet();
+  const carte = L.map(conteneur, { scrollWheelZoom: false });
+  L.tileLayer(TUILES, { maxZoom: 19, attribution: ATTRIBUTION }).addTo(carte);
+  const groupe = L.featureGroup();
+  for (const v of situees) {
+    const icone = L.divIcon({ className: 'etiquette-prix', html: texte(v.etiquette), iconSize: null, iconAnchor: null });
+    L.marker([v.station.latitude, v.station.longitude], { icon: icone, title: v.titre, alt: v.titre, keyboard: true })
+      .bindPopup(`<strong>${texte(v.titre)}</strong><br>${texte(v.detail)}`)
+      .addTo(groupe);
+  }
+  if (centre && Number.isFinite(centre.latitude) && Number.isFinite(centre.longitude)) {
+    L.circleMarker([centre.latitude, centre.longitude], { radius: 8, color: '#ffffff', weight: 3, fillColor: '#1d4ed8', fillOpacity: 1 })
+      .bindPopup(texte(centre.libelle)).addTo(groupe);
+  }
+  groupe.addTo(carte);
+  carte.fitBounds(groupe.getBounds(), { padding: [32, 32], maxZoom: 15 });
+  return carte;
 }

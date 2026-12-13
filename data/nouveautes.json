@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.33",
+    "date": "2026-12-13",
+    "points": [
+      "Carburants : un bouton « Voir la carte » place les stations sur le Plan IGN, avec leur prix.",
+      "Le rayon « Autour de nous » passe de 20 à 15 km par défaut (agenda et carburants) ; chaque mairie peut toujours le régler."
+    ]
+  },
+  {
     "version": "0.32",
     "date": "2026-12-13",
     "points": [

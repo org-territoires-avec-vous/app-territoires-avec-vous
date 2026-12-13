@@ -130,7 +130,7 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     await page.getByRole('link', { name: 'Carburants' }).click();
     const zone = page.locator('#carburants');
     await zone.getByRole('heading', { name: 'Carburants', level: 2 }).waitFor();
-    await zone.getByText(/^3 stations à 20 km de la mairie au plus, à vol d’oiseau, avec un prix de Gazole\./).waitFor();
+    await zone.getByText(/^3 stations à 15 km de la mairie au plus, à vol d’oiseau, avec un prix de Gazole\./).waitFor();
     const texte = await zone.innerText();
     // Par prix : la station nommée (1,759 €) avant celle de la route (1,789 €).
     assert.match(texte, new RegExp(`Relais fictif de l’avenue\\s+Gazole : 1,759 €\\s+${age(-26 * 60)} — \\d{2}/\\d{2} à \\d+ h \\d{2}\\s+📍 2 avenue fictive, VILLE FICTIVE A\\s+📏 À 4,\\d km de la mairie, à vol d’oiseau`));
@@ -142,6 +142,20 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     assert.match(texte, /Prix non réévalués\s+Station — 3 rue fictive, VILLE FICTIVE C : Gazole non réévalué depuis le \d{2}\/\d{2} — non affiché/);
     assert.doesNotMatch(texte, /5 quai fictif/, 'hors du rayon');
     await mesurer(page);
+
+    // « Voir la carte » : une étiquette de prix par station située (la station
+    // sans position n’y est pas), le point de la mairie ; « Masquer la carte ».
+    const voir = zone.getByRole('button', { name: 'Voir la carte' });
+    assert.equal(await voir.getAttribute('aria-expanded'), 'false');
+    assert.equal(await zone.locator('#carte-stations').isVisible(), false);
+    await voir.click();
+    await zone.locator('#carte-stations .etiquette-prix').first().waitFor();
+    assert.deepEqual((await zone.locator('#carte-stations .etiquette-prix').allInnerTexts()).sort(), ['1,759 €', '1,789 €']);
+    assert.equal(await zone.locator('#carte-stations path.leaflet-interactive').count(), 1, 'point de la mairie');
+    assert.equal(await zone.getByRole('button', { name: 'Masquer la carte' }).getAttribute('aria-expanded'), 'true');
+    await mesurer(page);
+    await zone.getByRole('button', { name: 'Masquer la carte' }).click();
+    assert.equal(await zone.locator('#carte-stations').isVisible(), false);
 
     // Tri par distance, au clavier ; puis SP95-E10, gardé sur le téléphone.
     await zone.getByRole('button', { name: 'Plus proche' }).focus();
@@ -159,7 +173,7 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     await contexte.grantPermissions(['geolocation']);
     await zone.getByRole('button', { name: 'Gazole' }).click();
     await zone.getByRole('button', { name: 'Autour de moi' }).click();
-    await zone.getByText(/^1 station à 20 km de vous au plus/).waitFor();
+    await zone.getByText(/^1 station à 15 km de vous au plus/).waitFor();
     assert.match(await zone.innerText(), /Intermarché — VILLE FICTIVE LOIN\s+Gazole : 1,600 €[\s\S]*À 4,0 km de vous, à vol d’oiseau/);
     await mesurer(page);
     // Position refusée (PERMISSION_DENIED) : retour à la mairie, annoncé. Le
@@ -169,7 +183,7 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
       navigator.geolocation.getCurrentPosition = (_ok, ko) => ko({ code: 1, message: 'User denied Geolocation' });
     });
     await zone.getByRole('button', { name: 'Autour de la mairie' }).click();
-    await zone.getByText(/^3 stations à 20 km de la mairie/).waitFor();
+    await zone.getByText(/^3 stations à 15 km de la mairie/).waitFor();
     await zone.getByRole('button', { name: 'Autour de moi' }).click();
     await zone.getByText(/^Position indisponible : stations autour de la mairie\./).waitFor();
 

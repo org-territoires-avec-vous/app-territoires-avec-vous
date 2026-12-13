@@ -377,8 +377,40 @@ async function carburants() {
     el('p', { class: 'origine' }, el('span', { 'aria-hidden': 'true', texte: '📏 ' }),
       v.station.distance_km === null ? 'Distance inconnue (position de la station non fournie par la source)'
         : `À ${distanceFr(v.station.distance_km)} ${depuis()}, à vol d’oiseau`));
+  // « Voir la carte » (porteur, 13 décembre 2026) : la carte double la liste,
+  // elle ne la remplace pas ; elle suit le carburant, le tri et le mode choisis.
+  const fond = el('div', { class: 'carte-signalements carte-stations', role: 'region', 'aria-label': 'Carte des stations', hidden: true });
+  const boutonCarte = el('button', { type: 'button', class: 'cat-btn', 'aria-expanded': 'false', 'aria-controls': 'carte-stations' },
+    el('span', { 'aria-hidden': 'true', texte: '🗺️ ' }), 'Voir la carte');
+  fond.id = 'carte-stations';
+  let carteStations = null;
+  const dessinerCarte = async (o) => {
+    carteStations?.remove(); carteStations = null;
+    if (fond.hidden) return;
+    const vues = [...o.classees, ...o.sansPosition].map((v) => ({
+      station: v.station,
+      titre: nomStation(v.station),
+      etiquette: prixFr(v.prix),
+      detail: `${CARBURANTS[carburant]} : ${prixFr(v.prix)} — ${libelleAge(ageJours(v.maj))}${v.station.distance_km === null ? '' : ` — à ${distanceFr(v.station.distance_km)} ${depuis()}`}`,
+    }));
+    const centre = d.centre ? { ...d.centre, libelle: d.autour === 'moi' ? 'Vous (position arrondie)' : 'La mairie' } : null;
+    try {
+      const { dessinerCarteStations } = await import('./carte-signalements.js');
+      carteStations = await dessinerCarteStations(fond, vues, centre);
+      if (!carteStations) fond.replaceChildren(el('p', { class: 'aide', texte: 'Aucune station à placer sur la carte : la source ne donne pas leur position.' }));
+    } catch {
+      fond.replaceChildren(el('p', { class: 'aide', texte: 'Carte indisponible pour le moment (hors ligne ?). La liste ci-dessous reste à jour.' }));
+    }
+  };
+  boutonCarte.addEventListener('click', () => {
+    fond.hidden = !fond.hidden;
+    boutonCarte.setAttribute('aria-expanded', String(!fond.hidden));
+    boutonCarte.lastChild.textContent = fond.hidden ? 'Voir la carte' : 'Masquer la carte';
+    afficher();
+  });
   const afficher = () => {
     const o = ordonner(d.stations, carburant, tri);
+    dessinerCarte(o);
     const blocs = o.classees.map(carte);
     if (o.sansPosition.length) blocs.push(el('h3', { texte: 'Sans position connue : non classées par distance' }), ...o.sansPosition.map(carte));
     if (o.ecartees.length) {
@@ -429,7 +461,8 @@ async function carburants() {
     el('div', { class: 'choix-boutons', role: 'group', 'aria-label': 'Autour de' }, mairie, moi),
     boutons('Carburant', ORDRE_CARBURANTS.map((c) => [c, CARBURANTS[c]]), () => carburant, (v) => { carburant = v; try { localStorage.setItem(CLE_CARBURANT, v); } catch { /* choix valable pour cette visite */ } }),
     boutons('Trier', [['prix', 'Moins cher'], ['distance', 'Plus proche']], () => tri, (v) => { tri = v; }),
-    etat, liste,
+    el('div', { class: 'choix-boutons' }, boutonCarte),
+    etat, fond, liste,
     el('p', { class: 'aide', texte: `Prix du flux public national${d.lu_le ? `, lu le ${dateFr(d.lu_le)}` : ''}. Chaque station déclare ses prix elle-même, carburant par carburant.` }),
     d.stations.some((s) => s.enseigne && !s.nom) ? el('p', { class: 'aide', texte: 'Enseignes : © les contributeurs d’OpenStreetMap (ODbL), reliées aux stations par leur identifiant officiel.' }) : '');
   afficher();
