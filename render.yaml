@@ -1,6 +1,6 @@
 # Recette sur Render (décisions 0016 et 0032) : région Francfort, offre
 # gratuite, données FICTIVES uniquement. Déploiement automatique de la branche
-# develop, seulement après une CI verte. Aucun secret ici : les valeurs
+# main (develop le jour où la production existe), seulement après une CI verte. Aucun secret ici : les valeurs
 # « sync: false » se saisissent dans le tableau de bord de Render.
 services:
   - type: web
@@ -8,7 +8,7 @@ services:
     runtime: docker
     region: frankfurt
     plan: free
-    branch: develop
+    branch: main
     autoDeployTrigger: checksPass
     dockerfilePath: ./Dockerfile
     healthCheckPath: /sante

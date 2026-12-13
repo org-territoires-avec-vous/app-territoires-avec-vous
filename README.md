@@ -258,6 +258,7 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 - Image unique (`Dockerfile`, entrée `scripts/demarrer.js`) ; `MIGRER_AU_DEMARRAGE=1` : rôle `tav_app`, migrations, environnement, super-admin (`db/preparer.js`).
 - Recette : la base refuse tout territoire ou commune non fictif ; amorçage par `RECETTE_SIREN`, `RECETTE_COMMUNES`, `RECETTE_ADMIN_TERRITOIRE` (`lib/recette.js`) ; e-mails au journal sans SMTP.
 - `render.yaml` (recette), `deploy/docker-compose.yml` (local) ; procédure : `docs/deploiement.md`.
+- Sauvegarde (décision 0059) : `scripts/sauvegarder.js` (contexte super-admin + comptes réels dans la même image), `scripts/comparer-restauration.js`, `scripts/verifier-restauration.sql` ; recette copiée, restaurée et vérifiée chaque nuit (`sauvegarde-recette.yml`, secrets `RECETTE_DATABASE_URL` et `SAUVEGARDE_PHRASE`). ⛔ `pg_dump` seul échoue (RLS forcée), `--enable-row-security` sans contexte copie des tables vides.
 
 ### Contrôle d’apostrophe
 
