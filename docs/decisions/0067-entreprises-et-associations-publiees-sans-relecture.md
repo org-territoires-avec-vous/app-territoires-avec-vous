@@ -1,6 +1,6 @@
 # 0067 — Entreprises et associations : publiées sans relecture, lues dans les sources que d’autres tiennent à jour
 
-- **Statut** : proposé (13 décembre 2026, demande du porteur)
+- **Statut** : accepté (13 décembre 2026, demande du porteur, écarts avec MAT validés)
 - **Contexte** :
   - Tuile « Entreprises et associations » (BF-27). Dans MAT, tout est saisi à la main : entreprises dans l’admin (`routes/entreprises.js`), associations recopiées en dur à deux endroits (`js/mat-associations.js` et `ASSOCIATIONS` de `lib/mel.js`), deux sources qui divergent.
   - Le porteur l’a écarté : **les grosses communes ne valideront pas** des centaines de fiches une à une. Si la publication attend une relecture, l’annuaire reste vide. Une relecture obligatoire est donc exclue.
@@ -28,7 +28,7 @@
   - Une liste qui perd plus de la moitié de ses fiches d’un coup n’est pas appliquée : l’ancienne liste est gardée et l’anomalie signalée. Une refonte du site se lit comme une panne, pas comme 30 dissolutions.
   - MEL lit la même table : fin de la double source de MAT.
 - **Repli sans page associative** : une commune sans site, ou dont le site n’a pas de page associative, n’affiche **aucune** association importée du RNA par défaut. L’écran le dit (« La liste des associations n’est pas encore publiée par la mairie ») et invite les associations à se déclarer par « Mon association n’y est pas » (même preuve par n° RNA et code). Une association déclarée ainsi est publiée.
-- **Écarts avec MAT** (à confirmer par le porteur) :
+- **Écarts avec MAT** (validés par le porteur le 13 décembre 2026) :
   - Plus de saisie manuelle obligatoire. La saisie reste possible dans la console, comme complément.
   - Publication sans relecture, contrairement à la lecture du site pour la FAQ de MEL (décision 0042), où chaque proposition est relue : ici la page est déjà publiée par la mairie sous sa responsabilité, on la reprend sans changer un mot.
   - Pas de nom de gérant affiché (MAT a un champ `gerant`) : pour une entreprise individuelle c’est le nom d’une personne, qui n’a pas à sortir de Sirene sans son accord.
