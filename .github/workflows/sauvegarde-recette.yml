@@ -78,7 +78,10 @@ jobs:
             -v mdp_migrator=ci -v mdp_app=ci -f scripts/ci-roles.sql
           printf '%s' "$PHRASE" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
             -d -o restaure.dump tav.dump.gpg
-          pg_restore --no-owner --role=tav_migrator --exit-on-error -d "$RESTAURE_URL" restaure.dump
+          # Même chemin que la restauration réelle (décision 0064). Il retire aussi
+          # « SET transaction_timeout », écrit par le client 18 du runner et refusé
+          # par un serveur 16 (pg_restore -d direct échouait dessus).
+          DATABASE_MIGRATOR_URL="$RESTAURE_URL" node scripts/restaurer.js restaure.dump
           rm restaure.dump
       - name: Rien de perdu (comptes identiques, table par table)
         env:

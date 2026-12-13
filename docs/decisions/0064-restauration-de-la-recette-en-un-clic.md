@@ -21,3 +21,5 @@
   - La vérification attend les migrations **de la copie**, pas celles du dépôt : une copie de la veille peut avoir une migration de retard, que le service applique à son redémarrage.
   - ⚠️ Si une sauvegarde de nuit a tourné **après** la recréation de la base, la « dernière copie réussie » est celle de la base neuve (amorçage seul). Indiquer alors le passage d’avant l’expiration. La copie de sécurité permet de revenir en arrière dans tous les cas.
   - Recette seulement. En production, la restauration est celle de la base managée (décision 0053).
+  - La sauvegarde de nuit (décision 0059) restaure elle aussi par `scripts/restaurer.js` : la restauration réelle est donc exercée chaque nuit. Raison immédiate : le runner n’a que le client PostgreSQL 18, et `pg_restore -d` envoyait au serveur 16 un `SET transaction_timeout` qu’il refuse (premier passage réel, 13 décembre 2026).
+  - Depuis GitHub, Render exige le chiffrement : `RECETTE_DATABASE_URL` se termine par `?sslmode=require` (sans lui : « SSL/TLS required »).
