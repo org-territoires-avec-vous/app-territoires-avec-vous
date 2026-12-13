@@ -1,4 +1,4 @@
-// Bus et trains (T30, décision 0061) : ce que l’écran et la carte de l’accueil
+// Bus et trains (T30, décision 0062) : ce que l’écran et la carte de l’accueil
 // affichent, calculé ici (navigateur et tests) à partir des départs datés
 // renvoyés par l’API — jour de Paris (AAAA-MM-JJ) et heure (HH:MM).
 //

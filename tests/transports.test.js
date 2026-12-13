@@ -1,4 +1,4 @@
-// Bus et trains (T30, décision 0061) : lecture d’une archive GTFS sans
+// Bus et trains (T30, décision 0062) : lecture d’une archive GTFS sans
 // dépendance, arrêts réduits au rayon des mairies, départs datés en jours de
 // Paris (horaires au-delà de 24:00, exceptions du calendrier), ni terminus ni
 // descente seule, destination lisible ; toute anomalie est une panne.

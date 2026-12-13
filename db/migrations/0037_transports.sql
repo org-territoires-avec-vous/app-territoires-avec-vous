@@ -1,5 +1,5 @@
 -- =====================================================================
--- T30 — Bus et trains (décision 0061).
+-- T30 — Bus et trains (décision 0062).
 --
 -- Les horaires théoriques publiés en données ouvertes (GTFS) — cars Rémi de
 -- la Région Centre-Val de Loire, trains de la SNCF — sont lus une fois par

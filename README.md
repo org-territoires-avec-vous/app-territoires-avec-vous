@@ -84,6 +84,8 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - `GET /connexion` → `POST /connexion/demande` : réponse **identique** que l’adresse e-mail soit connue ou non (et envoi sans attente) ; 429 au-delà de 5 demandes par heure et par adresse e-mail, ou 30 par IP (empreintes dans `limite_connexion`, purgées à l’heure).
 - `GET /connexion/lien?jeton=…` affiche un bouton ; `POST /connexion/lien` consomme le lien : 15 minutes, usage unique, **sur son adresse seulement**. Session : cookie `tav_session` `HttpOnly; Secure; SameSite=Lax; Path=<adresse>`, 30 jours glissants ; `POST /connexion/fin` la révoque en base.
 - Le rôle dépend de l’adresse (`app.role_sur_adresse`) : admin de la commune, sinon du territoire ; super-admin sur l’adresse de la plateforme seulement. Utilisateur désactivé ⇒ plus aucune session.
+- **Code à 6 chiffres** (décision 0061, migration 0036) : le mail porte aussi un code, saisi dans la page de la demande (`POST /connexion/code`) ; il ne vaut qu’avec le jeton de cette demande (champ caché), sur cette adresse, 15 minutes, 5 essais. La session s’ouvre ainsi dans le navigateur de l’élu, pas dans celui de sa messagerie.
+- **Choix de la console** : `GET /admin?console=commune|territoire` pose le cookie `tav_console` (adresse d’une commune seulement), qui ne fait qu’ordonner les rôles détenus. La barre de la console liste « Vos consoles » (`app.mes_consoles`, rien sans session valide) quand il y en a plusieurs ; la plateforme et les autres communes s’ouvrent à leur adresse (une connexion de plus). Lien **« Espace élus »** en pied de page de l’application. Tests : `tests/db/connexion.test.js`, `tests/db/acces-consoles.test.js`.
 - Liens, sessions et demandes ne sont accessibles à `tav_app` que par des fonctions `SECURITY DEFINER` (migration 0005). E-mails : `SMTP_URL`, `MAIL_FROM` (`lib/mail.js`) ; en test, `envoyerMail` est remplacé.
 
 ### Console du territoire (T08, décisions 0012 et 0020)
@@ -175,12 +177,12 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 - Sources (`lib/environnement.js`) : Open-Meteo et VigiEau au point de la mairie, Géorisques par code INSEE, vigilance Météo-France par département (`METEOFRANCE_VIGILANCE_URL`, `METEOFRANCE_API_TOKEN`), crues tirées de cette vigilance. Cache en mémoire par commune.
 - Tests sans réseau : `tests/fixtures/environnement.js` (formats réels), `tests/environnement.test.js`, `tests/db/environnement.test.js`, `tests/e2e/meteo.test.js`. Les autres E2E injectent `sourcesEnvHorsLigne`.
 
-### Bus et trains (T30, décision 0061)
+### Bus et trains (T30, décision 0062)
 
 - Tâche horaire (`lib/transports.js`, lancée par `lib/taches.js`, une première fois 90 s après le démarrage) : archives GTFS des sources de `transport_source` (Rémi, SNCF), lues par `lib/gtfs.js` sans dépendance, pour les seules sources utiles aux communes servies (`app.transports_a_lire()`, rien à relire moins de 20 h après une lecture réussie) ; arrêts à 12 km d’une mairie et 14 jours de départs, écrits tout ou rien par `app.transports_importer()`. Panne ou horaires périmés : derniers horaires gardés, alerte au super-admin au-delà de 2 jours (`transports:<source>:AAAA-MM-JJ`).
 - Habitant : `GET api/transports` (arrêts affichés, 7 jours de départs, sources et date de lecture). Écran `#transports` (`public/transports.js` pour les règles) : prochains départs par arrêt et par direction, planning sur 7 jours, transport à la demande en lien ; bandeau « Bus » à côté du bandeau carburant sur l’accueil ; hors ligne, derniers horaires gardés sur le téléphone. Tuile facultative (module `transports`).
 - Mairie, onglet « Bus et trains » : `GET api/admin/transports`, `PUT api/admin/transports/arret` `{source, id, affiche: true|false|null}` (`null` = revenir à l’automatique) ; journal `transports.arret`.
-- Base : migration `0036_transports.sql` (`transport_source`, `transport_arret`, `transport_depart` : données publiques, écrites par les seules fonctions de la tâche ; `transport_choix` : par commune).
+- Base : migration `0037_transports.sql` (`transport_source`, `transport_arret`, `transport_depart` : données publiques, écrites par les seules fonctions de la tâche ; `transport_choix` : par commune).
 - Tests : `tests/transports.test.js` (ZIP, calendrier, après minuit, destination, périmé), `tests/db/transports.test.js`, `tests/e2e/transports.test.js` (archives fabriquées : `tests/fixtures/gtfs.js`).
 
 ### Déchetteries (T16, décision 0025)

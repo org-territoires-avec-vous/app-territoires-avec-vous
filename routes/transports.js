@@ -1,4 +1,4 @@
-// Bus et trains, côté mairie (T30, décision 0061) : les arrêts sont choisis
+// Bus et trains, côté mairie (T30, décision 0062) : les arrêts sont choisis
 // AUTOMATIQUEMENT (car à 2 km au plus de la mairie, les deux gares les mieux
 // desservies à 10 km au plus) ; la mairie affine en affichant ou masquant un
 // arrêt, ou revient au choix automatique. Elle ne saisit aucun horaire : ils

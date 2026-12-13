@@ -1130,7 +1130,7 @@ function formulaireAnnulation(px, m, st, p) {
   return form;
 }
 
-// Commune — Bus et trains (T30, décision 0061) : les arrêts sont choisis
+// Commune — Bus et trains (T30, décision 0062) : les arrêts sont choisis
 // automatiquement (car à 2 km au plus de la mairie, les deux gares les mieux
 // desservies à 10 km au plus) ; la mairie affiche ou masque un arrêt, ou revient
 // à l’automatique. Aucun horaire n’est saisi : ils viennent des sources publiques.

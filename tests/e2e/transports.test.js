@@ -1,4 +1,4 @@
-// E2E (T30, décision 0061) : à l’accueil, les cartes « Bus et trains » et
+// E2E (T30, décision 0062) : à l’accueil, les cartes « Bus et trains » et
 // « Carburant » côte à côte, comme les bandeaux de MAT ; l’écran « Bus et
 // trains » : prochains départs par arrêt, transport à la demande (lien, aucun
 // horaire recopié), planning sur 7 jours, sources datées ; hors ligne, derniers
@@ -25,7 +25,7 @@ const AXE = createRequire(import.meta.url).resolve('axe-core');
 const url = urlBase('DATABASE_URL');
 const urlProprietaire = urlBase('DATABASE_MIGRATOR_URL');
 const opts = { skip: url && urlProprietaire ? false : 'DATABASE_URL ou DATABASE_MIGRATOR_URL absente' };
-const T = uid(7401); const A = uid(7411); const U = uid(7491);
+const T = uid(7201); const A = uid(7211); const U = uid(7291);
 const MAIRIE = { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: A };
 const AUJ = heureDeParis(new Date()).date;
 
@@ -54,11 +54,11 @@ before(async () => {
                      ('essai-trains', 'Trains fictifs', 'https://essai.invalid/trains.zip', NULL, NULL, '{99}')`);
   });
   await enSuperAdmin(url, async (c) => {
-    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000741', 'CC des Transports', true) ON CONFLICT (id) DO NOTHING`, [T]);
+    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000721', 'CC des Transports', true) ON CONFLICT (id) DO NOTHING`, [T]);
     await nettoyer(c);
     await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut, latitude, longitude, codes_postaux, departement)
-                   VALUES ($1, $2, '99741', 'Voyageuse A', 'voyageuse-a', true, 'active', 47.8, 1.7, '{99100}', '99') ON CONFLICT (id) DO NOTHING`, [A, T]);
-    await c.query(`INSERT INTO utilisateur (id, email, nom) VALUES ($1, 'transports-7491@essai.invalid', 'Mairie transports') ON CONFLICT (id) DO NOTHING`, [U]);
+                   VALUES ($1, $2, '99721', 'Voyageuse A', 'voyageuse-a', true, 'active', 47.8, 1.7, '{99100}', '99') ON CONFLICT (id) DO NOTHING`, [A, T]);
+    await c.query(`INSERT INTO utilisateur (id, email, nom) VALUES ($1, 'transports-7291@essai.invalid', 'Mairie transports') ON CONFLICT (id) DO NOTHING`, [U]);
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ('localhost', '/voyageuse-a/', $1, $2, 'provisoire')`, [T, A]);
   });
   pool = creerPool(url);

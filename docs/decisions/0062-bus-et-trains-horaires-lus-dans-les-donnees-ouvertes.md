@@ -1,4 +1,4 @@
-# 0061 — Bus et trains : les horaires se lisent dans les données ouvertes (GTFS), jamais dans les fiches
+# 0062 — Bus et trains : les horaires se lisent dans les données ouvertes (GTFS), jamais dans les fiches
 
 - **Statut** : accepté (13 décembre 2026)
 - **Contexte** : le porteur veut les cars Rémi et les trains (Meung-sur-Loire, Beaugency) **sans recopier les fiches horaires**. MAT recopie ceux de la ligne 8 dans son code (`js/mat-widgets.js`) et fait lire le PDF de Rémi par une IA hors de France pour MEL : saisie à refaire à chaque changement de service, erreurs que personne ne voit. Le REMI était noté « abandonné, trop de cas différents » (`risques-et-questions.md`) : c’était vrai des fiches, pas des données.

@@ -1,4 +1,4 @@
-// Bus et trains (T30, décision 0061) : la tâche écrit les horaires des
+// Bus et trains (T30, décision 0062) : la tâche écrit les horaires des
 // sources en base (jamais pendant une requête d’habitant) ; les arrêts d’une
 // commune sont choisis automatiquement (car à 2 km, les deux gares les
 // mieux desservies à 10 km) puis affinés par SA mairie, jamais par une autre ; une

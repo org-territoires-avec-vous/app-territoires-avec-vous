@@ -434,7 +434,7 @@ async function carburants() {
   afficher();
 }
 
-// Bus et trains (T30, décision 0061), repris de l’écran « Bus Rémi » de MAT :
+// Bus et trains (T30, décision 0062), repris de l’écran « Bus Rémi » de MAT :
 // prochains départs de chaque arrêt, puis planning sur 7 jours, arrêt par
 // arrêt, une ligne par direction. Les horaires viennent des sources publiques
 // (Rémi, SNCF), lus chaque jour par la plateforme : leur date de lecture est
@@ -1222,7 +1222,7 @@ async function carteDechets() {
   ecrire('carte-dechets-detail', d.nom);
 }
 
-// Bus et carburant côte à côte, comme MAT (décision 0061).
+// Bus et carburant côte à côte, comme MAT (décision 0062).
 async function carteBus() {
   const { d } = await lireTransports();
   if (!d) { ecrire('carte-bus', INDISPO_COURT); ecrire('carte-bus-detail', ''); return; }

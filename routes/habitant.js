@@ -168,7 +168,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     return carburants(q, a, position);
   }));
 
-  // Bus et trains (T30, décision 0061) : les arrêts affichés pour la commune
+  // Bus et trains (T30, décision 0062) : les arrêts affichés pour la commune
   // (automatiques, affinés par la mairie) et leurs départs sur 7 jours, lus en
   // base — jamais aux sources pendant la requête. Chaque source dit quand elle
   // a été lue : des horaires anciens se voient.
