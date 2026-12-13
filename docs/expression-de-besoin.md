@@ -102,7 +102,7 @@ On reprend les onglets du module admin actuel. Ceux de l’IA, des tests et de l
 ### Données automatiques et géolocalisées
 
 - **BF-30** À l’activation, le code INSEE renseigne automatiquement les coordonnées, le code postal, la météo, la vigilance du département, le PLU (Géoportail de l’Urbanisme) et les horaires de la mairie (Annuaire de l’administration).
-- **BF-31** Des fonctions calculées autour de la mairie principale : stations-service et prix des carburants, randonnées, et événements dans un rayon réglable par la commune (20 km par défaut), issus des agendas des communes de la plateforme, de la comcom et de DATAtourisme.
+- **BF-31** Des fonctions calculées autour de la mairie principale : stations-service et prix des carburants, randonnées, et événements dans un rayon réglable par la commune (15 km par défaut depuis le 13 décembre 2026, 20 km auparavant), issus des agendas des communes de la plateforme, de la comcom et de DATAtourisme.
 
 * **BF-32 Restrictions d’eau** (VigiEau), interrogées au point de la mairie principale. Aucune adresse d’habitant n’est demandée. Quand la commune compte plusieurs zones, une mention renvoie vers vigieau.gouv.fr pour vérifier chez soi.
 * **BF-33 PLU** : la zone vient du Géoportail de l’Urbanisme. Le règlement PDF est intégré une fois et ses règles sont codées en dur par l’équipe de développement ; une modification du PLU est reportée par elle, hors de l’espace admin. Le PLUi remplacera ces données à son approbation.
