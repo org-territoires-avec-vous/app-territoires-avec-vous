@@ -10,7 +10,7 @@
     "envoye": "Si cette adresse est celle d’un administrateur de cet espace, un e-mail vient de lui être envoyé. Il contient un code à 6 chiffres, à taper ci-dessous, et un lien de connexion. Les deux sont valables 15 minutes, une seule fois.",
     "code_libelle": "Code reçu par e-mail (6 chiffres)",
     "code_valider": "Me connecter",
-    "code_aide": "Laissez cette page ouverte le temps de lire votre e-mail. Taper le code ici vous garde connecté dans ce navigateur pendant 30 jours.",
+    "code_aide": "Laissez cette page ouverte le temps de lire votre e-mail. Taper le code ici vous garde connecté dans ce navigateur pendant un an (à chaque visite, le délai repart).",
     "code_invalide": "Ce code n’est pas valable : il est erroné, a expiré, ou a déjà servi. Après 5 essais, il faut en demander un nouveau.",
     "limite": "Trop de demandes de connexion. Réessayez dans une heure.",
     "confirmer_titre": "Confirmer la connexion",

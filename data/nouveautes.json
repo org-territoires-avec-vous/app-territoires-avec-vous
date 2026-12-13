@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.32",
+    "date": "2026-12-13",
+    "points": [
+      "Carburants : les stations portent leur enseigne (E.Leclerc, TotalEnergies…), lue dans OpenStreetMap par l’identifiant officiel de la station.",
+      "Élus : vous restez connecté un an dans votre navigateur, tant que vous ouvrez la console au moins une fois dans l’année.",
+      "Élus : la vue générale de la console est plus compacte, sur deux colonnes à l’ordinateur."
+    ]
+  },
+  {
     "version": "0.31",
     "date": "2026-12-13",
     "points": [

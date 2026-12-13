@@ -39,7 +39,9 @@ export function releveFr(maj) {
 export const jourMoisFr = (maj) => JOUR_MOIS.format(new Date(maj));
 export const prixFr = (p) => `${p.toFixed(3).replace('.', ',')} €`;
 export const distanceFr = (d) => `${d.toFixed(1).replace('.', ',')} km`;
-export const nomStation = (s) => s.nom ?? `Station — ${s.adresse}, ${s.ville}`;
+// Le nom saisi par l’intercommunalité, sinon l’enseigne d’OpenStreetMap
+// (lue par l’identifiant du flux, jamais devinée), sinon ce que dit la source.
+export const nomStation = (s) => s.nom ?? (s.enseigne ? `${s.enseigne} — ${s.ville}` : `Station — ${s.adresse}, ${s.ville}`);
 
 // Ce que la station affiche pour ce carburant : 'ok' (prix et date), 'ecarte'
 // (déclaré plus tôt que son relevé le plus récent), 'absent' (non vendu ou non déclaré).

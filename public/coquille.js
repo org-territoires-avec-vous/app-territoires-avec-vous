@@ -373,7 +373,7 @@ async function carburants() {
     el('h3', { texte: nomStation(v.station) }),
     el('p', { class: 'prix-carburant', texte: `${CARBURANTS[carburant]} : ${prixFr(v.prix)}` }),
     el('p', { class: 'date', texte: `${libelleAge(ageJours(v.maj))} — ${releveFr(v.maj)}` }),
-    ...(v.station.nom ? [el('p', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), `${v.station.adresse}, ${v.station.ville}`)] : []),
+    ...(v.station.nom || v.station.enseigne ? [el('p', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), `${v.station.adresse}, ${v.station.ville}`)] : []),
     el('p', { class: 'origine' }, el('span', { 'aria-hidden': 'true', texte: '📏 ' }),
       v.station.distance_km === null ? 'Distance inconnue (position de la station non fournie par la source)'
         : `À ${distanceFr(v.station.distance_km)} ${depuis()}, à vol d’oiseau`));
@@ -430,7 +430,8 @@ async function carburants() {
     boutons('Carburant', ORDRE_CARBURANTS.map((c) => [c, CARBURANTS[c]]), () => carburant, (v) => { carburant = v; try { localStorage.setItem(CLE_CARBURANT, v); } catch { /* choix valable pour cette visite */ } }),
     boutons('Trier', [['prix', 'Moins cher'], ['distance', 'Plus proche']], () => tri, (v) => { tri = v; }),
     etat, liste,
-    el('p', { class: 'aide', texte: `Prix du flux public national${d.lu_le ? `, lu le ${dateFr(d.lu_le)}` : ''}. Chaque station déclare ses prix elle-même, carburant par carburant.` }));
+    el('p', { class: 'aide', texte: `Prix du flux public national${d.lu_le ? `, lu le ${dateFr(d.lu_le)}` : ''}. Chaque station déclare ses prix elle-même, carburant par carburant.` }),
+    d.stations.some((s) => s.enseigne && !s.nom) ? el('p', { class: 'aide', texte: 'Enseignes : © les contributeurs d’OpenStreetMap (ODbL), reliées aux stations par leur identifiant officiel.' }) : '');
   afficher();
 }
 

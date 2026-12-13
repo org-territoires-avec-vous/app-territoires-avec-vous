@@ -19,7 +19,8 @@ import { couperReseauExterne } from './reseau.js';
 import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
 import { flux } from '../fixtures/carburants-flux.js';
-import { tacheCarburants } from '../../lib/carburants.js';
+import { tacheCarburants, tacheEnseignes } from '../../lib/carburants.js';
+import { overpass } from '../fixtures/overpass-enseignes.js';
 import { ageJours, libelleAge } from '../../public/carburants.js';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core');
@@ -39,7 +40,8 @@ const reinitialiser = async () => {
   await c.connect();
   try {
     await c.query(`DELETE FROM carburant_station WHERE departement IN ('99', '98')`);
-    await c.query('UPDATE carburant_flux SET reussite_le = NULL, echec_le = NULL, motif = NULL, stations = NULL');
+    await c.query(`UPDATE carburant_flux SET reussite_le = NULL, echec_le = NULL, motif = NULL, stations = NULL,
+                     enseignes_le = NULL, enseignes_echec_le = NULL, enseignes_motif = NULL, enseignes = NULL`);
   } finally { await c.end(); }
 };
 async function nettoyer(c) {
@@ -63,6 +65,9 @@ before(async () => {
     fetch: async (u) => ({ ok: true, status: 200, json: async () => flux(quand).filter((x) => decodeURIComponent(u).includes(`"${x.code_departement}"`)) }),
   });
   assert.equal(r.etat, 'ok');
+  // Enseignes OpenStreetMap (fixture) : 99100001 E.Leclerc, 99100005 Intermarché ;
+  // 99100002 (TotalEnergies) est nommée par l’intercommunalité, son nom passe avant.
+  assert.equal((await tacheEnseignes(pool, { fetch: async () => ({ ok: true, status: 200, json: async () => overpass() }) })).etat, 'ok');
   serveur = construireApp({ pool, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerPush: null,
     authentifier: async (req) => (req.originalUrl.startsWith('/pompiere-a/admin') || req.originalUrl.startsWith('/pompiere-a/api/admin') ? TERRITOIRE : null) }).listen(0);
   base = `http://localhost:${serveur.address().port}`;
@@ -129,7 +134,9 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     const texte = await zone.innerText();
     // Par prix : la station nommée (1,759 €) avant celle de la route (1,789 €).
     assert.match(texte, new RegExp(`Relais fictif de l’avenue\\s+Gazole : 1,759 €\\s+${age(-26 * 60)} — \\d{2}/\\d{2} à \\d+ h \\d{2}\\s+📍 2 avenue fictive, VILLE FICTIVE A\\s+📏 À 4,\\d km de la mairie, à vol d’oiseau`));
-    assert.match(texte, new RegExp(`Station — 1 route fictive, VILLE FICTIVE A\\s+Gazole : 1,789 €\\s+${age(-60)}`));
+    assert.match(texte, new RegExp(`E\\.Leclerc — VILLE FICTIVE A\\s+Gazole : 1,789 €\\s+${age(-60)}[^\\n]*\\s+📍 1 route fictive, VILLE FICTIVE A`));
+    assert.doesNotMatch(texte, /TotalEnergies/, 'le nom saisi passe avant l’enseigne');
+    assert.match(texte, /Enseignes : © les contributeurs d’OpenStreetMap/);
     assert.ok(texte.indexOf('Relais fictif') < texte.indexOf('1 route fictive'));
     assert.match(texte, /Sans position connue : non classées par distance\s+Station — 4 chemin fictif, VILLE FICTIVE A\s+Gazole : 1,801 €[\s\S]*Distance inconnue/);
     assert.match(texte, /Prix non réévalués\s+Station — 3 rue fictive, VILLE FICTIVE C : Gazole non réévalué depuis le \d{2}\/\d{2} — non affiché/);
@@ -153,7 +160,7 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     await zone.getByRole('button', { name: 'Gazole' }).click();
     await zone.getByRole('button', { name: 'Autour de moi' }).click();
     await zone.getByText(/^1 station à 20 km de vous au plus/).waitFor();
-    assert.match(await zone.innerText(), /Station — 5 quai fictif, VILLE FICTIVE LOIN\s+Gazole : 1,600 €[\s\S]*À 4,0 km de vous, à vol d’oiseau/);
+    assert.match(await zone.innerText(), /Intermarché — VILLE FICTIVE LOIN\s+Gazole : 1,600 €[\s\S]*À 4,0 km de vous, à vol d’oiseau/);
     await mesurer(page);
     // Position refusée (PERMISSION_DENIED) : retour à la mairie, annoncé. Le
     // refus est simulé : sans permission, Chromium sans écran laisse la

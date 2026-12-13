@@ -347,10 +347,14 @@ const ACTIONS = { 'idee.suite': 'Idée : suite donnée', 'signalement.categories
   'identite.modifier': 'Apparence modifiée', 'accueil.modifier': 'Accueil modifié', 'preferences.modifier': 'Réglages modifiés', 'mel.arbre': 'Arbre de MEL modifié',
   'mel.corriger': 'Réponse de MEL corrigée', 'mel.valider': 'Réponse de MEL validée', 'mel.supprimer': 'Question à MEL supprimée',
   'arrivee.faq': 'FAQ d’arrivée', 'arrivee.valider': 'Étape d’arrivée validée', 'arrivee.terminer': 'Arrivée terminée' };
-const chiffre = (valeur, libelle, classe) => elt('li', { class: classe },
-  elt('span', { class: 'valeur', texte: String(valeur) }), elt('span', { class: 'libelle', texte: libelle }));
+const chiffre = (valeur, libelle, precision) => elt('li', {},
+  elt('span', { class: 'valeur', texte: String(valeur) }), elt('span', { class: 'libelle', texte: libelle }),
+  precision ? elt('span', { class: 'precision', texte: precision }) : null);
 const versOnglet = (id, texte) => bouton(texte, () => ouvrir(document.getElementById(`tab-${id}`), true), { class: 'secondaire' });
+const bloc = (titre, ...contenu) => elt('section', { class: 'bloc' }, elt('h3', { texte: titre }), ...contenu);
 
+// Compacte (porteur, 13 décembre 2026) : chiffres resserrés, blocs sur deux
+// colonnes au bureau, écrans et actions en lignes d’une seule hauteur.
 CHARGEURS['onglet-tableau'] = async function tableau(p) {
   const t = await api('tableau');
   const max = Math.max(1, ...t.visites.jours.map((j) => j.visites));
@@ -362,30 +366,35 @@ CHARGEURS['onglet-tableau'] = async function tableau(p) {
     t.idees.sans_statut ? [`${t.idees.sans_statut} idée${t.idees.sans_statut > 1 ? 's' : ''} sans réponse`, 'idees'] : null,
     t.mel.a_relire ? [`${t.mel.a_relire} question${t.mel.a_relire > 1 ? 's' : ''} à MEL à relire`, 'mel'] : null,
   ].filter(Boolean);
+  const maxEcran = Math.max(1, ...t.ecrans.map((e) => e.ouvertures));
+  const autres = t.signalements.autres_communes;
   remplir(p, elt('h2', { texte: 'Vue générale' }),
-    elt('h3', { texte: 'Fréquentation' }),
-    elt('ul', { class: 'chiffres' },
-      chiffre(t.visites.aujourdhui, 'visites aujourd’hui'), chiffre(t.visites.semaine, 'visites sur 7 jours'), chiffre(t.visites.mois, 'visites sur 30 jours'),
-      chiffre(t.installations, 'installations de l’application'), chiffre(t.abonnes, 'abonnés aux notifications')),
-    elt('div', { class: 'carte' }, elt('p', { class: 'meta', texte: 'Visites par jour, 30 derniers jours (une visite = un appareil, une fois par jour).' }), barres),
-    elt('h3', { texte: 'À traiter' }),
-    aFaire.length ? elt('ul', { class: 'lignes' }, ...aFaire.map(([texte, onglet]) => elt('li', { class: 'a-faire' }, elt('span', { class: 'titre', texte }), versOnglet(onglet, 'Ouvrir'))))
-      : vide('Rien en attente : tout est traité.'),
-    elt('h3', { texte: 'Activité sur 30 jours' }),
-    elt('ul', { class: 'chiffres' },
-      chiffre(t.signalements.mois, 'signalements reçus'),
-      chiffre(t.signalements.autres_communes, 'dont envoyés depuis l’application d’une autre commune'),
-      chiffre(t.signalements.en_cours, 'signalements en cours'),
-      chiffre(t.idees.total, 'idées déposées'), chiffre(t.idees.votes, 'soutiens aux idées'),
-      chiffre(t.mel.semaine, 'questions à MEL (7 jours)'), chiffre(t.publications.mois, 'actualités publiées')),
-    elt('h3', { texte: 'Écrans les plus ouverts (30 jours)' }),
-    t.ecrans.length ? elt('ol', { class: 'lignes' }, ...t.ecrans.map((e) => elt('li', {}, elt('span', { class: 'titre', texte: ECRANS[e.ecran] ?? e.ecran }), elt('span', { class: 'meta', texte: `${e.ouvertures} ouverture${e.ouvertures > 1 ? 's' : ''}` }))))
-      : vide('Aucune ouverture d’écran enregistrée pour l’instant.'),
-    elt('h3', { texte: 'Dernières actions de l’équipe' }),
-    t.activite.length ? elt('ul', { class: 'lignes' }, ...t.activite.map((a) => elt('li', {},
-      elt('span', { class: 'titre', texte: ACTIONS[a.action] ?? a.action }),
-      elt('span', { class: 'meta', texte: `${date(a.le)}${a.intervention ? ' · intervention de l’intercommunalité' : ''}` }))))
-      : vide('Aucune action enregistrée.'));
+    elt('div', { class: 'tableau-grille' },
+      elt('section', { class: 'bloc large' }, elt('h3', { texte: 'Fréquentation' }),
+        elt('ul', { class: 'chiffres' },
+          chiffre(t.visites.aujourdhui, 'visites aujourd’hui'), chiffre(t.visites.semaine, 'visites sur 7 jours'), chiffre(t.visites.mois, 'visites sur 30 jours'),
+          chiffre(t.installations, 'installations de l’application'), chiffre(t.abonnes, 'abonnés aux notifications')),
+        elt('div', { class: 'carte' }, elt('p', { class: 'meta', texte: 'Visites par jour, 30 derniers jours (une visite = un appareil, une fois par jour).' }), barres)),
+      bloc('À traiter',
+        aFaire.length ? elt('ul', { class: 'lignes' }, ...aFaire.map(([texte, onglet]) => elt('li', { class: 'a-faire' }, elt('span', { class: 'titre', texte }), versOnglet(onglet, 'Ouvrir'))))
+          : vide('Rien en attente : tout est traité.')),
+      bloc('Activité sur 30 jours',
+        elt('ul', { class: 'chiffres' },
+          chiffre(t.signalements.mois, 'signalements reçus', autres ? `dont ${autres} depuis l’application d’une autre commune` : null),
+          chiffre(t.signalements.en_cours, 'signalements en cours'),
+          chiffre(t.idees.total, 'idées déposées'), chiffre(t.idees.votes, 'soutiens aux idées'),
+          chiffre(t.mel.semaine, 'questions à MEL (7 jours)'), chiffre(t.publications.mois, 'actualités publiées'))),
+      bloc('Écrans les plus ouverts (30 jours)',
+        t.ecrans.length ? elt('ol', { class: 'carte palmares' }, ...t.ecrans.map((e) => elt('li', {},
+          elt('span', { class: 'nom', texte: ECRANS[e.ecran] ?? e.ecran }),
+          elt('span', { class: 'jauge', 'aria-hidden': 'true' }, elt('span', { style: `width:${Math.max(2, Math.round((e.ouvertures / maxEcran) * 100))}%` })),
+          elt('span', { class: 'nombre', texte: `${e.ouvertures} ouverture${e.ouvertures > 1 ? 's' : ''}` }))))
+          : vide('Aucune ouverture d’écran enregistrée pour l’instant.')),
+      bloc('Dernières actions de l’équipe',
+        t.activite.length ? elt('ul', { class: 'carte journal' }, ...t.activite.map((a) => elt('li', {},
+          elt('span', { class: 'nom', texte: ACTIONS[a.action] ?? a.action }),
+          elt('span', { class: 'meta', texte: `${date(a.le)}${a.intervention ? ' · intervention de l’intercommunalité' : ''}` }))))
+          : vide('Aucune action enregistrée.'))));
 };
 
 // ---------------------------------------------------------------------------
@@ -803,7 +812,13 @@ CHARGEURS['onglet-carburants'] = async function carburants(p) {
     ? `Dernière lecture du flux : ${date(f.reussite_le)} (${f.stations} stations).`
     : 'Le flux n’a pas encore été lu : les stations apparaîtront après la première lecture (toutes les heures).';
   const panne = f.echec_le && (!f.reussite_le || f.echec_le > f.reussite_le) ? `Attention, dernier échec : ${date(f.echec_le)} — ${f.motif ?? 'motif inconnu'}. Les habitants voient les derniers prix, avec leur date.` : null;
-  const source = (x) => (x.connue ? `Source : ${x.adresse}, ${x.cp} ${x.ville}` : 'Attention : identifiant absent du flux lu pour le territoire, vérifiez-le.');
+  const osm = (x) => (x.enseigne ? ` · Enseigne OpenStreetMap : ${x.enseigne}` : ' · Aucune enseigne dans OpenStreetMap');
+  const source = (x) => (x.connue ? `Source : ${x.adresse}, ${x.cp} ${x.ville}${osm(x)}` : 'Attention : identifiant absent du flux lu pour le territoire, vérifiez-le.');
+  const enseignes = f.enseignes_le
+    ? `Enseignes lues dans OpenStreetMap le ${date(f.enseignes_le)} (${f.enseignes} stations), une fois par jour.`
+    : 'Les enseignes n’ont pas encore été lues dans OpenStreetMap (une fois par jour, après les prix).';
+  const panneEnseignes = f.enseignes_echec_le && (!f.enseignes_le || f.enseignes_echec_le > f.enseignes_le)
+    ? `Attention, dernière lecture des enseignes en échec : ${date(f.enseignes_echec_le)} — ${f.enseignes_motif ?? 'motif inconnu'}. Les enseignes déjà lues restent affichées.` : null;
   const ul = elt('ul', { class: 'lignes' }, ...d.noms.map((x) => {
     const retirer = elt('button', { type: 'button', class: 'secondaire' }, `Retirer le nom « ${x.nom} »`);
     retirer.addEventListener('click', () => agir(st, 'Nom retiré : la station reprend celui de la source.', () => api(`territoire/carburants/stations/${x.station_id}`, 'DELETE'), () => recharger(p)));
@@ -820,7 +835,7 @@ CHARGEURS['onglet-carburants'] = async function carburants(p) {
     if (!/^[0-9]{6,10}$/.test(v)) { apercu.textContent = v ? 'Identifiant : 6 à 10 chiffres.' : ''; return; }
     try {
       const s = await api(`territoire/carburants/stations/${v}`);
-      apercu.textContent = s.connue ? `Source : ${s.adresse}, ${s.cp} ${s.ville}` : 'Attention : identifiant absent du flux lu pour le territoire, vérifiez-le.';
+      apercu.textContent = source(s);
     } catch { apercu.textContent = 'Vérification impossible pour le moment.'; }
   });
   const form = elt('form', { novalidate: true },
@@ -834,9 +849,11 @@ CHARGEURS['onglet-carburants'] = async function carburants(p) {
     agir(st, 'Station nommée pour tout le territoire.', () => api(`territoire/carburants/stations/${v('id')}`, 'PUT', { nom: v('nom') }), () => recharger(p));
   });
   remplir(p, elt('h2', { texte: 'Carburants' }), st,
-    elt('p', { class: 'aide', texte: 'Le flux public des prix ne donne aucune enseigne : sans nom saisi ici, une station s’affiche « Station — adresse, ville ».' }),
+    elt('p', { class: 'aide', texte: 'Le flux public des prix ne donne aucune enseigne. Elle est lue dans OpenStreetMap, par l’identifiant officiel de la station (jamais devinée) ; sans elle, la station s’affiche « Station — adresse, ville ». Un nom saisi ici passe toujours avant : utile si l’enseigne manque ou est fausse.' }),
     elt('p', { class: 'aide', texte: flux }),
     panne ? elt('p', { class: 'aide', texte: panne }) : null,
+    elt('p', { class: 'aide', texte: enseignes }),
+    panneEnseignes ? elt('p', { class: 'aide', texte: panneEnseignes }) : null,
     elt('h3', { texte: `Stations nommées (${d.noms.length})` }), d.noms.length ? ul : vide('Aucune station nommée.'),
     elt('h3', { texte: 'Nommer une station' }), form);
 };

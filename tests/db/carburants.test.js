@@ -13,7 +13,8 @@ import { construireApp } from '../../app.js';
 import { creerPool, withContext } from '../../db/contexte.js';
 import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { flux } from '../fixtures/carburants-flux.js';
-import { tacheCarburants } from '../../lib/carburants.js';
+import { tacheCarburants, tacheEnseignes } from '../../lib/carburants.js';
+import { overpass } from '../fixtures/overpass-enseignes.js';
 
 const url = urlBase('DATABASE_URL');
 const urlProprietaire = urlBase('DATABASE_MIGRATOR_URL');
@@ -47,7 +48,8 @@ async function enProprietaire(fn) {
 }
 const reinitialiser = () => enProprietaire(async (c) => {
   await c.query(`DELETE FROM carburant_station WHERE departement IN ('99', '98')`);
-  await c.query('UPDATE carburant_flux SET reussite_le = NULL, echec_le = NULL, motif = NULL, stations = NULL');
+  await c.query(`UPDATE carburant_flux SET reussite_le = NULL, echec_le = NULL, motif = NULL, stations = NULL,
+                   enseignes_le = NULL, enseignes_echec_le = NULL, enseignes_motif = NULL, enseignes = NULL`);
   await c.query(`DELETE FROM alerte_envoyee WHERE cle LIKE 'carburants:%'`);
 });
 
@@ -168,6 +170,34 @@ test('le rayon est celui de l’agenda : un seul réglage', opts, async () => {
   const r = await habitant('carburant-a');
   assert.deepEqual(r.corps.stations.map((s) => s.id), ['99100004'], 'à 1 km : seule la station sans position de son code postal');
   await enSuperAdmin(url, (c) => c.query('UPDATE commune_preference SET rayon_evenements_km = 20 WHERE commune_id = $1', [A]));
+});
+
+test('enseignes OpenStreetMap : par l’identifiant, une fois par jour ; panne ⇒ les enseignes restent', opts, async () => {
+  const requetes = [];
+  const osm = async (_u, o) => { requetes.push(new URLSearchParams(o.body).get('data')); return { ok: true, status: 200, json: async () => overpass() }; };
+  const r = await tacheEnseignes(pool, { fetch: osm });
+  assert.equal(r.etat, 'ok');
+  assert.ok(requetes.some((q) => q.includes('"ref:INSEE"="99"')));
+  const parId = async () => Object.fromEntries((await habitant('carburant-a')).corps.stations.map((s) => [s.id, s.enseigne]));
+  assert.deepEqual(await parId(), { 99100001: 'E.Leclerc', 99100002: 'TotalEnergies', 99100003: null, 99100004: null },
+    'deux marques pour un identifiant, ou un nom sans marque : aucune enseigne');
+  assert.equal((await tacheEnseignes(pool, { fetch: osm })).etat, 'a_jour', 'une fois par jour');
+  // La console montre l’enseigne lue à côté de l’adresse de la source.
+  assert.equal((await admin('T', '/api/admin/territoire/carburants/stations/99100001')).corps.enseigne, 'E.Leclerc');
+  const c = await admin('T', '/api/admin/territoire/carburants');
+  assert.ok(c.corps.flux.enseignes_le);
+  // Panne : les enseignes restent, la console le dit.
+  await enProprietaire((x) => x.query(`UPDATE carburant_flux SET enseignes_le = now() - interval '1 day'`));
+  assert.equal((await tacheEnseignes(pool, { fetch: enPanne })).etat, 'echec');
+  assert.equal((await parId())['99100001'], 'E.Leclerc');
+  assert.match((await admin('T', '/api/admin/territoire/carburants')).corps.flux.enseignes_motif, /HTTP 503/);
+  // Objet retiré d’OpenStreetMap : la station perd son enseigne à la lecture suivante.
+  const sansLeclerc = async () => ({ ok: true, status: 200, json: async () => ({ ...overpass(), elements: overpass().elements.filter((e) => e.id !== 1001) }) });
+  assert.equal((await tacheEnseignes(pool, { fetch: sansLeclerc })).etat, 'ok');
+  assert.equal((await parId())['99100001'], null);
+  // Seule la tâche écrit une enseigne.
+  await assert.rejects(withContext(pool, { role: 'admin_territoire', territoire: T, utilisateur: U },
+    (q) => q.query(`UPDATE carburant_station SET enseigne = 'Détournée'`)), /permission denied/);
 });
 
 test('l’intercommunalité nomme une station pour SON territoire, par identifiant ; journalisé', opts, async () => {

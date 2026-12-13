@@ -106,17 +106,32 @@
   .console .tuiles .actions button { margin-top: 0; }
   .console .cibles { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 1rem; }
   .console .rapport p { margin: 0.25rem 0; }
-  /* Vue générale : cartes de chiffres, comme MAT. */
-  .console .chiffres { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.75rem; list-style: none; padding: 0; margin: 0 0 1rem; }
-  .console .chiffres > li { background: var(--card); border: 1px solid var(--border); border-radius: 0.875rem; padding: 1rem; box-shadow: var(--shadow); }
-  .console .chiffres .valeur { display: block; font-size: 1.75rem; font-weight: 900; line-height: 1.1; color: var(--forest); }
-  .console .chiffres .libelle { display: block; color: var(--muted); font-weight: 700; }
+  /* Vue générale : cartes de chiffres, comme MAT, resserrées ; deux colonnes au bureau. */
+  .console .tableau-grille { display: grid; gap: 1.25rem 1.5rem; align-items: start; }
+  @media (min-width: 60rem) { .console .tableau-grille { grid-template-columns: 1fr 1fr; } .console .tableau-grille .large { grid-column: 1 / -1; } }
+  .console .tableau-grille > .bloc > h3 { margin-top: 0; }
+  .console .tableau-grille .carte { margin: 0; }
+  .console .chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.5rem; list-style: none; padding: 0; margin: 0 0 0.75rem; }
+  .console .chiffres > li { background: var(--card); border: 1px solid var(--border); border-radius: 0.75rem; padding: 0.5rem 0.75rem; box-shadow: var(--shadow); }
+  .console .chiffres .valeur { display: block; font-size: 1.5rem; font-weight: 900; line-height: 1.15; color: var(--forest); }
+  .console .chiffres .libelle { display: block; color: var(--muted); font-weight: 700; font-size: 0.875rem; line-height: 1.3; }
+  .console .chiffres .precision { display: block; color: var(--muted); font-size: 0.8125rem; line-height: 1.3; margin-top: 0.125rem; }
+  .console .palmares, .console .journal { list-style: none; padding: 0.5rem 1rem; }
+  .console .palmares li { display: grid; grid-template-columns: minmax(6rem, 10rem) 1fr auto; align-items: center; gap: 0.75rem; padding: 0.3125rem 0; }
+  .console .palmares li + li, .console .journal li + li { border-top: 1px solid var(--border); }
+  .console .palmares .nom, .console .journal .nom { font-weight: 800; }
+  .console .palmares .jauge { height: 0.5rem; background: var(--warm); border-radius: 999px; overflow: hidden; }
+  .console .palmares .jauge span { display: block; height: 100%; background: var(--sage); border-radius: 999px; }
+  .console .palmares .nombre { color: var(--muted); font-size: 0.875rem; white-space: nowrap; text-align: right; min-width: 7.5rem; }
+  @media (max-width: 36rem) { .console .palmares li { grid-template-columns: 1fr auto; gap: 0.125rem 0.75rem; } .console .palmares .jauge { grid-column: 1 / -1; grid-row: 2; } .console .palmares .nombre { min-width: 0; } }
+  .console .journal li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; padding: 0.375rem 0; }
+  .console .journal .meta { margin: 0; font-size: 0.875rem; }
   .console .badge { display: inline-block; padding: 0 0.625rem; border-radius: 999px; font-weight: 800; background: var(--mist); color: #1d4d33; }
   .console .badge.orange { background: #fef3c7; color: #7c2d12; }
   .console .badge.rouge { background: #fee2e2; color: #7f1d1d; }
   .console .vignettes { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0.5rem 0; }
   .console .vignettes img, .console .vignettes video { width: 7rem; height: 5rem; object-fit: cover; border-radius: 0.5rem; border: 1px solid var(--border); display: block; }
-  .console .histogramme { display: flex; align-items: flex-end; gap: 2px; height: 6rem; margin-top: 0.5rem; }
+  .console .histogramme { display: flex; align-items: flex-end; gap: 2px; height: 4.5rem; margin-top: 0.25rem; }
   .console .histogramme span { flex: 1; background: var(--sage); border-radius: 2px 2px 0 0; min-height: 2px; }
   .console .a-faire { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
   .console .a-faire button { margin-top: 0; }

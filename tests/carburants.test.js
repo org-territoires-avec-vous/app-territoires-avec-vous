@@ -3,9 +3,10 @@
 // (relevé le plus récent, âge en jours de calendrier de Paris).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dateUtc, lireStation, lireDepartement, positionArrondie, FluxIndisponible } from '../lib/carburants.js';
-import { affichage, ageJours, libelleAge, ordonner, releveFr } from '../public/carburants.js';
+import { dateUtc, lireStation, lireDepartement, positionArrondie, FluxIndisponible, lireEnseignes, lireEnseignesDepartement, requeteEnseignes } from '../lib/carburants.js';
+import { affichage, ageJours, libelleAge, nomStation, ordonner, releveFr } from '../public/carburants.js';
 import { flux } from './fixtures/carburants-flux.js';
+import { overpass } from './fixtures/overpass-enseignes.js';
 
 const T0 = Date.parse('2026-12-12T10:00:00Z');
 const quand = (min) => (min === null ? null : new Date(T0 + min * 60_000).toISOString());
@@ -67,6 +68,44 @@ test('la requête vise le seul département, sans enseigne à chercher', async (
   let vue;
   await lireDepartement('2A', async (u) => { vue = u; return { ok: true, json: async () => [{ ...flux(quand)[0], code_departement: '2A' }] }; });
   assert.match(decodeURIComponent(vue), /code_departement="2A"/);
+});
+
+// ── Enseignes (OpenStreetMap, par l’identifiant officiel) ─────────
+test('enseignes : par l’identifiant officiel, la marque seule ; deux marques ⇒ aucune', () => {
+  assert.deepEqual(lireEnseignes(overpass().elements).sort((a, b) => a.id.localeCompare(b.id)), [
+    { id: '99100001', enseigne: 'E.Leclerc' },
+    { id: '99100002', enseigne: 'TotalEnergies' },
+    { id: '99100005', enseigne: 'Intermarché' },
+    { id: '99100007', enseigne: 'Intermarché' },
+  ]);
+  // Un objet sans marque à côté d’un objet avec : ambigu, aucune.
+  assert.deepEqual(lireEnseignes([{ tags: { brand: 'Esso', 'ref:FR:prix-carburants': '12345678' } }, { tags: { 'ref:FR:prix-carburants': '12345678' } }]), []);
+  assert.deepEqual(lireEnseignes([null, { tags: null }, { tags: { brand: 'x'.repeat(81), 'ref:FR:prix-carburants': '12345678' } }]), []);
+});
+
+test('enseignes : requête d’un département de niveau 6 (pas la région du même numéro), outre-mer compris', async () => {
+  assert.match(requeteEnseignes('24'), /"ref:INSEE"="24"\]\["admin_level"~"\^6\$"\]/);
+  assert.match(requeteEnseignes('974'), /"admin_level"~"\^\(4\|6\)\$"/);
+  let vu;
+  const ok = await lireEnseignesDepartement('45', async (u, o) => { vu = { u, o }; return { ok: true, json: async () => overpass() }; });
+  assert.equal(ok.length, 4);
+  assert.equal(vu.o.method, 'POST');
+  assert.match(new URLSearchParams(vu.o.body).get('data'), /"ref:INSEE"="45"/);
+});
+
+test('enseignes : toute réponse qui n’en est pas une est une panne, jamais « aucune enseigne »', async () => {
+  await assert.rejects(lireEnseignesDepartement('99', reponse({}, 429)), (e) => e instanceof FluxIndisponible && /HTTP 429/.test(e.message));
+  await assert.rejects(lireEnseignesDepartement('99', reponse([])), /mal formée/);
+  await assert.rejects(lireEnseignesDepartement('99', reponse({ elements: [] })), /aucune station repérée/);
+  await assert.rejects(lireEnseignesDepartement('99', reponse({ elements: [], remark: 'runtime error: Query timed out' })), /timed out/);
+  await assert.rejects(lireEnseignesDepartement('99', async () => { throw new Error('délai dépassé'); }), /délai dépassé/);
+});
+
+test('nom affiché : celui de l’intercommunalité, sinon l’enseigne, sinon la source', () => {
+  const s = { adresse: '1 route fictive', ville: 'VILLE', nom: null, enseigne: null };
+  assert.equal(nomStation(s), 'Station — 1 route fictive, VILLE');
+  assert.equal(nomStation({ ...s, enseigne: 'E.Leclerc' }), 'E.Leclerc — VILLE');
+  assert.equal(nomStation({ ...s, enseigne: 'E.Leclerc', nom: 'Leclerc du rond-point' }), 'Leclerc du rond-point');
 });
 
 test('« Autour de moi » : position arrondie à deux décimales ; invalide ⇒ null', () => {
