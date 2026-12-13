@@ -1243,6 +1243,12 @@ CHARGEURS['onglet-annuaire'] = async function annuaire(p) {
     elt('p', { texte: etatSource(d.associations) }),
     formPage,
     bouton('Lire les associations maintenant', () => agir(st, 'Lecture terminée.', () => api('annuaire/lire', 'POST', { genre: 'association' }).then((r) => { if (!r.ok) throw new Error(r.etat); }), () => recharger(p))),
+    d.associations.fiches.some((f) => f.source === 'site_commune')
+      ? bouton('Effacer les associations lues', () => {
+        if (!window.confirm('Effacer toutes les associations lues sur le site ? Celles qui se sont inscrites elles-mêmes et les fiches masquées restent. Relancez ensuite la lecture.')) return;
+        agir(st, 'Associations lues effacées.', () => api('annuaire/effacer', 'POST', {}), () => recharger(p));
+      })
+      : null,
     bloc('Associations', 'association', d.associations),
     elt('h3', { texte: 'Entreprises' }),
     elt('p', { texte: etatSource(d.entreprises) }),

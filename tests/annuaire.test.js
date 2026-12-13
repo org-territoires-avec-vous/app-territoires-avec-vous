@@ -2,11 +2,11 @@
 // Sirene, sans réseau ni base.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extraireAssociations, choisirPage, nomPlausible, cleNom, contacts, liensPagination, fusionnerPages } from '../lib/annuaire-site.js';
+import { extraireAssociations, choisirPage, nomPlausible, cleNom, contacts, liensPagination, fusionnerPages, estPersonne } from '../lib/annuaire-site.js';
 import { activite, versFiches, lireEntreprises, PAGES_MAX } from '../lib/annuaire-sirene.js';
 import { aRelire, RELIRE_MS, RETENTER_MS } from '../lib/annuaire.js';
 import { lirePage } from '../lib/scan-site.js';
-import { PAGE_LISTE, PAGE_INTERTITRES, PAGE_TABLEAU, PAGE_VIDE, SIRENE } from './fixtures/annuaire.js';
+import { PAGE_LISTE, PAGE_INTERTITRES, PAGE_TABLEAU, PAGE_VIDE, PAGE_CARTES, SIRENE } from './fixtures/annuaire.js';
 
 const URL_PAGE = 'https://www.commune-fictive.invalid/vie-associative/';
 const noms = (l) => l.map((a) => a.nom);
@@ -167,4 +167,32 @@ test('pagination : pages de la même liste suivies, fiches et autres rubriques �
   assert.deepEqual(liensPagination('<a href="/index.php?id=8&amp;start=20">»</a><a href="/index.php?id=9">2</a>', 'https://www.commune.invalid/index.php?id=8'),
     ['https://www.commune.invalid/index.php?id=8&start=20']);
   assert.deepEqual(fusionnerPages([[{ nom: 'Club A' }, { nom: 'Club B' }], [{ nom: 'club a' }, { nom: 'Club C' }]]).map((a) => a.nom), ['Club A', 'Club B', 'Club C']);
+});
+
+test('bandeau de cookies : jamais lu comme des associations', () => {
+  const h = `<html><body>
+    <div id="didomi-host"><div class="didomi-popup"><h2>En savoir plus sur ces finalités</h2><p>Nous utilisons des traceurs.</p>
+      <div><h3>Gérer les options</h3><p>Choisissez.</p></div><ul><li><strong>Mesure d’audience</strong></li><li><strong>Publicité personnalisée</strong></li></ul></div></div>
+    <div role="dialog" aria-modal="true"><h2>Paramètres des cookies</h2><p>Tout accepter</p></div>
+    <main><h1>Associations</h1><ul><li><strong>Club de foot</strong> – dès 5 ans</li><li><strong>Gym volontaire</strong></li></ul></main>
+    <section class="bandeau-cookies"><h3>Tout refuser</h3><p>x</p></section></body></html>`;
+  assert.deepEqual(extraireAssociations(h, 'https://www.commune.invalid/associations/').map((a) => a.nom), ['Club de foot', 'Gym volontaire']);
+  // Sans <main> : la page entière est lue, le bandeau retiré quand même.
+  assert.deepEqual(extraireAssociations('<body><div class="cmplz-cookiebanner"><h2>Gérer le consentement</h2><p>x</p></div><h2>Amicale des aînés</h2><p>Rencontres le jeudi.</p></body>', 'https://www.commune.invalid/a/').map((a) => a.nom), ['Amicale des aînés']);
+  for (const n of ['En savoir plus sur ces finalités', 'Gérer les options', 'Tout accepter', 'Continuer sans accepter', 'Mesure d’audience']) assert.equal(nomPlausible(n), false, n);
+});
+
+test('liste en cartes (JetEngine) : une fiche par carte, jamais le responsable, ni la mairie ni le bandeau', () => {
+  const u = 'https://www.commune.invalid/associations/';
+  const a = extraireAssociations(PAGE_CARTES, u);
+  assert.deepEqual(a.map((x) => x.nom), ['AMICALE DES BOULISTES', 'CLUB DE TAROT', 'THÉÂTRE DE LA RUE DES LILAS', 'M.A.R.C.H.E - RANDONNÉE CHEMIN FAISANT']);
+  assert.deepEqual(a[0], { nom: 'AMICALE DES BOULISTES', description: null, adresse: '12, rue du Stade', telephone: '06 00 00 00 01', email: 'boules@essai.invalid', site: null });
+  assert.equal(a[1].adresse, '3 rue du Dr Fictif - Commune');
+  assert.equal(a[2].site, 'http://theatre.essai.invalid/');
+  assert.equal(a[3].email, 'marche@essai.invalid');
+  assert.ok(!JSON.stringify(a).match(/DUPONT|Jonathan|MARTIN/), 'aucun nom de personne repris');
+  // La pagination : `&#038;` (WordPress) n’est pas une ancre.
+  assert.deepEqual(liensPagination(PAGE_CARTES, u), ['https://www.commune.invalid/associations/?jsf=jet-engine:liste&pagenum=2']);
+  for (const p of ['Mme Sandra EXEMPLE', 'M. Georges Exemple', 'Dr Jean EXEMPLE', 'Mme. Aline EXEMPLE', 'Nicolas EXEMPLE', 'Grégory DE EXEMPLE', 'Jean-Marie Exemple']) assert.ok(estPersonne(p), p);
+  for (const n of ['AMICALE DES BOULISTES', 'U.N.A.F.A.M.', 'M.A.R.C.H.E', 'Comité des fêtes', 'Club Nautique Magdunois']) assert.ok(!estPersonne(n), n);
 });

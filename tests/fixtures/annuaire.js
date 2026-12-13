@@ -110,3 +110,23 @@ export const PAGES_PAGINEES = {
 // 6. Une mauvaise page, saisie par erreur : dix « associations » qui n’en sont pas.
 export const PAGE_MAUVAISE = `<html><head><title>Commerces</title></head><body><main><h1>Commerces</h1>
 <ul>${Array.from({ length: 10 }, (_, i) => `<li><strong>Commerce fictif ${'ABCDEFGHIJ'[i]}</strong> – ouvert du mardi au samedi</li>`).join('')}</ul></main></body></html>`;
+
+// 7. Une liste en « cartes » JetEngine (Elementor), structure relevée sur un
+// site communal réel, contenu fictif : aucun intertitre, le responsable
+// parfois en premier champ, pagination `?jsf=…&#038;pagenum=N`.
+const champ = (t) => `<div class="elementor-widget-container"><div class="jet-listing jet-listing-dynamic-field"><div class="jet-listing-dynamic-field__inline-wrap"><div class="jet-listing-dynamic-field__content">${t}</div></div></div></div>`;
+const lien = (href, t) => `<div class="elementor-widget-container"><div class="jet-listing jet-listing-dynamic-link"><a href="${href}" class="jet-listing-dynamic-link__link"><span class="jet-listing-dynamic-link__label">${t}</span></a></div></div>`;
+const carte = (...champs) => `<div class="jet-listing-grid__item jet-listing-dynamic-post-1" data-post-id="1"><div class="elementor elementor-9194"><section class="elementor-section"><div class="elementor-container">${champs.join('')}</div></section></div></div>`;
+export const PAGE_CARTES = `<html><head><title>Associations – Commune fictive</title></head><body>
+<div id="cmplz-cookiebanner-container"><div class="cmplz-cookiebanner"><div class="cmplz-title">Gérer le consentement</div><div class="cmplz-message">Nous utilisons des cookies.</div></div></div>
+<div class="elementor"><h1 class="elementor-heading-title">Associations</h1>
+<div class="jet-listing-grid jet-listing"><div class="jet-listing-grid__items" data-page="1" data-pages="2">
+${carte(champ('Mme Claire DUPONT'), champ('AMICALE DES BOULISTES'), lien('tel:06%2000%2000%2000%2001', '06 00 00 00 01'), lien('mailto:%20boules@essai.invalid', 'boules@essai.invalid'), champ('12, rue du Stade'))}
+${carte(champ('Jonathan Exemple'), champ('CLUB DE TAROT'), lien('mailto:tarot@essai.invalid', 'tarot@essai.invalid'), champ('3 rue du Dr Fictif - Commune'))}
+${carte(champ('THÉÂTRE DE LA RUE DES LILAS'), lien('http://theatre.essai.invalid/', 'Site internet'))}
+${carte(champ('M. Paul MARTIN'), champ('M.A.R.C.H.E - RANDONNÉE CHEMIN FAISANT'), lien('mailto:marche @essai.invalid', 'marche @essai.invalid'))}
+</div></div>
+<nav class="jet-filters-pagination" aria-label="Pagination"><div class="jet-filters-pagination__item jet-filters-pagination__current" data-value="1"><div class="jet-filters-pagination__link">1</div></div><a class="jet-filters-pagination__item" data-value="2" href="https://www.commune.invalid/associations/?jsf=jet-engine:liste&#038;pagenum=2"><div class="jet-filters-pagination__link">2</div></a></nav>
+<h2 class="elementor-heading-title">Mairie de la commune</h2><p>1 place de la Mairie — 02 00 00 00 00</p>
+<h2 class="elementor-heading-title">Horaires d’ouverture</h2><p>Du lundi au vendredi</p>
+</div></body></html>`;
