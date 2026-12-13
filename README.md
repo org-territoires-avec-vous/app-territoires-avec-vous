@@ -194,7 +194,7 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 - Base : migration `0042_transports_temps_reel.sql` (`transport_flux`, `transport_rt`, `transport_alerte` ; trajet, jour de service, quai, ligne et rang sur `transport_depart`).
 - Tests : `tests/transports-rt.test.js` (protobuf, propagation, suppressions, alertes, figé), `tests/db/transports.test.js`, `tests/e2e/transports.test.js` (flux fabriqués : `tests/fixtures/gtfs-rt.js`).
 
-### Entreprises et associations (T31, décision 0067)
+### Entreprises et associations (T31, décision 0068)
 
 - Tâche horaire (`lib/annuaire.js`, lancée par `lib/taches.js`) : trois communes par genre et par tour, relues chaque semaine, retentées le lendemain après un échec (`app.annuaires_a_lire()`). Publication **sans relecture**.
 - Associations (`lib/annuaire-site.js`) : page « associations » du site de la commune, cherchée depuis le site internet de la fiche mairie (relevé dans l’Annuaire de l’administration, ou saisi) ou saisie par la mairie ; lecture par le scanner de `lib/scan-site.js` (mêmes garde-fous SSRF, 15 pages au plus, liens « associations » d’abord). Mot pour mot, sans IA : listes, tableaux ou intertitres ; contacts pris dans le bloc de l’association seulement.

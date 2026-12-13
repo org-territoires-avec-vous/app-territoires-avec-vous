@@ -1,5 +1,5 @@
 -- =====================================================================
--- T31 — Entreprises et associations, publiées sans relecture (décision 0067).
+-- T31 — Entreprises et associations, publiées sans relecture (décision 0068).
 --
 -- annuaire_fiche : ce que la tâche hebdomadaire a lu (page « associations »
 --   du site communal, Sirene pour les entreprises). Elle est REMPLACÉE à

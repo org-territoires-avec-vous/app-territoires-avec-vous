@@ -209,7 +209,7 @@ async function services() {
       : [el('div', { class: 'etat-vide' }, el('p', { texte: 'Aucun service de l’intercommunalité n’est encore renseigné pour la commune.' }))]));
 }
 
-// Associations et entreprises (T31, décision 0067) : lues sur le site de la
+// Associations et entreprises (T31, décision 0068) : lues sur le site de la
 // commune et dans Sirene, publiées sans relecture. Chaque liste dit sa source
 // et sa date ; rien d’inventé (un contact absent ne s’affiche pas). Au-delà de
 // dix fiches, un champ de recherche filtre par nom, activité ou texte.

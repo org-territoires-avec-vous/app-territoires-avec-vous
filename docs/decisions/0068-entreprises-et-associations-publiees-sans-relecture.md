@@ -1,4 +1,4 @@
-# 0067 — Entreprises et associations : publiées sans relecture, lues dans les sources que d’autres tiennent à jour
+# 0068 — Entreprises et associations : publiées sans relecture, lues dans les sources que d’autres tiennent à jour
 
 - **Statut** : accepté (13 décembre 2026, demande du porteur, écarts avec MAT validés)
 - **Contexte** :

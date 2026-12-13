@@ -1198,7 +1198,7 @@ CHARGEURS['onglet-transports'] = async function transports(p) {
     elt('h3', { texte: 'Sources' }), elt('ul', {}, ...sources));
 };
 
-// Annuaire (T31, décision 0067) : publié sans relecture. La mairie n’a rien à
+// Annuaire (T31, décision 0068) : publié sans relecture. La mairie n’a rien à
 // valider ; elle peut masquer une fiche (motif obligatoire), indiquer la page
 // de ses associations et relancer une lecture.
 CHARGEURS['onglet-annuaire'] = async function annuaire(p) {

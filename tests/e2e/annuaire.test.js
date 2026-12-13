@@ -1,4 +1,4 @@
-// E2E (T31, décision 0067) : la mairie relance la lecture de sa page
+// E2E (T31, décision 0068) : la mairie relance la lecture de sa page
 // d’associations et de Sirene depuis sa console, masque une fiche avec un
 // motif ; l’habitant voit les associations (recherche) et les entreprises par
 // activité, mobile et bureau ; une commune sans site voit l’absence nommée.

@@ -1,4 +1,4 @@
-// Annuaire (T31, décision 0067) : lecture des pages d’associations et de
+// Annuaire (T31, décision 0068) : lecture des pages d’associations et de
 // Sirene, sans réseau ni base.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

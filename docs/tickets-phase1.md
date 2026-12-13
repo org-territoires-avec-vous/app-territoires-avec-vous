@@ -202,7 +202,7 @@ Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est v
 - Hors ligne : derniers prix du cache, avec leur date.
 - Tuile « Carburants » en option, au plan du site ; E2E mobile et bureau : clavier, axe, texte ≥ 12 px, cibles ≥ 24 px, contraste des cinq rendus de couleur, réseau externe coupé.
 
-**T31 Entreprises et associations, publiées sans relecture** (BF-27, décision 0067) ← T10, T18, T19
+**T31 Entreprises et associations, publiées sans relecture** (BF-27, décision 0068) ← T10, T18, T19
 - Associations : page du site communal trouvée seule à partir de l’adresse du site (titre, intertitre ou adresse contenant « association » / « vie associative »), adresse modifiable dans la console sans obligation ; lecture par `lib/scan-site.js` (mêmes garde-fous SSRF, aucune IA) ; une association = intertitre h2-h4, élément de liste ou ligne de tableau, avec téléphone, e-mail et site relevés dans son bloc seulement ; publiée avec la source et la date de lecture ; relue chaque semaine.
 - Entreprises : API Recherche d’entreprises par code INSEE lu en base, établissements actifs et diffusables de la commune ; liste de codes NAF retenus et écartés (SCI, 64.20Z, 68, finance) écrite dans le code et testée ; enseigne sinon dénomination, activité en clair, adresse, source et date ; aucun nom de gérant.
 - « C’est mon entreprise / mon association » et « Mon association n’y est pas » : SIRET ou n° RNA, puis code à 6 chiffres à l’e-mail saisi (décision 0061) ; complément affiché « Complété par… » ; retrait appliqué immédiatement ; la mairie en est informée par le mail quotidien, sans rien à valider.

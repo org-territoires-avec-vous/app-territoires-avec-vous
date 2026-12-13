@@ -119,7 +119,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     };
   }));
 
-  // Associations et entreprises (T31, décision 0067) : lues sur le site de la
+  // Associations et entreprises (T31, décision 0068) : lues sur le site de la
   // commune et dans Sirene, publiées sans relecture, avec leur source et leur
   // date. Sans lecture réussie, la liste est vide et l’écran le dit.
   router.get('/api/annuaire/:genre', avecCommune(async (q, req, a) => {

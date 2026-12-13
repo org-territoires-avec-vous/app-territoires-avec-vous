@@ -1,4 +1,4 @@
-// Entreprises et associations (T31, décision 0067). Sans réseau : le site
+// Entreprises et associations (T31, décision 0068). Sans réseau : le site
 // communal et Sirene sont simulés.
 //   • publiées sans relecture, avec leur source et leur date ;
 //   • panne ⇒ rien retiré ; page lue sans association = échec, jamais « 0 » ;
