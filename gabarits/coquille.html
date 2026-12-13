@@ -498,23 +498,28 @@
   :root[data-entete="masque"] .entete-haut { display: none; }
   :root[data-encarts="masques"] .cartes { display: none; }
   :root[data-encarts="masques"] .outils { margin-top: 0; }
-  #personnalisation { width: 36rem; }
-  .apercu { padding: 0.75rem 1rem; border-radius: 0.75rem; border: 1px solid var(--carte-bord); }
-  .option { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.75rem; line-height: 1.4; padding: 0.75rem 1rem; margin: 0 0 0.625rem; border: 1px solid var(--carte-bord); border-radius: 0.875rem; cursor: pointer; }
+  /* Au format de MAT (#ov-accessibilite, .acc-option) : panneau crème, réglages en
+     cartes blanches bordées, aperçu teinté — et non plus blanc sur blanc. */
+  .apercu { margin: 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--principale, #1f4d36) 12%, var(--tuile-fond)); color: var(--texte-page); font-size: 0.84rem; line-height: 1.6; }
+  .perso-note { margin: 0 0 6px; font-size: 0.75rem; color: var(--texte-doux); }
+  #personnalisation form { display: flex; flex-direction: column; gap: 10px; }
+  .option { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.75rem; line-height: 1.4; padding: 14px 16px; margin: 0; border: 1px solid rgb(0 0 0 / 0.07); border-radius: 14px; background: var(--tuile-fond); color: var(--texte-page); box-shadow: 0 2px 8px rgb(26 61 43 / 0.05); cursor: pointer; }
   .option-texte { display: flex; flex-direction: column; }
-  .option-titre { font-weight: 800; }
-  .option-detail { color: inherit; opacity: 0.9; }
+  .option-titre { font-size: 0.84rem; font-weight: 800; }
+  .option-detail { margin-top: 2px; font-size: 0.75rem; color: var(--texte-doux); }
   .option input, .choix input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .interrupteur { flex: none; position: relative; width: 3.25rem; height: 1.875rem; border-radius: 999px; background: #767676; transition: background 0.2s; }
   .interrupteur::after { content: ''; position: absolute; top: 0.1875rem; left: 0.1875rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #ffffff; transition: transform 0.2s; }
   .option input:checked ~ .interrupteur { background: var(--principale, #1f4d36); }
   .option input:checked ~ .interrupteur::after { transform: translateX(1.375rem); }
-  .option:has(input:focus-visible), .choix label:has(input:focus-visible) { outline: 3px solid var(--carte-texte); outline-offset: 2px; }
-  .choix { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; border-radius: 0.875rem; }
-  .choix legend { float: left; width: 100%; margin-bottom: 0.5rem; }
-  .choix label { position: relative; display: inline-grid; place-items: center; min-width: 3.25rem; min-height: 2.75rem; line-height: 1; padding: 0 0.75rem; border: 2px solid var(--carte-bord); border-radius: 0.75rem; font-weight: 900; font-size: 1.125rem; cursor: pointer; }
+  .option:has(input:focus-visible), .choix label:has(input:focus-visible) { outline: 3px solid var(--texte-page); outline-offset: 2px; }
+  .choix { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 14px 16px; border: 1px solid rgb(0 0 0 / 0.07); border-radius: 14px; background: var(--tuile-fond); color: var(--texte-page); box-shadow: 0 2px 8px rgb(26 61 43 / 0.05); }
+  .choix legend { float: left; width: 100%; margin-bottom: 0.5rem; padding: 0; font-size: 0.84rem; font-weight: 800; }
+  .choix label { position: relative; display: inline-grid; place-items: center; min-width: 3.25rem; min-height: 2.75rem; line-height: 1; padding: 0 0.75rem; border: 2px solid var(--carte-bord); border-radius: 10px; background: var(--page); color: var(--texte-page); font-weight: 800; font-size: 1rem; cursor: pointer; }
   .choix label:has(input:checked) { background: var(--principale, #1f4d36); border-color: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); }
-  .actions { display: flex; justify-content: space-between; gap: 0.75rem; }
+  .actions { display: flex; justify-content: center; gap: 0.75rem; margin: 6px 0 0; }
+  :root[data-theme="sombre"] :is(.option, #personnalisation .choix) { border-color: rgb(255 255 255 / 0.12); }
+  :root[data-contraste="eleve"] :is(.option, #personnalisation .choix) { border: 2px solid var(--texte-page); }
   .ecouter { margin-top: 0.5rem; }
   /* Guide « Je viens d’emménager » (MAT) : check-list cochable, gardée sur le téléphone. */
   .guide-entete { padding: 0.875rem 1rem; border-radius: 0.875rem; background: color-mix(in srgb, var(--principale, #1f4d36) 10%, var(--tuile-fond)); }
@@ -673,10 +678,11 @@
 <section class="urg-bloc" data-plateforme="pc"><h3>Ordinateur</h3><ol><li>Dans <strong>Chrome</strong> ou <strong>Edge</strong>, cliquez sur l’icône d’installation dans la barre d’adresse.</li><li>Ou ouvrez le menu du navigateur puis cliquez sur <strong>Installer l’application</strong>.</li><li>Validez pour ajouter {{nom_court}} sur le bureau.</li></ol><p class="urg-detail"><strong>Firefox</strong> ne propose généralement pas l’installation.</p></section>
 </div>
 </dialog>
-<dialog id="personnalisation" aria-labelledby="titre-personnalisation">
-<h2 id="titre-personnalisation">Personnalisation</h2>
-<p>Ces réglages restent sur cet appareil.</p>
+<dialog id="personnalisation" class="panneau" aria-labelledby="titre-personnalisation">
+<div class="panneau-entete"><span class="panneau-icone" aria-hidden="true">♿</span><h2 id="titre-personnalisation">Personnalisation</h2><button type="button" class="fermer panneau-fermer" aria-label="Fermer">✕</button></div>
+<div class="panneau-corps">
 <p class="apercu" aria-hidden="true">Exemple de texte — <strong>{{nom_app}}</strong></p>
+<p class="perso-note">Ces réglages restent sur cet appareil.</p>
 <form method="dialog">
 <fieldset class="choix"><legend><span aria-hidden="true">📏 </span>Taille du texte</legend>
 <label><input type="radio" name="taille" value=""><span aria-hidden="true">A</span><span class="visually-hidden">Normale</span></label>
@@ -696,8 +702,9 @@
 <label class="option"><span class="option-texte"><span class="option-titre"><span aria-hidden="true">📐 </span>Masquer l’en-tête</span><span class="option-detail">Retire la date, le titre et la version</span></span><input type="checkbox" role="switch" name="entete" value="masque"><span class="interrupteur" aria-hidden="true"></span></label>
 <label class="option"><span class="option-texte"><span class="option-titre"><span aria-hidden="true">🗺️ </span>Masquer les encarts</span><span class="option-detail">Retire les cartes Mairie, Météo, Déchets et Prochaine manifestation</span></span><input type="checkbox" role="switch" name="encarts" value="masques"><span class="interrupteur" aria-hidden="true"></span></label>
 <label class="option"><span class="option-texte"><span class="option-titre"><span aria-hidden="true">✨ </span>Animations du ciel</span><span class="option-detail">Météo et fêtes dans l’en-tête</span></span><input type="checkbox" role="switch" name="animations" value="non" data-inverse><span class="interrupteur" aria-hidden="true"></span></label>
-<p class="actions"><button type="button" id="reinitialiser">Réinitialiser</button><button type="submit">Fermer</button></p>
+<p class="actions"><button type="button" id="reinitialiser">Réinitialiser</button></p>
 </form>
+</div>
 </dialog>
 <script type="application/json" id="horaires-mairie">{{horaires_mairie}}</script>
 {{pied}}
