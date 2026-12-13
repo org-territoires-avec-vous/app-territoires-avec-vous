@@ -1,0 +1,139 @@
+name: Restaurer la recette
+
+# T21, décision 0064. À la demande seulement : remet dans la base de recette
+# (secret RECETTE_DATABASE_URL) le contenu d’une copie de « Sauvegarde de la
+# recette ». Usage type : la base gratuite de Render a expiré et a été recréée.
+#
+#   1. copie choisie : le passage indiqué, sinon la dernière copie réussie ;
+#   2. copie de sécurité de la base AVANT d’y toucher (gardée 14 jours) ;
+#   3. restauration en UNE transaction (scripts/restaurer.js) : un échec laisse
+#      la base telle qu’elle était ;
+#   4. comptes identiques table par table, puis vérification SQL ;
+#   5. redémarrage du service si RENDER_DEPLOY_HOOK est renseigné.
+#
+# ⛔ La saisie « RESTAURER » est exigée : le contenu actuel de la base est remplacé.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Écrire RESTAURER : le contenu actuel de la base de recette sera remplacé'
+        required: true
+        type: string
+      passage:
+        description: 'Numéro du passage de « Sauvegarde de la recette » à restaurer (vide : le dernier réussi)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+# Même groupe que la sauvegarde de nuit : jamais les deux en même temps.
+concurrency:
+  group: sauvegarde-recette
+  cancel-in-progress: false
+
+jobs:
+  restaurer:
+    name: Restaurer la base de recette
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirmation et secrets
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+          URL: ${{ secrets.RECETTE_DATABASE_URL }}
+          PHRASE: ${{ secrets.SAUVEGARDE_PHRASE }}
+        run: |
+          [ "$CONFIRMATION" = RESTAURER ] || { echo "::error::confirmation absente : écrire RESTAURER"; exit 1; }
+          [ -n "$URL" ] || { echo "::error::secret RECETTE_DATABASE_URL absent : aucune base cible"; exit 1; }
+          [ -n "$PHRASE" ] || { echo "::error::secret SAUVEGARDE_PHRASE absent : copie indéchiffrable"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev
+      - name: Client PostgreSQL 16
+        run: echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+      - name: Copie choisie
+        id: copie
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PASSAGE: ${{ inputs.passage }}
+        run: |
+          base="repos/${{ github.repository }}/actions"
+          if [ -n "$PASSAGE" ]; then
+            [[ "$PASSAGE" =~ ^[0-9]+$ ]] || { echo "::error::passage : un numéro attendu"; exit 1; }
+            infos=$(gh api "$base/runs/$PASSAGE" --jq '[.path, .conclusion, .created_at] | @tsv')
+          else
+            infos=$(gh api "$base/workflows/sauvegarde-recette.yml/runs?status=success&per_page=1" \
+              --jq '.workflow_runs[0] | [.path, .conclusion, .created_at, .id] | @tsv')
+          fi
+          IFS=$'\t' read -r chemin conclusion date id <<< "$infos"
+          id=${id:-$PASSAGE}
+          [ -n "$id" ] && [ -n "$chemin" ] || { echo "::error::aucune sauvegarde réussie à restaurer"; exit 1; }
+          [ "$chemin" = .github/workflows/sauvegarde-recette.yml ] || { echo "::error::le passage $id n’est pas une sauvegarde de la recette"; exit 1; }
+          [ "$conclusion" = success ] || { echo "::error::le passage $id n’a pas réussi ($conclusion)"; exit 1; }
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Copie restaurée : passage $id du $date (UTC)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Téléchargement de la copie
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ steps.copie.outputs.id }}
+          github-token: ${{ github.token }}
+          pattern: sauvegarde-recette-*
+          merge-multiple: true
+          path: copie
+      - name: Copie de sécurité de la base actuelle (avant d’y toucher)
+        env:
+          DATABASE_MIGRATOR_URL: ${{ secrets.RECETTE_DATABASE_URL }}
+          PHRASE: ${{ secrets.SAUVEGARDE_PHRASE }}
+        run: |
+          mkdir avant
+          node scripts/sauvegarder.js avant/tav.dump
+          printf '%s' "$PHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 -o avant/tav.dump.gpg avant/tav.dump
+          rm avant/tav.dump
+      - name: Copie de sécurité gardée 14 jours
+        uses: actions/upload-artifact@v4
+        with:
+          name: avant-restauration-${{ github.run_id }}
+          path: |
+            avant/tav.dump.gpg
+            avant/tav.dump.lignes.json
+          retention-days: 14
+          if-no-files-found: error
+      - name: Restauration (une transaction)
+        env:
+          DATABASE_MIGRATOR_URL: ${{ secrets.RECETTE_DATABASE_URL }}
+          PHRASE: ${{ secrets.SAUVEGARDE_PHRASE }}
+        run: |
+          printf '%s' "$PHRASE" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
+            -d -o restaure.dump copie/tav.dump.gpg
+          node scripts/restaurer.js restaure.dump
+          rm restaure.dump
+      - name: Rien de perdu (comptes identiques, table par table)
+        env:
+          DATABASE_MIGRATOR_URL: ${{ secrets.RECETTE_DATABASE_URL }}
+        run: node scripts/comparer-restauration.js copie/tav.dump.lignes.json
+      - name: Base restaurée conforme (RLS, droits, fictif)
+        env:
+          URL: ${{ secrets.RECETTE_DATABASE_URL }}
+        # Migrations attendues = celles de la copie : le service applique les
+        # plus récentes à son redémarrage (MIGRER_AU_DEMARRAGE=1).
+        run: |
+          psql "$URL" -q -v ON_ERROR_STOP=1 \
+            -v migrations="$(node -p "require('./copie/tav.dump.lignes.json')['migration.appliquee']")" \
+            -f scripts/verifier-restauration.sql
+      - name: Redémarrage du service
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$HOOK" ]; then
+            curl -sf -X POST "$HOOK" >/dev/null
+            echo "Service redémarré (deploy hook Render)." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::RENDER_DEPLOY_HOOK absent : redémarrer le service tav-recette dans Render (Manual Deploy → Restart service)."
+            echo "À faire : redémarrer le service tav-recette dans Render." >> "$GITHUB_STEP_SUMMARY"
+          fi

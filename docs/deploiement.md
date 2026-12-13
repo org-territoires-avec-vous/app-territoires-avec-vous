@@ -42,10 +42,11 @@ MDP_LOCAL=… MDP_APP_LOCAL=… docker compose -f deploy/docker-compose.yml up -
 # Copie (contexte super-admin) + comptes réels de chaque table (tav.dump.lignes.json)
 DATABASE_MIGRATOR_URL=… node scripts/sauvegarder.js tav.dump
 
-# Restauration dans une base VIDE dont tav_migrator est propriétaire (rôles : scripts/ci-roles.sql)
-pg_restore --no-owner --role=tav_migrator --exit-on-error -d "<base vide>" tav.dump
-DATABASE_MIGRATOR_URL="<base vide>" node scripts/comparer-restauration.js tav.dump.lignes.json
-psql "<base vide>" -v ON_ERROR_STOP=1 -v migrations="$(ls db/migrations/*.sql | wc -l)" -f scripts/verifier-restauration.sql
+# Restauration : remplace le contenu de la base, en UNE transaction (décision 0064).
+# Vide ou non (Render migre et amorce une base neuve dès qu’elle est rattachée).
+DATABASE_MIGRATOR_URL="<base cible>" node scripts/restaurer.js tav.dump
+DATABASE_MIGRATOR_URL="<base cible>" node scripts/comparer-restauration.js tav.dump.lignes.json
+psql "<base cible>" -v ON_ERROR_STOP=1 -v migrations="$(ls db/migrations/*.sql | wc -l)" -f scripts/verifier-restauration.sql
 ```
 
 **Recette : chaque nuit, automatiquement** (`.github/workflows/sauvegarde-recette.yml`). Le workflow copie la base, la chiffre, la restaure dans une base jetable, compare les comptes, vérifie la base, puis démarre l’application et vérifie qu’elle sert une commune. Il garde ensuite la copie chiffrée 14 jours. Deux secrets GitHub (Settings → Secrets and variables → Actions) :
@@ -54,10 +55,21 @@ psql "<base vide>" -v ON_ERROR_STOP=1 -v migrations="$(ls db/migrations/*.sql | 
 | --- | --- |
 | `RECETTE_DATABASE_URL` | Render → base `tav-recette-base` → **External Database URL** |
 | `SAUVEGARDE_PHRASE` | une phrase longue, gardée hors du dépôt (sans elle, la copie est illisible) |
+| `RENDER_DEPLOY_HOOK` | facultatif : Render → service `tav-recette` → Settings → *Deploy Hook* (redémarrage après une restauration) |
 
 Récupérer une copie : Actions → « Sauvegarde de la recette » → passage du jour → artefact, puis `gpg -d tav.dump.gpg > tav.dump`.
 
-La base gratuite de Render **expire 30 jours après sa création**. Pour la recréer : nouvelle base, puis restauration de la dernière copie (ci-dessus), puis mise à jour de `DATABASE_MIGRATOR_URL` et du secret `RECETTE_DATABASE_URL`.
+### Restaurer la recette (décision 0064)
+
+La base gratuite de Render **expire 30 jours après sa création**. Pour la recréer avec ses données :
+
+1. **Render** : recréer la base `tav-recette-base` (Blueprint → *Manual sync*, ou New → PostgreSQL, PostgreSQL 16, Francfort, base `tav`, utilisateur `tav_migrator`). Vérifier que `DATABASE_MIGRATOR_URL` du service `tav-recette` pointe sur elle (le Blueprint la relie ; sinon, la recopier). Laisser le service démarrer une fois : il crée le rôle `tav_app`.
+2. **GitHub** : coller l’**External Database URL** de la nouvelle base dans le secret `RECETTE_DATABASE_URL`.
+3. **Actions → « Restaurer la recette » → Run workflow** : écrire `RESTAURER` ; laisser « passage » vide pour la dernière sauvegarde réussie.
+
+Le workflow fait une **copie de sécurité** de la base avant d’y toucher (artefact `avant-restauration-…`, 14 jours), restaure en une transaction (un échec ne change rien), compare les comptes, vérifie la base, puis redémarre le service si le secret facultatif `RENDER_DEPLOY_HOOK` existe (Render → service `tav-recette` → Settings → *Deploy Hook*) ; sinon, le redémarrer à la main (*Manual Deploy → Restart service*).
+
+⚠️ Si une sauvegarde de nuit a tourné **après** la recréation, la dernière copie est celle de la base neuve : indiquer dans « passage » le numéro d’un passage d’avant l’expiration (Actions → « Sauvegarde de la recette », le numéro est dans l’adresse : `…/actions/runs/<numéro>`).
 
 Restaurer une base de production en recette est refusé au démarrage (données non fictives).
 

@@ -77,3 +77,38 @@ test('comparaison : identique ⇒ 0 ; une ligne de moins dans la base ⇒ échec
   assert.equal(ko.status, 1);
   assert.match(ko.stderr, /migration\.appliquee : \d+ sauvegardée\(s\), \d+ restaurée\(s\)/);
 });
+
+// Restauration dans une base existante (décision 0064) : la base recréée chez
+// Render est migrée et amorcée par le service avant qu’on restaure, elle n’est
+// jamais vide. scripts/restaurer.js remplace son contenu en une transaction.
+test('restauration en place : une ligne ajoutée après la copie disparaît, tout le reste revient à l’identique', opts, async () => {
+  const fichier = `${dump}.lignes.json`;
+  // La base s’écarte de la copie : une migration fictive de plus.
+  await avecProprietaire((c) => c.query(
+    `INSERT INTO migration.appliquee (nom, empreinte) VALUES ('9999_ecart.sql', 'ecart')`));
+  const ecart = lancer('scripts/comparer-restauration.js', fichier);
+  assert.equal(ecart.status, 1);
+
+  const r = lancer('scripts/restaurer.js', dump);
+  assert.equal(r.status, 0, r.stderr);
+  const ok = lancer('scripts/comparer-restauration.js', fichier);
+  assert.equal(ok.status, 0, ok.stderr);
+
+  // RLS toujours forcée, et tav_app garde ses droits.
+  const { rows } = await avecProprietaire((c) => c.query(`
+    SELECT count(*) FILTER (WHERE c.relrowsecurity AND NOT c.relforcerowsecurity)::int AS non_forcees,
+           has_table_privilege('tav_app', 'public.commune', 'SELECT') AS lecture
+      FROM pg_class c JOIN pg_namespace s ON s.oid = c.relnamespace
+     WHERE c.relkind = 'r' AND s.nspname = 'public'`));
+  assert.deepEqual(rows[0], { non_forcees: 0, lecture: true });
+});
+
+test('restauration : une copie illisible est refusée et la base reste intacte', opts, () => {
+  const coupe = join(dossier, 'coupe.dump');
+  writeFileSync(coupe, readFileSync(dump).subarray(0, 4096));
+  const r = lancer('scripts/restaurer.js', coupe);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /restauration refusée/);
+  const ok = lancer('scripts/comparer-restauration.js', `${dump}.lignes.json`);
+  assert.equal(ok.status, 0, ok.stderr);
+});
