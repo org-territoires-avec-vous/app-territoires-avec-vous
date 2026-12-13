@@ -14,7 +14,7 @@
 // L’essentiel (décision 0031) : logique pure dans essentiel.js (testée à part).
 import { ambiance, etatMairie, fetes, heureDeParis, heureFr, libelleJours, numeroJour, pictoMeteo } from './essentiel.js';
 import { feteDuJour, libelleFete } from './fete-du-jour.js';
-import { LIBELLES as CARBURANTS, ORDRE as ORDRE_CARBURANTS, ageJours, distanceFr, jourMoisFr, libelleAge, nomStation, ordonner, prixFr, releveFr } from './carburants.js';
+import { LIBELLES as CARBURANTS, ORDRE as ORDRE_CARBURANTS, ageJours, distanceFr, fraicheur, jourMoisFr, libelleAge, nomStation, ordonner, prixFr, releveFr } from './carburants.js';
 import { etatTrafic, libelleJour, libelleLigne, planning, prochainsParDirection, quand as quandDepart, sansTempsReel, semaine, toutProchain } from './transports.js';
 
 const enregistrement = 'serviceWorker' in navigator
@@ -373,7 +373,7 @@ async function carburants() {
     return el('div', { class: 'choix-boutons', role: 'group', 'aria-label': nom }, ...bs);
   };
   const depuis = () => (d.autour === 'moi' ? 'de vous' : 'de la mairie');
-  const carte = (v) => el('article', { class: 'publication station' },
+  const carte = (v) => el('article', { class: `publication station ${fraicheur(v.age)}`.trim() },
     el('h3', { texte: nomStation(v.station) }),
     el('p', { class: 'prix-carburant', texte: `${CARBURANTS[carburant]} : ${prixFr(v.prix)}` }),
     el('p', { class: 'date', texte: `${libelleAge(ageJours(v.maj))} — ${releveFr(v.maj)}` }),
@@ -429,6 +429,7 @@ async function carburants() {
       hors ? `Hors ligne : derniers prix gardés sur ce téléphone, lus le ${dateFr(hors.le)}.` : '',
       d.autour === 'mairie' && !d.mairie_situee ? 'Position de la mairie inconnue : seules les stations de la commune sont affichées, sans distance.' : '',
       `${n} station${n > 1 ? 's' : ''} à ${d.rayon_km} km ${depuis()} au plus, à vol d’oiseau, avec un prix de ${CARBURANTS[carburant]}.`,
+      `Classées par relevé le plus récent, puis ${tri === 'distance' ? 'par distance' : 'par prix croissant'} ; un relevé ancien est grisé.`,
       o.absentes ? `${o.absentes} autre${o.absentes > 1 ? 's' : ''} sans prix de ${CARBURANTS[carburant]} déclaré.` : '',
     ].filter(Boolean).join(' ');
   };

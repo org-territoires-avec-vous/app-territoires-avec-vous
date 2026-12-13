@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.35",
+    "date": "2026-12-13",
+    "points": [
+      "Carburants : comme dans MAT, les relevés les plus récents passent en tête ; un prix plus ancien ne passe jamais devant un prix du jour, et sa carte est grisée."
+    ]
+  },
+  {
     "version": "0.34",
     "date": "2026-12-13",
     "points": [

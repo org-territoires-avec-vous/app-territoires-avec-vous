@@ -54,18 +54,29 @@ export function affichage(station, carburant) {
   return { etat: 'ok', prix: c.prix, maj: c.maj };
 }
 
-// Classement : par prix (puis distance) ou par distance (puis prix). Une
-// station sans distance n’est pas classée par distance : elle est rangée à
-// part, et son absence du classement est dite par l’écran.
-export function ordonner(stations, carburant, tri = 'prix') {
+// Teinte de la carte selon l’âge du relevé, comme MAT (.fuel-card--tiede /
+// --froid) : rien le jour même, gris clair à 1-2 jours, gris soutenu au-delà.
+// Le texte dit l’âge en toutes lettres : la teinte n’est qu’un rappel (RGAA 1.1).
+export function fraicheur(age) {
+  if (age === 0) return '';
+  return age <= 2 ? 'tiede' : 'froid';
+}
+
+// Classement, comme MAT (_carburantOrdonner) : relevé le plus RÉCENT d’abord
+// (âge en jours de calendrier) — un prix ancien ne passe jamais devant un prix
+// du jour ; puis, à âge égal, par prix (puis distance) ou par distance (puis
+// prix). Une station sans distance n’est pas classée par distance : elle est
+// rangée à part, et son absence du classement est dite par l’écran.
+export function ordonner(stations, carburant, tri = 'prix', maintenant = new Date()) {
   const vues = stations.map((s) => ({ station: s, ...affichage(s, carburant) }));
-  const ok = vues.filter((v) => v.etat === 'ok');
+  const ok = vues.filter((v) => v.etat === 'ok').map((v) => ({ ...v, age: ageJours(v.maj, maintenant) }));
   const dist = (v) => v.station.distance_km;
+  const parAge = (a, b) => a.age - b.age;
   const parPrix = (a, b) => a.prix - b.prix;
   const parDistance = (a, b) => dist(a) - dist(b);
   const situees = ok.filter((v) => dist(v) !== null)
-    .sort((a, b) => (tri === 'distance' ? parDistance(a, b) || parPrix(a, b) : parPrix(a, b) || parDistance(a, b)));
-  const sansPosition = ok.filter((v) => dist(v) === null).sort(parPrix);
+    .sort((a, b) => parAge(a, b) || (tri === 'distance' ? parDistance(a, b) || parPrix(a, b) : parPrix(a, b) || parDistance(a, b)));
+  const sansPosition = ok.filter((v) => dist(v) === null).sort((a, b) => parAge(a, b) || parPrix(a, b));
   return {
     classees: situees,
     sansPosition,
