@@ -7,14 +7,18 @@
     "titre": "Connexion des administrateurs",
     "email_libelle": "Votre adresse e-mail",
     "demander": "Recevoir un lien de connexion",
-    "envoye": "Si cette adresse est celle d’un administrateur de cet espace, un lien de connexion vient de lui être envoyé. Il est valable 15 minutes, une seule fois.",
+    "envoye": "Si cette adresse est celle d’un administrateur de cet espace, un e-mail vient de lui être envoyé. Il contient un code à 6 chiffres, à taper ci-dessous, et un lien de connexion. Les deux sont valables 15 minutes, une seule fois.",
+    "code_libelle": "Code reçu par e-mail (6 chiffres)",
+    "code_valider": "Me connecter",
+    "code_aide": "Laissez cette page ouverte le temps de lire votre e-mail. Taper le code ici vous garde connecté dans ce navigateur pendant 30 jours.",
+    "code_invalide": "Ce code n’est pas valable : il est erroné, a expiré, ou a déjà servi. Après 5 essais, il faut en demander un nouveau.",
     "limite": "Trop de demandes de connexion. Réessayez dans une heure.",
     "confirmer_titre": "Confirmer la connexion",
     "confirmer": "Me connecter",
     "lien_invalide": "Ce lien de connexion n’est plus valable : il a déjà servi, il a expiré, ou il a été demandé sur une autre adresse. Demandez-en un nouveau.",
     "nouveau_lien": "Demander un nouveau lien",
-    "mail_sujet": "Votre lien de connexion",
-    "mail_texte": "Bonjour,\n\nPour vous connecter à l’espace d’administration, ouvrez ce lien dans les 15 minutes :\n\n{lien}\n\nIl ne sert qu’une fois. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.",
+    "mail_sujet": "Votre code de connexion : {code}",
+    "mail_texte": "Bonjour,\n\nVotre code de connexion à l’espace d’administration :\n\n    {code}\n\nTapez-le dans la page où vous avez demandé à vous connecter. Vous pouvez aussi ouvrir ce lien :\n\n{lien}\n\nLe code et le lien sont valables 15 minutes, une seule fois. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.",
     "console_titre": "Console d’administration",
     "console_texte": "Vous êtes connecté.",
     "anomalie_titre": "Signaler une anomalie",
@@ -30,8 +34,12 @@
     "voir_application": "Voir l’application",
     "chargement": "Chargement…",
     "roles": { "admin_commune": "Administration de la commune", "admin_territoire": "Administration de l’intercommunalité", "super_admin": "Super-administration" },
+    "consoles_titre": "Vos consoles",
+    "console_commune": "🏛️ Mairie de {nom}",
+    "console_territoire": "🏘️ {nom}",
+    "console_plateforme": "🛠️ Plateforme",
     "roles_aide": {
-      "admin_territoire": "Vous administrez l’intercommunalité : communes, actualités du territoire, déchetteries. La fiche, les actualités et l’accueil d’une commune relèvent de son administrateur : pour les gérer vous-même, invitez votre adresse comme administrateur de la commune (onglet « Communes »), puis reconnectez-vous à l’adresse de la commune.",
+      "admin_territoire": "Vous administrez l’intercommunalité : communes, actualités du territoire, déchetteries. La fiche, les actualités et l’accueil d’une commune relèvent de son administrateur : pour les gérer vous-même, invitez votre adresse comme administrateur de la commune (onglet « Communes ») ; sa console apparaîtra dans « Vos consoles ».",
       "super_admin": "Vous administrez la plateforme : anomalies remontées par les admins, supervision, territoires."
     },
     "onglets": {
@@ -44,9 +52,9 @@
   },
   "invitation": {
     "territoire_sujet": "Invitation à administrer le territoire {territoire}",
-    "territoire_texte": "Bonjour {nom},\n\nVous êtes invité à administrer le territoire {territoire} : ses communes, ses actualités et ses déchetteries.\n\nPour vous connecter, ouvrez cette adresse et indiquez votre e-mail ({email}) ; vous recevrez un lien de connexion :\n\n{adresse}\n\nSi vous ne vous attendiez pas à ce message, ignorez-le.",
+    "territoire_texte": "Bonjour {nom},\n\nVous êtes invité à administrer le territoire {territoire} : ses communes, ses actualités et ses déchetteries.\n\nPour vous connecter, ouvrez cette adresse et indiquez votre e-mail ({email}) ; vous recevrez un code et un lien de connexion. Ensuite, le lien « Espace élus » en bas de l’application vous ramène à votre console :\n\n{adresse}\n\nSi vous ne vous attendiez pas à ce message, ignorez-le.",
     "mail_sujet": "Invitation à administrer l’application de {commune}",
-    "mail_texte": "Bonjour {nom},\n\nVous êtes invité à administrer l’application de {commune}.\n\nPour vous connecter, ouvrez cette adresse et indiquez votre e-mail ({email}) ; vous recevrez un lien de connexion :\n\n{adresse}\n\nSi vous ne vous attendiez pas à ce message, ignorez-le."
+    "mail_texte": "Bonjour {nom},\n\nVous êtes invité à administrer l’application de {commune}.\n\nPour vous connecter, ouvrez cette adresse et indiquez votre e-mail ({email}) ; vous recevrez un code et un lien de connexion. Ensuite, le lien « Espace élus » en bas de l’application vous ramène à votre console :\n\n{adresse}\n\nSi vous ne vous attendiez pas à ce message, ignorez-le."
   },
   "pages": {
     "grille": "Rubriques",
@@ -82,6 +90,7 @@
     "participer_boite": "Ouvrir la boîte à idées",
     "participer_ferme": "Aucun sondage n’est ouvert pour le moment.",
     "pied": "Informations légales",
+    "espace_elus": "Espace élus",
     "accueil": "Accueil",
     "services_territoire": "Services du territoire", "marches": "Marchés", "carburants": "Carburants",
     "nouvelle_fenetre": "(nouvelle fenêtre)",

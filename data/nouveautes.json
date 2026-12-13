@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.29",
+    "date": "2026-12-13",
+    "points": [
+      "Élus : un lien « Espace élus » en bas de l’application mène à votre console.",
+      "Élus : l’e-mail de connexion contient un code à 6 chiffres, à taper dans la page ouverte. Vous restez connecté 30 jours dans votre navigateur.",
+      "Élus : si vous administrez la commune et l’intercommunalité, passez de l’une à l’autre depuis « Vos consoles »."
+    ]
+  },
+  {
     "version": "0.28",
     "date": "2026-12-13",
     "points": [
