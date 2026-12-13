@@ -84,6 +84,18 @@ export const ROUTES_ANNUAIRE = [
     }),
   },
   {
+    // Effacer les associations lues sur le site (lecture fausse, mauvaise page) :
+    // celles déclarées par elles-mêmes et les masques restent. La prochaine
+    // lecture repart de zéro.
+    methode: 'post', chemin: '/api/admin/annuaire/effacer',
+    roles: ['admin_commune'],
+    executer: async (req, { pool }) => {
+      const retirees = await oublierAssociationsLues(pool, { commune_id: req.admin.commune_id, territoire_id: req.admin.territoire_id }, 'liste effacée par la mairie');
+      await withContext(pool, contexteAdmin(req.admin), (q) => journaliser(q, req.admin, req.admin.commune_id, { action: 'annuaire.effacer', detail: { retirees } }));
+      return { statut: 200, corps: { retirees } };
+    },
+  },
+  {
     // Relire maintenant une source (cinq lectures par heure et par commune au plus).
     methode: 'post', chemin: '/api/admin/annuaire/lire',
     roles: ['admin_commune'],

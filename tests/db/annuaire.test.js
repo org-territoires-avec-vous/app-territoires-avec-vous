@@ -252,7 +252,7 @@ test('mauvaise adresse de page : la corriger retire ce qui y a été lu, sans ga
   const vue = (await admin('A', '/api/admin/annuaire')).corps.associations;
   assert.equal(vue.fiches.length, 0);
   assert.equal(vue.url, null);
-  assert.match(vue.etat, /10 association\(s\) lue\(s\) sur l’ancienne page retirée\(s\)/);
+  assert.match(vue.etat, /^adresse de la page changée : 10 association\(s\) lue\(s\) retirée\(s\)/);
   assert.equal((await nomsHabitant()).length, 0);
   // Même adresse renvoyée : rien n’est retiré.
   assert.equal((await lire('association')).corps.ok, true);
@@ -264,6 +264,19 @@ test('mauvaise adresse de page : la corriger retire ce qui y a été lu, sans ga
   await admin('B', '/api/admin/annuaire/page', { associations_page: null }, 'PUT');
   assert.equal((await admin('A', '/api/admin/annuaire/afficher', { genre: 'association', cle: comite.cle })).status, 200);
   assert.equal((await admin('A', '/api/admin/annuaire/page', { associations_page: null }, 'PUT')).corps.retirees, 4);
+  assert.equal((await lire('association')).corps.ok, true);
+  assert.equal((await nomsHabitant()).length, 4);
+});
+
+test('effacer les associations lues : la mairie défait une mauvaise lecture ; B n’efface rien de A', opts, async () => {
+  assert.equal((await nomsHabitant()).length, 4);
+  assert.equal((await admin('B', '/api/admin/annuaire/effacer', {})).corps.retirees, 0);
+  assert.equal((await nomsHabitant()).length, 4);
+  const r = await admin('A', '/api/admin/annuaire/effacer', {});
+  assert.equal(r.status, 200);
+  assert.equal(r.corps.retirees, 4);
+  assert.equal((await nomsHabitant()).length, 0);
+  assert.match((await admin('A', '/api/admin/annuaire')).corps.associations.etat, /^liste effacée par la mairie : 4/);
   assert.equal((await lire('association')).corps.ok, true);
   assert.equal((await nomsHabitant()).length, 4);
 });

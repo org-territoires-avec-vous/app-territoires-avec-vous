@@ -3,7 +3,8 @@
     "version": "0.43",
     "date": "2026-12-13",
     "points": [
-      "Associations : le bandeau des cookies du site de la commune n’est plus lu comme une liste d’associations."
+      "Associations : le bandeau des cookies du site de la commune n’est plus lu comme une liste d’associations.",
+      "Associations : les listes présentées en fiches (une carte par association) sont lues, sans jamais reprendre le nom du responsable ; la mairie peut effacer d’un geste une liste lue à tort."
     ]
   },
   {
