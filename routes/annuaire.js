@@ -7,7 +7,7 @@ import { withContext } from '../db/contexte.js';
 import { contexteAdmin } from '../lib/acces.js';
 import { journaliser } from '../lib/intervention.js';
 import { lireAdresseSite } from '../lib/scan-site.js';
-import { GENRES, importerAssociations, importerEntreprises } from '../lib/annuaire.js';
+import { GENRES, importerAssociations, importerEntreprises, oublierAssociationsLues } from '../lib/annuaire.js';
 import { creerLimite } from '../lib/limite.js';
 
 const CLE = /^(siret:[0-9]{14}|nom:[a-z0-9 ]{1,200}|rna:W[0-9A-Z]{9})$/;
@@ -67,13 +67,20 @@ export const ROUTES_ANNUAIRE = [
       let page = null;
       if (v !== null && v !== '') {
         const a = lireAdresseSite(v);
-        if (a.erreur) return { statut: 400, corps: { erreur: `page des associations : ${a.erreur}` } };
+        if (a.erreur) return { erreur: `page des associations : ${a.erreur}` };
         page = a.url;
       }
       await q.query('INSERT INTO commune_preference (commune_id, territoire_id) VALUES ($1, $2) ON CONFLICT (commune_id) DO NOTHING', [req.admin.commune_id, req.admin.territoire_id]);
+      const { rows: [avant] } = await q.query('SELECT associations_page FROM commune_preference WHERE commune_id = $1', [req.admin.commune_id]);
       await q.query('UPDATE commune_preference SET associations_page = $2, associations_essai_le = NULL WHERE commune_id = $1', [req.admin.commune_id, page]);
-      await journaliser(q, req.admin, req.admin.commune_id, { action: 'annuaire.page', detail: { page } });
-      return { statut: 200, corps: { associations_page: page } };
+      return { page, change: (avant?.associations_page ?? null) !== page };
+    }).then(async ({ page, change, erreur }) => {
+      if (erreur) return { statut: 400, corps: { erreur } };
+      // Adresse changée ou effacée : la liste lue sur l’ancienne page s’en va
+      // avec elle (une mauvaise adresse se corrige, décision 0068).
+      const retirees = change ? await oublierAssociationsLues(pool, { commune_id: req.admin.commune_id, territoire_id: req.admin.territoire_id }) : 0;
+      await withContext(pool, contexteAdmin(req.admin), (q) => journaliser(q, req.admin, req.admin.commune_id, { action: 'annuaire.page', detail: { page, retirees } }));
+      return { statut: 200, corps: { associations_page: page, retirees } };
     }),
   },
   {

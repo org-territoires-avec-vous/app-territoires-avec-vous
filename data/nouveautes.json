@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.42",
+    "date": "2026-12-13",
+    "points": [
+      "Associations : une liste découpée en plusieurs pages sur le site de la commune est lue en entier ; changer l’adresse de la page retire ce qui avait été lu sur l’ancienne."
+    ]
+  },
+  {
     "version": "0.41",
     "date": "2026-12-13",
     "points": [
