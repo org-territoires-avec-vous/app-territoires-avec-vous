@@ -302,7 +302,7 @@ async function marches() {
     ...(avecOrigine ? [el('p', { class: 'origine' }, el('span', { 'aria-hidden': 'true', texte: '🏘️ ' }), origine(m))] : []),
     el('p', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), `Lieu : ${m.lieu}`),
     // Relevé par l’office de tourisme (décision 0067) : la source et sa date, jamais tues.
-    ...(m.source ? [el('p', { class: 'source' }, 'Source : ',
+    ...(m.source ? [el('p', { class: 'marche-source' }, 'Source : ',
       lienExterne(m.source.url, m.source.libelle),
       ` (relevé le ${dateFr(`${m.source.releve}T12:00:00Z`)})`)] : []));
   const rendre = (liste, avecOrigine) => {

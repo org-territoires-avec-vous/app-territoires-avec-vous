@@ -174,7 +174,7 @@ test('marchés de l’office de tourisme : proposés, ajoutés en un clic, affic
   const lien = zone.getByRole('link', { name: 'Office de tourisme des Terres du Val de Loire (nouvelle fenêtre)' }).first();
   await lien.waitFor();
   assert.equal(await lien.getAttribute('href'), 'https://www.tourisme-terresduvaldeloire.fr/marches/');
-  assert.match(await zone.locator('p.source').first().innerText(), /^Source : Office de tourisme des Terres du Val de Loire \(nouvelle fenêtre\) \(relevé le 13 décembre 2026\)$/);
+  assert.match(await zone.locator('p.marche-source').first().innerText(), /^Source : Office de tourisme des Terres du Val de Loire \(nouvelle fenêtre\) \(relevé le 13 décembre 2026\)$/);
   await mesurer(page);
   await contexte.close();
 });
