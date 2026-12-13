@@ -59,6 +59,9 @@ services:
         sync: false
       - key: VAPID_SUBJECT
         sync: false
+      # Clé publique de lecture d’OpenAgenda (décision 0066) : facultative.
+      - key: OPENAGENDA_API_KEY
+        sync: false
       - key: HEBERGEUR_NOM
         value: Render (recette, données fictives)
 

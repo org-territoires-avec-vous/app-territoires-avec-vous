@@ -20,6 +20,7 @@ Données **fictives uniquement** : la base refuse toute autre donnée (décision
    | `RECETTE_DECHETTERIES` | adresse du widget Publidata « Mes déchets » : déchetteries importées (ou mises à jour) à chaque démarrage (facultatif ; déjà renseignée dans `render.yaml`) |
    | `SMTP_URL`, `MAIL_FROM` | facultatif : sans eux, les e-mails sont écrits dans les journaux Render |
    | `S3_*`, `VAPID_*` | facultatif : fichiers et notifications « non configurés » sinon. La règle CORS du compartiment est posée au démarrage pour `PLATFORM_ADMIN_HOST` (+ `S3_CORS_ORIGINES` : autres domaines, séparés par des virgules) ; la clé S3 doit pouvoir la modifier |
+   | `OPENAGENDA_API_KEY` | facultatif : clé publique de lecture d’OpenAgenda (compte OpenAgenda → paramètres → API). Sans elle, une commune qui déclare un agenda OpenAgenda voit « clé non configurée » et rien n’est importé (décision 0066) |
 
 4. Au premier démarrage, les journaux montrent : rôle `tav_app` créé, migrations, `environnement : recette`, amorçage. Ouvrir `https://<hôte>/connexion`, saisir `SUPER_ADMIN_EMAIL`, suivre le lien (boîte mail ou journal).
 5. Les communes sont servies à `https://<hôte>/<slug>/`.
