@@ -152,6 +152,8 @@ test('console de la commune : onglets, publication, fiche de la mairie', opts, a
   assert.ok(await enregistrer.isDisabled());
   const proposes = await page.locator('#tuile-ajout option').allInnerTexts();
   for (const absent of ['Météo et alertes', 'Déchets', 'Je participe']) assert.ok(!proposes.includes(absent), absent);
+  // Tuiles de base : toujours dans la liste (à masquer), jamais proposées à l’ajout.
+  for (const base of ['Services du territoire', 'Carburants', 'Bus et trains']) assert.ok(!proposes.includes(base), base);
   await mesurer(page);
   await page.getByLabel('Libellé de la tuile').fill('Site de l’école');
   await page.getByLabel('Adresse (https)').fill('https://ecole.essai.invalid/');

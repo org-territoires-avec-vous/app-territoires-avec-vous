@@ -614,7 +614,7 @@ CHARGEURS['onglet-apparence'] = async function apparence(p) {
 
   remplir(p, elt('h2', { texte: 'Apparence' }), st, ident,
     elt('h3', { texte: 'Tuiles de l’accueil' }),
-    elt('p', { class: 'aide', texte: 'Cochez les tuiles à afficher et choisissez leur ordre. La météo, les déchets et la prochaine manifestation sont déjà sur l’accueil (« L’essentiel ») : ils ne se proposent pas en tuile.' }), ul,
+    elt('p', { class: 'aide', texte: 'Cochez les tuiles à afficher et choisissez leur ordre. Les tuiles de base restent dans la liste : décochez-les pour les masquer. La météo, les déchets et la prochaine manifestation sont déjà sur l’accueil (« L’essentiel ») : ils ne se proposent pas en tuile.' }), ul,
     ajout ? elt('div', { class: 'actions' }, champ('tuile-ajout', 'Ajouter une tuile', ajout),
       bouton('Ajouter', () => { const m = g.modules.find((x) => x.code === ajout.value); tuiles.push({ module: m.code, libelle: m.libelle, icone: m.icone, visible: true }); ajout.querySelector(`option[value="${m.code}"]`).remove(); modifie(); dessiner(); }, { class: 'secondaire' })) : null,
     enregistrer, lien);
