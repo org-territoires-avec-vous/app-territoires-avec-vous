@@ -7,30 +7,63 @@
 // direction. Les jours se comptent en dates de calendrier (ADR-0031 de MAT).
 
 const minutes = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const avant = (a, b) => a.jour < b.jour || (a.jour === b.jour && a.heure < b.heure);
 const direction = (d) => `${d.ligne ?? ''}|${d.destination ?? ''}`;
 
-// Les départs à venir d’un arrêt, à partir de « maintenant » (jour et heure de Paris).
+// Info trafic (décision 0063) : un départ peut porter retard_min (minutes,
+// négatif = en avance) et etat (« supprime » : trajet supprimé ; « saute » :
+// ne s’arrête pas à cet arrêt). Sans ces champs, l’horaire est théorique :
+// on n’en dit rien de plus — jamais « à l’heure » faute d’information.
+export const estSupprime = (d) => d.etat === 'supprime' || d.etat === 'saute';
+const retard = (d) => (Number.isInteger(d.retard_min) && !estSupprime(d) ? d.retard_min : 0);
+// Minutes depuis le début du jour du départ, retard compris (peut dépasser 24 h).
+const minutesReelles = (d) => minutes(d.heure) + retard(d);
+export const heureReelle = (d) => hhmm(((minutesReelles(d) % 1440) + 1440) % 1440);
+
+// Les départs à venir d’un arrêt, à partir de « maintenant » (jour et heure de
+// Paris) : un car en retard dont l’heure prévue est passée est encore à venir.
 export function aVenir(departs, maintenant) {
-  return departs.filter((d) => d.jour > maintenant.date || (d.jour === maintenant.date && d.heure >= maintenant.heure))
+  return departs.filter((d) => d.jour > maintenant.date || (d.jour === maintenant.date && minutesReelles(d) >= minutes(maintenant.heure)))
     .sort((a, b) => (avant(a, b) ? -1 : avant(b, a) ? 1 : 0));
 }
 
 // Le prochain départ de chaque direction d’un arrêt, dans l’ordre de passage.
+// Un départ supprimé n’est pas « le prochain » : on donne le suivant, avec la
+// liste des départs supprimés d’ici là (`supprimes`), pour le dire.
 export function prochainsParDirection(departs, maintenant) {
-  const vus = new Map();
-  for (const d of aVenir(departs, maintenant)) if (!vus.has(direction(d))) vus.set(direction(d), d);
-  return [...vus.values()];
+  const vus = new Map(); const supprimes = new Map();
+  for (const d of aVenir(departs, maintenant)) {
+    const k = direction(d);
+    if (vus.has(k)) continue;
+    if (estSupprime(d)) { (supprimes.get(k) ?? supprimes.set(k, []).get(k)).push(d); continue; }
+    vus.set(k, supprimes.has(k) ? { ...d, supprimes: supprimes.get(k) } : d);
+  }
+  // Une direction dont tous les départs à venir sont supprimés reste visible.
+  for (const [k, l] of supprimes) if (!vus.has(k)) vus.set(k, l[0]);
+  return [...vus.values()].sort((a, b) => (avant(a, b) ? -1 : avant(b, a) ? 1 : 0));
 }
 
-// Le tout prochain départ, tous arrêts confondus (carte de l’accueil).
+// Le tout prochain départ, tous arrêts confondus (carte de l’accueil) ; un
+// départ supprimé n’en est pas un.
 export function toutProchain(arrets, maintenant) {
   let mieux = null;
   for (const a of arrets) {
-    const [d] = aVenir(a.departs, maintenant);
+    const d = aVenir(a.departs, maintenant).find((x) => !estSupprime(x));
     if (d && (!mieux || avant(d, mieux.depart))) mieux = { arret: a, depart: d };
   }
   return mieux;
+}
+
+// Ce que l’info trafic dit d’un départ, en toutes lettres (la couleur ne fait
+// que le rappeler, RGAA 1.1) ; null si elle n’en dit rien.
+export function etatTrafic(d) {
+  if (d.etat === 'supprime') return 'Supprimé';
+  if (d.etat === 'saute') return 'Ne s’arrête pas à cet arrêt';
+  if (!Number.isInteger(d.retard_min)) return null;
+  if (d.retard_min > 0) return `Retard ${d.retard_min} min — départ prévu à ${heureReelle(d)}`;
+  if (d.retard_min < 0) return `En avance de ${-d.retard_min} min — départ prévu à ${heureReelle(d)}`;
+  return 'À l’heure';
 }
 
 const JOUR_LONG = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -40,7 +73,8 @@ const ecart = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`$
 export function quand(d, maintenant) {
   const n = ecart(maintenant.date, d.jour);
   if (n === 0) {
-    const m = minutes(d.heure) - minutes(maintenant.heure);
+    if (estSupprime(d)) return d.heure;
+    const m = minutesReelles(d) - minutes(maintenant.heure);
     return m <= 30 ? (m <= 0 ? 'maintenant' : `dans ${m} min`) : d.heure;
   }
   if (n === 1) return `demain ${d.heure}`;
@@ -71,10 +105,23 @@ export function planning(departs, jour) {
   for (const d of departs.filter((x) => x.jour === jour).sort((a, b) => (a.heure < b.heure ? -1 : 1))) {
     const k = direction(d);
     if (!parDirection.has(k)) parDirection.set(k, { ligne: d.ligne, destination: d.destination, train: d.train, heures: [] });
-    parDirection.get(k).heures.push(d.heure);
+    // Info trafic : en toutes lettres à côté de l’heure prévue.
+    const t = d.etat === 'supprime' ? 'supprimé' : d.etat === 'saute' ? 'pas d’arrêt'
+      : Number.isInteger(d.retard_min) && d.retard_min !== 0 ? `${d.retard_min > 0 ? '+' : '−'}${Math.abs(d.retard_min)} min` : null;
+    parDirection.get(k).heures.push(t ? `${d.heure} (${t})` : d.heure);
   }
   return [...parDirection.values()].sort((a, b) => (a.heures[0] < b.heures[0] ? -1 : 1));
 }
 
 // « Car 8 » ou « Train K16 » ; un train sans numéro de ligne : « Train ».
 export const libelleLigne = (d) => `${d.train ? 'Train' : 'Car'}${d.ligne ? ` ${d.ligne}` : ''}`;
+
+// L’info trafic d’un écran hors ligne n’est plus d’actualité : on la retire
+// (retards, suppressions, alertes) plutôt que d’afficher un retard d’hier.
+export function sansTempsReel(d) {
+  return {
+    ...d,
+    trafic: { flux: (d.trafic?.flux ?? []).map((f) => ({ ...f, frais: false })), alertes: [] },
+    arrets: d.arrets.map((a) => ({ ...a, departs: a.departs.map(({ retard_min: _r, etat: _e, ...x }) => x) })),
+  };
+}

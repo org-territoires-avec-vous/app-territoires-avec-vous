@@ -14,6 +14,9 @@ import { creerPool, withContext } from '../../db/contexte.js';
 import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { archiveCars, archiveTrains } from '../fixtures/gtfs.js';
 import { tacheTransports } from '../../lib/transports.js';
+import { tacheTempsReel } from '../../lib/transports-rt.js';
+import { alerte, flux, trajetMaj } from '../fixtures/gtfs-rt.js';
+import { ajouterJours } from '../../lib/gtfs.js';
 import { heureDeParis } from '../../lib/dechetteries.js';
 
 const url = urlBase('DATABASE_URL');
@@ -60,6 +63,7 @@ before(async () => {
     await c.query(`INSERT INTO transport_source (id, libelle, url, site, lien_tad, departements) VALUES
                      ('essai-cars', 'Cars fictifs', 'https://essai.invalid/cars.zip', 'https://essai.invalid/', 'https://essai.invalid/tad', '{99}'),
                      ('essai-trains', 'Trains fictifs', 'https://essai.invalid/trains.zip', NULL, NULL, '{99}')`);
+    await c.query(`INSERT INTO transport_flux (id, source, libelle, url) VALUES ('essai-trains-rt', 'essai-trains', 'Trains fictifs — temps réel', 'https://essai.invalid/rt')`);
   });
   await enSuperAdmin(url, async (c) => {
     await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000831', 'CC Transports', true), ($2, '999000832', 'CC Ailleurs transports', true)
@@ -180,6 +184,65 @@ test('cloisonnement : le choix d’une mairie ne touche ni sa voisine ni un autr
   // Une commune loin de tout : aucun arrêt, aucune source annoncée.
   const z = await habitant('transport-z');
   assert.deepEqual([z.corps.arrets, z.corps.sources], [[], []]);
+});
+
+// Info trafic (décision 0063).
+const DEMAIN = ajouterJours(AUJ, 1);
+const fluxTrains = flux([
+  ['r1', trajetMaj({ trajet: 'TR1', jour: AUJ, arrets: [{ seq: 1, quai: 'StopPoint:G2', retard: 300 }] })],
+  ['r2', trajetMaj({ trajet: 'TR1', jour: DEMAIN, supprime: true })],
+  ['a1', alerte({ entete: 'Travaux sur la ligne K16', description: 'Cars de substitution entre Gare deux et Gare fictive.', route: 'K' })],
+  ['a2', alerte({ entete: 'Grève sur une autre ligne', route: 'AUTRE' })],
+]);
+const repondre = (buf, status = 200) => async () => ({ ok: status === 200, status, headers: new Headers(), arrayBuffer: async () => buf });
+const vieillirFlux = (intervalle) => enProprietaire((c) => c.query(`UPDATE transport_flux SET reussite_le = now() - $1::interval, echec_le = NULL WHERE id = 'essai-trains-rt'`, [intervalle]));
+
+test('info trafic : retard propagé, suppression et alerte ciblée, rapprochés des départs affichés', opts, async () => {
+  const r = await tacheTempsReel(pool, { fetch: repondre(fluxTrains) });
+  const x = r.flux.find((f) => f.flux === 'essai-trains-rt');
+  assert.equal(x.etat, 'ok');
+  assert.equal(x.alertes, 1, 'l’alerte d’une autre ligne n’est pas gardée');
+  assert.equal((await tacheTempsReel(pool, { fetch: repondre(fluxTrains) })).flux.find((f) => f.flux === 'essai-trains-rt'), undefined, 'relu au plus toutes les deux minutes');
+
+  const h = (await habitant('transport-a')).corps;
+  const gare = h.arrets.find((a) => a.nom === 'Gare fictive');
+  const aujourdhui = gare.departs.find((d) => d.jour === AUJ && d.heure === '07:10');
+  assert.deepEqual([aujourdhui.retard_min, aujourdhui.etat], [5, null], 'retard de Gare deux propagé à Gare fictive');
+  assert.equal(gare.departs.find((d) => d.jour === DEMAIN && d.heure === '07:10').etat, 'supprime');
+  assert.ok(!('trajet' in aujourdhui) && !('route' in aujourdhui), 'identifiants internes non exposés');
+  assert.ok(h.arrets.find((a) => a.nom === 'Mairie').departs.every((d) => !('retard_min' in d)), 'aucun flux pour les cars : rien d’inventé');
+  assert.deepEqual(h.trafic.flux.map((f) => [f.source, f.frais]), [['essai-trains', true]]);
+  assert.deepEqual(h.trafic.alertes.map((a) => [a.entete, a.arrets]), [['Travaux sur la ligne K16', ['StopArea:G1', 'StopArea:G2']]]);
+
+  // Flux non relu depuis 20 minutes : plus rien d’affiché, et c’est dit.
+  await vieillirFlux('20 minutes');
+  const v = (await habitant('transport-a')).corps;
+  assert.ok(v.arrets.every((a) => a.departs.every((d) => !('retard_min' in d) && !('etat' in d))), 'aucun retard périmé');
+  assert.deepEqual([v.trafic.flux[0].frais, v.trafic.alertes], [false, []]);
+});
+
+test('info trafic en panne : notée ; au-delà d’une heure sans lecture, une alerte par jour ; cloisonnée', opts, async () => {
+  await vieillirFlux('2 hours');
+  const envois = [];
+  const config = { email: 'supervision@essai.invalid' };
+  const r = await tacheTempsReel(pool, { fetch: repondre(Buffer.from('<html>502</html>')), envoyerMail: async (m) => { envois.push(m); }, config });
+  const x = r.flux.find((f) => f.flux === 'essai-trains-rt');
+  assert.deepEqual([x.etat, x.alerte], ['echec', true]);
+  assert.match(envois[0].texte, /info trafic indisponible/);
+  await enProprietaire((c) => c.query(`UPDATE transport_flux SET echec_le = now() - interval '10 minutes' WHERE id = 'essai-trains-rt'`));
+  const encore = await tacheTempsReel(pool, { fetch: repondre(flux([], { horodatage: Math.floor(Date.now() / 1000) - 7200 })), envoyerMail: async (m) => { envois.push(m); }, config });
+  assert.match(encore.flux.find((f) => f.flux === 'essai-trains-rt').motif, /figé/);
+  assert.equal(envois.length, 1, 'une seule alerte par jour');
+  await enProprietaire((c) => c.query(`DELETE FROM alerte_envoyee WHERE cle LIKE 'transports-rt:essai-%'`));
+
+  const ctxB = { role: 'admin_commune', territoire: T, commune: B, utilisateur: U };
+  for (const t of ['transport_rt', 'transport_alerte']) {
+    assert.equal((await withContext(pool, ctxB, (q) => q.query(`SELECT * FROM ${t}`))).rowCount, 0);
+    await assert.rejects(withContext(pool, ctxB, (q) => q.query(`DELETE FROM ${t}`)), /permission denied/);
+  }
+  await assert.rejects(withContext(pool, ctxB, (q) => q.query(`UPDATE transport_flux SET url = 'https://ailleurs.invalid/'`)), /permission denied/);
+  const z = await habitant('transport-z');
+  assert.deepEqual(z.corps.trafic, { flux: [], alertes: [] }, 'commune sans arrêt : aucun flux annoncé');
 });
 
 test('source en panne : les derniers horaires restent ; au-delà de deux jours sans lecture, une alerte par jour', opts, async () => {

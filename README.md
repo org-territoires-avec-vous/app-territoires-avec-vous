@@ -185,6 +185,14 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 - Base : migration `0037_transports.sql` (`transport_source`, `transport_arret`, `transport_depart` : données publiques, écrites par les seules fonctions de la tâche ; `transport_choix` : par commune).
 - Tests : `tests/transports.test.js` (ZIP, calendrier, après minuit, destination, périmé), `tests/db/transports.test.js`, `tests/e2e/transports.test.js` (archives fabriquées : `tests/fixtures/gtfs.js`).
 
+### Info trafic (décision 0063)
+
+- Tâche lancée chaque minute (`lib/transports-rt.js`) : chaque flux GTFS-RT de `transport_flux` (SNCF : retards, alertes) relu toutes les deux minutes (`app.transports_flux_a_lire()`), lu sans dépendance par `lib/gtfs-rt.js`, rapproché des départs d’aujourd’hui et demain (`app.transports_flux_passages()`), écrit tout ou rien (`app.transports_flux_importer()`). Panne ou flux figé (> 30 min) : notée ; au-delà d’une heure, alerte au super-admin (`transports-rt:<flux>:AAAA-MM-JJ`).
+- Habitant : `GET api/transports` porte `retard_min` / `etat` (`supprime`, `saute`) sur les départs concernés et `trafic: { flux, alertes }` ; rien d’un flux non relu depuis 15 minutes.
+- Ajouter un réseau (Rémi…) : `node scripts/tester-flux-rt.js <flux> <archive GTFS>` (lecture, fraîcheur, taux de rapprochement), puis une ligne `INSERT INTO transport_flux …`.
+- Base : migration `0042_transports_temps_reel.sql` (`transport_flux`, `transport_rt`, `transport_alerte` ; trajet, jour de service, quai, ligne et rang sur `transport_depart`).
+- Tests : `tests/transports-rt.test.js` (protobuf, propagation, suppressions, alertes, figé), `tests/db/transports.test.js`, `tests/e2e/transports.test.js` (flux fabriqués : `tests/fixtures/gtfs-rt.js`).
+
 ### Déchetteries (T16, décision 0025)
 
 - Comcom (`routes/dechetteries.js`, admin du territoire) : `GET`/`POST /api/admin/territoire/dechetteries`, `PUT …/:id` `{nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver, dechets_acceptes, actif}` (horaires `[{jour 1–7, ouverture, fermeture}]`, bascules `MM-JJ`), `PUT …/:id/fermetures` `{fermetures: [{du, au, motif}]}`.

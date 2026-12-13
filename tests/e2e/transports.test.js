@@ -1,4 +1,4 @@
-// E2E (T30, décision 0062) : à l’accueil, les cartes « Bus et trains » et
+// E2E (T30, décisions 0062 et 0063) : à l’accueil, les cartes « Bus et trains » et
 // « Carburant » côte à côte, comme les bandeaux de MAT ; l’écran « Bus et
 // trains » : prochains départs par arrêt, transport à la demande (lien, aucun
 // horaire recopié), planning sur 7 jours, sources datées ; hors ligne, derniers
@@ -19,6 +19,9 @@ import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
 import { archiveCars, archiveTrains } from '../fixtures/gtfs.js';
 import { tacheTransports } from '../../lib/transports.js';
+import { tacheTempsReel } from '../../lib/transports-rt.js';
+import { alerte, flux, trajetMaj } from '../fixtures/gtfs-rt.js';
+import { ajouterJours } from '../../lib/gtfs.js';
 import { heureDeParis } from '../../lib/dechetteries.js';
 
 const AXE = createRequire(import.meta.url).resolve('axe-core');
@@ -52,6 +55,7 @@ before(async () => {
     await c.query(`INSERT INTO transport_source (id, libelle, url, site, lien_tad, departements) VALUES
                      ('essai-cars', 'Cars fictifs', 'https://essai.invalid/cars.zip', 'https://essai.invalid/', 'https://essai.invalid/tad', '{99}'),
                      ('essai-trains', 'Trains fictifs', 'https://essai.invalid/trains.zip', NULL, NULL, '{99}')`);
+    await c.query(`INSERT INTO transport_flux (id, source, libelle, url) VALUES ('essai-trains-rt', 'essai-trains', 'Trains fictifs — temps réel', 'https://essai.invalid/rt')`);
   });
   await enSuperAdmin(url, async (c) => {
     await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000721', 'CC des Transports', true) ON CONFLICT (id) DO NOTHING`, [T]);
@@ -65,6 +69,14 @@ before(async () => {
   const archives = { 'https://essai.invalid/cars.zip': archiveCars(AUJ), 'https://essai.invalid/trains.zip': archiveTrains(AUJ) };
   const r = await tacheTransports(pool, { fetch: async (u) => ({ ok: true, status: 200, headers: new Headers(), arrayBuffer: async () => archives[u] }) });
   assert.ok(r.sources.every((s) => s.etat === 'ok'));
+  // Info trafic (décision 0063) : un retard aujourd’hui, une suppression demain, une alerte sur la ligne.
+  const rt = flux([
+    ['r1', trajetMaj({ trajet: 'TR1', jour: AUJ, arrets: [{ quai: 'StopPoint:G1', retard: 300 }] })],
+    ['r2', trajetMaj({ trajet: 'TR1', jour: ajouterJours(AUJ, 1), supprime: true })],
+    ['a1', alerte({ entete: 'Travaux sur la ligne K16', description: 'Cars de substitution entre Gare deux et Gare fictive.', route: 'K', url: 'https://essai.invalid/travaux' })],
+  ]);
+  const t = await tacheTempsReel(pool, { fetch: async () => ({ ok: true, status: 200, headers: new Headers(), arrayBuffer: async () => rt }) });
+  assert.equal(t.flux.find((f) => f.flux === 'essai-trains-rt').etat, 'ok');
   serveur = construireApp({ pool, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerPush: null,
     authentifier: async (req) => (req.originalUrl.startsWith('/voyageuse-a/admin') || req.originalUrl.startsWith('/voyageuse-a/api/admin') ? MAIRIE : null) }).listen(0);
   base = `http://localhost:${serveur.address().port}`;
@@ -108,7 +120,7 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     const [b, c] = [await bus.boundingBox(), await carbu.boundingBox()];
     assert.equal(Math.round(b.y), Math.round(c.y), 'sur la même ligne');
     assert.ok(b.x < c.x, 'le bus à gauche, le carburant à droite (MAT)');
-    assert.match(await page.locator('#carte-bus-detail').innerText(), /^(Car 8 · Mairie|Car 8 · Le Hameau|Train K16 · Gare de .+)$/);
+    assert.match(await page.locator('#carte-bus-detail').innerText(), /^(Car 8 · Mairie|Car 8 · Le Hameau|Train K16 · Gare de .+ · (retard 5 min · )?⚠️ info trafic)$/, 'l’alerte des trains ne marque que la carte d’un train');
     assert.equal(await page.locator('#carte-carburant').innerText(), 'Aucun prix de Gazole', 'aucun prix inventé');
     await mesurer(page);
 
@@ -123,6 +135,13 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     assert.equal(await zone.getByRole('link', { name: 'Réserver · En savoir plus' }).getAttribute('href'), 'https://essai.invalid/tad');
     assert.match(texte, /Planning sur 7 jours\s+Aujourd’hui — /);
     assert.match(texte, /Horaires théoriques publiés par Cars fictifs, lus le .+\. Retards et suppressions ne sont pas affichés\./);
+    // Info trafic : l’alerte de la ligne, l’état du flux, le retard et la suppression en toutes lettres.
+    assert.match(texte, /Info trafic\s+⚠️ Travaux sur la ligne K16\s+Gare de Gare fictive, Gare de Gare deux\s+Cars de substitution entre Gare deux et Gare fictive\./);
+    assert.equal(await zone.getByRole('link', { name: 'En savoir plus sur cette perturbation' }).getAttribute('href'), 'https://essai.invalid/travaux');
+    assert.match(texte, /Trains fictifs : info trafic lue à \d\d\sh\s\d\d\./);
+    assert.match(texte, /Horaires théoriques publiés par Trains fictifs, lus le .+\. Retards, suppressions et alertes : info trafic de Trains fictifs, lue à \d\d\sh\s\d\d\./);
+    assert.match(texte, /Aujourd’hui — [^\n]+\n[\s\S]*?Train K16 → Grande Ville\s+07:10 \(\+5 min\)/);
+    assert.match(texte, /Demain — [^\n]+\n[\s\S]*?Train K16 → Grande Ville\s+07:10 \(supprimé\)/);
     assert.equal(await zone.locator('article.transport-jour').count(), 7);
     await mesurer(page);
 
@@ -131,7 +150,11 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     await page.reload();
     await page.goto(`${base}/voyageuse-a/#transports`);
     await zone.getByText(/Hors ligne : derniers horaires gardés sur ce téléphone, lus le /).waitFor();
-    assert.match(await zone.innerText(), /Car 8 → Ville A/);
+    const horsLigne = await zone.innerText();
+    assert.match(horsLigne, /Car 8 → Ville A/);
+    // L’info trafic gardée n’est plus d’actualité : retirée, et c’est dit.
+    assert.doesNotMatch(horsLigne, /Travaux sur la ligne K16|\+5 min|supprimé/);
+    assert.match(horsLigne, /Trains fictifs : info trafic indisponible pour le moment\. Les horaires affichés sont théoriques\./);
     await contexte.close();
   });
 }

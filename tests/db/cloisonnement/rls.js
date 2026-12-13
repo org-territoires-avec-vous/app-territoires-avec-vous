@@ -24,6 +24,9 @@ export const EXEMPTEES = new Map([
   ['transport_source', 'sources publiques des horaires (Rémi, SNCF) et état de leur lecture, communes à la plateforme (décision 0062)'],
   ['transport_arret', 'arrêts et gares lus aux sources publiques, communs à la plateforme ; écrits par la tâche seule (décision 0062)'],
   ['transport_depart', 'départs lus aux sources publiques, communs à la plateforme ; écrits par la tâche seule (décision 0062)'],
+  ['transport_flux', 'flux temps réel publics (info trafic) et état de leur lecture, communs à la plateforme (décision 0063)'],
+  ['transport_rt', 'retards et suppressions lus aux flux publics, communs à la plateforme ; écrits par la tâche seule (décision 0063)'],
+  ['transport_alerte', 'alertes lues aux flux publics, communes à la plateforme ; écrites par la tâche seule (décision 0063)'],
   ['plateforme_environnement', 'recette ou production, écrit par le propriétaire au démarrage (décision 0032)'],
 ]);
 
