@@ -138,7 +138,7 @@ test('sur la plateforme : liens vers la commune et l’intercommunalité, à leu
   // Sur la plateforme, aucun choix de console n’est posé.
   const p = await http({ hote: PLATEFORME, chemin: '/admin?console=territoire', cookie: sessions.plateforme });
   assert.equal(p.status, 200);
-  assert.equal(p.headers['set-cookie'], undefined);
+  assert.ok(!(p.headers['set-cookie'] ?? []).some((c) => c.startsWith('tav_console=')), 'aucun tav_console');
 });
 
 test('app.mes_consoles ne dit rien sans session valide sur l’adresse', opts, async () => {

@@ -18,7 +18,7 @@ import express from 'express';
 import { creerPool } from './db/contexte.js';
 import { identifier } from './lib/acces.js';
 import { resoudreAdresse } from './lib/adresse.js';
-import { authentifierSession } from './lib/session.js';
+import { authentifierSession, renouvelerSession } from './lib/session.js';
 import { creerEnvoyeur } from './lib/mail.js';
 import { creerResolveur } from './lib/resolution.js';
 import { recupererEpci as recupererEpciGeo } from './lib/geo.js';
@@ -83,6 +83,7 @@ export function construireApp({
   // Tout le reste : l’adresse (plateforme ou commune), retirée du chemin.
   app.use(resoudreAdresse(resoudre, { hotePlateforme }));
   app.use(identifier(authentifier ?? authentifierSession(obtenirPool)));
+  app.use(renouvelerSession);
   app.use(express.json({ limit: '100kb' }));
   app.use(routesConnexion(obtenirPool, { envoyerMail, hotePlateforme, ...(limitesConnexion && { limites: limitesConnexion }) }));
   app.use(routesAdmin(obtenirPool, { hotePlateforme, recupererEpci, envoyerMail, sourcesFiche, sourceDechetteries, scannerSite, stockage, envoyerPush, fetchAgenda }));

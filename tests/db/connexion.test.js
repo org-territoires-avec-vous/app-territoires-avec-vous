@@ -25,6 +25,8 @@ const ADMIN2 = { id: uid(7023), email: `admin-a2-${run}@essai.invalid` };
 // Les tests du code (décision 0061) ont leurs propres adresses, pour la même raison.
 const ADMIN3 = { id: uid(7024), email: `admin-a3-${run}@essai.invalid` };
 const ADMIN4 = { id: uid(7025), email: `admin-a4-${run}@essai.invalid` };
+// La session d’un an (migration 0039), pour la même raison.
+const ADMIN5 = { id: uid(7026), email: `admin-a5-${run}@essai.invalid` };
 // Une IP fictive par passage (X-Forwarded-For, proxy de confiance = boucle locale).
 const ip = () => `198.51.100.${randomInt(1, 255)}`;
 
@@ -43,14 +45,15 @@ before(async () => {
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES
                      ($1, '/commune-a/', $3, $4, 'provisoire'), ($1, '/commune-b/', $3, $5, 'provisoire'),
                      ($2, '/', $3, $4, 'propre')`, [HOTE, AUTRE_HOTE, T, A, B]);
-    await c.query('DELETE FROM utilisateur WHERE id = ANY($1)', [[ADMIN.id, INACTIF.id, ADMIN2.id, ADMIN3.id, ADMIN4.id]]);
+    await c.query('DELETE FROM utilisateur WHERE id = ANY($1)', [[ADMIN.id, INACTIF.id, ADMIN2.id, ADMIN3.id, ADMIN4.id, ADMIN5.id]]);
     await c.query(`INSERT INTO utilisateur (id, email, nom, actif) VALUES ($1, $2, 'Admin A', true), ($3, $4, 'Inactif', false),
-                     ($5, $6, 'Admin A2', true), ($7, $8, 'Admin A3', true), ($9, $10, 'Admin A4', true)`,
-    [ADMIN.id, ADMIN.email, INACTIF.id, INACTIF.email, ADMIN2.id, ADMIN2.email, ADMIN3.id, ADMIN3.email, ADMIN4.id, ADMIN4.email]);
+                     ($5, $6, 'Admin A2', true), ($7, $8, 'Admin A3', true), ($9, $10, 'Admin A4', true),
+                     ($11, $12, 'Admin A5', true)`,
+    [ADMIN.id, ADMIN.email, INACTIF.id, INACTIF.email, ADMIN2.id, ADMIN2.email, ADMIN3.id, ADMIN3.email, ADMIN4.id, ADMIN4.email, ADMIN5.id, ADMIN5.email]);
     await c.query(`INSERT INTO role_attribution (utilisateur_id, role, territoire_id, commune_id) VALUES
                      ($1, 'admin_commune', $4, $5), ($2, 'admin_commune', $4, $5), ($3, 'admin_commune', $4, $5),
-                     ($6, 'admin_commune', $4, $5), ($7, 'admin_commune', $4, $5)`,
-    [ADMIN.id, INACTIF.id, ADMIN2.id, T, A, ADMIN3.id, ADMIN4.id]);
+                     ($6, 'admin_commune', $4, $5), ($7, 'admin_commune', $4, $5), ($8, 'admin_commune', $4, $5)`,
+    [ADMIN.id, INACTIF.id, ADMIN2.id, T, A, ADMIN3.id, ADMIN4.id, ADMIN5.id]);
   });
   pool = creerPool(url);
   serveur = construireApp({ pool, envoyerMail: async (m) => { mails.push(m); } }).listen(0);
@@ -174,6 +177,27 @@ test('cookie HttpOnly, Secure, SameSite=Lax, limité à l’adresse ; la déconn
   assert.equal(fin.status, 303);
   assert.match(fin.headers['set-cookie'][0], /Max-Age=0/);
   assert.equal(await journal(), 401, 'session révoquée en base, pas seulement le cookie effacé');
+});
+
+test('session d’un an glissant : en base, et le cookie renvoyé à chaque lecture', opts, async () => {
+  const UN_AN = 365 * 24 * 3600;
+  const { jeton } = await nouveauLien(ADMIN5);
+  const r = await consommer(jeton);
+  assert.match(r.headers['set-cookie'][0], new RegExp(`Max-Age=${UN_AN};`));
+  const cookie = r.headers['set-cookie'][0].split(';')[0];
+  const reste = () => avecProprietaire((c) => c.query(
+    `SELECT extract(epoch FROM expire_le - now())::int AS s FROM session WHERE utilisateur_id = $1 AND revoquee_le IS NULL
+      ORDER BY expire_le DESC LIMIT 1`, [ADMIN5.id]).then((x) => x.rows[0].s));
+  assert.ok(await reste() > UN_AN - 60, 'un an à la connexion');
+  // Session vieillie : un passage la repousse d’un an, et le cookie suit.
+  await avecProprietaire((c) => c.query(`UPDATE session SET expire_le = now() + interval '2 days' WHERE utilisateur_id = $1 AND revoquee_le IS NULL`, [ADMIN5.id]));
+  const g = await http({ chemin: '/commune-a/api/admin/journal', cookie });
+  assert.equal(g.status, 200);
+  assert.ok(await reste() > UN_AN - 60, 'repoussée d’un an');
+  assert.equal(g.headers['set-cookie']?.[0], `${cookie}; Path=/commune-a/; Max-Age=${UN_AN}; HttpOnly; Secure; SameSite=Lax`);
+  // Sans session valide, aucun cookie n’est posé ; une écriture n’y touche pas.
+  assert.equal((await http({ chemin: '/commune-a/api/admin/journal' })).headers['set-cookie'], undefined);
+  assert.equal((await http({ chemin: '/commune-b/api/admin/journal', cookie })).headers['set-cookie'], undefined);
 });
 
 test('utilisateur désactivé : sa session ne vaut plus', opts, async () => {

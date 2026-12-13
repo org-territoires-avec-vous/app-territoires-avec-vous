@@ -12,11 +12,12 @@ export const ID_STATION = /^[0-9]{6,10}$/;
 
 const lire = async (q) => {
   const { rows: noms } = await q.query(
-    `SELECT n.station_id, n.nom, n.maj_le, s.adresse, s.cp, s.ville, s.id IS NOT NULL AS connue
+    `SELECT n.station_id, n.nom, n.maj_le, s.adresse, s.cp, s.ville, s.enseigne, s.id IS NOT NULL AS connue
        FROM carburant_nom n LEFT JOIN carburant_station s ON s.id = n.station_id
       ORDER BY n.nom, n.station_id`,
   );
-  const { rows: [flux] } = await q.query('SELECT reussite_le, echec_le, motif, stations FROM carburant_flux');
+  const { rows: [flux] } = await q.query(
+    'SELECT reussite_le, echec_le, motif, stations, enseignes_le, enseignes_echec_le, enseignes_motif, enseignes FROM carburant_flux');
   return { flux: flux ?? null, noms };
 };
 
@@ -33,7 +34,7 @@ export const ROUTES_CARBURANTS = [
     // Identifiant mal formé : 404 ; absent du flux lu : connue = false.
     traiter: async (q, req) => {
       if (!ID_STATION.test(req.params.station)) return null;
-      const { rows: [s] } = await q.query('SELECT id, adresse, cp, ville FROM carburant_station WHERE id = $1', [req.params.station]);
+      const { rows: [s] } = await q.query('SELECT id, adresse, cp, ville, enseigne FROM carburant_station WHERE id = $1', [req.params.station]);
       return s ? { ...s, connue: true } : { id: req.params.station, connue: false };
     },
   },
