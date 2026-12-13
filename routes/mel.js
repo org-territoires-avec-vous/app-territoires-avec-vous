@@ -8,6 +8,7 @@ import { contexteAdmin } from '../lib/acces.js';
 import { creerLimite } from '../lib/limite.js';
 import { RefusScan, lireAdresseSite, proposer } from '../lib/scan-site.js';
 import { lireProposition } from '../lib/faq-partage.js';
+import { CATEGORIES_MEL, lireCategorie } from '../lib/mel-categories.js';
 
 // FAQ saisie par la mairie (décision 0042) : question 300, réponse 2000 caractères.
 function lireEntree(b = {}) {
@@ -15,7 +16,9 @@ function lireEntree(b = {}) {
   const reponse = typeof b.reponse === 'string' ? b.reponse.trim() : '';
   if (!question || question.length > 300 || !reponse || reponse.length > 2000) return { erreur: 'question (300 caractères) et réponse (2000) attendues' };
   if (b.active !== undefined && typeof b.active !== 'boolean') return { erreur: 'active : oui ou non' };
-  return { entree: { question, reponse, active: b.active ?? true } };
+  const c = lireCategorie(b.categorie);
+  if (c.erreur) return { erreur: c.erreur };
+  return { entree: { question, reponse, active: b.active ?? true, categorie: c.categorie } };
 }
 // Lecture du site : 5 par heure et par commune (chaque lecture coûte jusqu’à 15 pages).
 const limiteScan = creerLimite({ max: 5, fenetreMs: 3600_000 });
@@ -101,8 +104,9 @@ export const ROUTES_MEL = [
     roles: ['admin_commune'],
     // Pour une entrée de la commune : sa dernière proposition au territoire (T28).
     traiter: async (q) => ({
+      categories: CATEGORIES_MEL,
       entrees: (await q.query(
-        `SELECT f.id, f.question, f.reponse, f.source, f.active, f.maj_le,
+        `SELECT f.id, f.question, f.reponse, f.source, f.active, f.maj_le, f.categorie,
                 CASE WHEN f.commune_id IS NOT NULL THEN 'commune' WHEN f.territoire_id IS NOT NULL THEN 'territoire' ELSE 'plateforme' END AS niveau,
                 (SELECT jsonb_build_object('statut', p.statut, 'motif', p.motif_refus, 'le', coalesce(p.traite_le, p.cree_le))
                    FROM faq_proposition p WHERE p.faq_id = f.id ORDER BY p.cree_le DESC LIMIT 1) AS proposition
@@ -119,8 +123,9 @@ export const ROUTES_MEL = [
       if (l.erreur) return { statut: 400, corps: { erreur: l.erreur } };
       return withContext(pool, contexteAdmin(req.admin), async (q) => {
         const { rows: [r] } = await q.query(
-          `INSERT INTO faq_entree (territoire_id, commune_id, question, reponse, priorite, source, active) VALUES ($1, $2, $3, $4, 50, 'saisie', $5) RETURNING id`,
-          [req.admin.territoire_id, req.admin.commune_id, l.entree.question, l.entree.reponse, l.entree.active],
+          `INSERT INTO faq_entree (territoire_id, commune_id, question, reponse, priorite, source, active, categorie)
+           VALUES ($1, $2, $3, $4, 50, 'saisie', $5, $6) RETURNING id`,
+          [req.admin.territoire_id, req.admin.commune_id, l.entree.question, l.entree.reponse, l.entree.active, l.entree.categorie],
         );
         await journaliser(q, req.admin, req.admin.commune_id, { action: 'mel.faq', cible: r.id });
         return { statut: 201, corps: { id: r.id } };
@@ -136,8 +141,10 @@ export const ROUTES_MEL = [
       if (!e) return { statut: 404, corps: { erreur: 'introuvable' } };
       const l = lireEntree(req.body);
       if (l.erreur) return { statut: 400, corps: { erreur: l.erreur } };
-      await q.query('UPDATE faq_entree SET question = $2, reponse = $3, active = $4, maj_le = now() WHERE id = $1',
-        [e.id, l.entree.question, l.entree.reponse, l.entree.active]);
+      // Catégorie absente du corps : inchangée (un retrait ne la perd pas).
+      await q.query(`UPDATE faq_entree SET question = $2, reponse = $3, active = $4,
+                       categorie = CASE WHEN $6 THEN categorie ELSE $5 END, maj_le = now() WHERE id = $1`,
+        [e.id, l.entree.question, l.entree.reponse, l.entree.active, l.entree.categorie, req.body?.categorie === undefined]);
       await journaliser(q, req.admin, req.admin.commune_id, { action: 'mel.faq', cible: e.id, detail: { active: l.entree.active } });
       return { statut: 200, corps: { id: e.id, ...l.entree } };
     }),

@@ -1191,7 +1191,16 @@ function arbreMel(noeuds) {
     ? el('details', {}, el('summary', { texte: n.titre }), arbreMel(n.enfants))
     : el('details', {}, el('summary', { texte: n.titre }), el('p', { texte: n.reponse })))));
 }
+const boutonMel = (classe, icone, texte, clic) => {
+  const b = el('button', { type: 'button', class: classe }, el('span', { class: classe === 'mel-cat-btn' ? 'ico' : 'q-ico', 'aria-hidden': 'true', texte: icone }), el('span', { texte }));
+  b.addEventListener('click', clic);
+  return b;
+};
 
+// Catégories (décision 0065), comme l’arbre de MAT : on choisit une catégorie,
+// puis une question, et la réponse s’affiche sans rien écrire. « Autre
+// question » ouvre le formulaire libre. Sans catégorie, le formulaire est
+// affiché d’emblée.
 async function mel() {
   const zone = $('#mel');
   if (!zone) return;
@@ -1213,12 +1222,58 @@ async function mel() {
       reponse.replaceChildren(el('p', { texte: 'MEL ne répond pas pour le moment. Réessayez plus tard ou contactez la mairie.' }));
     }
   });
+  const niveau1 = el('div', { class: 'mel-niveau1' });
+  const niveau2 = el('div', { class: 'mel-sub', hidden: '' });
   zone.replaceChildren(el('h2', { texte: 'Poser une question à MEL' }),
-    el('div', { class: 'mel-accueil' }, el('p', { texte: 'Bonjour ! Je suis MEL, l’assistante de la mairie. Posez votre question sur une démarche ou un service : je vous réponds.' })), form);
+    el('div', { class: 'mel-accueil' }, el('p', { texte: 'Bonjour ! Je suis MEL, l’assistante de la mairie. Posez votre question sur une démarche ou un service : je vous réponds.' })),
+    niveau1, niveau2, form);
+
+  let categories = [];
+  try { ({ categories } = await json('api/mel/categories')); } catch { categories = []; }
+  const ouvrirFormulaire = () => {
+    form.hidden = false;
+    question.focus();
+  };
+  const retour = (depuis) => {
+    niveau2.hidden = true;
+    niveau2.replaceChildren();
+    niveau1.hidden = false;
+    form.hidden = true;
+    depuis?.focus();
+  };
+  const ouvrirCategorie = (c, depuis) => {
+    const titre = el('h3', { tabindex: '-1', texte: `${c.icone} ${c.libelle}` });
+    const retourBtn = el('button', { type: 'button', class: 'mel-sub-back', texte: '← Retour' });
+    retourBtn.addEventListener('click', () => retour(depuis));
+    const reponseQ = el('div', { role: 'status' });
+    const questions = c.questions.map((q) => boutonMel('mel-q-btn', q.icone ?? '💬', q.question, () => {
+      const suite = el('button', { type: 'button', class: 'mel-open-chat-btn', texte: '💬 Question complémentaire ? Parler à MEL' });
+      suite.addEventListener('click', ouvrirFormulaire);
+      reponseQ.replaceChildren(el('div', { class: 'mel-direct-answer' },
+        el('span', { class: 'da-label', texte: 'Réponse' }), el('p', { class: 'mel-reponse', texte: q.reponse }), suite));
+      reponseQ.scrollIntoView({ block: 'nearest' });
+    }));
+    const autre = boutonMel('mel-q-btn mel-autre', '💬', 'Autre question ou cas particulier…', ouvrirFormulaire);
+    niveau2.replaceChildren(el('div', { class: 'mel-sub-hdr' }, retourBtn, titre), ...questions, autre, reponseQ);
+    niveau1.hidden = true;
+    niveau2.hidden = false;
+    form.hidden = true;
+    titre.focus();
+  };
+  if (categories.length) {
+    const grille = el('div', { class: 'mel-cats' });
+    for (const c of categories) {
+      const b = boutonMel('mel-cat-btn', c.icone, c.libelle, () => ouvrirCategorie(c, b));
+      grille.append(b);
+    }
+    grille.append(boutonMel('mel-cat-btn', '💬', 'Autre question', ouvrirFormulaire));
+    niveau1.append(el('p', { class: 'mel-tree-title', texte: 'Comment puis-je vous aider ?' }), grille);
+    form.hidden = true;
+  }
   try {
     const { arbre } = await json('api/mel/arbre');
-    if (arbre?.noeuds?.length) zone.append(el('h3', { texte: 'Questions fréquentes' }), arbreMel(arbre.noeuds));
-  } catch { /* sans arbre, le formulaire suffit */ }
+    if (arbre?.noeuds?.length) niveau1.append(el('h3', { texte: 'Questions fréquentes' }), arbreMel(arbre.noeuds));
+  } catch { /* sans arbre, les catégories et le formulaire suffisent */ }
 }
 
 // ── L’essentiel (décision 0031, repris de MAT) ─────────────────

@@ -8,7 +8,7 @@
 //   • recupererEpci(siren) : référentiel geo.api.gouv.fr ;
 //   • stockage : fichiers S3 (lib/s3.js), null si non configuré ;
 //   • envoyerPush(abonnement, charge) : Web Push VAPID (lib/push.js), null si non configuré ;
-//   • fetchAgenda : lecture des agendas iCal ;
+//   • fetchAgenda : lecture des agendas iCal et OpenAgenda ; cleOpenAgenda : clé de lecture d’OpenAgenda ;
 //   • sourcesFiche : sources du préremplissage de la fiche (lib/sources-fiche.js) ;
 //   • sourceDechetteries : import des déchetteries depuis Publidata (lib/publidata.js) ;
 //   • scannerSite : lecture du site de la commune pour proposer une FAQ (lib/scan-site.js) ;
@@ -55,6 +55,7 @@ export function construireApp({
   envoyerPush = creerEnvoyeurPush(),
   clePush = process.env.VAPID_PUBLIC_KEY || null,
   fetchAgenda = fetch,
+  cleOpenAgenda = process.env.OPENAGENDA_API_KEY || null,
   hotePlateforme = process.env.PLATFORM_ADMIN_HOST || null,
   limitesConnexion,
   limiteSignalements,
@@ -86,7 +87,7 @@ export function construireApp({
   app.use(renouvelerSession);
   app.use(express.json({ limit: '100kb' }));
   app.use(routesConnexion(obtenirPool, { envoyerMail, hotePlateforme, ...(limitesConnexion && { limites: limitesConnexion }) }));
-  app.use(routesAdmin(obtenirPool, { hotePlateforme, recupererEpci, envoyerMail, sourcesFiche, sourceDechetteries, scannerSite, stockage, envoyerPush, fetchAgenda }));
+  app.use(routesAdmin(obtenirPool, { hotePlateforme, recupererEpci, envoyerMail, sourcesFiche, sourceDechetteries, scannerSite, stockage, envoyerPush, fetchAgenda, cleOpenAgenda }));
   app.use(routesHabitant(obtenirPool, { stockage, clePush, envoyerMail, sourcesEnvironnement, sourcesFiche, ia, ...(limiteSignalements && { limiteSignalements }), ...(limiteMel && { limiteMel }), ...(trouverCommune && { trouverCommune }) }));
   app.use(routesCommune(obtenirPool, { stockage }));
   app.use((_req, res) => introuvable(res));

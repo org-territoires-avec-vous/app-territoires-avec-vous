@@ -1,6 +1,8 @@
 [
   {
     "id": "bruit-loiret",
+    "categorie": "divers",
+    "icone": "🔊",
     "portee": { "departement": "45" },
     "origine": "Arrêté préfectoral du Loiret du 1er mars 1999 (repris de MAT)",
     "question": "Quels sont les horaires autorisés pour tondre ou bricoler ?",
@@ -9,6 +11,8 @@
   },
   {
     "id": "fibre-loiret",
+    "categorie": "numerique",
+    "icone": "🌐",
     "portee": { "departement": "45" },
     "origine": "Réseau public fibre du Loiret, Lysséo (repris de MAT, décision MAT ADR-0013)",
     "question": "Comment avoir la fibre ?",
@@ -17,6 +21,8 @@
   },
   {
     "id": "dechetteries-cctvl",
+    "categorie": "dechets",
+    "icone": "♻️",
     "portee": { "epci": "200070183" },
     "origine": "Communauté de communes des Terres du Val de Loire (repris de MAT)",
     "question": "Comment accéder aux déchetteries ?",
@@ -25,6 +31,8 @@
   },
   {
     "id": "spanc-cctvl",
+    "categorie": "urbanisme_demarches",
+    "icone": "🚰",
     "portee": { "epci": "200070183" },
     "origine": "Communauté de communes des Terres du Val de Loire (repris de MAT)",
     "question": "Qui contrôle ma fosse septique ?",
@@ -33,6 +41,8 @@
   },
   {
     "id": "opah-cctvl",
+    "categorie": "urbanisme_demarches",
+    "icone": "🏡",
     "portee": { "epci": "200070183" },
     "origine": "Communauté de communes des Terres du Val de Loire (repris de MAT)",
     "question": "Y a-t-il des aides pour rénover mon logement ?",
@@ -41,6 +51,8 @@
   },
   {
     "id": "laep-cctvl",
+    "categorie": "enfance",
+    "icone": "🤱",
     "portee": { "epci": "200070183" },
     "origine": "Communauté de communes des Terres du Val de Loire (repris de MAT, décision MAT ADR-0028)",
     "question": "Qu’est-ce que le LAEP ?",

@@ -197,6 +197,11 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
   const bandeau = elt('input', { id: 'pref-bandeau', type: 'checkbox', role: 'switch', checked: prefs.bandeau_territoire });
   bandeau.addEventListener('change', () => agir(st, 'Préférence enregistrée.', () => api('preferences', 'PUT', { bandeau_territoire: bandeau.checked })));
   const ical = entree('pref-ical', { type: 'url', value: prefs.agenda_ical_url ?? '', placeholder: 'https://' });
+  // OpenAgenda (décision 0066) : seuls les événements situés dans la commune sont importés.
+  const oa = entree('pref-openagenda', { value: prefs.agenda_openagenda ?? '', inputmode: 'url', autocomplete: 'off' });
+  const etatOa = prefs.agenda_openagenda_etat
+    ? `${prefs.agenda_openagenda_le ? `Dernier import : ${date(prefs.agenda_openagenda_le)}` : 'Import'} (${prefs.agenda_openagenda_etat}).`
+    : 'Aucun import pour le moment.';
   // Rayon de « Autour de nous » dans l’agenda du territoire (décision 0054).
   const RAYONS = [5, 10, 15, 20, 30, 50];
   const rayonActuel = prefs.rayon_evenements_km ?? 15;
@@ -215,7 +220,12 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
     champ('pref-ical', 'Agenda iCal de la commune (adresse https)', ical, prefs.agenda_ical_le ? `Dernier import : ${date(prefs.agenda_ical_le)} (${prefs.agenda_ical_etat ?? 'état inconnu'}).` : 'Aucun import pour le moment.'),
     elt('div', { class: 'actions' },
       bouton('Enregistrer l’agenda', () => agir(st, 'Agenda enregistré.', () => api('preferences', 'PUT', { agenda_ical_url: ical.value.trim() || null }))),
-      bouton('Importer maintenant', () => agir(st, 'Agenda importé.', () => api('agenda/importer', 'POST', {}), () => recharger(p))))));
+      bouton('Importer maintenant', () => agir(st, 'Agenda importé.', () => api('agenda/importer', 'POST', {}), () => recharger(p)))),
+    champ('pref-openagenda', 'Agenda OpenAgenda (identifiant ou adresse de l’agenda)', oa,
+      `Seuls les événements situés dans la commune sont importés : l’agenda de l’office de tourisme convient. Un événement déjà dans votre agenda n’est pas importé deux fois. ${etatOa}`),
+    elt('div', { class: 'actions' },
+      bouton('Enregistrer OpenAgenda', () => agir(st, 'Agenda OpenAgenda enregistré.', () => api('preferences', 'PUT', { agenda_openagenda: oa.value.trim() || null }), () => recharger(p))),
+      bouton('Importer OpenAgenda maintenant', () => agir(st, 'Agenda OpenAgenda importé.', () => api('agenda/openagenda/importer', 'POST', {}), () => recharger(p))))));
 };
 
 async function recharger(p) {
@@ -655,7 +665,8 @@ CHARGEURS['onglet-mel'] = async function mel(p) {
         bouton('Supprimer', () => agir(st, 'Question supprimée.', () => api(`mel/questions/${q.id}/supprimer`, 'POST', {}), () => recharger(p)), { 'aria-label': `Supprimer « ${q.question} »` })),
       elt('details', {}, elt('summary', { texte: 'Corriger la réponse' }), corr)));
   }
-  const { entrees } = await api('mel/faq');
+  const { entrees, categories } = await api('mel/faq');
+  categoriesMel = categories ?? [];
   const miennes = entrees.filter((e) => e.niveau === 'commune');
   const communes = entrees.length - miennes.length;
   const faq = elt('ul', { class: 'lignes' });
@@ -672,12 +683,17 @@ CHARGEURS['onglet-mel'] = async function mel(p) {
     zoneLecture(p, st));
 };
 
-// Une entrée de la FAQ : question, réponse ; modifiable ou retirée (désactivée).
+// Une entrée de la FAQ : question, réponse, catégorie ; modifiable ou retirée (désactivée).
+// Catégories de MEL (décision 0065) : liste fermée, lue sur l’API, jamais recopiée ici.
+let categoriesMel = [];
 function formulaireFaq(id, e, libelle, envoyer, libre = false) {
+  const options = [['', 'Aucune : MEL répond, sans la ranger'], ...categoriesMel.map((c) => [c.id, `${c.icone} ${c.libelle}`])];
   const f = elt('form', { id, novalidate: true, 'data-libre': libre },
     e.question === undefined ? elt('h3', { texte: 'Ajouter une question' }) : null,
     champ(`${id}-q`, 'Question (telle qu’un habitant la poserait)', entree(`${id}-q`, { maxlength: 300, value: e.question ?? '' })),
     champ(`${id}-r`, 'Réponse de MEL', zoneTexte(`${id}-r`, { rows: 4, maxlength: 2000 })),
+    categoriesMel.length ? champ(`${id}-c`, 'Catégorie dans MEL', choixListe(`${id}-c`, options, e.categorie ?? ''),
+      'Rangée, la question s’affiche dans sa catégorie, que l’habitant parcourt sans rien écrire.') : null,
     e.active === undefined ? null : interrupteur(`${id}-a`, 'Utilisée par MEL', e.active),
     elt('button', { type: 'submit' }, libelle));
   f.querySelector('textarea').value = e.reponse ?? '';
@@ -685,6 +701,8 @@ function formulaireFaq(id, e, libelle, envoyer, libre = false) {
     ev.preventDefault();
     const v = { question: document.getElementById(`${id}-q`).value.trim(), reponse: document.getElementById(`${id}-r`).value.trim() };
     if (e.active !== undefined) v.active = document.getElementById(`${id}-a`).checked;
+    const c = document.getElementById(`${id}-c`);
+    if (c) v.categorie = c.value || null;
     envoyer(v);
   });
   return f;
@@ -700,7 +718,7 @@ function partageFaq(p, st, e, id) {
   const retirer = pr?.statut === 'validee' && e.active
     ? elt('p', {}, elt('span', { texte: 'La réponse du territoire s’applique aussi chez vous ; votre réponse locale reste prioritaire tant qu’elle est active. ' }),
       bouton('Retirer ma réponse locale', () => agir(st, 'Réponse locale retirée : celle du territoire répond désormais.',
-        () => api(`mel/faq/${e.id}`, 'PUT', { question: e.question, reponse: e.reponse, active: false }), () => recharger(p)),
+        () => api(`mel/faq/${e.id}`, 'PUT', { question: e.question, reponse: e.reponse, active: false, categorie: e.categorie ?? null }), () => recharger(p)),
       { class: 'secondaire', 'aria-label': `Retirer ma réponse locale à « ${e.question} »` }))
     : null;
   if (pr?.statut === 'proposee') return [etat];
@@ -731,13 +749,14 @@ function ligneFaq(p, st, e) {
 // territoire, suggestions. Aucune question d’habitant n’est visible ici.
 CHARGEURS['onglet-territoire-mel'] = async function melTerritoire(p) {
   const d = await api('territoire/mel');
+  categoriesMel = d.categories ?? [];
   const st = etat('territoire-mel-etat');
   const attente = d.propositions.filter((x) => x.statut === 'proposee');
   const traitees = d.propositions.filter((x) => x.statut !== 'proposee');
   const ulP = elt('ul', { class: 'lignes' });
   for (const x of attente) {
     const id = `prop-${x.id.slice(0, 8)}`;
-    const valider = formulaireFaq(`${id}-v`, { question: x.question, reponse: x.reponse }, 'Valider pour le territoire',
+    const valider = formulaireFaq(`${id}-v`, { question: x.question, reponse: x.reponse, categorie: x.categorie }, 'Valider pour le territoire',
       (v) => agir(st, 'Validée : la réponse sert dans toutes les communes sans réponse propre.', () => api(`territoire/mel/propositions/${x.id}/valider`, 'POST', v), () => recharger(p)), true);
     const refus = elt('form', { novalidate: true, 'data-libre': true },
       champ(`${id}-motif`, 'Motif du refus (transmis à la mairie)', zoneTexte(`${id}-motif`, { rows: 2, maxlength: 500 })),

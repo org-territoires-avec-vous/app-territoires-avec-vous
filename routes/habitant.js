@@ -11,7 +11,8 @@ import { creerEnvironnement } from '../lib/environnement.js';
 import { etatSite, heureDeParis, ordonner } from '../lib/dechetteries.js';
 import { lireSites } from './dechetteries.js';
 import { urbanisme } from '../lib/urbanisme.js';
-import { creerCache, lireQuestion, repondre } from '../lib/mel.js';
+import { creerCache, lireQuestion, rangerParCategorie, repondre } from '../lib/mel.js';
+import { CATEGORIES_MEL } from '../lib/mel-categories.js';
 import { CATEGORIES as CATEGORIES_SERVICE } from '../lib/services.js';
 import { dateParis, passages } from '../lib/marches.js';
 import { positionArrondie } from '../lib/carburants.js';
@@ -477,6 +478,16 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   router.get('/api/mel/arbre', avecCommune(async (q, _req, a) => {
     const { rows: [r] } = await q.query('SELECT arbre FROM mel_arbre WHERE commune_id = $1', [a.commune_id]);
     return { arbre: r?.arbre ?? null };
+  }));
+
+  // Questions communes rangées par catégorie, comme l’arbre de MAT (décision 0065).
+  router.get('/api/mel/categories', avecCommune(async (q, _req, a) => {
+    const { rows: [c] } = await q.query('SELECT nom FROM commune WHERE id = $1', [a.commune_id]);
+    const { rows } = await q.query(
+      `SELECT id, question, motif, reponse, categorie, icone FROM faq_entree WHERE active
+        ORDER BY (commune_id IS NULL), (territoire_id IS NULL), priorite, maj_le DESC`,
+    );
+    return { categories: rangerParCategorie(rows, CATEGORIES_MEL, c?.nom ?? '') };
   }));
 
   router.post('/api/mel', async (req, res, next) => {

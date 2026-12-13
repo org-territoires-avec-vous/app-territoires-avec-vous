@@ -55,11 +55,15 @@ test('portée : département ou SIREN, jamais ailleurs', () => {
 });
 
 test('fichier invalide refusé au chargement', () => {
-  const ok = { id: 'x', portee: { departement: '45' }, origine: 'o', question: 'q', motif: 'a', reponse: 'r' };
+  const ok = { id: 'x', portee: { departement: '45' }, origine: 'o', question: 'q', motif: 'a', reponse: 'r', categorie: 'divers' };
   assert.equal(lireModeles([ok]).length, 1);
   assert.throws(() => lireModeles([ok, ok]), /double/);
   assert.throws(() => lireModeles([{ ...ok, portee: { departement: '45', epci: '200070183' } }]), /portée/);
   assert.throws(() => lireModeles([{ ...ok, portee: {} }]), /portée/);
   assert.throws(() => lireModeles([{ ...ok, motif: '(' }]), /Invalid regular expression/);
   assert.throws(() => lireModeles([{ ...ok, reponse: '' }]), /reponse/);
+  // Catégorie de MEL obligatoire et dans la liste fermée (décision 0065).
+  assert.throws(() => lireModeles([{ ...ok, categorie: undefined }]), /catégorie/);
+  assert.throws(() => lireModeles([{ ...ok, categorie: 'inconnue' }]), /catégorie/);
+  assert.throws(() => lireModeles([{ ...ok, icone: '<b>' }]), /pictogramme/);
 });

@@ -59,14 +59,33 @@ test('poser une question à MEL depuis l’accueil', opts, async () => {
   await page.goto(`${base}/question-a/#mel`);
   const zone = page.locator('#mel');
   await zone.getByText('Questions fréquentes').waitFor();
-  assert.match(await zone.innerText(), /Ne saisissez aucune donnée personnelle/);
+  // Catégories (décision 0065), comme l’arbre de MAT ; le formulaire attend « Autre question ».
+  await zone.getByRole('button', { name: 'Démarches Administratives' }).waitFor();
+  assert.equal(await page.getByLabel('Votre question').isVisible(), false);
 
   await page.addScriptTag({ path: AXE });
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => v.id), []);
-  const petites = await zone.evaluate((z) => [...z.querySelectorAll('button, input, summary')]
-    .filter((e) => e.getBoundingClientRect().height < 24).map((e) => e.id || e.textContent));
-  assert.deepEqual(petites, []);
+  // Cibles ≥ 24 px, parmi ce qui est affiché (le formulaire masqué est mesuré une fois ouvert).
+  const petites = () => zone.evaluate((z) => [...z.querySelectorAll('button, input, summary')]
+    .filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 24).map((e) => e.id || e.textContent));
+  assert.deepEqual(await petites(), []);
+
+  // Catégorie → question → réponse, sans rien écrire ; retour au même bouton.
+  await zone.getByRole('button', { name: 'Démarches Administratives' }).click();
+  assert.equal(await page.evaluate(() => document.activeElement.tagName), 'H3');
+  await zone.getByRole('button', { name: 'Comment faire mon passeport ?' }).click();
+  await zone.locator('.mel-direct-answer').waitFor();
+  assert.match(await zone.locator('.mel-direct-answer').innerText(), /Question A/);
+  assert.doesNotMatch(await zone.locator('.mel-direct-answer').innerText(), /\{commune\}/);
+  const axe2 = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
+  assert.deepEqual(axe2.violations.map((v) => v.id), []);
+  assert.deepEqual(await petites(), []);
+  await zone.getByRole('button', { name: '← Retour' }).click();
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), '📋Démarches Administratives');
+  await zone.getByRole('button', { name: 'Autre question', exact: true }).click();
+  assert.equal(await page.getByLabel('Votre question').isVisible(), true);
+  assert.deepEqual(await petites(), []);
 
   await page.getByLabel('Votre question').fill('Comment refaire ma carte d’identité ?');
   await page.getByRole('button', { name: 'Demander à MEL' }).click();

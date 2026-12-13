@@ -433,16 +433,36 @@
   .mel-accueil::before { content: "👩‍💼" / ""; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; font-size: 24px; background: color-mix(in srgb, var(--entete, #2d6a4f) 12%, var(--tuile-fond)); }
   .mel-accueil p { margin: 0; padding: 10px 14px; border-radius: 4px 16px 16px 16px; background: color-mix(in srgb, var(--entete, #2d6a4f) 8%, var(--tuile-fond)); border: 1px solid color-mix(in srgb, var(--entete, #2d6a4f) 30%, transparent); }
   .ecran .mel-reponse { border: 1px solid color-mix(in srgb, var(--entete, #2d6a4f) 30%, transparent); border-left: 0.375rem solid var(--principale, #1f4d36); border-radius: 4px 16px 16px 16px; padding: 10px 14px; margin-top: 12px; }
-  #mel > h3 { margin: 18px 0 8px; }
-  #mel > ul { list-style: none; padding: 0; margin: 0; }
-  #mel > ul > li > details { margin: 0 0 8px; padding: 0 14px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 14px; background: var(--tuile-fond); box-shadow: 0 2px 8px rgb(26 61 43 / 0.06); }
+  /* Catégories de MEL (décision 0065) : tailles de l’arbre de MAT (css/mat.css, « MEL — Arbre de décision »), plancher 12 px. */
+  .mel-tree-title { margin: 0 0 12px; font-size: 0.82rem; font-weight: 800; color: var(--texte-page); }
+  .mel-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
+  #mel .mel-cat-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 15px 10px; min-height: 96px; border-radius: 16px; border: 2px solid color-mix(in srgb, var(--texte-doux) 60%, var(--tuile-fond)); background: var(--tuile-fond); color: var(--texte-page); font-size: 0.76rem; font-weight: 800; text-align: center; line-height: 1.2; box-shadow: 0 4px 14px rgb(26 61 43 / 0.06); }
+  #mel .mel-cat-btn:hover { border-color: var(--principale, #1f4d36); transform: translateY(-1px); }
+  .mel-cat-btn .ico { font-size: 1.5rem; }
+  .mel-sub { display: flex; flex-direction: column; gap: 7px; margin: 0 0 12px; }
+  .mel-sub[hidden] { display: none; }
+  .mel-sub-hdr { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 4px; border-radius: 12px; background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); }
+  .mel-sub-hdr h3 { flex: 1; margin: 0; font-size: 0.82rem; font-weight: 700; }
+  #mel .mel-sub-back { flex: none; padding: 4px 9px; border: none; border-radius: 6px; background: rgb(0 0 0 / 0.25); color: var(--sur-principale, #ffffff); font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+  #mel .mel-q-btn { display: flex; align-items: center; gap: 9px; width: 100%; padding: 12px 13px; border-radius: 13px; border: 1.5px solid color-mix(in srgb, var(--texte-doux) 60%, var(--tuile-fond)); background: var(--tuile-fond); color: var(--texte-page); font-size: 0.83rem; font-weight: 600; text-align: left; box-shadow: 0 2px 8px rgb(26 61 43 / 0.05); }
+  #mel .mel-q-btn:hover { border-color: var(--principale, #1f4d36); transform: translateY(-1px); }
+  .mel-q-btn .q-ico { flex: none; font-size: 1.05rem; }
+  #mel .mel-q-btn.mel-autre { border-style: dashed; color: var(--texte-doux); }
+  .mel-direct-answer { margin-top: 4px; padding: 13px 14px; border-radius: 11px; border-left: 3px solid var(--principale, #1f4d36); background: color-mix(in srgb, var(--entete, #2d6a4f) 8%, var(--tuile-fond)); font-size: 0.84rem; line-height: 1.6; }
+  .mel-direct-answer .da-label { display: block; margin-bottom: 6px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--texte-page); }
+  .ecran .mel-direct-answer .mel-reponse { margin: 0; padding: 0; border: none; white-space: pre-line; }
+  #mel .mel-open-chat-btn { width: 100%; margin-top: 10px; padding: 11px; border: none; border-radius: 9px; background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); font-size: 0.84rem; font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) { #mel :is(.mel-cat-btn, .mel-q-btn):hover { transform: none; } }
+  #mel .mel-niveau1 > h3 { margin: 18px 0 8px; }
+  #mel .mel-niveau1 > ul { list-style: none; padding: 0; margin: 0; }
+  #mel .mel-niveau1 > ul > li > details { margin: 0 0 8px; padding: 0 14px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 14px; background: var(--tuile-fond); box-shadow: 0 2px 8px rgb(26 61 43 / 0.06); }
   #mel details summary { min-height: 44px; display: flex; align-items: center; font-weight: 800; cursor: pointer; }
   #mel details ul { padding-left: 16px; }
   ul.communes { display: grid; gap: 8px; }
   ul.communes li { padding: 8px 14px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 16px; background: var(--tuile-fond); box-shadow: 0 2px 10px rgb(26 61 43 / 0.07); }
   ul.communes li[aria-current] { border: 2px solid var(--principale, #1f4d36); }
   ul.communes li .nom::before { content: "📍" / ""; margin-right: 8px; }
-  :root[data-contraste="eleve"] :is(.mel-carte, #mel > ul > li > details, #dechets details.site-replie, ul.communes li, .etat-vide) { border: 2px solid var(--texte-page); }
+  :root[data-contraste="eleve"] :is(.mel-carte, #mel .mel-niveau1 > ul > li > details, #mel .mel-cat-btn, #mel .mel-q-btn, #dechets details.site-replie, ul.communes li, .etat-vide) { border: 2px solid var(--texte-page); }
   /* Écrans en panneau plein écran, comme MAT (.ov / .panel, décision 0052) : voile
      sur la page, panneau qui monte du bas (520 px au plus, centré), en-tête collant,
      croix de fermeture (le lien « Retour à l’accueil », nom accessible inchangé).
