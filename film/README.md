@@ -1,0 +1,135 @@
+# Film de présentation — Territoire avec vous
+
+Un film muet de 2 min 20 (140 s), en 16:9 (1920 × 1080), destiné aux maires des 25 communes de la
+CC des Terres du Val de Loire et à sa présidente. Il montre l’interconnexion
+habitant – mairie – comcom, la simplicité côté mairie, les garanties et le déploiement.
+
+**La page est le film.** Pas de montage, pas de banque d’images : tout est dessiné
+en HTML, CSS et SVG, puis photographié image par image.
+
+| Fichier | Rôle |
+|---|---|
+| `presentation.html` | Le film. Page autonome, aucune requête réseau. |
+| `rendre-video.js` | Rendu : `presentation.html` → MP4 H.264 + affiche JPEG. |
+| `planche.js` | Relecture rapide : quelques images fixes, sans encoder. |
+| `integrer-police.js` | Intègre Nunito (police de l’application) en base64 dans la page. |
+| `logo-reference.png` | Le logo fourni par le porteur. Le film le **redessine** (scène 11), il ne l’affiche pas. |
+| `sortie/` | MP4, affiche, planches. Ignoré par git : ça se régénère. |
+
+## Lancer un rendu
+
+```bash
+npm ci                               # playwright (déjà en devDependency)
+node film/rendre-video.js            # ~5-6 min : 4 200 images puis encodage
+#   → film/sortie/tav-presentation-16x9.mp4
+#   → film/sortie/tav-presentation-16x9-affiche.jpg
+
+node film/rendre-video.js --de=43 --a=63   # un extrait (scène 5), pour relire vite
+node film/planche.js 33.5 58 119           # images fixes, en quelques secondes
+```
+
+Il faut un **ffmpeg compilé avec libx264** (`apt-get install ffmpeg`, ou
+`FFMPEG_PATH=/chemin/ffmpeg`). Celui livré avec Playwright ne fait que du VP8/WebM :
+le fichier ne s’ouvrirait ni sur un iPhone ni dans un message. Le script le
+vérifie avant de commencer.
+
+Aperçu sans rien encoder : ouvrir `film/presentation.html` dans un navigateur. Il
+joue en boucle ; Espace = pause, ← / → = 5 s. `?t=58` fige l’image à 58 s.
+
+## Version avec musique
+
+```bash
+node film/ajouter-musique.js film/musique/<piste>.mp3
+#   → film/sortie/tav-presentation-16x9-musique.mp4 (image copiée, non réencodée)
+```
+
+La piste est posée **en boucle**, avec un fondu enchaîné à chaque raccord, puis
+normalisée, avec un fondu d’entrée et un fondu de sortie. Le film muet reste la
+référence.
+
+⛔ **Aucune piste sans licence écrite**, consignée dans `film/musique/SOURCE.md`
+(titre, auteur, source, licence, où la preuve est archivée). Un titre du
+commerce enregistré depuis une application de streaming **n’a pas** cette
+licence : l’abonnement permet d’écouter, pas de mettre la musique sur une vidéo
+diffusée ou projetée. Une réclamation sur la vidéo d’une collectivité ne se règle
+pas en retirant le post. Sources sûres : bibliothèque audio de YouTube, Pixabay
+Music, Free Music Archive (CC-BY, crédit à afficher), ou une licence achetée.
+
+## Où se règle quoi
+
+- **Durées et ordre des scènes** : la table `SCENES` en tête du script de
+  `presentation.html`. `filmDuree` en est la **somme**. Pour caler le film sur une
+  durée cible, on lit cette somme ; aucun instant absolu n’est écrit ailleurs.
+  Rallonger une scène décale proprement toutes les suivantes.
+- **Transitions** : le champ `entree` de chaque scène (`fondu`, `volet`, `lame`),
+  durée `TRANSITION`.
+- **Textes** : dans le HTML, une `<section class="couche">` par scène.
+- **Instants internes à une scène** (tel texte apparaît à 1,2 s) : dans la fonction
+  `RENDUS[n]` de la scène, en temps **local**.
+- **Format** : table `GEO` dans la page (géométrie) et table `FORMATS` dans
+  `rendre-video.js` (taille, `crf`, plafond de poids). Un second format (vertical)
+  s’ajoute par `?format=…` : une entrée dans chaque table et des règles CSS sous
+  `html.format-…`, **sans** toucher aux scènes, aux durées ni aux textes.
+- **Poids** : `crf` par format. Le 16:9 se projette, donc `crf 18` sans plafond.
+  Un format envoyé par message (WhatsApp refuse au-delà d’environ 16 Mo) aurait
+  un `crf` plus élevé et `plafondMo: 16` ; le rendu échoue s’il le dépasse.
+  **Après chaque rallonge, vérifier le poids**, pas seulement la durée : le script
+  l’affiche à la fin.
+
+## Pièges évités
+
+- ⛔ **Aucune animation CSS, aucun `@keyframes`, aucune transition, aucun
+  `setInterval`.** Tout mouvement est une fonction pure de `t`, calculée dans
+  `filmSeek`. Une animation CSS ne bougerait pas entre deux captures, et
+  `prefers-reduced-motion` la neutraliserait : la page resterait figée **sans
+  erreur**. `rendre-video.js` refuse de rendre s’il en trouve une, rend **exprès**
+  sous `reducedMotion: 'reduce'`, et vérifie que deux instants différents donnent
+  deux images différentes.
+- **Images par un tuyau** (`-f image2pipe`), jamais sur le disque : 120 s × 30 i/s
+  en PNG, c’est plus de 2 Go de fichiers temporaires. Le script attend ffmpeg
+  quand il n’avale plus (contre-pression), au lieu d’empiler en mémoire.
+- **`-pix_fmt yuv420p`** : sans lui, le fichier ne s’ouvre pas sur la moitié des
+  téléphones, et QuickTime affiche un écran noir. `-movflags +faststart` : la
+  lecture démarre avant la fin du téléchargement.
+- **Police intégrée en base64** : Chromium refuse une police chargée en `file://`
+  depuis une page en `file://`. Le film partirait en police système, sans erreur.
+  Le rendu vérifie que Nunito est chargée.
+- **Aucune requête réseau** : le rendu refuse et liste toute requête autre que la
+  page elle-même.
+- **Le doigt touche le bon bouton** : ses cibles sont mesurées dans le DOM
+  (`centreDe`, par `offsetLeft`/`offsetTop`, insensibles aux transformations),
+  pas recopiées à la main.
+
+## ⛔ Ce que le film affirme, et d’où ça vient
+
+Rien n’est inventé. Toute nouvelle affirmation doit avoir une source ici.
+
+| Affirmation | Source |
+|---|---|
+| 25 communes, leurs noms | Porteur, 9 décembre 2026 |
+| 0 vraie application citoyenne · 1 signalement en ligne · 6 panneaux d’affichage payants · 4 sans site | Étude des sites communaux (expression de besoin) + porteur |
+| Tuiles d’accueil, six catégories de signalement | BF-26 ; migration `0021` |
+| Scène 5, « construit » : actualités et notifications, agenda, signaler, boîte à idées, MEL, Ma mairie, météo et alertes, déchets, urbanisme, village en 3D, « Je viens d’emménager », urgences, personnalisation, version bureau, installable | Décisions 0022, 0054, 0014/0044, 0040, 0027, 0051, 0024/0043, 0055, 0026, 0049, 0035, 0046, 0029, 0048 |
+| Scène 5, « bientôt » : sondages, documents officiels, associations, entreprises, carburants, transports, randonnées | Écrans « à venir » (décision 0034), tuiles de phase 2 (BF-27). ⛔ Réservation de salles **absente** : phase 3, conditionnelle. **Revoir cette scène quand l’un d’eux ouvre.** |
+| Signalement sans compte, e-mail à la mairie, réponse en notification | BF-11, BF-54, décision 0014 |
+| Canal de la comcom distinct, alertes partout | BF-06, décision 0012 |
+| Données renseignées au code INSEE | BF-30 |
+| Agenda du territoire, changer de commune sans réinstaller | BF-31, BF-35, décisions 0037 et 0054 |
+| ~1 h de formulaire, 2 admins, lien par e-mail | BF-61, décision 0006 |
+| Données des habitants hébergées en France | Décision 0053 (ce qui reste hors de France ne porte aucune donnée d’habitant) |
+| IA française | Porteur (Mistral) — **sans nom ni logo d’éditeur** |
+| Moins de 1 000 € par an pour tout le territoire | Porteur, 9 décembre 2026 |
+| Toutes les communes en ligne en moins de 30 jours | Porteur, 9 décembre 2026 |
+
+**Aucun logo de tiers, aucune mention de soutien, de label ou de partenariat**
+(ni CCTVL, ni éditeur, ni prix reçu par MAT) sans accord écrit du porteur. Dire
+qu’on utilise un outil et dire qu’on est approuvé par son éditeur sont deux
+affirmations différentes. Les sources de données (Météo-France, Géoportail…) ne
+sont donc pas nommées.
+
+Les représentations sont **abstraites** et le disent : la constellation de la
+scène 1 n’est pas une carte (une commune mal placée se verrait), les couleurs
+des communes sont « choisies pour l’illustration », les lettres dans les
+pastilles ne sont pas des blasons, et les cartes d’agenda n’ont pas de titre (un
+titre inventé sous le nom d’une vraie commune se lirait comme une annonce : leçon
+du film de MAT, ADR-0050 de `app-mezieres`).
