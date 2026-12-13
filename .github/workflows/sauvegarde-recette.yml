@@ -98,8 +98,11 @@ jobs:
             node scripts/demarrer.js > serveur.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:3000/sante >/dev/null && break; sleep 1; done
           adresse=$(PGOPTIONS='-c app.role=super_admin' psql "$RESTAURE_URL" -Atc \
-            "SELECT hote || ' ' || chemin FROM domaine WHERE commune_id IS NOT NULL ORDER BY hote, chemin LIMIT 1")
-          [ -n "$adresse" ] || { cat serveur.log; echo "::error::aucune adresse de commune dans la base restaurée"; exit 1; }
+            "SELECT d.hote || ' ' || d.chemin FROM domaine d JOIN commune c ON c.id = d.commune_id
+              WHERE c.statut IN ('active', 'en_arrivee') ORDER BY d.hote, d.chemin LIMIT 1")
+          # Seules les communes servies (lib/resolution.js, STATUTS_SERVIS) : une commune
+          # seulement importée a une adresse mais répond 404, et c’est voulu.
+          [ -n "$adresse" ] || { cat serveur.log; echo "::error::aucune commune servie dans la base restaurée"; exit 1; }
           set -- $adresse
           code=$(curl -s -o page.html -w '%{http_code}' -H "Host: $1" "localhost:3000$2")
           cat serveur.log
