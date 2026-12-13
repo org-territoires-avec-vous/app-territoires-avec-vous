@@ -20,8 +20,8 @@ const ADMINS = {
   B: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: B },
 };
 // Rendu par rubriques (décision 0033) : l’ordre est celui des rubriques, puis celui de la grille.
-const DEFAUT = ['MEL', 'Je viens d’emménager', 'Mon village', 'Documents officiels', 'Actualités', 'Agenda', 'Vos idées', 'Sondage citoyen',
-  'Signalement', 'Contacter la mairie', 'Associations', 'Entreprises et services', 'Services du territoire'];
+const DEFAUT = ['MEL', 'Je viens d’emménager', 'Mon village', 'Documents officiels', 'Actualités', 'Agenda', 'Marchés', 'Vos idées', 'Sondage citoyen',
+  'Signalement', 'Contacter la mairie', 'Associations', 'Entreprises et services', 'Services du territoire', 'Carburants'];
 
 let pool; let serveur; let port;
 
@@ -74,12 +74,12 @@ const grilleDe = async (slug) => {
   return libelles(html.match(/<nav class="rubriques"[\s\S]*?<\/nav>/)[0]);
 };
 
-test('grille par défaut : les mêmes 13 tuiles dans les deux communes', opts, async () => {
+test('grille par défaut : les mêmes 15 tuiles dans les deux communes', opts, async () => {
   assert.deepEqual(await grilleDe('accueil-a'), DEFAUT);
   assert.deepEqual(await grilleDe('accueil-b'), DEFAUT);
   const r = await (await admin('A', 'GET')).json();
   assert.equal(r.personnalisee, false);
-  assert.equal(r.tuiles.length, 13);
+  assert.equal(r.tuiles.length, 15);
 });
 
 test('la mairie réordonne, masque et ajoute : l’habitant le voit, l’autre commune non', opts, async () => {
