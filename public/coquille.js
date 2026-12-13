@@ -300,7 +300,11 @@ async function marches() {
       : `Le ${jours(m)}, de ${heureMarche(m.heure_debut)} à ${heureMarche(m.heure_fin)} — ${periode(m)}` }),
     ...(p?.annule ? [el('p', { class: 'annulation', texte: `Annulé ce jour-là : ${p.motif}` })] : []),
     ...(avecOrigine ? [el('p', { class: 'origine' }, el('span', { 'aria-hidden': 'true', texte: '🏘️ ' }), origine(m))] : []),
-    el('p', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), `Lieu : ${m.lieu}`));
+    el('p', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), `Lieu : ${m.lieu}`),
+    // Relevé par l’office de tourisme (décision 0067) : la source et sa date, jamais tues.
+    ...(m.source ? [el('p', { class: 'marche-source' }, 'Source : ',
+      lienExterne(m.source.url, m.source.libelle),
+      ` (relevé le ${dateFr(`${m.source.releve}T12:00:00Z`)})`)] : []));
   const rendre = (liste, avecOrigine) => {
     const blocs = [];
     for (const [g, libelle] of GROUPES_MARCHE) {

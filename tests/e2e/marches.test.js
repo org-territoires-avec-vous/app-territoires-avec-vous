@@ -22,18 +22,27 @@ const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
 const T = uid(6701); const A = uid(6711); const B = uid(6712); const C = uid(6713); const U = uid(6791);
 const MAIRIE_A = { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: A };
+// Mêmes identifiants que tests/db/marches.test.js : le SIREN des marchés proposés est unique en base.
+const TP = uid(8903); const P = uid(8915);
+const MAIRIE_P = { utilisateur_id: U, role: 'admin_commune', territoire_id: TP, commune_id: P };
 
 let pool; let serveur; let navigateur; let base;
 async function nettoyer(c) {
-  await c.query('DELETE FROM marche WHERE territoire_id = $1', [T]);
-  await c.query(`DELETE FROM domaine WHERE hote = 'localhost' AND territoire_id = $1`, [T]);
+  for (const t of [T, TP]) {
+    await c.query('DELETE FROM marche WHERE territoire_id = $1', [t]);
+    await c.query(`DELETE FROM domaine WHERE hote = 'localhost' AND territoire_id = $1`, [t]);
+  }
 }
 
 before(async () => {
   if (!url) return;
   await enSuperAdmin(url, async (c) => {
     await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000671', 'CC des Marchés', true) ON CONFLICT (id) DO NOTHING`, [T]);
+    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '200070183', 'CC Marchés proposés', true) ON CONFLICT (id) DO NOTHING`, [TP]);
     await nettoyer(c);
+    await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut, latitude, longitude)
+                   VALUES ($1, $2, '99895', 'Beaugency', 'marche-p', true, 'active', 47.78, 1.63) ON CONFLICT (id) DO NOTHING`, [P, TP]);
+    await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ('localhost', '/marche-p/', $1, $2, 'provisoire')`, [TP, P]);
     await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut, latitude, longitude) VALUES
                      ($1, $4, '99671', 'Marchande A', 'marchande-a', true, 'active', 47.8, 1.7),
                      ($2, $4, '99672', 'Marchande B', 'marchande-b', true, 'active', 47.9, 1.8),
@@ -47,7 +56,11 @@ before(async () => {
   });
   pool = creerPool(url);
   serveur = construireApp({ pool, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerPush: null,
-    authentifier: async (req) => (req.originalUrl.startsWith('/marchande-a/admin') || req.originalUrl.startsWith('/marchande-a/api/admin') ? MAIRIE_A : null) }).listen(0);
+    authentifier: async (req) => {
+      if (req.originalUrl.startsWith('/marchande-a/admin') || req.originalUrl.startsWith('/marchande-a/api/admin')) return MAIRIE_A;
+      if (req.originalUrl.startsWith('/marche-p/admin') || req.originalUrl.startsWith('/marche-p/api/admin')) return MAIRIE_P;
+      return null;
+    } }).listen(0);
   base = `http://localhost:${serveur.address().port}`;
   navigateur = await chromium.launch();
 });
@@ -141,3 +154,27 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     await contexte.close();
   });
 }
+
+test('marchés de l’office de tourisme : proposés, ajoutés en un clic, affichés avec leur source', opts, async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 1280, height: 900 } });
+  await couperReseauExterne(contexte);
+  const page = await contexte.newPage();
+  await page.goto(`${base}/marche-p/admin#onglet-marches`);
+  const p = page.locator('#onglet-marches');
+  await p.getByRole('heading', { name: 'Proposés par l’office de tourisme (3)', level: 3 }).waitFor();
+  await mesurer(page, 'main');
+  await p.getByRole('button', { name: 'Ajouter « Marché du mardi » (Quartier Garambault)' }).click();
+  await page.getByText('« Marché du mardi » ajouté.').waitFor();
+  await p.getByRole('heading', { name: 'Proposés par l’office de tourisme (2)', level: 3 }).waitFor();
+  await p.getByText('mardi · 08:00–12:00 · toute l’année · affiché · source : Office de tourisme des Terres du Val de Loire').waitFor();
+
+  await page.goto(`${base}/marche-p/plan-du-site`);
+  await page.getByRole('link', { name: 'Marchés' }).click();
+  const zone = page.locator('#marches');
+  const lien = zone.getByRole('link', { name: 'Office de tourisme des Terres du Val de Loire (nouvelle fenêtre)' }).first();
+  await lien.waitFor();
+  assert.equal(await lien.getAttribute('href'), 'https://www.tourisme-terresduvaldeloire.fr/marches/');
+  assert.match(await zone.locator('p.marche-source').first().innerText(), /^Source : Office de tourisme des Terres du Val de Loire \(nouvelle fenêtre\) \(relevé le 13 décembre 2026\)$/);
+  await mesurer(page);
+  await contexte.close();
+});
