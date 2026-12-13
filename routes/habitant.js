@@ -119,6 +119,24 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     };
   }));
 
+  // Associations et entreprises (T31, décision 0067) : lues sur le site de la
+  // commune et dans Sirene, publiées sans relecture, avec leur source et leur
+  // date. Sans lecture réussie, la liste est vide et l’écran le dit.
+  router.get('/api/annuaire/:genre', avecCommune(async (q, req, a) => {
+    const genre = { associations: 'association', entreprises: 'entreprise' }[req.params.genre];
+    if (!genre) return { statut: 404, corps: { erreur: 'introuvable' } };
+    const { rows } = await q.query('SELECT * FROM app.annuaire($1)', [genre]);
+    const { rows: [p] } = await q.query(
+      'SELECT associations_le, associations_url, entreprises_le FROM commune_preference WHERE commune_id = $1', [a.commune_id],
+    );
+    return {
+      genre,
+      lu_le: (genre === 'association' ? p?.associations_le : p?.entreprises_le) ?? null,
+      source_url: genre === 'association' ? (p?.associations_url ?? null) : null,
+      fiches: rows.map(({ source, source_url: _s, lu_le: _l, ...f }) => f),
+    };
+  }));
+
   // Marchés du territoire (T27, décision 0057) : ceux de toutes les communes
   // servies, avec leurs passages des sept jours à venir, comptés en dates de
   // calendrier de Paris (lib/marches.js) ; une date annulée reste, marquée.

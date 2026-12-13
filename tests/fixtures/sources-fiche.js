@@ -23,6 +23,7 @@ export const ANNUAIRE = {
       ]),
       telephone: JSON.stringify([{ valeur: '01 00 00 00 01', description: '' }]),
       adresse_courriel: 'Mairie@essai.invalid',
+      site_internet: JSON.stringify([{ libelle: '', valeur: 'https://www.commune-fictive.invalid/' }]),
       plage_ouverture: JSON.stringify([
         { nom_jour_debut: 'Lundi', nom_jour_fin: 'Vendredi', valeur_heure_debut_1: '08:30:00', valeur_heure_fin_1: '12:00:00',
           valeur_heure_debut_2: '14:00:00', valeur_heure_fin_2: '17:30:00', commentaire: '' },

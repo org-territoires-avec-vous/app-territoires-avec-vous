@@ -194,6 +194,18 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 - Base : migration `0042_transports_temps_reel.sql` (`transport_flux`, `transport_rt`, `transport_alerte` ; trajet, jour de service, quai, ligne et rang sur `transport_depart`).
 - Tests : `tests/transports-rt.test.js` (protobuf, propagation, suppressions, alertes, figé), `tests/db/transports.test.js`, `tests/e2e/transports.test.js` (flux fabriqués : `tests/fixtures/gtfs-rt.js`).
 
+### Entreprises et associations (T31, décision 0067)
+
+- Tâche horaire (`lib/annuaire.js`, lancée par `lib/taches.js`) : trois communes par genre et par tour, relues chaque semaine, retentées le lendemain après un échec (`app.annuaires_a_lire()`). Publication **sans relecture**.
+- Associations (`lib/annuaire-site.js`) : page « associations » du site de la commune, cherchée depuis le site internet de la fiche mairie (relevé dans l’Annuaire de l’administration, ou saisi) ou saisie par la mairie ; lecture par le scanner de `lib/scan-site.js` (mêmes garde-fous SSRF, 15 pages au plus, liens « associations » d’abord). Mot pour mot, sans IA : listes, tableaux ou intertitres ; contacts pris dans le bloc de l’association seulement.
+- Entreprises (`lib/annuaire-sirene.js`) : API Recherche d’entreprises (Sirene), établissements actifs et diffusibles **situés dans la commune**, codes NAF retenus (commerce, artisanat, restauration, santé…), nom = enseigne ou nom commercial ; entrepreneur individuel sans enseigne écarté (ce serait le nom d’une personne).
+- Garde-fous : site injoignable (aucune page lue) = panne ; page lue sans association = échec, jamais « 0 » ; liste réduite de plus de moitié (4 fiches au moins avant) refusée, « anomalie » ; dans les trois cas la liste précédente reste et, si elle existait, une alerte part au super-admin (une par jour, `annuaire:<genre>:<commune>:AAAA-MM-JJ`).
+- Habitant : `GET api/annuaire/associations|entreprises` (fiches non masquées, date de lecture, page source pour les associations). Écrans `#associations` et `#entreprises` (entreprises groupées par activité ; champ de recherche au-delà de 10 fiches).
+- Mairie, onglet « Annuaire » : `GET api/admin/annuaire`, `PUT …/page` `{page}` (https ou `null`), `POST …/lire` `{genre}` (5 par heure), `POST …/masquer` `{genre, cle, motif}` (motif obligatoire, survit aux lectures suivantes), `POST …/afficher`. Journal `annuaire.*`. Une mairie n’écrit jamais une fiche (RLS).
+- MEL lit la même table (`app.annuaire`) : la liste entière si la question porte sur les associations ou les entreprises, sinon les seules fiches qui partagent un mot avec la question.
+- Base : migration `0046_annuaire.sql` (`annuaire_fiche` : écrite par la tâche ; `annuaire_masque` : par la mairie ; `commune_fiche.site_internet`).
+- Tests : `tests/annuaire.test.js` (extraction, Sirene — fixture `tests/fixtures/annuaire.js`), `tests/db/annuaire.test.js`, `tests/e2e/annuaire.test.js`. ⚠️ `recherche-entreprises.api.gouv.fr` n’est pas joignable depuis l’environnement de développement : la forme des réponses suit le code source officiel de l’API et se vérifie à la première lecture en recette, comme la lecture des sites des communes réelles.
+
 ### Déchetteries (T16, décision 0025)
 
 - Comcom (`routes/dechetteries.js`, admin du territoire) : `GET`/`POST /api/admin/territoire/dechetteries`, `PUT …/:id` `{nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver, dechets_acceptes, actif}` (horaires `[{jour 1–7, ouverture, fermeture}]`, bascules `MM-JJ`), `PUT …/:id/fermetures` `{fermetures: [{du, au, motif}]}`.

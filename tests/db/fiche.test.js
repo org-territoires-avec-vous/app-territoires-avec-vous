@@ -69,7 +69,7 @@ test('activation : fiche préremplie, chaque champ avec sa source et « à véri
   const r = await api('territoire', `/api/admin/territoire/communes/${A}/activer`, {});
   assert.equal(r.status, 200);
   assert.deepEqual(r.corps.sources.map((s) => s.etat), ['ok', 'ok', 'ok']);
-  assert.deepEqual(r.corps.prerempli.sort(), ['adresse_mairie', 'elus', 'email', 'horaires', 'plu_lien', 'plu_zone_mairie', 'sans_plu', 'telephone']);
+  assert.deepEqual(r.corps.prerempli.sort(), ['adresse_mairie', 'elus', 'email', 'horaires', 'plu_lien', 'plu_zone_mairie', 'sans_plu', 'site_internet', 'telephone']);
 
   const { corps: f } = await api('A', '/api/admin/fiche');
   assert.equal(f.champs.horaires.valeur[0].du, 'Lundi');

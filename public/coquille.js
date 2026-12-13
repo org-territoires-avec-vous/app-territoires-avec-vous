@@ -209,6 +209,106 @@ async function services() {
       : [el('div', { class: 'etat-vide' }, el('p', { texte: 'Aucun service de l’intercommunalité n’est encore renseigné pour la commune.' }))]));
 }
 
+// Associations et entreprises (T31, décision 0067) : lues sur le site de la
+// commune et dans Sirene, publiées sans relecture. Chaque liste dit sa source
+// et sa date ; rien d’inventé (un contact absent ne s’affiche pas). Au-delà de
+// dix fiches, un champ de recherche filtre par nom, activité ou texte.
+function contactsAnnuaire(f) {
+  const liens = [
+    ...(f.telephone ? [el('a', { href: `tel:${f.telephone.replace(/[^\d+]/g, '')}` }, el('span', { 'aria-hidden': 'true', texte: '📞 ' }), f.telephone)] : []),
+    ...(f.email ? [el('a', { href: `mailto:${f.email}` }, el('span', { 'aria-hidden': 'true', texte: '✉️ ' }), f.email)] : []),
+    ...(f.site ? [el('a', { href: f.site, rel: 'noopener' }, el('span', { 'aria-hidden': 'true', texte: '🔗 ' }), `Site de ${f.nom}`)] : []),
+  ];
+  return liens.length ? [el('p', { class: 'contacts' }, ...liens)] : [];
+}
+function rechercheAnnuaire(id, libelle, cartes, compte) {
+  if (cartes.length <= 10) return [];
+  const champRecherche = el('input', { id, type: 'search', autocomplete: 'off' });
+  const statut = el('p', { role: 'status', class: 'aide' });
+  champRecherche.addEventListener('input', () => {
+    const t = champRecherche.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    let n = 0;
+    for (const c of cartes) {
+      const ok = !t || c.dataset.texte.includes(t);
+      c.hidden = !ok;
+      if (ok) n += 1;
+    }
+    for (const g of compte) g.hidden = !g.cartes.some((c) => !c.hidden);
+    statut.textContent = t ? `${n} résultat${n > 1 ? 's' : ''}` : '';
+  });
+  return [el('p', { class: 'recherche-annuaire' }, el('label', { for: id, texte: libelle }), champRecherche), statut];
+}
+const texteRecherche = (f) => [f.nom, f.activite, f.description].filter(Boolean).join(' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+async function associations() {
+  const zone = $('#associations');
+  if (!zone) return;
+  let r;
+  try { r = await json('api/annuaire/associations'); } catch {
+    zone.replaceChildren(el('h2', { texte: 'Associations' }), el('p', { texte: INDISPONIBLE })); return;
+  }
+  if (!r.fiches.length) {
+    zone.replaceChildren(el('h2', { texte: 'Associations' }),
+      el('div', { class: 'etat-vide' }, el('p', { texte: 'La liste des associations n’est pas encore publiée par la mairie.' })));
+    return;
+  }
+  const cartes = r.fiches.map((f) => {
+    const c = el('article', { class: 'publication service' },
+      el('h3', { texte: f.nom }),
+      ...(f.description ? [el('p', { texte: f.description })] : []),
+      ...contactsAnnuaire(f));
+    c.dataset.texte = texteRecherche(f);
+    return c;
+  });
+  zone.replaceChildren(
+    el('h2', { texte: 'Associations' }),
+    el('p', { class: 'aide', texte: `Telles que la mairie les présente sur le site de la commune${r.lu_le ? ` (lu le ${dateLongue(r.lu_le)})` : ''}.` }),
+    ...(r.source_url ? [el('p', { class: 'lien-source' }, el('a', { href: r.source_url, rel: 'noopener' },
+      el('span', { 'aria-hidden': 'true', texte: '🔗 ' }), 'Page des associations sur le site de la commune'))] : []),
+    ...rechercheAnnuaire('recherche-associations', 'Rechercher une association', cartes, []),
+    ...cartes);
+}
+
+async function entreprises() {
+  const zone = $('#entreprises');
+  if (!zone) return;
+  let r;
+  try { r = await json('api/annuaire/entreprises'); } catch {
+    zone.replaceChildren(el('h2', { texte: 'Entreprises et services' }), el('p', { texte: INDISPONIBLE })); return;
+  }
+  if (!r.fiches.length) {
+    zone.replaceChildren(el('h2', { texte: 'Entreprises et services' }),
+      el('div', { class: 'etat-vide' }, el('p', { texte: 'La liste des entreprises de la commune n’est pas encore disponible.' })));
+    return;
+  }
+  const parActivite = new Map();
+  for (const f of r.fiches) {
+    const k = f.activite ?? 'Autres activités';
+    if (!parActivite.has(k)) parActivite.set(k, []);
+    parActivite.get(k).push(f);
+  }
+  const groupes = [...parActivite].sort(([a], [b]) => a.localeCompare(b, 'fr')).map(([activite, liste]) => {
+    const cartes = liste.map((f) => {
+      const c = el('article', { class: 'publication service' },
+        el('h4', { texte: f.nom }),
+        ...(f.adresse ? [el('p', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), f.adresse)] : []),
+        ...(f.description ? [el('p', { texte: f.description })] : []),
+        ...contactsAnnuaire(f));
+      c.dataset.texte = texteRecherche(f);
+      return c;
+    });
+    const bloc = el('section', { class: 'groupe-annuaire' }, el('h3', { texte: activite }), ...cartes);
+    return { bloc, cartes };
+  });
+  const toutes = groupes.flatMap((g) => g.cartes);
+  const compte = groupes.map((g) => ({ cartes: g.cartes, set hidden(v) { g.bloc.hidden = v; } }));
+  zone.replaceChildren(
+    el('h2', { texte: 'Entreprises et services' }),
+    el('p', { class: 'aide', texte: `Les entreprises de la commune qui accueillent du public, d’après le répertoire Sirene de l’Insee${r.lu_le ? ` (lu le ${dateLongue(r.lu_le)})` : ''}.` }),
+    ...rechercheAnnuaire('recherche-entreprises', 'Rechercher une entreprise ou une activité', toutes, compte),
+    ...groupes.map((g) => g.bloc));
+}
+
 // Agenda (T23) : événements à venir de la commune et ceux du territoire qu’elle relaie.
 const quand = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Europe/Paris' }).format(new Date(d));
 async function agenda() {
@@ -1771,4 +1871,4 @@ fenetres();
 bandeauInstallation();
 suivreLecture();
 guideArrivee();
-for (const f of [installation, essentiel, bandeau, actualites, communes, services, marches, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
+for (const f of [installation, essentiel, bandeau, actualites, communes, services, associations, entreprises, marches, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
