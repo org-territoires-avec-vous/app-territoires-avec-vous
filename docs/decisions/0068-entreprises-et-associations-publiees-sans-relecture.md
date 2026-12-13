@@ -41,4 +41,9 @@
   - Adresse du site : champ `site_internet` de la fiche mairie, relevé dans l’Annuaire de l’administration (https seulement) ou saisi par la mairie.
   - Un site qui ne répond pas du tout (aucune page lue) est une **panne**, pas « aucune page associations » : sinon une coupure se lirait comme une commune sans page.
   - Une mairie n’écrit jamais une fiche (RLS : la tâche et le super-admin seuls) ; elle masque, avec un motif.
-  - Reste pour la seconde partie : « C’est mon entreprise / mon association », « Mon association n’y est pas », saisie de complément dans la console, récapitulatif du mail quotidien.
+- **Révision du 13 décembre 2026 (porteur) — la preuve par le code** : SIRET et n° RNA sont **publics** ; un code envoyé à l’adresse **saisie** ne prouverait que la possession d’une boîte aux lettres, et n’importe qui ferait retirer un concurrent. Retenu :
+  - le code part à l’adresse **déjà vérifiée** (celle qui a complété la fiche), sinon à l’adresse que la fiche **porte** (lue sur le site de la commune), sinon à l’adresse saisie ; la réponse ne la montre que masquée (« c…@exemple.fr ») ;
+  - un retrait n’est qu’un **masque** (motif « Retrait demandé par l’intéressé », adresse gardée pour la mairie), que la mairie lève par « Afficher à nouveau » ;
+  - chaque geste (complément, retrait, déclaration) est nommé dans un **mail quotidien** aux admins de la commune, à partir de 7 h ; rien n’est à valider ;
+  - code : 15 minutes, usage unique, 5 essais, empreinte seule en base, lié au jeton de la demande ; 5 demandes par heure et par adresse destinataire, 20 par adresse IP.
+- **Mise en œuvre (T31, seconde partie)** : migration `0047_annuaire_interesses.sql` (`annuaire_complement`, `annuaire_demande`, `annuaire_evenement`, fonctions `app.annuaire_demander` / `app.annuaire_confirmer`), `lib/annuaire-interesses.js`, routes `POST api/annuaire/demande` et `…/confirmer`. Une association déclarée (`rna:<n°>`, source `declaration`) n’est jamais retirée par une lecture du site. Pas encore : le **logo** (envoi de fichier), ni la saisie de complément par la mairie dans la console (elle masque, elle n’édite pas).

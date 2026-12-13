@@ -38,7 +38,9 @@ async function fetchAnnuaire(adresse) {
 }
 
 let pool; let serveur; let navigateur; let base;
+const mails = [];
 async function nettoyer(c) {
+  for (const tb of ['annuaire_evenement', 'annuaire_demande', 'annuaire_complement']) await c.query(`DELETE FROM ${tb} WHERE territoire_id = $1`, [T]);
   await c.query('DELETE FROM annuaire_masque WHERE territoire_id = $1', [T]);
   await c.query('DELETE FROM annuaire_fiche WHERE territoire_id = $1', [T]);
   await c.query('DELETE FROM commune_preference WHERE territoire_id = $1', [T]);
@@ -60,7 +62,7 @@ before(async () => {
                      ('localhost', '/annuaire-a/', $1, $2, 'provisoire'), ('localhost', '/annuaire-b/', $1, $3, 'provisoire')`, [T, A, B]);
   });
   pool = creerPool(url);
-  serveur = construireApp({ pool, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerPush: null,
+  serveur = construireApp({ pool, envoyerMail: async (m) => { mails.push(m); }, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerPush: null,
     fetchAnnuaire, lookupAnnuaire: async () => [{ address: '203.0.113.10', family: 4 }], limiteAnnuaire: () => true,
     authentifier: async (req) => (req.originalUrl.startsWith('/annuaire-a/admin') || req.originalUrl.startsWith('/annuaire-a/api/admin') ? MAIRIE_A : null) }).listen(0);
   base = `http://localhost:${serveur.address().port}`;
@@ -151,3 +153,43 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     await contexte.close();
   });
 }
+
+test('mobile : « C’est mon association » complète la fiche ; « Votre association n’y est pas ? » la publie', opts, async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 390, height: 900 } });
+  await couperReseauExterne(contexte);
+  const page = await contexte.newPage();
+  const email = `asso-${Date.now()}@essai.invalid`;
+  const code = () => /([0-9]{3}) ([0-9]{3})/.exec(mails.at(-1).texte).slice(1).join('');
+  await page.goto(`${base}/annuaire-a/#associations`);
+  const carte = page.locator('#associations article', { has: page.getByRole('heading', { name: 'Association n°2', exact: true }) });
+  await carte.getByText('C’est mon association').click();
+  await carte.getByLabel('Numéro RNA de l’association (commence par W)').fill('W451000002');
+  await carte.getByLabel('Présentation (facultatif)').fill('Randonnées le dimanche matin.');
+  await carte.getByLabel('Votre adresse e-mail, pour recevoir le code').fill(email);
+  await mesurer(page);
+  await carte.getByRole('button', { name: 'Recevoir le code' }).click();
+  await carte.getByText(/Un code a été envoyé à a…@essai\.invalid/).waitFor();
+  assert.equal(mails.at(-1).a, email);
+  await carte.getByLabel('Code reçu par e-mail (6 chiffres)').fill(code());
+  await carte.getByRole('button', { name: 'Valider' }).click();
+  await carte.getByText('C’est fait : la fiche est complétée.').waitFor();
+  const apres = page.locator('#associations article', { has: page.getByRole('heading', { name: 'Association n°2', exact: true }) });
+  await apres.getByText('Complété par l’association.').waitFor();
+  await apres.getByText('Randonnées le dimanche matin.').waitFor();
+  await mesurer(page);
+
+  await page.goto(`${base}/annuaire-b/#associations`);
+  const zb = page.locator('#associations');
+  await zb.getByText('Votre association n’y est pas ?').click();
+  await zb.getByLabel('Numéro RNA de l’association (commence par W)').fill('W451000077');
+  await zb.getByLabel('Nom de l’association').fill('Les Amis du Four');
+  await zb.getByLabel('Votre adresse e-mail, pour recevoir le code').fill(email);
+  await zb.getByRole('button', { name: 'Recevoir le code' }).click();
+  await zb.getByText(/Un code a été envoyé/).waitFor(); // avant de lire le mail : code() est évalué tout de suite
+  await zb.getByLabel('Code reçu par e-mail (6 chiffres)').fill(code());
+  await zb.getByRole('button', { name: 'Valider' }).click();
+  await zb.getByRole('heading', { name: 'Les Amis du Four', level: 3 }).waitFor();
+  await zb.getByText('Déclarée par l’association.').waitFor();
+  await mesurer(page);
+  await contexte.close();
+});

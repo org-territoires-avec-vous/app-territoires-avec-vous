@@ -10,7 +10,7 @@ import { lireAdresseSite } from '../lib/scan-site.js';
 import { GENRES, importerAssociations, importerEntreprises } from '../lib/annuaire.js';
 import { creerLimite } from '../lib/limite.js';
 
-const CLE = /^(siret:[0-9]{14}|nom:[a-z0-9 ]{1,200})$/;
+const CLE = /^(siret:[0-9]{14}|nom:[a-z0-9 ]{1,200}|rna:W[0-9A-Z]{9})$/;
 const limiteLecture = creerLimite({ max: 5, fenetreMs: 3600_000 });
 
 export async function lireAnnuaireAdmin(q, communeId) {
@@ -21,14 +21,16 @@ export async function lireAnnuaireAdmin(q, communeId) {
       WHERE c.id = $1`, [communeId],
   );
   const { rows: fiches } = await q.query(
-    `SELECT f.genre, f.cle, f.nom, f.activite, f.description, f.adresse, f.telephone, f.email, f.site, f.source_url, f.lu_le,
-            m.motif AS masque_motif, m.le AS masque_le
+    `SELECT f.genre, f.cle, f.nom, f.activite, f.description, f.adresse, f.telephone, f.email, f.site, f.source, f.source_url, f.lu_le,
+            m.motif AS masque_motif, m.le AS masque_le, m.par_email AS masque_par,
+            k.par_email AS complete_par, k.le AS complete_le, k.identifiant AS complete_identifiant
        FROM annuaire_fiche f LEFT JOIN annuaire_masque m ON m.commune_id = f.commune_id AND m.genre = f.genre AND m.cle = f.cle
+       LEFT JOIN annuaire_complement k ON k.commune_id = f.commune_id AND k.genre = f.genre AND k.cle = f.cle
       WHERE f.commune_id = $1 ORDER BY f.genre, f.nom`, [communeId],
   );
   // Masques dont la fiche n’est plus dans la source : gardés, et montrés.
   const { rows: orphelins } = await q.query(
-    `SELECT m.genre, m.cle, m.nom, m.motif AS masque_motif, m.le AS masque_le FROM annuaire_masque m
+    `SELECT m.genre, m.cle, m.nom, m.motif AS masque_motif, m.le AS masque_le, m.par_email AS masque_par FROM annuaire_masque m
       WHERE m.commune_id = $1 AND NOT EXISTS (SELECT 1 FROM annuaire_fiche f WHERE f.commune_id = m.commune_id AND f.genre = m.genre AND f.cle = m.cle)
       ORDER BY m.genre, m.nom`, [communeId],
   );

@@ -1217,7 +1217,9 @@ CHARGEURS['onglet-annuaire'] = async function annuaire(p) {
     () => api('annuaire/afficher', 'POST', { genre, cle: f.cle }), () => recharger(p)), { 'aria-label': `Afficher à nouveau « ${f.nom} »` });
   const ligne = (genre) => (f) => elt('li', {},
     elt('span', { class: 'titre', texte: f.nom }),
-    elt('span', { class: 'meta', texte: [f.activite, f.adresse, f.masque_motif ? `masqué : ${f.masque_motif}` : 'affiché'].filter(Boolean).join(' · ') }),
+    elt('span', { class: 'meta', texte: [f.activite, f.adresse, f.source === 'declaration' ? 'déclarée par l’association' : null,
+      f.complete_par ? `complétée par ${f.complete_par}` : null,
+      f.masque_motif ? `masqué : ${f.masque_motif}${f.masque_par ? ` (${f.masque_par})` : ''}` : 'affiché'].filter(Boolean).join(' · ') }),
     f.masque_motif ? afficher(genre, f) : masquer(genre, f));
   const bloc = (titre, genre, s) => {
     const affichees = s.fiches.filter((f) => !f.masque_motif).length;
@@ -1234,7 +1236,7 @@ CHARGEURS['onglet-annuaire'] = async function annuaire(p) {
     'Laissée vide, la page est cherchée sur le site de la mairie. À renseigner si elle n’est pas trouvée.'),
   elt('button', { type: 'submit', texte: 'Enregistrer l’adresse' }));
   remplir(p, elt('h2', { texte: 'Annuaire' }), st,
-    elt('p', { class: 'aide', texte: 'Les associations sont lues sur la page de votre site qui les présente, les entreprises dans le répertoire Sirene de l’Insee. Tout est publié sans relecture et relu chaque semaine : vous n’avez rien à valider. Vous pouvez masquer une fiche, avec un motif.' }),
+    elt('p', { class: 'aide', texte: 'Les associations sont lues sur la page de votre site qui les présente, les entreprises dans le répertoire Sirene de l’Insee. Tout est publié sans relecture et relu chaque semaine : vous n’avez rien à valider. Vous pouvez masquer une fiche, avec un motif. Les entreprises et les associations peuvent compléter leur fiche ou en demander le retrait : vous en êtes informé chaque matin par e-mail, et « Afficher à nouveau » rétablit une fiche retirée à tort.' }),
     elt('h3', { texte: 'Associations' }),
     elt('p', { texte: d.site_internet ? `Site de la mairie : ${d.site_internet}` : 'Site de la mairie : non renseigné (onglet « Fiche mairie »).' }),
     d.associations.url ? elt('p', { texte: `Page lue : ${d.associations.url}` }) : null,
