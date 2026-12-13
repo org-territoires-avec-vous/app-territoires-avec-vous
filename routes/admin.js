@@ -24,7 +24,7 @@ import { ROUTES_MEL } from './mel.js';
 import { ROUTES_SUPERVISION } from './supervision.js';
 import { ROUTES_ARRIVEE } from './arrivee.js';
 import { lireRegle } from '../lib/urbanisme.js';
-import { ICONES_LIENS, grille, lireGrille, remplacerGrille } from '../lib/accueil.js';
+import { ICONES_LIENS, grille, grilleComplete, lireGrille, modulesParDefaut, remplacerGrille } from '../lib/accueil.js';
 import { journaliser } from '../lib/intervention.js';
 import { presenterFiche, validerChamps, CHAMPS, lireSaisie, saisirFiche } from '../lib/preremplissage.js';
 import { prefixeCommune, demanderEnvoi, verifierEnvoi, RefusFichier } from '../lib/fichiers.js';
@@ -313,9 +313,10 @@ export const ROUTES_ADMIN = [
     methode: 'get', chemin: '/api/admin/accueil',
     roles: ['admin_commune'],
     traiter: async (q, req) => {
-      const g = await grille(q, req.admin.commune_id);
-      // Modules déjà présents ailleurs sur l’accueil (météo, déchets, « Je participe ») : non proposés.
-      const { rows: modules } = await q.query('SELECT code, libelle, icone FROM module WHERE ancre IS NOT NULL AND ajoutable ORDER BY ordre_defaut NULLS LAST, code');
+      const g = await grilleComplete(q, req.admin.commune_id);
+      // Proposés à l’ajout : ni les modules déjà ailleurs sur l’accueil (météo,
+      // déchets, « Je participe »), ni les tuiles par défaut, toujours dans la grille.
+      const { rows: modules } = await q.query('SELECT code, libelle, icone FROM module WHERE ancre IS NOT NULL AND ajoutable AND NOT par_defaut ORDER BY ordre_defaut NULLS LAST, code');
       return { ...g, modules, icones_liens: ICONES_LIENS };
     },
   },
@@ -325,7 +326,7 @@ export const ROUTES_ADMIN = [
     roles: ['admin_commune'],
     executer: async (req, { pool }) => withContext(pool, contexteAdmin(req.admin), async (q) => {
       const { rows } = await q.query('SELECT code FROM module WHERE ancre IS NOT NULL');
-      const g = lireGrille(req.body.tuiles, new Set(rows.map((r) => r.code)));
+      const g = lireGrille(req.body.tuiles, new Set(rows.map((r) => r.code)), await modulesParDefaut(q));
       if (g.erreur) return { statut: 400, corps: { erreur: g.erreur } };
       // Logo d’un lien : une image publique de la commune (la RLS cache les autres).
       const images = [...new Set(g.tuiles.map((t) => t.image_media).filter(Boolean))];
@@ -335,7 +336,7 @@ export const ROUTES_ADMIN = [
       }
       await remplacerGrille(q, req.admin, g.tuiles);
       await journaliser(q, req.admin, req.admin.commune_id, { action: 'accueil.modifier', detail: { tuiles: g.tuiles.length } });
-      return { statut: 200, corps: await grille(q, req.admin.commune_id) };
+      return { statut: 200, corps: await grilleComplete(q, req.admin.commune_id) };
     }),
   },
   {

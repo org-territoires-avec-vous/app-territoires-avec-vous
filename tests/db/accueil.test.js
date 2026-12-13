@@ -88,15 +88,41 @@ test('la mairie réordonne, masque et ajoute : l’habitant le voit, l’autre c
     { libelle: 'Bibliothèque', url: 'https://bibliotheque.essai.invalid/' },
   ] });
   assert.equal(r.status, 200);
-  assert.deepEqual(await grilleDe('accueil-a'), ['Actualités', 'Contacter la mairie', 'Bibliothèque'], 'rangées par rubrique');
+  // Les tuiles par défaut non envoyées sont remises, visibles, à la fin : la
+  // mairie les masque, elle ne les retire pas.
+  const vues = await grilleDe('accueil-a');
+  assert.ok(!vues.includes('Agenda'), 'tuile masquée');
+  assert.ok(vues.includes('Bibliothèque'));
+  assert.deepEqual([...vues].filter((l) => l !== 'Bibliothèque').sort(), DEFAUT.filter((l) => l !== 'Agenda').sort());
   assert.deepEqual(await grilleDe('accueil-b'), DEFAUT);
   const html = await (await habitant('/accueil-a/')).text();
   assert.match(html, /href="https:\/\/bibliotheque\.essai\.invalid\/" rel="noopener" target="_blank"/);
   // L’admin voit la tuile masquée, l’habitant non.
   const g = await (await admin('A', 'GET')).json();
-  assert.deepEqual(g.tuiles.map((t) => [t.libelle, t.visible]), [['Contacter la mairie', true], ['Actualités', true], ['Agenda', false], ['Bibliothèque', true]]);
+  assert.deepEqual(g.tuiles.slice(0, 4).map((t) => [t.libelle, t.visible]), [['Contacter la mairie', true], ['Actualités', true], ['Agenda', false], ['Bibliothèque', true]]);
+  assert.equal(g.tuiles.length, DEFAUT.length + 1);
   const journal = await enSuperAdmin(url, (c) => c.query(`SELECT count(*)::int AS n FROM journal_admin WHERE commune_id = $1 AND action = 'accueil.modifier'`, [A]).then((x) => x.rows[0].n));
   assert.ok(journal >= 1);
+});
+
+test('tuiles par défaut : toujours dans la grille, jamais proposées à l’ajout', opts, async () => {
+  // Grille enregistrée avant l’arrivée d’une tuile par défaut (cas des grilles
+  // pleines, que les migrations sautaient) : la console la montre quand même.
+  await enSuperAdmin(url, async (c) => {
+    await c.query('DELETE FROM tuile WHERE commune_id = $1', [B]);
+    await c.query(`INSERT INTO tuile (territoire_id, commune_id, module, zone, ordre, visible) VALUES ($1, $2, 'mairie', 'accueil', 1, true), ($1, $2, 'carburants', 'accueil', 2, false)`, [T, B]);
+  });
+  const g = await (await admin('B', 'GET')).json();
+  assert.equal(g.tuiles.length, DEFAUT.length);
+  assert.deepEqual(g.tuiles.slice(0, 2).map((t) => [t.module, t.visible]), [['mairie', true], ['carburants', false]], 'une tuile masquée le reste');
+  assert.ok(g.tuiles.some((t) => t.module === 'transports' && t.visible));
+  assert.deepEqual(g.modules.filter((m) => ['services', 'carburants', 'transports', 'marches'].includes(m.code)), []);
+  // L’enregistrement remet les tuiles par défaut manquantes, la masquée reste masquée.
+  assert.equal((await admin('B', 'PUT', { tuiles: [{ module: 'mairie' }, { module: 'carburants', visible: false }] })).status, 200);
+  const ecrites = await enSuperAdmin(url, (c) => c.query(`SELECT module, visible FROM tuile WHERE commune_id = $1 AND zone = 'accueil'`, [B]).then((x) => x.rows));
+  assert.equal(ecrites.length, DEFAUT.length);
+  assert.deepEqual(ecrites.filter((t) => !t.visible).map((t) => t.module), ['carburants']);
+  await enSuperAdmin(url, (c) => c.query('DELETE FROM tuile WHERE commune_id = $1', [B]));
 });
 
 test('grille refusée : module inconnu, doublon, lien non https, tout masqué', opts, async () => {

@@ -249,7 +249,7 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 ### Photos, vidéo, logo, liens externes (décision 0041)
 
 - `POST /api/admin/publications` accepte `photos` (≤ 10 images publiques), `video` (média MP4, usage `video`, 50 Mo) et `video_accessible: true` (obligatoire avec une vidéo).
-- `PUT /api/admin/accueil` : un lien externe porte `icone` (liste `icones_liens` de `GET /api/admin/accueil`) ou `image_media` (image publique de la commune). Météo, déchets et « Je participe » ne sont pas proposés (`module.ajoutable`).
+- `PUT /api/admin/accueil` : un lien externe porte `icone` (liste `icones_liens` de `GET /api/admin/accueil`) ou `image_media` (image publique de la commune). Météo, déchets et « Je participe » ne sont pas proposés (`module.ajoutable`). Les tuiles par défaut sont toujours dans la grille (masquables, jamais proposées à l’ajout) : `GET` les montre même absentes, `PUT` remet les manquantes, 24 tuiles au plus (décision 0041, migration 0038).
 - Logo : envoyé en usage `identite`, enregistré par `PUT /api/admin/identite` (`logo_media`).
 
 ### FAQ saisie et lecture du site (décision 0042)

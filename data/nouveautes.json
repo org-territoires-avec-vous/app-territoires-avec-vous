@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.31",
+    "date": "2026-12-13",
+    "points": [
+      "Mairies : les tuiles de base (Services du territoire, Carburants, Bus et trains…) sont toujours dans la liste de l’accueil ; décochez-les pour les masquer."
+    ]
+  },
+  {
     "version": "0.30",
     "date": "2026-12-13",
     "points": [
