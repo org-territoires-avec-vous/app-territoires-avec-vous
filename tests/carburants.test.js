@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dateUtc, lireStation, lireDepartement, positionArrondie, FluxIndisponible, lireEnseignes, lireEnseignesDepartement, requeteEnseignes } from '../lib/carburants.js';
-import { affichage, ageJours, libelleAge, nomStation, ordonner, releveFr } from '../public/carburants.js';
+import { affichage, ageJours, fraicheur, libelleAge, nomStation, ordonner, releveFr } from '../public/carburants.js';
 import { flux } from './fixtures/carburants-flux.js';
 import { overpass } from './fixtures/overpass-enseignes.js';
 
@@ -157,4 +157,18 @@ test('tri par prix ou par distance ; une station sans distance est rangée à pa
   assert.deepEqual(p.sansPosition.map((v) => v.station.id), ['sans']);
   assert.equal(p.absentes, 1);
   assert.deepEqual(ordonner(l, 'gazole', 'distance').classees.map((v) => v.station.id), ['proche', 'moyen', 'loin']);
+});
+
+test('comme MAT : un relevé ancien ne passe jamais devant un relevé du jour, et se grise', () => {
+  const maintenant = new Date('2026-12-13T10:00:00Z');
+  const g = (p, maj) => [{ carburant: 'gazole', prix: p, maj }];
+  const l = [station('vieux', 1, g(1.5, '2026-12-08T07:00:00Z')), station('hier', 2, g(1.6, '2026-12-12T07:00:00Z')),
+    station('jour-cher', 9, g(1.9, '2026-12-13T07:00:00Z')), station('jour', 5, g(1.8, '2026-12-13T08:00:00Z')),
+    station('sans-vieux', null, g(1.4, '2026-12-01T07:00:00Z')), station('sans-jour', null, g(1.7, '2026-12-13T07:00:00Z'))];
+  const p = ordonner(l, 'gazole', 'prix', maintenant);
+  assert.deepEqual(p.classees.map((v) => v.station.id), ['jour', 'jour-cher', 'hier', 'vieux']);
+  assert.deepEqual(p.sansPosition.map((v) => v.station.id), ['sans-jour', 'sans-vieux']);
+  assert.deepEqual(ordonner(l, 'gazole', 'distance', maintenant).classees.map((v) => v.station.id), ['jour', 'jour-cher', 'hier', 'vieux']);
+  assert.deepEqual(p.classees.map((v) => fraicheur(v.age)), ['', '', 'tiede', 'froid']);
+  assert.equal(fraicheur(2), 'tiede');
 });

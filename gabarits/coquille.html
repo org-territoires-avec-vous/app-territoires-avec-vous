@@ -360,6 +360,9 @@
   .marche .annulation { font-weight: 800; }
   .marche .annulation::before { content: "⚠️ " / ""; }
   .station .prix-carburant { font-size: 1.1rem; font-weight: 900; }
+  /* Relevé ancien grisé, comme MAT (--fuel-tiede / --fuel-froid) ; l’âge reste écrit en toutes lettres. */
+  .station.tiede { background: #ecedea; } .station.froid { background: #dfe0dc; }
+  :root[data-theme="sombre"] .station.tiede { background: #2e3541; } :root[data-theme="sombre"] .station.froid { background: #3b424d; }
   /* Bus et trains (décision 0062), planning repris de MAT (.remi-day-card, .remi-stop-box, .remi-line). */
   .transport-departs { list-style: none; margin: 0; padding: 0; }
   .transport-departs li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 6px 0; border-top: 1px dashed rgb(0 0 0 / 0.12); }

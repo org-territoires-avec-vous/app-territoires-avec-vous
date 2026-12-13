@@ -132,12 +132,21 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     await zone.getByRole('heading', { name: 'Carburants', level: 2 }).waitFor();
     await zone.getByText(/^3 stations à 15 km de la mairie au plus, à vol d’oiseau, avec un prix de Gazole\./).waitFor();
     const texte = await zone.innerText();
-    // Par prix : la station nommée (1,759 €) avant celle de la route (1,789 €).
+    // Comme MAT : le relevé du jour (1,789 €) passe devant celui d’hier, pourtant
+    // moins cher (1,759 €), qui est grisé ; l’ordre est dit.
     assert.match(texte, new RegExp(`Relais fictif de l’avenue\\s+Gazole : 1,759 €\\s+${age(-26 * 60)} — \\d{2}/\\d{2} à \\d+ h \\d{2}\\s+📍 2 avenue fictive, VILLE FICTIVE A\\s+📏 À 4,\\d km de la mairie, à vol d’oiseau`));
     assert.match(texte, new RegExp(`E\\.Leclerc — VILLE FICTIVE A\\s+Gazole : 1,789 €\\s+${age(-60)}[^\\n]*\\s+📍 1 route fictive, VILLE FICTIVE A`));
     assert.doesNotMatch(texte, /TotalEnergies/, 'le nom saisi passe avant l’enseigne');
     assert.match(texte, /Enseignes : © les contributeurs d’OpenStreetMap/);
-    assert.ok(texte.indexOf('Relais fictif') < texte.indexOf('1 route fictive'));
+    assert.ok(texte.indexOf('1 route fictive') < texte.indexOf('Relais fictif'), 'un relevé d’hier ne passe pas devant un relevé du jour');
+    assert.match(texte, /Classées par relevé le plus récent, puis par prix croissant ; un relevé ancien est grisé\./);
+    assert.deepEqual(await zone.locator('article.station').evaluateAll((l) => l.map((a) => [a.querySelector('h3').textContent, a.className])), [
+      ['E.Leclerc — VILLE FICTIVE A', 'publication station'],
+      ['Relais fictif de l’avenue', 'publication station tiede'],
+      ['Station — 4 chemin fictif, VILLE FICTIVE A', 'publication station'],
+    ]);
+    assert.notEqual(await zone.locator('article.station.tiede').evaluate((a) => getComputedStyle(a).backgroundColor),
+      await zone.locator('article.station:not(.tiede)').first().evaluate((a) => getComputedStyle(a).backgroundColor), 'le grisé est visible');
     assert.match(texte, /Sans position connue : non classées par distance\s+Station — 4 chemin fictif, VILLE FICTIVE A\s+Gazole : 1,801 €[\s\S]*Distance inconnue/);
     assert.match(texte, /Prix non réévalués\s+Station — 3 rue fictive, VILLE FICTIVE C : Gazole non réévalué depuis le \d{2}\/\d{2} — non affiché/);
     assert.doesNotMatch(texte, /5 quai fictif/, 'hors du rayon');
@@ -163,7 +172,7 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     assert.equal(await zone.getByRole('button', { name: 'Plus proche' }).getAttribute('aria-pressed'), 'true');
     assert.match(await zone.locator('article').first().innerText(), /1 route fictive/);
     await zone.getByRole('button', { name: 'SP95-E10' }).click();
-    await zone.getByText(/^2 stations .* avec un prix de SP95-E10\. 2 autres sans prix de SP95-E10 déclaré\./).waitFor();
+    await zone.getByText(/^2 stations .* avec un prix de SP95-E10\. Classées par relevé le plus récent, puis par distance ; un relevé ancien est grisé\. 2 autres sans prix de SP95-E10 déclaré\./).waitFor();
     await page.reload();
     await page.goto(`${base}/pompiere-a/#carburants`);
     await zone.getByText(/avec un prix de SP95-E10\./).waitFor();
