@@ -234,16 +234,21 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   // (automatiques, affinés par la mairie) et leurs départs sur 7 jours, lus en
   // base — jamais aux sources pendant la requête. Chaque source dit quand elle
   // a été lue : des horaires anciens se voient.
-  router.get('/api/transports', avecCommune(async (q, _req, a) => {
+  // « Autour de moi » (porteur, 14 décembre 2026) : la position arrondie
+  // (deux décimales, jamais enregistrée) remplace la mairie ; arrêts de car à
+  // 3 km du point arrondi, coordonnées jointes pour que le navigateur recalcule
+  // la distance exacte et ne garde que ceux à 2 km.
+  async function transports(q, a, position) {
+    const p = position ? [position.latitude, position.longitude] : [null, null];
     const aujourdhui = heureDeParis(new Date()).date;
     const fin = new Date(`${aujourdhui}T12:00:00Z`); fin.setUTCDate(fin.getUTCDate() + 6);
-    const { rows: arrets } = await q.query('SELECT source, id, nom, train, distance_km FROM app.transports_arrets() WHERE affiche');
-    const { rows: departs } = await q.query('SELECT * FROM app.transports_departs($1, $2)', [aujourdhui, fin.toISOString().slice(0, 10)]);
+    const { rows: arrets } = await q.query('SELECT source, id, nom, train, distance_km, latitude, longitude FROM app.transports_arrets($1, $2) WHERE affiche', p);
+    const { rows: departs } = await q.query('SELECT * FROM app.transports_departs($1, $2, $3, $4)', [aujourdhui, fin.toISOString().slice(0, 10), ...p]);
     const { rows: sources } = await q.query('SELECT * FROM app.transports_sources()');
     const { rows: [c] } = await q.query('SELECT nom, latitude IS NOT NULL AS situee FROM commune WHERE id = $1', [a.commune_id]);
     // Info trafic (décision 0063) : l’état de chaque flux (lu quand, frais ou
     // non) et ses alertes qui touchent un arrêt affiché.
-    const { rows: trafic } = await q.query('SELECT * FROM app.transports_trafic()');
+    const { rows: trafic } = await q.query('SELECT * FROM app.transports_trafic($1, $2)', p);
     const utiles = new Set(arrets.map((x) => x.source));
     const flux = new Map();
     for (const t of trafic) {
@@ -256,18 +261,27 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     }
     return {
       commune: c?.nom ?? null,
+      autour: position ? 'moi' : 'mairie',
       mairie_situee: Boolean(c?.situee),
       aujourdhui,
       sources: sources.filter((s) => utiles.has(s.id)),
       trafic: { flux: [...flux.values()], alertes: [...alertes.values()] },
-      arrets: arrets.map((x) => ({
+      arrets: arrets.map(({ latitude, longitude, ...x }) => ({
         ...x, distance_km: x.distance_km === null ? null : Number(x.distance_km),
+        ...(position ? { latitude: latitude === null ? null : Number(latitude), longitude: longitude === null ? null : Number(longitude) } : {}),
         departs: departs.filter((d) => d.source === x.source && d.arret_id === x.id)
           .map(({ source: _s, arret_id: _a, trajet: _t, route: _r, retard_min, etat, ...d }) => ({
             ...d, ...(retard_min !== null || etat ? { retard_min, etat } : {}),
           })),
       })),
     };
+  }
+  router.get('/api/transports', avecCommune((q, _req, a) => transports(q, a, null)));
+  router.post('/api/transports/autour', avecCommune((q, req, a) => {
+    if (!limiteCarburants(`transports|${req.ip}|${a.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+    const position = positionArrondie(req.body?.latitude, req.body?.longitude);
+    if (!position) return { statut: 400, corps: { erreur: 'position invalide' } };
+    return transports(q, a, position);
   }));
 
   // L’agenda de la commune : ses événements (y compris importés) et ceux du territoire qu’elle relaie.
