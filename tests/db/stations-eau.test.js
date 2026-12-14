@@ -14,7 +14,7 @@ import { Masquee } from '../../lib/eau-stations.js';
 
 const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
-const T = uid(9401); const A = uid(9411); const B = uid(9412); const U = uid(9441);
+const T = uid(3201); const A = uid(3211); const B = uid(3212); const U = uid(3241);
 const HOTE = 'stations-eau.essai.invalid';
 const ADMINS = {
   communeA: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: A },
@@ -37,11 +37,11 @@ before(async () => {
   if (opts.skip) return;
   await enSuperAdmin(url, async (c) => {
     await nettoyer(c);
-    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000941', 'Stations eau', true) ON CONFLICT (id) DO NOTHING`, [T]);
+    await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000321', 'Stations eau', true) ON CONFLICT (id) DO NOTHING`, [T]);
     await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut, latitude, longitude, departement) VALUES
-                     ($1, $3, '99941', 'Eau A', 'eau-a', true, 'active', 47.8, 1.8, '99'),
-                     ($2, $3, '99942', 'Eau B', 'eau-b', true, 'active', 47.9, 1.7, '99') ON CONFLICT (id) DO NOTHING`, [A, B, T]);
-    await c.query(`INSERT INTO utilisateur (id, email, nom) VALUES ($1, 'eau-9441@essai.invalid', 'Admin eau') ON CONFLICT (id) DO NOTHING`, [U]);
+                     ($1, $3, '99321', 'Eau A', 'eau-a', true, 'active', 47.8, 1.8, '99'),
+                     ($2, $3, '99322', 'Eau B', 'eau-b', true, 'active', 47.9, 1.7, '99') ON CONFLICT (id) DO NOTHING`, [A, B, T]);
+    await c.query(`INSERT INTO utilisateur (id, email, nom) VALUES ($1, 'eau-3241@essai.invalid', 'Admin eau') ON CONFLICT (id) DO NOTHING`, [U]);
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES
                      ($1, '/eau-a/', $2, $3, 'provisoire'), ($1, '/eau-b/', $2, $4, 'provisoire')`, [HOTE, T, A, B]);
   });
@@ -72,7 +72,7 @@ test('par défaut : choix automatique (aucune station transmise), cours d’eau 
   assert.equal(e.cours_eau.etat, 'ok');
   assert.equal(e.cours_eau.donnees.station.cours_eau, 'Rivière fictive');
   assert.equal(e.nappe.donnees.libelle, 'Haut');
-  assert.deepEqual(dernierAppel('cours_eau', '99941'), ['cours_eau', '99941', null]);
+  assert.deepEqual(dernierAppel('cours_eau', '99321'), ['cours_eau', '99321', null]);
   const p = await admin('communeA', '/api/admin/preferences');
   assert.equal(p.corps.station_hydro, null);
   assert.equal(p.corps.station_nappe, null);
@@ -83,10 +83,10 @@ test('la mairie choisit sa station : l’habitant de SA commune reçoit ce choix
   assert.equal(r.status, 200);
   assert.equal(r.corps.station_hydro, 'Z999000102');
   await habitant('eau-a');
-  assert.deepEqual(dernierAppel('cours_eau', '99941'), ['cours_eau', '99941', 'Z999000102']);
-  assert.deepEqual(dernierAppel('nappe', '99941'), ['nappe', '99941', '09999X0002/PZ2']);
+  assert.deepEqual(dernierAppel('cours_eau', '99321'), ['cours_eau', '99321', 'Z999000102']);
+  assert.deepEqual(dernierAppel('nappe', '99321'), ['nappe', '99321', '09999X0002/PZ2']);
   await habitant('eau-b');
-  assert.deepEqual(dernierAppel('cours_eau', '99942'), ['cours_eau', '99942', null]);
+  assert.deepEqual(dernierAppel('cours_eau', '99322'), ['cours_eau', '99322', null]);
   assert.equal((await admin('communeB', '/api/admin/preferences')).corps.station_hydro, null);
 });
 
