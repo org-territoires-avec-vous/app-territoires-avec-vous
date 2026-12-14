@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.48",
+    "date": "2026-12-14",
+    "points": [
+      "Météo : carte « 💧 Eau » comme dans MAT — cumul de pluie, humidité, hauteur du cours d’eau, niveau de la nappe, restrictions d’eau et vigilance crues, avec leurs pictogrammes.",
+      "Le cours d’eau et la nappe sont ceux de la station la plus proche de la mairie ; la mairie peut en choisir une autre, ou masquer la ligne, depuis la fiche mairie."
+    ]
+  },
+  {
     "version": "0.47",
     "date": "2026-12-14",
     "points": [

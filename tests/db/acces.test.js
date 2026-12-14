@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import { urlBase } from './aide.js';
 import { construireApp } from '../../app.js';
+import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
 import { creerPool } from '../../db/contexte.js';
 import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { ROUTES_ADMIN } from '../../routes/admin.js';
@@ -113,6 +114,7 @@ before(async () => {
     // Aucun appel réseau réel depuis les tests (la CI n’est pas un habitant).
     recupererEpci: async () => { throw new Error('hors ligne'); },
     sourcesFiche: sourcesHorsLigne,
+    sourcesEnvironnement: sourcesEnvHorsLigne,
   });
   serveur = app.listen(0);
   base = `http://127.0.0.1:${serveur.address().port}`;

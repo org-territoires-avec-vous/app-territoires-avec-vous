@@ -6,6 +6,7 @@ import { journaliser } from '../lib/intervention.js';
 import { notifierPublication } from '../lib/push.js';
 import { importerAgenda } from '../lib/agenda.js';
 import { importerOpenAgenda, lireIdentifiant } from '../lib/openagenda.js';
+import { AUCUNE, CODE_BSS, CODE_HYDRO } from '../lib/eau-stations.js';
 
 const texte = (v, max) => (typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null);
 const date = (v) => {
@@ -145,11 +146,11 @@ export const ROUTES_PUBLICATIONS = [
     traiter: async (q, req) => {
       const { rows: [p] } = await q.query(
         `SELECT bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat, agenda_openagenda, agenda_openagenda_le, agenda_openagenda_etat,
-                dechetterie_defaut, rayon_evenements_km FROM commune_preference WHERE commune_id = $1`, [req.admin.commune_id],
+                dechetterie_defaut, rayon_evenements_km, station_hydro, station_nappe FROM commune_preference WHERE commune_id = $1`, [req.admin.commune_id],
       );
       // Déchetteries du territoire, pour choisir celle par défaut (décision 0047).
       const { rows: dechetteries } = await q.query('SELECT id, nom FROM dechetterie WHERE actif ORDER BY nom');
-      return { ...(p ?? { bandeau_territoire: true, agenda_ical_url: null, agenda_ical_le: null, agenda_ical_etat: null, agenda_openagenda: null, agenda_openagenda_le: null, agenda_openagenda_etat: null, dechetterie_defaut: null, rayon_evenements_km: 15 }), dechetteries };
+      return { ...(p ?? { bandeau_territoire: true, agenda_ical_url: null, agenda_ical_le: null, agenda_ical_etat: null, agenda_openagenda: null, agenda_openagenda_le: null, agenda_openagenda_etat: null, dechetterie_defaut: null, rayon_evenements_km: 15, station_hydro: null, station_nappe: null }), dechetteries };
     },
   },
   {
@@ -163,6 +164,11 @@ export const ROUTES_PUBLICATIONS = [
       const ical = b.agenda_ical_url;
       const dech = b.dechetterie_defaut;
       const rayon = b.rayon_evenements_km;
+      // Stations de la carte « Eau » (décision 0069) : null = automatique, « aucune » = masquée.
+      const station = (v, motif) => v === undefined || v === null || v === AUCUNE || (typeof v === 'string' && motif.test(v));
+      if (!station(b.station_hydro, CODE_HYDRO) || !station(b.station_nappe, CODE_BSS)) {
+        return { statut: 400, corps: { erreur: 'station_hydro / station_nappe : code de station, « aucune » ou null attendu' } };
+      }
       // Agenda OpenAgenda (décision 0066) : identifiant, ou adresse qui le contient ; null pour le retirer.
       const oa = b.agenda_openagenda === undefined ? null : lireIdentifiant(b.agenda_openagenda);
       if (oa?.erreur) return { statut: 400, corps: { erreur: oa.erreur } };
@@ -195,14 +201,36 @@ export const ROUTES_PUBLICATIONS = [
              rayon_evenements_km = coalesce($7::smallint, rayon_evenements_km),
              agenda_openagenda = CASE WHEN $8 THEN $9 ELSE agenda_openagenda END,
              agenda_openagenda_etat = CASE WHEN $8 AND agenda_openagenda IS DISTINCT FROM $9 THEN NULL ELSE agenda_openagenda_etat END,
-             agenda_openagenda_le = CASE WHEN $8 AND agenda_openagenda IS DISTINCT FROM $9 THEN NULL ELSE agenda_openagenda_le END
+             agenda_openagenda_le = CASE WHEN $8 AND agenda_openagenda IS DISTINCT FROM $9 THEN NULL ELSE agenda_openagenda_le END,
+             station_hydro = CASE WHEN $10 THEN $11 ELSE station_hydro END,
+             station_nappe = CASE WHEN $12 THEN $13 ELSE station_nappe END
            WHERE commune_id = $1 RETURNING bandeau_territoire, agenda_ical_url, agenda_ical_le, agenda_ical_etat,
-             agenda_openagenda, agenda_openagenda_le, agenda_openagenda_etat, dechetterie_defaut, rayon_evenements_km`,
-          [a.commune_id, bandeau ?? null, ical !== undefined, ical ?? null, dech !== undefined, dech ?? null, rayon ?? null, oa !== null, oa?.agenda ?? null],
+             agenda_openagenda, agenda_openagenda_le, agenda_openagenda_etat, dechetterie_defaut, rayon_evenements_km, station_hydro, station_nappe`,
+          [a.commune_id, bandeau ?? null, ical !== undefined, ical ?? null, dech !== undefined, dech ?? null, rayon ?? null, oa !== null, oa?.agenda ?? null,
+            b.station_hydro !== undefined, b.station_hydro ?? null, b.station_nappe !== undefined, b.station_nappe ?? null],
         );
-        await journaliser(q, a, a.commune_id, { action: 'preferences.modifier', detail: { bandeau_territoire: p.bandeau_territoire, rayon_evenements_km: p.rayon_evenements_km } });
+        await journaliser(q, a, a.commune_id, { action: 'preferences.modifier', detail: { bandeau_territoire: p.bandeau_territoire, rayon_evenements_km: p.rayon_evenements_km, station_hydro: p.station_hydro, station_nappe: p.station_nappe } });
         return { statut: 200, corps: p };
       });
+    },
+  },
+  {
+    // Stations proches pour la carte « Eau » (décision 0069) : la mairie choisit
+    // le cours d’eau et la nappe affichés, ou laisse le choix automatique.
+    methode: 'get', chemin: '/api/admin/stations-eau',
+    roles: ['admin_commune'],
+    executer: async (req, { pool, sourcesEnvironnement }) => {
+      const { rows: [c] } = await withContext(pool, contexteAdmin(req.admin), (q) => q.query(
+        'SELECT id, latitude::float8 AS latitude, longitude::float8 AS longitude FROM commune WHERE id = $1', [req.admin.commune_id],
+      ));
+      if (!c) return { statut: 404, corps: { erreur: 'introuvable' } };
+      if (!sourcesEnvironnement?.stationsEau || c.latitude === null) return { statut: 200, corps: { hydro: null, nappe: null, auto: { hydro: null, nappe: null } } };
+      try {
+        return { statut: 200, corps: await sourcesEnvironnement.stationsEau(c) };
+      } catch (e) {
+        console.error(`stations eau : ${e.message}`);
+        return { statut: 503, corps: { erreur: 'stations indisponibles pour l’instant' } };
+      }
     },
   },
   {

@@ -174,7 +174,8 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 
 Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens), rendue par `public/meteo-mat.js` ; prévision en cache 30 min, repli daté jusqu’à 6 h sur une panne d’Open-Meteo (décision 0043).
 
-- `GET api/environnement` (habitant, adresse de la commune) : `{meteo, vigilance, crues, risques, eau}`, chacun `{etat: ok|indisponible|non_configuree, lu_le?, donnees?}`. Affiché dans la section `#meteo` de l’accueil.
+- `GET api/environnement` (habitant, adresse de la commune) : `{meteo, vigilance, crues, risques, eau, cours_eau, nappe}`, chacun `{etat: ok|indisponible|non_configuree|masquee, lu_le?, donnees?}`. Affiché dans la section `#meteo` : carte « 💧 Eau » de MAT et « Risques connus » sous la fenêtre météo (décision 0069).
+- Cours d’eau et nappe (`lib/eau-stations.js`, Hub’Eau, `HUBEAU_API_URL`) : la station la plus proche de la mairie avec des relevés récents, ou celle de la mairie (`commune_preference.station_hydro` / `station_nappe`, migration `0049` ; `'aucune'` masque la ligne). Console : `GET api/admin/stations-eau` (stations proches, choix automatique du moment), `PUT api/admin/preferences` `{station_hydro, station_nappe}`. Tests : `tests/eau-stations.test.js`, `tests/db/stations-eau.test.js`.
 - Sources (`lib/environnement.js`) : Open-Meteo et VigiEau au point de la mairie, Géorisques par code INSEE, vigilance Météo-France par département (`METEOFRANCE_VIGILANCE_URL`, `METEOFRANCE_API_TOKEN`), crues tirées de cette vigilance. Cache en mémoire par commune.
 - Tests sans réseau : `tests/fixtures/environnement.js` (formats réels), `tests/environnement.test.js`, `tests/db/environnement.test.js`, `tests/e2e/meteo.test.js`. Les autres E2E injectent `sourcesEnvHorsLigne`.
 

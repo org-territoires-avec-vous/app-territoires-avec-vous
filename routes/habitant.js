@@ -354,7 +354,10 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   // (ok, indisponible, non configurée) ; jamais de valeur par défaut.
   router.get('/api/environnement', avecCommune(async (q, _req, a) => {
     if (!environnement) return { statut: 503, corps: { erreur: 'sources non configurées' } };
-    const { rows: [c] } = await q.query('SELECT id, code_insee, departement, latitude::float8 AS latitude, longitude::float8 AS longitude FROM commune WHERE id = $1', [a.commune_id]);
+    // Stations de la carte « Eau » choisies par la mairie (décision 0069) : NULL = automatique.
+    const { rows: [c] } = await q.query(
+      `SELECT c.id, c.code_insee, c.departement, c.latitude::float8 AS latitude, c.longitude::float8 AS longitude, p.station_hydro, p.station_nappe
+         FROM commune c LEFT JOIN commune_preference p ON p.commune_id = c.id WHERE c.id = $1`, [a.commune_id]);
     if (!c) return { statut: 404, corps: { erreur: 'adresse inconnue' } };
     return environnement(c);
   }));

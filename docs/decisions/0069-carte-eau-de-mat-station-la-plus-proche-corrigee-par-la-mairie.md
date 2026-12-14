@@ -1,0 +1,21 @@
+# 0069 — Carte « 💧 Eau » de MAT : la station la plus proche par défaut, corrigée par la mairie
+
+- **Statut** : accepté (14 décembre 2026, choix du porteur : option « automatique puis correction par la mairie »)
+- **Contexte** :
+  - Sous la fenêtre météo, TAV affichait encore les blocs génériques de T15 (« Crues », « Restrictions d’eau », « Risques connus ») sans pictogrammes, là où MAT a une carte « 💧 Eau » (`js/mat-eau8.js`) : cumul de pluie, humidité, Loire, nappe, restrictions.
+  - La décision 0043 avait laissé de côté la Loire et la nappe : MAT a ses stations **en dur** (Loire à Meung-sur-Loire `K441409001`, piézomètre de Saint-Cyr-en-Val `03983X0267/PZ3`), ce que TAV interdit (règle 3). Chaque commune a ses propres points de relevé.
+- **Décision** :
+  - Carte « 💧 Eau » recopiée de MAT (`meteoEauHtml`, `public/meteo-mat.js`), sous la source de la prévision : 🌧️ cumul pluie 24 h et 💧 humidité (prévision Open-Meteo déjà servie, tendances sur 3 h), 🏞️ cours d’eau, 🌊 nappe, 🚰 restrictions (pastille de couleur et consigne de MAT), 🚨 vigilance crues. Puis une carte « ⚠️ Risques connus » (Géorisques, absente de MAT, gardée de T15).
+  - Stations lues dans **Hub’Eau** (OFB) : hydrométrie temps réel (`observations_tr`, hauteur H en mm) et piézométrie (`niveaux_nappes`, calcul du niveau de MAT : position sur les 365 dernières mesures, tendance à ± 3 cm). `lib/eau-stations.js`.
+  - **Choix automatique** : la station hydrométrique en service la plus proche de la mairie (20 km) qui a un relevé de moins de 48 h (les 6 plus proches sont essayées), le piézomètre le plus proche (30 km) mesuré depuis moins de 60 jours. Choix gardé 24 h.
+  - **Correction par la mairie** (onglet « Fiche mairie ») : liste des stations proches avec leur distance, « automatique » (le choix du moment est nommé) ou « ne pas afficher cette ligne ». Colonnes `commune_preference.station_hydro` / `station_nappe` (migration `0049`) : `NULL` = automatique, `'aucune'` = masquée, sinon un code contrôlé par la base.
+  - La ligne nomme toujours ce qu’elle mesure (« Mauve · Meung-sur-Loire », « Nappe · Saint-Cyr-en-Val ») et la date du relevé.
+- **Écarts avec MAT** :
+  - Cumul 24 h = somme des 24 dernières heures horaires ; MAT lisait `daily[0]`, c’est-à-dire **hier** (`past_days=1`). Une heure manquante ⇒ « – ».
+  - Nappe à niveau constant sur l’année : « – » (MAT affichait 50 %, une valeur inventée).
+  - Pas de seuils de crue sous la hauteur : Hub’Eau ne les donne pas (MAT les lisait chez Vigicrues).
+  - Couleurs des pastilles assombries (contraste AA).
+- **Conséquences** :
+  - Le choix automatique peut tomber sur un ruisseau plutôt que sur la rivière principale : c’est le prix d’un affichage immédiat, la mairie corrige.
+  - ⚠️ `hubeau.eaufrance.fr` est injoignable depuis l’environnement de dev : formats relevés sur la documentation et le code de MAT, **à vérifier en recette** (une réponse inattendue donne « – », jamais une valeur).
+  - Tests : `tests/eau-stations.test.js`, `tests/db/stations-eau.test.js` (choix par commune, « aucune », cloisonnement), `tests/e2e/meteo.test.js`.
