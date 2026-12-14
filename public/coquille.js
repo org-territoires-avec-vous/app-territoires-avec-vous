@@ -544,6 +544,14 @@ async function marches() {
 // en toutes lettres ; relevé le plus récent de chaque station, avec son âge en
 // jours de calendrier ; un carburant écarté est nommé. Hors ligne : les
 // derniers prix gardés sur le téléphone, avec leur date.
+// Filtres rangés en blocs titrés dans une carte `.filtres` (porteur, 14 décembre
+// 2026 : « tout est mélangé ») : un titre visible par groupe, qui nomme aussi le
+// groupe pour la lecture d’écran. Carburants, Bus et trains.
+function groupeFiltre(ecran, nom, ...bs) {
+  const id = `${ecran}-filtre-${nom.normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase()}`;
+  return el('div', { class: 'filtre' }, el('p', { id, class: 'libelle-choix', texte: nom }),
+    el('div', { class: 'choix-boutons', role: 'group', 'aria-labelledby': id }, ...bs));
+}
 const CLE_CARBURANT = 'tav_carburant';
 const CLE_PRIX_CARBURANTS = `tav_carburants:${new URL('.', location.href).pathname}`;
 async function carburants() {
@@ -569,14 +577,7 @@ async function carburants() {
     });
     return groupe(nom, ...bs);
   };
-  // Filtres rangés en blocs titrés dans une carte (porteur, 14 décembre 2026 :
-  // « tout est mélangé ») : un titre visible par groupe, qui nomme aussi le
-  // groupe pour la lecture d’écran.
-  const groupe = (nom, ...bs) => {
-    const id = `carburants-filtre-${nom.normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase()}`;
-    return el('div', { class: 'filtre' }, el('p', { id, class: 'libelle-choix', texte: nom }),
-      el('div', { class: 'choix-boutons', role: 'group', 'aria-labelledby': id }, ...bs));
-  };
+  const groupe = (nom, ...bs) => groupeFiltre('carburants', nom, ...bs);
   const depuis = () => (d.autour === 'moi' ? 'de vous' : 'de la mairie');
   const carte = (v) => el('article', { class: `publication station ${fraicheur(v.age)}`.trim() },
     el('h3', { texte: nomStation(v.station) }),
@@ -804,7 +805,7 @@ async function transports() {
     }
     contenu.replaceChildren(...blocs);
   };
-  zone.replaceChildren(titre, el('div', { class: 'choix-boutons', role: 'group', 'aria-label': 'Autour de' }, mairie, moi), etat, contenu);
+  zone.replaceChildren(titre, el('div', { class: 'filtres' }, groupeFiltre('transports', 'Où chercher', mairie, moi)), etat, contenu);
   afficher();
 }
 
