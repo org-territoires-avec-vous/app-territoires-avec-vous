@@ -567,7 +567,15 @@ async function carburants() {
       b.addEventListener('click', () => { changer(v); for (const x of bs) x.setAttribute('aria-pressed', String(x === b)); afficher(); });
       return b;
     });
-    return el('div', { class: 'choix-boutons', role: 'group', 'aria-label': nom }, ...bs);
+    return groupe(nom, ...bs);
+  };
+  // Filtres rangés en blocs titrés dans une carte (porteur, 14 décembre 2026 :
+  // « tout est mélangé ») : un titre visible par groupe, qui nomme aussi le
+  // groupe pour la lecture d’écran.
+  const groupe = (nom, ...bs) => {
+    const id = `carburants-filtre-${nom.normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase()}`;
+    return el('div', { class: 'filtre' }, el('p', { id, class: 'libelle-choix', texte: nom }),
+      el('div', { class: 'choix-boutons', role: 'group', 'aria-labelledby': id }, ...bs));
   };
   const depuis = () => (d.autour === 'moi' ? 'de vous' : 'de la mairie');
   const carte = (v) => el('article', { class: `publication station ${fraicheur(v.age)}`.trim() },
@@ -660,9 +668,10 @@ async function carburants() {
     avis = ''; mode('mairie'); afficher();
   });
   zone.replaceChildren(titre,
-    el('div', { class: 'choix-boutons', role: 'group', 'aria-label': 'Autour de' }, mairie, moi),
-    boutons('Carburant', ORDRE_CARBURANTS.map((c) => [c, CARBURANTS[c]]), () => carburant, (v) => { carburant = v; try { localStorage.setItem(CLE_CARBURANT, v); } catch { /* choix valable pour cette visite */ } }),
-    boutons('Trier', [['prix', 'Moins cher'], ['distance', 'Plus proche']], () => tri, (v) => { tri = v; }),
+    el('div', { class: 'filtres' },
+      groupe('Où chercher', mairie, moi),
+      boutons('Carburant', ORDRE_CARBURANTS.map((c) => [c, CARBURANTS[c]]), () => carburant, (v) => { carburant = v; try { localStorage.setItem(CLE_CARBURANT, v); } catch { /* choix valable pour cette visite */ } }),
+      boutons('Trier par', [['prix', 'Moins cher'], ['distance', 'Plus proche']], () => tri, (v) => { tri = v; })),
     el('div', { class: 'choix-boutons' }, boutonCarte),
     etat, fond, liste,
     el('p', { class: 'aide', texte: `Prix du flux public national${d.lu_le ? `, lu le ${dateFr(d.lu_le)}` : ''}. Chaque station déclare ses prix elle-même, carburant par carburant.` }),
