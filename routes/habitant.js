@@ -17,6 +17,7 @@ import { CATEGORIES as CATEGORIES_SERVICE } from '../lib/services.js';
 import { dateParis, passages } from '../lib/marches.js';
 import { positionArrondie } from '../lib/carburants.js';
 import { empreinte, lireDemande, mailCode, nouveauCode, nouvelleDemande } from '../lib/annuaire-interesses.js';
+import { secteur } from '../lib/annuaire-sirene.js';
 import { CATEGORIES as CATEGORIES_IDEE, ICONES as ICONES_IDEE, STATUTS as STATUTS_IDEE, lireIdee } from '../lib/idees.js';
 
 const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos, p.video_media,
@@ -134,7 +135,9 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
       genre,
       lu_le: (genre === 'association' ? p?.associations_le : p?.entreprises_le) ?? null,
       source_url: genre === 'association' ? (p?.associations_url ?? null) : null,
-      fiches: rows.map(({ source, source_url: _s, lu_le: _l, ...f }) => ({ ...f, declaree: source === 'declaration' })),
+      fiches: rows.map(({ source, source_url: _s, lu_le: _l, ...f }) => ({
+        ...f, declaree: source === 'declaration', ...(genre === 'entreprise' && { secteur: secteur(f.activite) }),
+      })),
     };
   }));
 

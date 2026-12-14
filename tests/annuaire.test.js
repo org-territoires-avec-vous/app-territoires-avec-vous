@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { extraireAssociations, choisirPage, nomPlausible, cleNom, contacts, liensPagination, fusionnerPages, estPersonne } from '../lib/annuaire-site.js';
-import { activite, versFiches, lireEntreprises, PAGES_MAX } from '../lib/annuaire-sirene.js';
+import { activite, versFiches, lireEntreprises, PAGES_MAX, RETENUES, secteur, AUTRES_ACTIVITES } from '../lib/annuaire-sirene.js';
 import { aRelire, RELIRE_MS, RETENTER_MS } from '../lib/annuaire.js';
 import { lirePage } from '../lib/scan-site.js';
 import { PAGE_LISTE, PAGE_INTERTITRES, PAGE_TABLEAU, PAGE_VIDE, PAGE_CARTES, SIRENE } from './fixtures/annuaire.js';
@@ -195,4 +195,13 @@ test('liste en cartes (JetEngine) : une fiche par carte, jamais le responsable, 
   assert.deepEqual(liensPagination(PAGE_CARTES, u), ['https://www.commune.invalid/associations/?jsf=jet-engine:liste&pagenum=2']);
   for (const p of ['Mme Sandra EXEMPLE', 'M. Georges Exemple', 'Dr Jean EXEMPLE', 'Mme. Aline EXEMPLE', 'Nicolas EXEMPLE', 'Grégory DE EXEMPLE', 'Jean-Marie Exemple']) assert.ok(estPersonne(p), p);
   for (const n of ['AMICALE DES BOULISTES', 'U.N.A.F.A.M.', 'M.A.R.C.H.E', 'Comité des fêtes', 'Club Nautique Magdunois']) assert.ok(!estPersonne(n), n);
+});
+
+test('Sirene : chaque activité retenue a son secteur ; une activité saisie hors liste va dans « Autres activités »', () => {
+  for (const a of Object.values(RETENUES)) assert.notEqual(secteur(a), AUTRES_ACTIVITES, a);
+  assert.equal(secteur('Restauration'), 'Restauration et hébergement');
+  assert.equal(secteur('Commerce de détail'), 'Commerces');
+  assert.equal(secteur('Travaux du bâtiment'), 'Bâtiment et travaux');
+  assert.equal(secteur('Conseil en informatique'), AUTRES_ACTIVITES);
+  assert.equal(secteur(null), AUTRES_ACTIVITES);
 });
