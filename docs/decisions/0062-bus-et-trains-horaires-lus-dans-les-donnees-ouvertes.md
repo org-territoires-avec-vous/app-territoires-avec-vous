@@ -16,6 +16,7 @@
 - **Révision du 14 décembre 2026 (porteur)** :
   - **« Autour de moi »**, comme les carburants (décision 0058) : la position part arrondie à deux décimales (≈ 1 km), dans le corps de la demande, jamais enregistrée. Autour d’un point, c’est le choix automatique (la mairie n’affine que les arrêts autour de sa mairie). Pour que la distance d’un arrêt de car reste juste malgré l’arrondi, le serveur renvoie les arrêts à 3 km du point arrondi avec leurs coordonnées, et le navigateur recalcule la distance avec la position exacte et ne garde que ceux à 2 km. Seuls les arrêts déjà lus (12 km autour des mairies servies) peuvent être proposés : hors du territoire, l’écran le dit.
   - **Libellé SNCF** : « SNCF — TER et Intercités » (aucun TGV ne dessert une gare du territoire).
+  - **Filtres lisibles**, comme les carburants (décision 0058) : « Autour de la mairie » / « Autour de moi » rangés dans la carte `.filtres`, sous le titre visible « Où chercher » (`groupeFiltre`).
 - **Conséquences** :
   - La production doit joindre `fr.ftp.opendatasoft.com` et `eu.ftp.opendatasoft.com` (archives de 15 et 5 Mo, une lecture par jour et par source).
   - Les noms d’arrêts sont ceux de la source (« Mairie », « le Bréau ») : on ne les réécrit pas.

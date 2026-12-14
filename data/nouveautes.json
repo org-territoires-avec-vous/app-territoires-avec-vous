@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.47",
+    "date": "2026-12-14",
+    "points": [
+      "Carburants : les filtres sont rangés en trois blocs titrés — « Où chercher », « Carburant », « Trier par ».",
+      "Bus et trains : le choix « Autour de la mairie » / « Autour de moi » est rangé de même, sous le titre « Où chercher ».",
+      "Agenda, onglet du territoire : « Tout le territoire » / « Autour de nous » rangé de même, sous le titre « Où chercher »."
+    ]
+  },
+  {
     "version": "0.46",
     "date": "2026-12-14",
     "points": [

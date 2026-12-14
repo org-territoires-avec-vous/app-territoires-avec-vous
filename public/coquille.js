@@ -455,7 +455,7 @@ async function agenda() {
       b.addEventListener('click', () => { filtre = v; for (const x of choix) x.setAttribute('aria-pressed', String(x === b)); rendre(); });
       return b;
     });
-    p.replaceChildren(el('div', { class: 'choix-boutons', role: 'group', 'aria-label': 'Distance' }, ...choix), etat, liste);
+    p.replaceChildren(el('div', { class: 'filtres' }, groupeFiltre('agenda', 'Où chercher', ...choix)), etat, liste);
     rendre();
   };
 
@@ -544,6 +544,14 @@ async function marches() {
 // en toutes lettres ; relevé le plus récent de chaque station, avec son âge en
 // jours de calendrier ; un carburant écarté est nommé. Hors ligne : les
 // derniers prix gardés sur le téléphone, avec leur date.
+// Filtres rangés en blocs titrés dans une carte `.filtres` (porteur, 14 décembre
+// 2026 : « tout est mélangé ») : un titre visible par groupe, qui nomme aussi le
+// groupe pour la lecture d’écran. Carburants, Bus et trains, Agenda.
+function groupeFiltre(ecran, nom, ...bs) {
+  const id = `${ecran}-filtre-${nom.normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase()}`;
+  return el('div', { class: 'filtre' }, el('p', { id, class: 'libelle-choix', texte: nom }),
+    el('div', { class: 'choix-boutons', role: 'group', 'aria-labelledby': id }, ...bs));
+}
 const CLE_CARBURANT = 'tav_carburant';
 const CLE_PRIX_CARBURANTS = `tav_carburants:${new URL('.', location.href).pathname}`;
 async function carburants() {
@@ -567,8 +575,9 @@ async function carburants() {
       b.addEventListener('click', () => { changer(v); for (const x of bs) x.setAttribute('aria-pressed', String(x === b)); afficher(); });
       return b;
     });
-    return el('div', { class: 'choix-boutons', role: 'group', 'aria-label': nom }, ...bs);
+    return groupe(nom, ...bs);
   };
+  const groupe = (nom, ...bs) => groupeFiltre('carburants', nom, ...bs);
   const depuis = () => (d.autour === 'moi' ? 'de vous' : 'de la mairie');
   const carte = (v) => el('article', { class: `publication station ${fraicheur(v.age)}`.trim() },
     el('h3', { texte: nomStation(v.station) }),
@@ -660,9 +669,10 @@ async function carburants() {
     avis = ''; mode('mairie'); afficher();
   });
   zone.replaceChildren(titre,
-    el('div', { class: 'choix-boutons', role: 'group', 'aria-label': 'Autour de' }, mairie, moi),
-    boutons('Carburant', ORDRE_CARBURANTS.map((c) => [c, CARBURANTS[c]]), () => carburant, (v) => { carburant = v; try { localStorage.setItem(CLE_CARBURANT, v); } catch { /* choix valable pour cette visite */ } }),
-    boutons('Trier', [['prix', 'Moins cher'], ['distance', 'Plus proche']], () => tri, (v) => { tri = v; }),
+    el('div', { class: 'filtres' },
+      groupe('Où chercher', mairie, moi),
+      boutons('Carburant', ORDRE_CARBURANTS.map((c) => [c, CARBURANTS[c]]), () => carburant, (v) => { carburant = v; try { localStorage.setItem(CLE_CARBURANT, v); } catch { /* choix valable pour cette visite */ } }),
+      boutons('Trier par', [['prix', 'Moins cher'], ['distance', 'Plus proche']], () => tri, (v) => { tri = v; })),
     el('div', { class: 'choix-boutons' }, boutonCarte),
     etat, fond, liste,
     el('p', { class: 'aide', texte: `Prix du flux public national${d.lu_le ? `, lu le ${dateFr(d.lu_le)}` : ''}. Chaque station déclare ses prix elle-même, carburant par carburant.` }),
@@ -795,7 +805,7 @@ async function transports() {
     }
     contenu.replaceChildren(...blocs);
   };
-  zone.replaceChildren(titre, el('div', { class: 'choix-boutons', role: 'group', 'aria-label': 'Autour de' }, mairie, moi), etat, contenu);
+  zone.replaceChildren(titre, el('div', { class: 'filtres' }, groupeFiltre('transports', 'Où chercher', mairie, moi)), etat, contenu);
   afficher();
 }
 
