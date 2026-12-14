@@ -125,3 +125,22 @@ export function sansTempsReel(d) {
     arrets: d.arrets.map((a) => ({ ...a, departs: a.departs.map(({ retard_min: _r, etat: _e, ...x }) => x) })),
   };
 }
+
+// « Autour de moi » (porteur, 14 décembre 2026) : le serveur ne reçoit que la
+// position arrondie (≈ 1 km) et renvoie les arrêts de car à 3 km de ce point,
+// avec leurs coordonnées. Ici, avec la position exacte qui ne quitte pas le
+// téléphone, la distance est recalculée et seuls les arrêts de car à 2 km au
+// plus sont gardés ; les gares (les deux mieux desservies) restent.
+export const RAYON_CAR_KM = 2;
+export function distanceKm(a, b) {
+  const r = (x) => (x * Math.PI) / 180;
+  const h = Math.sin(r(b.latitude - a.latitude) / 2) ** 2
+    + Math.cos(r(a.latitude)) * Math.cos(r(b.latitude)) * Math.sin(r(b.longitude - a.longitude) / 2) ** 2;
+  return Math.round(6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h))) * 10) / 10;
+}
+export function autourExact(arrets, position) {
+  return arrets
+    .map((a) => (Number.isFinite(a.latitude) && Number.isFinite(a.longitude) ? { ...a, distance_km: distanceKm(position, a) } : a))
+    .filter((a) => a.train || a.distance_km === null || a.distance_km <= RAYON_CAR_KM)
+    .sort((x, y) => Number(x.train) - Number(y.train) || (x.distance_km ?? 99) - (y.distance_km ?? 99) || x.nom.localeCompare(y.nom, 'fr'));
+}

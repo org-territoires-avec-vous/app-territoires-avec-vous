@@ -110,7 +110,7 @@ async function mesurer(page, ou = 'body') {
 
 for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
   test(`${nom} : cartes bus et carburant côte à côte, écran « Bus et trains », hors ligne`, opts, async () => {
-    const contexte = await navigateur.newContext({ viewport: { width: largeur, height: 900 } });
+    const contexte = await navigateur.newContext({ viewport: { width: largeur, height: 900 }, geolocation: { latitude: 47.846, longitude: 1.7 } });
     await couperReseauExterne(contexte);
     const page = await contexte.newPage();
     await page.goto(`${base}/voyageuse-a/`);
@@ -144,6 +144,26 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     assert.match(texte, /Demain — [^\n]+\n[\s\S]*?Train K16 → Grande Ville\s+07:10 \(supprimé\)/);
     assert.equal(await zone.locator('article.transport-jour').count(), 7);
     await mesurer(page);
+
+    // « Autour de moi » : seule la position arrondie part ; la distance est
+    // recalculée sur le téléphone avec la position exacte (La Croix : 0,1 km).
+    let envoye = null;
+    page.on('request', (r) => { if (r.url().endsWith('/api/transports/autour')) envoye = r.postDataJSON(); });
+    await contexte.grantPermissions(['geolocation']);
+    await zone.getByRole('button', { name: 'Autour de moi' }).click();
+    await zone.getByText('À 0,1 km de vous, à vol d’oiseau').first().waitFor();
+    assert.deepEqual(envoye, { latitude: 47.85, longitude: 1.7 });
+    const autour = await zone.innerText();
+    assert.match(autour, /🚌 La Croix, carrefour\s+À 0,1 km de vous, à vol d’oiseau/);
+    assert.doesNotMatch(autour, /🚌 Mairie\s/, 'la Mairie est à 5 km de vous');
+    assert.equal(await zone.getByRole('button', { name: 'Autour de moi' }).getAttribute('aria-pressed'), 'true');
+    await mesurer(page);
+    await zone.getByRole('button', { name: 'Autour de la mairie' }).click();
+    await zone.getByText('À 0,1 km de la mairie, à vol d’oiseau').first().waitFor();
+    // Position refusée : retour à la mairie, en le disant.
+    await page.evaluate(() => { navigator.geolocation.getCurrentPosition = (_ok, ko) => ko({ code: 1, message: 'refus' }); });
+    await zone.getByRole('button', { name: 'Autour de moi' }).click();
+    await zone.getByText('Position indisponible : arrêts autour de la mairie.').waitFor();
 
     // Hors ligne : les derniers horaires gardés sur le téléphone, avec leur date.
     await page.route('**/api/transports', (r) => r.abort());

@@ -186,6 +186,35 @@ test('cloisonnement : le choix d’une mairie ne touche ni sa voisine ni un autr
   assert.deepEqual([z.corps.arrets, z.corps.sources], [[], []]);
 });
 
+test('« Autour de moi » : arrêts autour de la position (3 km côté serveur), sans le choix de la mairie, position enregistrée nulle part', opts, async () => {
+  const autour = (corps) => http(HOTE, '/transport-a/api/transports/autour', { methode: 'POST', corps });
+  assert.equal((await autour({ latitude: 'ici' })).status, 400);
+  assert.equal((await choisir('A', 'essai-cars', 'R:SP:3', false)).status, 200, 'la mairie masque La Croix autour d’ELLE');
+  const r = await autour({ latitude: 47.85, longitude: 1.7 });
+  assert.equal(r.status, 200);
+  assert.equal(r.corps.autour, 'moi');
+  assert.deepEqual(r.corps.arrets.map((a) => [a.nom, a.train, a.distance_km]), [
+    ['La Croix, carrefour', false, 0.6], ['Gare deux', true, 1.4], ['Gare fictive', true, 1.6],
+  ], 'ni la Mairie (5,6 km) ni Le Hameau (4 km) ; le choix de la mairie ne vaut pas autour de vous');
+  assert.ok(r.corps.arrets.every((a) => Number.isFinite(a.latitude) && Number.isFinite(a.longitude)), 'coordonnées jointes : le navigateur recalcule la distance exacte');
+  assert.ok(r.corps.arrets[0].departs.length > 0);
+  const m = await habitant('transport-a');
+  assert.ok(!m.corps.arrets.some((a) => a.nom === 'La Croix, carrefour'), 'autour de la mairie, le choix de la mairie tient');
+  assert.ok(m.corps.arrets.every((a) => a.latitude === undefined), 'autour de la mairie : pas de coordonnées');
+  assert.equal((await choisir('A', 'essai-cars', 'R:SP:3', null)).status, 200);
+  const fuites = await enProprietaire(async (c) => {
+    const { rows: tables } = await c.query(`SELECT quote_ident(n.nspname) || '.' || quote_ident(t.relname) AS t FROM pg_class t JOIN pg_namespace n ON n.oid = t.relnamespace
+                                             WHERE t.relkind = 'r' AND n.nspname IN ('public', 'app', 'migration')`);
+    const trouvees = [];
+    for (const { t } of tables) {
+      const { rows } = await c.query(`SELECT count(*)::int AS n FROM ${t} x WHERE row_to_json(x)::text ~ '47\\.85[^0-9]'`);
+      if (rows[0].n) trouvees.push(t);
+    }
+    return trouvees;
+  });
+  assert.deepEqual(fuites, []);
+});
+
 // Info trafic (décision 0063).
 const DEMAIN = ajouterJours(AUJ, 1);
 const fluxTrains = flux([

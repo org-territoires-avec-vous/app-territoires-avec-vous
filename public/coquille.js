@@ -15,7 +15,7 @@
 import { ambiance, etatMairie, fetes, heureDeParis, heureFr, libelleJours, numeroJour, pictoMeteo } from './essentiel.js';
 import { feteDuJour, libelleFete } from './fete-du-jour.js';
 import { LIBELLES as CARBURANTS, ORDRE as ORDRE_CARBURANTS, ageJours, distanceFr, fraicheur, jourMoisFr, libelleAge, nomStation, ordonner, prixFr, releveFr } from './carburants.js';
-import { etatTrafic, libelleJour, libelleLigne, planning, prochainsParDirection, quand as quandDepart, sansTempsReel, semaine, toutProchain } from './transports.js';
+import { autourExact, etatTrafic, libelleJour, libelleLigne, planning, prochainsParDirection, quand as quandDepart, sansTempsReel, semaine, toutProchain } from './transports.js';
 
 const enregistrement = 'serviceWorker' in navigator
   ? navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => null)
@@ -692,71 +692,111 @@ async function transports() {
   const zone = $('#transports');
   if (!zone) return;
   const titre = el('h2', { texte: 'Bus et trains' });
-  const { d, hors } = await lireTransports();
+  let { d, hors } = await lireTransports();
   if (!d) { zone.replaceChildren(titre, el('p', { texte: INDISPONIBLE })); return; }
-  const ici = maintenantParis();
-  const nomArret = (a) => (a.train ? `Gare de ${a.nom}` : a.nom);
-  const distance = (a) => (a.distance_km === null ? '' : `À ${distanceFr(a.distance_km)} de la mairie, à vol d’oiseau`);
-  const blocs = [];
-  if (hors) blocs.push(el('p', { role: 'status', class: 'aide', texte: `Hors ligne : derniers horaires gardés sur ce téléphone, lus le ${dateFr(hors)}.` }));
-  if (!d.arrets.length) {
-    blocs.push(el('div', { class: 'etat-vide' }, el('p', { texte: d.mairie_situee
-      ? 'Aucun arrêt de car ni gare près de la mairie dans les horaires publiés.'
-      : 'Position de la mairie inconnue : les arrêts proches ne peuvent pas être choisis.' })));
-  } else {
-    blocs.push(...infoTrafic(d, nomArret));
-    blocs.push(el('h3', { texte: 'Prochains départs' }));
-    for (const a of d.arrets) {
-      const prochains = prochainsParDirection(a.departs, ici);
-      blocs.push(el('article', { class: 'publication transport-arret' },
-        el('h3', {}, el('span', { 'aria-hidden': 'true', texte: a.train ? '🚆 ' : '🚌 ' }), nomArret(a)),
-        ...(distance(a) ? [el('p', { class: 'date', texte: distance(a) })] : []),
-        prochains.length
-          ? el('ul', { class: 'transport-departs' }, ...prochains.map((x) => {
-            const t = etatTrafic(x);
-            return el('li', {},
+  // « Autour de moi » (porteur, 14 décembre 2026), comme les carburants :
+  // position arrondie envoyée, distance exacte recalculée ici ; refus ou
+  // panne ⇒ retour à la mairie, en le disant.
+  let avis = '';
+  const etat = el('p', { role: 'status', class: 'aide' });
+  const contenu = el('div', {});
+  const moi = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': 'false' }, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), 'Autour de moi');
+  const mairie = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': 'true' }, el('span', { 'aria-hidden': 'true', texte: '🏛️ ' }), 'Autour de la mairie');
+  const mode = (m) => { moi.setAttribute('aria-pressed', String(m === 'moi')); mairie.setAttribute('aria-pressed', String(m !== 'moi')); };
+  const position = () => new Promise((ok, ko) => {
+    if (!navigator.geolocation) { ko(new Error('absente')); return; }
+    const delai = setTimeout(() => ko(new Error('sans réponse')), 20_000);
+    navigator.geolocation.getCurrentPosition((p) => { clearTimeout(delai); ok(p); }, (e) => { clearTimeout(delai); ko(e); }, { timeout: 10_000, maximumAge: 120_000 });
+  });
+  moi.addEventListener('click', async () => {
+    etat.textContent = 'Recherche de votre position…';
+    try {
+      const p = await position();
+      const r = await json('api/transports/autour', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ latitude: Math.round(p.coords.latitude * 100) / 100, longitude: Math.round(p.coords.longitude * 100) / 100 }) });
+      d = { ...r, arrets: autourExact(r.arrets, { latitude: p.coords.latitude, longitude: p.coords.longitude }) };
+      hors = null; avis = ''; mode('moi');
+    } catch {
+      avis = 'Position indisponible : arrêts autour de la mairie.'; mode('mairie');
+    }
+    afficher();
+  });
+  mairie.addEventListener('click', async () => {
+    const r = await lireTransports();
+    if (r.d) ({ d, hors } = r);
+    avis = ''; mode('mairie'); afficher();
+  });
+  const afficher = () => {
+    etat.textContent = avis;
+    const ici = maintenantParis();
+    const nomArret = (a) => (a.train ? `Gare de ${a.nom}` : a.nom);
+    const depuis = d.autour === 'moi' ? 'de vous' : 'de la mairie';
+    const distance = (a) => (a.distance_km === null ? '' : `À ${distanceFr(a.distance_km)} ${depuis}, à vol d’oiseau`);
+    const blocs = [];
+    if (hors) blocs.push(el('p', { role: 'status', class: 'aide', texte: `Hors ligne : derniers horaires gardés sur ce téléphone, lus le ${dateFr(hors)}.` }));
+    if (!d.arrets.length) {
+      blocs.push(el('div', { class: 'etat-vide' }, el('p', { texte: d.autour === 'moi'
+        ? 'Aucun arrêt de car à 2 km ni gare à 10 km de vous dans les horaires lus (ils ne le sont qu’autour des communes servies).'
+        : d.mairie_situee
+          ? 'Aucun arrêt de car ni gare près de la mairie dans les horaires publiés.'
+          : 'Position de la mairie inconnue : les arrêts proches ne peuvent pas être choisis.' })));
+    } else {
+      blocs.push(...infoTrafic(d, nomArret));
+      blocs.push(el('h3', { texte: 'Prochains départs' }));
+      for (const a of d.arrets) {
+        const prochains = prochainsParDirection(a.departs, ici);
+        blocs.push(el('article', { class: 'publication transport-arret' },
+          el('h3', {}, el('span', { 'aria-hidden': 'true', texte: a.train ? '🚆 ' : '🚌 ' }), nomArret(a)),
+          ...(distance(a) ? [el('p', { class: 'date', texte: distance(a) })] : []),
+          prochains.length
+            ? el('ul', { class: 'transport-departs' }, ...prochains.map((x) => {
+              const t = etatTrafic(x);
+              return el('li', {},
+                el('span', { class: 'direction', texte: `${libelleLigne(x)} → ${x.destination ?? 'destination non précisée'}` }),
+                el('span', { class: 'heures', texte: quandDepart(x, ici) }),
+                ...(t ? [el('span', { class: `trafic${x.etat ? ' supprime' : x.retard_min > 0 ? ' retard' : ''}`, texte: t })] : []),
+                ...(x.supprimes?.length ? [el('span', { class: 'trafic supprime', texte: `${x.supprimes.length > 1 ? 'Supprimés' : 'Supprimé'} : ${x.supprimes.map((s) => quandDepart(s, ici)).join(', ')}` })] : []));
+            }))
+            : el('p', { texte: 'Aucun départ dans les 7 prochains jours.' })));
+      }
+      // Transport à la demande : un lien vers le réseau, sans horaire recopié (MAT les écrivait à la main).
+      for (const s of d.sources.filter((x) => x.lien_tad)) {
+        blocs.push(el('article', { class: 'publication' },
+          el('h3', {}, el('span', { 'aria-hidden': 'true', texte: '🚐 ' }), 'Transport à la demande'),
+          el('p', { texte: `Le réseau ${s.libelle} propose aussi un transport à la demande, sur réservation : jours, secteurs et réservation sur son site.` }),
+          el('p', {}, el('a', { href: s.lien_tad, target: '_blank', rel: 'noopener', texte: 'Réserver · En savoir plus' }))));
+      }
+      blocs.push(el('h3', { texte: 'Planning sur 7 jours' }));
+      for (const jour of semaine(d.aujourdhui)) {
+        const arrets = d.arrets.map((a) => {
+          const p = planning(a.departs, jour);
+          return [el('h4', { texte: nomArret(a) }), p.length
+            ? el('ul', { class: 'transport-departs' }, ...p.map((x) => el('li', {},
               el('span', { class: 'direction', texte: `${libelleLigne(x)} → ${x.destination ?? 'destination non précisée'}` }),
-              el('span', { class: 'heures', texte: quandDepart(x, ici) }),
-              ...(t ? [el('span', { class: `trafic${x.etat ? ' supprime' : x.retard_min > 0 ? ' retard' : ''}`, texte: t })] : []),
-              ...(x.supprimes?.length ? [el('span', { class: 'trafic supprime', texte: `${x.supprimes.length > 1 ? 'Supprimés' : 'Supprimé'} : ${x.supprimes.map((s) => quandDepart(s, ici)).join(', ')}` })] : []));
-          }))
-          : el('p', { texte: 'Aucun départ dans les 7 prochains jours.' })));
+              el('span', { class: 'heures', texte: x.heures.join(' · ') }))))
+            : el('p', { texte: 'Aucun départ.' })];
+        }).flat();
+        blocs.push(el('article', { class: `publication transport-jour${jour === d.aujourdhui ? ' aujourdhui' : ''}` },
+          el('h3', { texte: libelleJour(jour, d.aujourdhui) }), ...arrets));
+      }
     }
-    // Transport à la demande : un lien vers le réseau, sans horaire recopié (MAT les écrivait à la main).
-    for (const s of d.sources.filter((x) => x.lien_tad)) {
-      blocs.push(el('article', { class: 'publication' },
-        el('h3', {}, el('span', { 'aria-hidden': 'true', texte: '🚐 ' }), 'Transport à la demande'),
-        el('p', { texte: `Le réseau ${s.libelle} propose aussi un transport à la demande, sur réservation : jours, secteurs et réservation sur son site.` }),
-        el('p', {}, el('a', { href: s.lien_tad, target: '_blank', rel: 'noopener', texte: 'Réserver · En savoir plus' }))));
+    // Les sources, toujours datées ; une lecture ancienne ou en échec se dit.
+    for (const s of d.sources) {
+      const lu = s.reussite_le ? `lus le ${dateFr(s.reussite_le)}` : 'pas encore lus';
+      const vieux = !s.reussite_le || Date.now() - Date.parse(s.reussite_le) > 3 * 86_400_000
+        || (s.echec_le && Date.parse(s.echec_le) > Date.parse(s.reussite_le));
+      const flux = (d.trafic?.flux ?? []).filter((f) => f.source === s.id);
+      const rt = !flux.length ? ' Retards et suppressions ne sont pas affichés.'
+        : flux.every((f) => f.frais) ? ` Retards, suppressions et alertes : info trafic de ${s.libelle}, lue à ${heureInstant(flux.map((f) => f.lu_le).sort()[0])}.`
+          : ' Info trafic indisponible pour le moment : retards et suppressions ne sont pas affichés.';
+      blocs.push(el('p', { class: 'aide' },
+        `Horaires théoriques publiés par ${s.libelle}, ${lu}.${vieux ? ' La dernière mise à jour n’a pas abouti : ils peuvent avoir changé.' : ''}${rt}`,
+        ...(s.site ? [' ', el('a', { href: s.site, target: '_blank', rel: 'noopener', texte: 'Site officiel' })] : [])));
     }
-    blocs.push(el('h3', { texte: 'Planning sur 7 jours' }));
-    for (const jour of semaine(d.aujourdhui)) {
-      const arrets = d.arrets.map((a) => {
-        const p = planning(a.departs, jour);
-        return [el('h4', { texte: nomArret(a) }), p.length
-          ? el('ul', { class: 'transport-departs' }, ...p.map((x) => el('li', {},
-            el('span', { class: 'direction', texte: `${libelleLigne(x)} → ${x.destination ?? 'destination non précisée'}` }),
-            el('span', { class: 'heures', texte: x.heures.join(' · ') }))))
-          : el('p', { texte: 'Aucun départ.' })];
-      }).flat();
-      blocs.push(el('article', { class: `publication transport-jour${jour === d.aujourdhui ? ' aujourdhui' : ''}` },
-        el('h3', { texte: libelleJour(jour, d.aujourdhui) }), ...arrets));
-    }
-  }
-  // Les sources, toujours datées ; une lecture ancienne ou en échec se dit.
-  for (const s of d.sources) {
-    const lu = s.reussite_le ? `lus le ${dateFr(s.reussite_le)}` : 'pas encore lus';
-    const vieux = !s.reussite_le || Date.now() - Date.parse(s.reussite_le) > 3 * 86_400_000
-      || (s.echec_le && Date.parse(s.echec_le) > Date.parse(s.reussite_le));
-    const flux = (d.trafic?.flux ?? []).filter((f) => f.source === s.id);
-    const rt = !flux.length ? ' Retards et suppressions ne sont pas affichés.'
-      : flux.every((f) => f.frais) ? ` Retards, suppressions et alertes : info trafic de ${s.libelle}, lue à ${heureInstant(flux.map((f) => f.lu_le).sort()[0])}.`
-        : ' Info trafic indisponible pour le moment : retards et suppressions ne sont pas affichés.';
-    blocs.push(el('p', { class: 'aide' },
-      `Horaires théoriques publiés par ${s.libelle}, ${lu}.${vieux ? ' La dernière mise à jour n’a pas abouti : ils peuvent avoir changé.' : ''}${rt}`,
-      ...(s.site ? [' ', el('a', { href: s.site, target: '_blank', rel: 'noopener', texte: 'Site officiel' })] : [])));
-  }
-  zone.replaceChildren(titre, ...blocs);
+    contenu.replaceChildren(...blocs);
+  };
+  zone.replaceChildren(titre, el('div', { class: 'choix-boutons', role: 'group', 'aria-label': 'Autour de' }, mairie, moi), etat, contenu);
+  afficher();
 }
 
 async function bandeau() {
