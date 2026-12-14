@@ -660,7 +660,7 @@ function meteoClockLabel(ms) {
   return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
 }
 
-export function rendreMeteo(el, d, env) {
+export function rendreMeteo(el, d, env, eau) {
   env = env || {};
   ZONE = d.zone || ZONE;
   VIGILANCE_CONNUE = d.vigilance_etat === 'ok';
@@ -870,7 +870,140 @@ export function rendreMeteo(el, d, env) {
     + (d.lu_le ? ' — ' + (d.stale ? 'dernier bulletin reçu à ' : 'mis à jour à ') + esc(meteoClockLabel(d.lu_le)) : '')
     + '</div>';
 
+  // Carte « 💧 Eau » et risques, sous la source comme dans MAT (décision 0069).
+  if (eau) html += meteoEauHtml(forecast, eau, now);
+
   html += '</div>';
   el.innerHTML = html;
 }
 
+
+// ── Eau (js/mat-eau8.js de MAT) et risques — décision 0069 ──────────────
+// Carte « 💧 Eau » de MAT : cumul de pluie et humidité (prévision au point de
+// la mairie), cours d’eau et nappe (stations Hub’Eau choisies automatiquement
+// ou par la mairie, nommées : jamais « la Loire » en dur), restrictions
+// VigiEau, vigilance crues. Une source absente s’écrit « – » comme dans MAT.
+// Écarts avec MAT : le cumul 24 h somme les 24 dernières heures (MAT lisait
+// daily[0], c’est-à-dire HIER) ; pas de seuils de crue sous la hauteur (Hub’Eau
+// ne les donne pas) ; couleurs assombries pour le contraste AA.
+const EAU_RESTRICTIONS = {
+  0: ['🟢', 'Aucune restriction', '#15803d', ''],
+  1: ['🟡', 'Vigilance', '#a16207', 'Pas d’interdiction — économies d’eau recommandées.'],
+  2: ['🟠', 'Alerte', '#c2410c', 'Premières restrictions : arrosage des pelouses, lavage des voitures, remplissage des piscines limités.'],
+  3: ['🔴', 'Alerte renforcée', '#b91c1c', 'Restrictions durcies : arrosage, lavage, remplissage interdits sur de larges plages.'],
+  4: ['🟣', 'Crise', '#6d28d9', 'Usages essentiels uniquement (santé, sécurité, eau potable).'],
+};
+const EAU_CRUES = { vert: ['🟢', '#15803d'], jaune: ['🟡', '#a16207'], orange: ['🟠', '#c2410c'], rouge: ['🔴', '#b91c1c'] };
+const EAU_NAPPE = { Haut: '#1d4ed8', Normal: '#15803d', Bas: '#c2410c', 'Très bas': '#b91c1c' };
+const NUL = '–';
+
+function eauLigne(label, val, border) {
+  return '<div class="eau-ligne" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px;font-size:0.77rem'
+    + (border ? ';border-top:1px solid var(--border)' : '') + '">'
+    + '<span style="color:var(--muted)">' + label + '</span>'
+    + '<span style="text-align:right">' + val + '</span>'
+    + '</div>';
+}
+function eauDateCourte(iso) {
+  var t = Date.parse(iso || '');
+  if (!Number.isFinite(t)) return '';
+  var p = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t));
+  var g = function (k) { var x = p.find(function (y) { return y.type === k; }); return x ? x.value : ''; };
+  return /T/.test(iso) ? g('day') + '/' + g('month') + ' à ' + g('hour') + 'h' + g('minute') : g('day') + '/' + g('month');
+}
+function eauNote(t) {
+  return '<br><span style="font-weight:400;color:var(--muted);font-size:0.75rem">' + t + '</span>';
+}
+
+// Somme des précipitations horaires des 24 dernières heures ; une heure
+// manquante ⇒ « – » (une somme incomplète se lirait comme un cumul exact).
+function eauPluie24h(hourly, nowDate) {
+  var times = (hourly || {}).time || []; var pr = (hourly || {}).precipitation || [];
+  var fin = meteoFindClosestHourlyIndex(times, nowDate);
+  if (fin < 23) return null;
+  var s = 0;
+  for (var i = fin - 23; i <= fin; i++) { if (pr[i] == null || isNaN(Number(pr[i]))) return null; s += Number(pr[i]); }
+  return s;
+}
+
+export function meteoEauHtml(forecast, e, nowDate) {
+  forecast = forecast || {}; e = e || {};
+  var hourly = forecast.hourly || {}; var cur = forecast.current || {};
+  var times = hourly.time || [];
+  var idx = meteoFindClosestHourlyIndex(times, nowDate);
+  var idx3h = meteoFindClosestHourlyIndex(times, new Date(nowDate.getTime() - 3 * 3600000));
+  var at = function (arr, i) { return i !== -1 && arr && arr[i] != null ? Number(arr[i]) : null; };
+  var p24 = eauPluie24h(hourly, nowDate);
+  var humCur = cur.relative_humidity_2m != null ? Number(cur.relative_humidity_2m) : at(hourly.relative_humidity_2m, idx);
+  var humBef = at(hourly.relative_humidity_2m, idx3h);
+  var html = '<div class="meteo-eau" style="border-radius:14px;border:1px solid var(--border);background:var(--card)">'
+    + '<h3 style="margin:0;padding:9px 14px;font-size:0.82rem;font-weight:900;color:var(--forest);border-bottom:1px solid var(--border)">💧 Eau</h3>'
+    + eauLigne('🌧️ Cumul pluie · 24h', '<span style="font-weight:700">' + (p24 != null ? p24.toFixed(1) + ' mm' : NUL) + '</span>'
+      + meteoTrendBadge(meteoTrend(at(hourly.precipitation, idx), at(hourly.precipitation, idx3h), 2, 0.5)), false)
+    + eauLigne('💧 Humidité', '<span style="font-weight:700">' + (humCur != null ? Math.round(humCur) + ' %' : NUL) + '</span>'
+      + meteoTrendBadge(meteoTrend(humCur, humBef, 15, 5)), true);
+
+  var ce = e.cours_eau;
+  if (!ce || ce.etat !== 'masquee') {
+    var d = ce && ce.etat === 'ok' ? ce.donnees : null;
+    var st = d && d.station;
+    var nomCe = st ? (st.cours_eau || st.nom) + (st.commune ? ' · ' + st.commune : '') : 'Cours d’eau';
+    var valCe = d ? '<span style="font-weight:700">' + d.hauteur_m.toFixed(2) + ' m</span>'
+      + (d.avant ? meteoTrendBadge(meteoTrend(d.hauteur_m, d.avant.hauteur_m, 0.5, 0.05)) : '')
+      + eauNote('relevé le ' + esc(eauDateCourte(d.le))) : NUL;
+    html += eauLigne('🏞️ ' + esc(nomCe), valCe, true);
+  }
+
+  var na = e.nappe;
+  if (!na || na.etat !== 'masquee') {
+    var n = na && na.etat === 'ok' ? na.donnees : null;
+    var nomN = n && n.station && n.station.commune ? 'Nappe · ' + n.station.commune : 'Nappe';
+    var fl = n ? (n.tendance === 'hausse' ? ' ↑' : n.tendance === 'baisse' ? ' ↓' : n.tendance === 'stable' ? ' →' : '') : '';
+    var valN = n ? '<span style="font-weight:700;color:' + (EAU_NAPPE[n.libelle] || 'var(--text)') + '">' + n.pct + ' % ' + esc(n.libelle) + fl + '</span>'
+      + eauNote('relevé le ' + esc(eauDateCourte(n.le))) : NUL;
+    html += eauLigne('🌊 ' + esc(nomN), valN, true);
+  }
+
+  // Restrictions : « Aucune restriction » n’est écrit QUE si VigiEau le dit (MAT).
+  var w = e.eau && e.eau.etat === 'ok' ? e.eau.donnees : null;
+  var lien = ' <a href="' + esc((w && w.lien) || 'https://vigieau.gouv.fr') + '" target="_blank" rel="noopener" style="color:var(--leaf);font-weight:700">vigieau.gouv.fr (nouvelle fenêtre)</a>';
+  var valR = NUL; var noteR = '';
+  if (w && w.niveau != null && EAU_RESTRICTIONS[w.niveau]) {
+    var r = EAU_RESTRICTIONS[w.niveau];
+    valR = '<span style="font-weight:700;color:' + r[2] + '"><span aria-hidden="true">' + r[0] + '</span> ' + r[1] + '</span>';
+    noteR = r[3] ? r[3] + ' Consignes :' + lien : '';
+    if (w.plusieurs_zones) noteR = (noteR ? noteR + ' ' : '') + 'Plusieurs zones concernent la commune : vérifiez à votre adresse sur' + lien + '.';
+  } else if (w && w.plusieurs_zones) {
+    valR = '<span style="font-weight:700;color:#c2410c"><span aria-hidden="true">🟠</span> Selon votre adresse</span>';
+    noteR = 'Plusieurs zones de restriction concernent la commune : vérifiez à votre adresse sur' + lien + '.';
+  }
+  html += eauLigne('🚰 Restrictions', valR, true)
+    + (noteR ? '<div style="padding:2px 14px 10px;font-size:0.75rem;color:var(--muted);line-height:1.5">' + noteR + '</div>' : '');
+
+  var cr = e.crues && e.crues.etat === 'ok' ? e.crues.donnees : null;
+  var c = cr && EAU_CRUES[cr.couleur];
+  html += eauLigne('🚨 Vigilance crues', c
+    ? '<span style="font-weight:700;color:' + c[1] + '"><span aria-hidden="true">' + c[0] + '</span> ' + esc(cr.couleur.charAt(0).toUpperCase() + cr.couleur.slice(1)) + '</span>' : NUL, true);
+  html += '</div>';
+
+  // Risques connus (Géorisques) : absent de MAT, gardé de T15.
+  var rq = e.risques && e.risques.etat === 'ok' ? e.risques.donnees.risques : null;
+  html += '<div class="meteo-risques" style="border-radius:14px;border:1px solid var(--border);background:var(--card)">'
+    + '<h3 style="margin:0;padding:9px 14px;font-size:0.82rem;font-weight:900;color:var(--forest);border-bottom:1px solid var(--border)">⚠️ Risques connus sur la commune</h3>'
+    + (rq == null ? '<p style="margin:0;padding:8px 14px;font-size:0.77rem;color:var(--muted)">Information indisponible pour l’instant.</p>'
+      : rq.length ? '<ul style="margin:0;padding:8px 14px 10px 32px;font-size:0.77rem;line-height:1.6">' + rq.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'
+        : '<p style="margin:0;padding:8px 14px;font-size:0.77rem">Aucun risque recensé par Géorisques.</p>')
+    + '</div>';
+
+  var srcs = [];
+  if (ce && ce.etat === 'ok') srcs.push('hauteur d’eau Hub’Eau (Vigicrues)');
+  if (na && na.etat === 'ok') srcs.push('nappe Hub’Eau (ADES)');
+  srcs.push('restrictions VigiEau', 'risques Géorisques');
+  html += '<div class="meteo-source">' + srcs.join(' · ') + '</div>';
+  return html;
+}
+
+// Rendu seul (prévision indisponible) : la carte Eau sans pluie ni humidité.
+export function rendreEau(el, forecast, e) {
+  el.innerHTML = '<div class="meteo-premium">' + meteoEauHtml(forecast, e, new Date()) + '</div>';
+}

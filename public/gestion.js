@@ -507,7 +507,7 @@ CHARGEURS['onglet-mairie'] = async function mairie(p) {
     aVerifier.length ? elt('div', { class: 'encart' },
       elt('p', { texte: `À vérifier (préremplis depuis les sources publiques) : ${aVerifier.map((k) => LIBELLES_FICHE[k] ?? k).join(', ')}.` }),
       bouton('Je confirme ces informations', () => agir(st, 'Informations confirmées.', () => api('fiche/valider', 'POST', { champs: aVerifier }), () => recharger(p)))) : null,
-    form, dechetterieDefaut(prefs, st));
+    form, dechetterieDefaut(prefs, st), stationsEau(prefs, st));
 };
 
 // Déchetterie par défaut (décision 0047) : en tête de l’écran Déchets et de la
@@ -519,6 +519,37 @@ function dechetterieDefaut(prefs, st) {
     prefs.dechetteries.length
       ? champ('pref-dechetterie', 'Déchetterie proposée aux habitants', choix, 'Affichée en premier dans l’écran Déchets et sur l’accueil. Chaque habitant peut en choisir une autre.')
       : vide('Aucune déchetterie renseignée par l’intercommunalité.'));
+}
+
+// Stations de la carte « 💧 Eau » (décision 0069) : la plus proche de la
+// mairie avec des relevés récents par défaut ; la mairie corrige (un ruisseau
+// peut passer avant la rivière) ou masque la ligne. La liste se charge à part :
+// Hub’Eau lent ne retarde pas l’onglet.
+function stationsEau(prefs, st) {
+  const corps = elt('div', {}, elt('p', { class: 'aide', texte: 'Recherche des stations proches de la mairie…' }));
+  const carte = elt('div', { class: 'carte' }, elt('h3', { texte: 'Cours d’eau et nappe (carte « Eau » de la météo)' }), corps);
+  const options = (liste, auto, choisi, libelle) => {
+    const autoNom = auto ? (liste ?? []).find((s) => s.code === auto) : null;
+    const o = [['', `Automatique : la plus proche avec des relevés récents${autoNom ? ` (actuellement ${libelle(autoNom)})` : ''}`],
+      ...(liste ?? []).map((s) => [s.code, `${libelle(s)} — ${String(s.distance_km).replace('.', ',')} km`]),
+      ['aucune', 'Ne pas afficher cette ligne']];
+    if (choisi && !o.some(([v]) => v === choisi)) o.splice(1, 0, [choisi, `Station ${choisi} (choisie)`]);
+    return o;
+  };
+  const brancher = (s, champBdd, message) => s.addEventListener('change',
+    () => agir(st, message, () => api('preferences', 'PUT', { [champBdd]: s.value || null })));
+  api('stations-eau').catch(() => ({ hydro: null, nappe: null, auto: {} })).then((r) => {
+    const h = choixListe('pref-station-hydro', options(r.hydro, r.auto?.hydro, prefs.station_hydro, (s) => s.nom), prefs.station_hydro ?? '');
+    const n = choixListe('pref-station-nappe', options(r.nappe, r.auto?.nappe, prefs.station_nappe, (s) => `${s.commune ?? 'Piézomètre'} (${s.code})`), prefs.station_nappe ?? '');
+    corps.replaceChildren(
+      elt('p', { class: 'aide', texte: 'Hauteur d’eau et niveau de nappe affichés aux habitants (données Hub’Eau). Par défaut, la station la plus proche de la mairie qui a des relevés récents : si ce n’est pas la bonne rivière, choisissez-en une autre.' }),
+      r.hydro === null && r.nappe === null ? elt('p', { class: 'aide', texte: 'Stations proches indisponibles pour l’instant : le choix automatique reste appliqué.' }) : null,
+      champ('pref-station-hydro', 'Cours d’eau (station de mesure)', h),
+      champ('pref-station-nappe', 'Nappe (piézomètre)', n));
+    brancher(h, 'station_hydro', 'Station du cours d’eau enregistrée.');
+    brancher(n, 'station_nappe', 'Piézomètre enregistré.');
+  });
+  return carte;
 }
 
 // ---------------------------------------------------------------------------

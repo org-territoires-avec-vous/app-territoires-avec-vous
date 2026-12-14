@@ -1207,36 +1207,27 @@ async function meteo() {
   const zone = $('#meteo');
   if (!zone) return;
   // Fenêtre météo de MAT (décision 0043), au point de la mairie de la commune ;
-  // crues, restrictions d’eau et risques en dessous (sources publiques, T15).
+  // puis la carte « 💧 Eau » de MAT et les risques (décision 0069).
   const [d, e] = await Promise.all([json('api/meteo').catch(() => null), json('api/environnement').catch(() => null)]);
   const enfants = [el('h2', { texte: d?.commune ? `Météo — ${d.commune}` : 'Météo et alertes' })];
-  if (d) {
-    if (!document.querySelector('link[data-meteo-mat]')) {
-      document.head.append(el('link', { rel: 'stylesheet', href: new URL('meteo-mat.css', import.meta.url).href, 'data-meteo-mat': '' }));
-    }
+  if (!document.querySelector('link[data-meteo-mat]')) {
+    document.head.append(el('link', { rel: 'stylesheet', href: new URL('meteo-mat.css', import.meta.url).href, 'data-meteo-mat': '' }));
+  }
+  let mod = null;
+  try { mod = await import('./meteo-mat.js'); } catch { /* module absent : blocs « indisponible » */ }
+  if (d && mod) {
     const detail = el('div', { id: 'meteo-detail' });
-    try {
-      const { rendreMeteo } = await import('./meteo-mat.js');
-      rendreMeteo(detail, d, d.air ?? {});
-      enfants.push(detail);
-    } catch {
-      enfants.push(el('p', { texte: INDISPONIBLE }));
-    }
+    mod.rendreMeteo(detail, d, d.air ?? {}, e);
+    enfants.push(detail);
   } else {
     enfants.push(bloc('Météo', { etat: 'indisponible' }, () => []));
+    if (e && mod) {
+      const eau = el('div', { id: 'meteo-eau' });
+      mod.rendreEau(eau, null, e);
+      enfants.push(eau);
+    }
   }
-  if (e) {
-    enfants.push(
-      bloc('Crues', e.crues, (c) => [el('p', { texte: `Vigilance crues : ${c.couleur}.` })]),
-      bloc('Restrictions d’eau', e.eau, (w) => [
-        el('p', { texte: w.niveau === null ? 'Plusieurs zones de restriction concernent la commune.' : `Niveau au point de la mairie : ${w.libelle}.` }),
-        ...(w.plusieurs_zones ? [el('p', {}, 'Vérifiez les règles à votre adresse sur ', el('a', { href: w.lien, rel: 'noopener', target: '_blank', texte: 'vigieau.gouv.fr (nouvelle fenêtre)' }), '.')] : []),
-      ]),
-      bloc('Risques connus sur la commune', e.risques, (r) => [
-        r.risques.length ? el('ul', {}, ...r.risques.map((x) => el('li', { texte: x }))) : el('p', { texte: 'Aucun risque recensé par Géorisques.' }),
-      ]),
-    );
-  }
+  if (!e) enfants.push(bloc('Eau et risques', { etat: 'indisponible' }, () => []));
   zone.replaceChildren(...enfants);
 }
 
