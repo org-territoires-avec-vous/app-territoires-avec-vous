@@ -233,7 +233,7 @@ function rechercheAnnuaire(id, libelle, cartes, compte) {
       c.hidden = !ok;
       if (ok) n += 1;
     }
-    for (const g of compte) g.hidden = !g.cartes.some((c) => !c.hidden);
+    for (const g of compte) { g.hidden = !g.cartes.some((c) => !c.hidden); g.ouvrir?.(Boolean(t)); }
     statut.textContent = t ? `${n} résultat${n > 1 ? 's' : ''}` : '';
   });
   return [el('p', { class: 'recherche-annuaire' }, el('label', { for: id, texte: libelle }), champRecherche), statut];
@@ -343,6 +343,11 @@ async function associations() {
     ...cartes, declarer);
 }
 
+const ICONES_SECTEUR = {
+  Agriculture: '🌾', 'Artisanat et fabrication': '🧰', 'Bâtiment et travaux': '🏗️', Commerces: '🛍️',
+  'Automobile et transport': '🚗', 'Restauration et hébergement': '🍽️', 'Santé et social': '🩺', Services: '🤝',
+  'Sport et loisirs': '⚽', 'Autres activités': '🏷️',
+};
 async function entreprises() {
   const zone = $('#entreprises');
   if (!zone) return;
@@ -377,11 +382,19 @@ async function entreprises() {
       c.dataset.texte = texteRecherche(f);
       return c;
     });
-    const bloc = el('section', { class: 'groupe-annuaire' }, el('h3', { texte: `${titre} (${cartes.length})` }), ...cartes);
+    // Un secteur = un volet replié (comme les catégories de MEL) : on voit
+    // d’un coup d’œil les secteurs et leur nombre, on ouvre celui qu’on cherche.
+    const bloc = el('details', { class: 'secteur-annuaire' },
+      el('summary', {},
+        el('span', { class: 'secteur-icone', 'aria-hidden': 'true', texte: ICONES_SECTEUR[titre] ?? '🏷️' }),
+        el('h3', { texte: titre }),
+        el('span', { class: 'secteur-nombre', texte: `${cartes.length} ${cartes.length > 1 ? 'fiches' : 'fiche'}` })),
+      ...cartes);
     return { bloc, cartes };
   });
   const toutes = groupes.flatMap((g) => g.cartes);
-  const compte = groupes.map((g) => ({ cartes: g.cartes, set hidden(v) { g.bloc.hidden = v; } }));
+  // Une recherche ouvre les secteurs où elle trouve, les vider les referme.
+  const compte = groupes.map((g) => ({ cartes: g.cartes, set hidden(v) { g.bloc.hidden = v; }, ouvrir(o) { g.bloc.open = o; } }));
   zone.replaceChildren(
     el('h2', { texte: 'Entreprises et services' }),
     el('p', { class: 'aide', texte: `Les entreprises de la commune qui accueillent du public, d’après le répertoire Sirene de l’Insee${r.lu_le ? ` (lu le ${dateLongue(r.lu_le)})` : ''}.` }),

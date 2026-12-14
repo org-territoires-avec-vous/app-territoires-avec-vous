@@ -142,7 +142,13 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     await page.goto(`${base}/annuaire-a/plan-du-site`);
     await page.getByRole('link', { name: 'Entreprises et services' }).click();
     const ze = page.locator('#entreprises');
-    await ze.getByRole('heading', { name: 'Restauration et hébergement (1)', level: 3 }).waitFor();
+    // Secteurs repliés : on les voit tous, avec leur nombre ; on ouvre celui qu’on cherche.
+    const restauration = ze.locator('details.secteur-annuaire', { has: page.getByRole('heading', { name: 'Restauration et hébergement', level: 3 }) });
+    await restauration.waitFor();
+    assert.equal(await restauration.evaluate((d) => d.open), false, 'replié par défaut');
+    assert.match(await restauration.locator(':scope > summary').innerText(), /1 fiche/);
+    assert.equal(await ze.getByRole('heading', { name: 'LA TABLE', level: 4 }).isVisible(), false);
+    await restauration.locator(':scope > summary').click();
     await ze.getByRole('heading', { name: 'LA TABLE', level: 4 }).waitFor();
     assert.equal(await ze.locator('article', { has: page.getByRole('heading', { name: 'LA TABLE' }) }).locator('.activite-annuaire').innerText(), 'Restauration');
     const secteurs = await ze.locator('h3').allInnerTexts();
