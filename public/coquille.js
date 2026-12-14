@@ -355,23 +355,29 @@ async function entreprises() {
       el('div', { class: 'etat-vide' }, el('p', { texte: 'La liste des entreprises de la commune n’est pas encore disponible.' })));
     return;
   }
-  const parActivite = new Map();
+  // Par secteur (déduit du code NAF par le serveur), « Autres activités » en
+  // dernier ; dans un secteur, par activité puis par nom.
+  const AUTRES = 'Autres activités';
+  const parSecteur = new Map();
   for (const f of r.fiches) {
-    const k = f.activite ?? 'Autres activités';
-    if (!parActivite.has(k)) parActivite.set(k, []);
-    parActivite.get(k).push(f);
+    const k = f.secteur ?? AUTRES;
+    if (!parSecteur.has(k)) parSecteur.set(k, []);
+    parSecteur.get(k).push(f);
   }
-  const groupes = [...parActivite].sort(([a], [b]) => a.localeCompare(b, 'fr')).map(([activite, liste]) => {
+  const ordre = ([a], [b]) => (a === AUTRES) - (b === AUTRES) || a.localeCompare(b, 'fr');
+  const groupes = [...parSecteur].sort(ordre).map(([titre, liste]) => {
+    liste.sort((a, b) => (a.activite ?? '').localeCompare(b.activite ?? '', 'fr') || a.nom.localeCompare(b.nom, 'fr'));
     const cartes = liste.map((f) => {
       const c = el('article', { class: 'publication service' },
         el('h4', { texte: f.nom }),
+        ...(f.activite ? [el('p', { class: 'activite-annuaire', texte: f.activite })] : []),
         ...(f.adresse ? [el('p', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), f.adresse)] : []),
         ...(f.description ? [el('p', { texte: f.description })] : []),
         ...contactsAnnuaire(f), ...mentionComplete(f, false), formulaireInteresse('entreprise', f, recharger('api/annuaire/entreprises', entreprises)));
       c.dataset.texte = texteRecherche(f);
       return c;
     });
-    const bloc = el('section', { class: 'groupe-annuaire' }, el('h3', { texte: activite }), ...cartes);
+    const bloc = el('section', { class: 'groupe-annuaire' }, el('h3', { texte: `${titre} (${cartes.length})` }), ...cartes);
     return { bloc, cartes };
   });
   const toutes = groupes.flatMap((g) => g.cartes);

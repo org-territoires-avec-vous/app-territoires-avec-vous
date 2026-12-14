@@ -142,8 +142,11 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     await page.goto(`${base}/annuaire-a/plan-du-site`);
     await page.getByRole('link', { name: 'Entreprises et services' }).click();
     const ze = page.locator('#entreprises');
-    await ze.getByRole('heading', { name: 'Restauration', level: 3 }).waitFor();
+    await ze.getByRole('heading', { name: 'Restauration et hébergement (1)', level: 3 }).waitFor();
     await ze.getByRole('heading', { name: 'LA TABLE', level: 4 }).waitFor();
+    assert.equal(await ze.locator('article', { has: page.getByRole('heading', { name: 'LA TABLE' }) }).locator('.activite-annuaire').innerText(), 'Restauration');
+    const secteurs = await ze.locator('h3').allInnerTexts();
+    assert.deepEqual(secteurs, [...secteurs].sort((a, b) => a.localeCompare(b, 'fr')), 'secteurs dans l’ordre alphabétique');
     assert.match(await ze.innerText(), /d’après le répertoire Sirene de l’Insee \(lu le/);
     assert.doesNotMatch(await ze.innerText(), /EXEMPLE|SCI|HOLDING/);
     await mesurer(page);
