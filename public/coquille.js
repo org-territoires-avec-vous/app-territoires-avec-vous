@@ -455,7 +455,7 @@ async function agenda() {
       b.addEventListener('click', () => { filtre = v; for (const x of choix) x.setAttribute('aria-pressed', String(x === b)); rendre(); });
       return b;
     });
-    p.replaceChildren(el('div', { class: 'choix-boutons', role: 'group', 'aria-label': 'Distance' }, ...choix), etat, liste);
+    p.replaceChildren(el('div', { class: 'filtres' }, groupeFiltre('agenda', 'Où chercher', ...choix)), etat, liste);
     rendre();
   };
 
@@ -546,7 +546,7 @@ async function marches() {
 // derniers prix gardés sur le téléphone, avec leur date.
 // Filtres rangés en blocs titrés dans une carte `.filtres` (porteur, 14 décembre
 // 2026 : « tout est mélangé ») : un titre visible par groupe, qui nomme aussi le
-// groupe pour la lecture d’écran. Carburants, Bus et trains.
+// groupe pour la lecture d’écran. Carburants, Bus et trains, Agenda.
 function groupeFiltre(ecran, nom, ...bs) {
   const id = `${ecran}-filtre-${nom.normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase()}`;
   return el('div', { class: 'filtre' }, el('p', { id, class: 'libelle-choix', texte: nom }),
