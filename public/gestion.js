@@ -1681,6 +1681,39 @@ CHARGEURS['onglet-territoires'] = async function territoires(p) {
 // alimentent l’écran Urbanisme et la fiche de « Mon village en 3D ». Une
 // nouvelle date d’approbation ajoute une version ; la même date la remplace.
 let pluCommune = '';
+// Consoles des mairies (décision 0071) : l’état de mise en place de chaque
+// commune et l’entrée dans sa console, en contrôle (journalisé), sans e-mail.
+CHARGEURS['onglet-mairies'] = async function mairies(p) {
+  const { communes } = await api('plateforme/mairies');
+  const st = etat('mairies-etat');
+  const filtre = entree('mairies-filtre', { type: 'search', autocomplete: 'off' });
+  const ouvrir = (c) => agir(st, `Ouverture de la console de ${c.nom}…`, async () => {
+    const { url } = await api('plateforme/mairies/console', 'POST', { commune_id: c.id });
+    window.location.assign(url);
+  });
+  const lignes = communes.map((c) => elt('li', { 'data-nom': `${c.nom} ${c.territoire}`.toLowerCase() },
+    elt('span', { class: 'titre', texte: c.nom }),
+    elt('span', { class: 'meta', texte: `${c.territoire} · ${c.statut}${c.adresse ? '' : ' · sans adresse'}` }),
+    elt('p', {
+      texte: c.admins.length
+        ? `Admin${c.admins.length > 1 ? 's' : ''} : ${c.admins.join(', ')}${c.admin_vu_le ? ` · dernière connexion le ${date(c.admin_vu_le)}` : ' · jamais connecté'}`
+        : 'Aucun admin de la commune.',
+    }),
+    c.adresse && ['active', 'en_arrivee'].includes(c.statut)
+      ? elt('div', { class: 'actions' }, bouton('Ouvrir la console', () => ouvrir(c), { 'aria-label': `Ouvrir la console de ${c.nom}` }))
+      : null));
+  const ul = elt('ul', { class: 'lignes' }, ...lignes);
+  filtre.addEventListener('input', () => {
+    const v = filtre.value.trim().toLowerCase();
+    for (const li of lignes) li.hidden = Boolean(v) && !li.dataset.nom.includes(v);
+  });
+  remplir(p, elt('h2', { texte: 'Consoles des mairies' }),
+    elt('p', { class: 'aide', texte: 'Ouvrez la console d’une mairie pour contrôler sa mise en place : vous y voyez et agissez comme elle, et chaque action est inscrite au journal comme une intervention. Un clic sur « Me connecter » confirme l’entrée.' }),
+    st,
+    communes.length ? champ('mairies-filtre', 'Rechercher une commune', filtre) : null,
+    communes.length ? ul : vide('Aucune commune.'));
+};
+
 CHARGEURS['onglet-plu'] = async function plu(p) {
   const { communes } = await api('plateforme/communes');
   const st = etat('plu-etat');

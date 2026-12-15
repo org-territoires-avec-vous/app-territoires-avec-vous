@@ -243,7 +243,7 @@ test('console du super-admin : anomalies, supervision, territoires, pas d’ongl
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
   await page.goto(`http://127.0.0.1:${serveur.address().port}/admin`);
-  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Anomalies', 'Supervision', 'Territoires', 'Règles du PLU']);
+  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Anomalies', 'Supervision', 'Territoires', 'Consoles des mairies', 'Règles du PLU']);
   await page.getByRole('heading', { name: 'Anomalies remontées par les admins' }).waitFor();
   await page.getByRole('tab', { name: 'Supervision' }).click();
   await page.locator('#onglet-supervision .rapport p').first().waitFor();
@@ -252,6 +252,14 @@ test('console du super-admin : anomalies, supervision, territoires, pas d’ongl
   await page.locator('#onglet-supervision').getByText('L’IA n’est pas configurée').waitFor();
   await page.getByRole('tab', { name: 'Territoires' }).click();
   await page.locator('#onglet-territoires').getByText('Territoire fictif onglets').waitFor();
+  await mesurer(page);
+  // Consoles des mairies (décision 0071) : chaque commune, l’entrée dans sa console, une recherche.
+  await page.getByRole('tab', { name: 'Consoles des mairies' }).click();
+  const m = page.locator('#onglet-mairies');
+  await m.getByRole('button', { name: 'Ouvrir la console de Gestion A' }).waitFor();
+  await m.getByLabel('Rechercher une commune').fill('gestion b');
+  assert.equal(await m.getByRole('button', { name: 'Ouvrir la console de Gestion A' }).isVisible(), false);
+  assert.equal(await m.getByRole('button', { name: 'Ouvrir la console de Gestion B' }).isVisible(), true);
   await mesurer(page);
   await contexte.close();
 });

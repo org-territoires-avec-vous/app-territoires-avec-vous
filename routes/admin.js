@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Router } from 'express';
-import { withContext } from '../db/contexte.js';
+import { avantContexte, withContext } from '../db/contexte.js';
 import { exigerRole, contexteAdmin, UUID } from '../lib/acces.js';
 import { importerEpci } from '../lib/referentiel.js';
 import { SIREN } from '../lib/geo.js';
@@ -28,6 +28,7 @@ import { ROUTES_ARRIVEE } from './arrivee.js';
 import { lireRegle } from '../lib/urbanisme.js';
 import { ICONES_LIENS, grille, grilleComplete, lireGrille, modulesParDefaut, remplacerGrille } from '../lib/accueil.js';
 import { journaliser } from '../lib/intervention.js';
+import { empreinte, nouveauJeton } from '../lib/session.js';
 import { presenterFiche, validerChamps, CHAMPS, lireSaisie, saisirFiche } from '../lib/preremplissage.js';
 import { prefixeCommune, demanderEnvoi, verifierEnvoi, RefusFichier } from '../lib/fichiers.js';
 
@@ -352,6 +353,41 @@ export const ROUTES_ADMIN = [
            FROM commune c JOIN territoire t ON t.id = c.territoire_id ORDER BY t.nom, c.nom`,
       )).rows,
     }),
+  },
+  {
+    // Consoles des mairies (décision 0071) : chaque commune, son état de mise
+    // en place (adresse, admins, dernière connexion) et de quoi ouvrir sa console.
+    methode: 'get', chemin: '/api/admin/plateforme/mairies',
+    roles: ['super_admin'],
+    traiter: async (q) => ({
+      communes: (await q.query(
+        `SELECT c.id, c.nom, c.statut, t.nom AS territoire,
+                EXISTS (SELECT 1 FROM domaine d WHERE d.commune_id = c.id) AS adresse,
+                (SELECT coalesce(array_agg(u.email ORDER BY u.email), '{}') FROM role_attribution r JOIN utilisateur u ON u.id = r.utilisateur_id
+                  WHERE r.commune_id = c.id AND r.role = 'admin_commune' AND u.actif) AS admins,
+                (SELECT max(u.vu_le) FROM role_attribution r JOIN utilisateur u ON u.id = r.utilisateur_id
+                  WHERE r.commune_id = c.id AND r.role = 'admin_commune' AND u.actif) AS admin_vu_le
+           FROM commune c JOIN territoire t ON t.id = c.territoire_id ORDER BY t.nom, c.nom`,
+      )).rows,
+    }),
+  },
+  {
+    // Ouvrir la console d’une mairie depuis la plateforme : un lien de connexion
+    // (15 min, usage unique) à son adresse, sans e-mail — la session super-admin
+    // de la plateforme le prouve (app.passage_console). Journalisé.
+    methode: 'post', chemin: '/api/admin/plateforme/mairies/console',
+    roles: ['super_admin'],
+    executer: async (req, { pool }) => {
+      const commune = String(req.body.commune_id ?? '');
+      if (!UUID.test(commune)) return { statut: 400, corps: { erreur: 'commune attendue' } };
+      if (!req.adresse.plateforme || !req.jetonSession) return { statut: 403, corps: { erreur: 'depuis la plateforme seulement' } };
+      const jeton = nouveauJeton();
+      const d = await avantContexte(pool, (q) => q.query('SELECT hote, chemin FROM app.passage_console($1, $2, $3, $4)',
+        [empreinte(req.jetonSession), req.adresse.cle, commune, empreinte(jeton)]).then((r) => r.rows[0]));
+      if (!d) return { statut: 404, corps: { erreur: 'commune sans adresse servie' } };
+      await withContext(pool, contexteAdmin(req.admin), (q) => journaliser(q, req.admin, null, { action: 'mairie.console', cible: commune }));
+      return { statut: 200, corps: { url: `${req.protocol}://${d.hote}${d.chemin}connexion/lien?jeton=${jeton}` } };
+    },
   },
   {
     // Règles du PLU saisies pour une commune : la version en vigueur de chaque
