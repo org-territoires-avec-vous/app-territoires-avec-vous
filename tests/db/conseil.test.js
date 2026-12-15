@@ -185,3 +185,29 @@ test('photo remplacée, puis élu retiré : les anciens fichiers sont effacés, 
   assert.deepEqual((await admin('A', '/api/admin/conseil')).corps.rne.a_ajouter.map((e) => e.nom), ['PETIT']);
   assert.deepEqual((await habitant('conseil-a')).corps.elus.map((e) => e.nom), ['MARTIN', 'Durand', 'BERNARD']);
 });
+
+test('RNE relu depuis l’onglet : panne nommée (rien d’écrit), lecture réussie proposée à la mairie de B seule', opts, async () => {
+  // Source hors ligne : la panne est dite, la fiche de B reste sans élus.
+  const panne = (await admin('B', '/api/admin/conseil/rne/lire', {})).corps;
+  assert.equal(panne.etat, 'indisponible');
+  assert.match(panne.detail, /hors ligne/);
+  assert.equal((await admin('B', '/api/admin/conseil')).corps.rne.lu_le, null);
+  // Source qui répond : la liste devient la proposition de B, rien n’est ajouté au conseil.
+  const avant = (await admin('B', '/api/admin/conseil')).corps.elus.map((e) => e.id);
+  const lus = [{ nom: 'DURAND', prenom: 'Zoé', fonction: 'Maire' }];
+  const autre = construireApp({
+    pool, hotePlateforme: '127.0.0.1', stockage,
+    sourcesFiche: { ...sourcesHorsLigne, rne: async (c) => { assert.equal(c.code_insee, '99332'); return { champs: { elus: lus } }; } },
+    authentifier: async (req) => ADMINS[req.get('x-essai')] ?? null,
+  }).listen(0);
+  const garde = port; port = autre.address().port;
+  try {
+    assert.deepEqual((await admin('B', '/api/admin/conseil/rne/lire', {})).corps, { etat: 'ok', elus: 1 });
+    const d = (await admin('B', '/api/admin/conseil')).corps;
+    assert.deepEqual(d.rne.a_ajouter.map((e) => e.nom), ['DURAND']);
+    assert.ok(d.rne.lu_le);
+    assert.deepEqual(d.elus.map((e) => e.id), avant, 'rien d’ajouté au conseil');
+    // A ne voit pas la liste de B.
+    assert.ok(!(await admin('A', '/api/admin/conseil')).corps.rne.a_ajouter.some((e) => e.nom === 'DURAND'));
+  } finally { port = garde; autre.closeAllConnections(); autre.close(); }
+});

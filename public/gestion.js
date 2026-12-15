@@ -1363,8 +1363,14 @@ CHARGEURS['onglet-conseil'] = async function conseil(p) {
     bouton(`Ajouter ces ${d.rne.a_ajouter.length} élu(s)`, () => agir(st, 'Élus du répertoire ajoutés.', () => api('conseil/rne', 'POST', {}), () => recharger(p))),
   ] : d.rne.lu_le ? [] : [
     // Jamais lu (source non configurée ou en panne) : le dire, sinon une liste vide passe pour une commune sans élus.
-    elt('p', { class: 'aide', texte: 'Le Répertoire national des élus n’a pas encore été lu pour votre commune : la liste ne peut pas être proposée. L’intercommunalité peut relancer le préremplissage de la fiche ; vous pouvez aussi ajouter les élus vous-même.' }),
+    elt('p', { class: 'aide', texte: 'Le Répertoire national des élus n’a pas encore été lu pour votre commune : la liste ne peut pas être proposée. Lisez-le ci-dessous ; vous pouvez aussi ajouter les élus vous-même.' }),
   ];
+  // Relire le répertoire : une panne est affichée telle quelle (« Impossible : … »).
+  const lireRne = bouton(d.rne.lu_le ? 'Relire le Répertoire national des élus' : 'Lire le Répertoire national des élus', () => agir(st, 'Répertoire national des élus lu.', async () => {
+    const r = await api('conseil/rne/lire', 'POST', {});
+    if (r.etat !== 'ok') throw new Error(r.detail || 'répertoire indisponible');
+  }, () => recharger(p)));
+  rne.push(lireRne);
   const elus = elt('ul', { class: 'lignes' }, ...d.elus.map((e) => {
     const id = e.id.slice(0, 8);
     return elt('li', {},
