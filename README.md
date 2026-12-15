@@ -209,6 +209,13 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 - Base : migration `0046_annuaire.sql` (`annuaire_fiche` : écrite par la tâche ; `annuaire_masque` : par la mairie ; `commune_fiche.site_internet`) ; migration `0047_annuaire_interesses.sql` (`annuaire_complement`, `annuaire_demande`, `annuaire_evenement` : écrits par les fonctions d’entrée seules).
 - Tests : `tests/annuaire.test.js` (extraction, Sirene — fixture `tests/fixtures/annuaire.js`), `tests/db/annuaire.test.js`, `tests/db/annuaire-interesses.test.js`, `tests/e2e/annuaire.test.js`. ⚠️ `recherche-entreprises.api.gouv.fr` n’est pas joignable depuis l’environnement de développement : la forme des réponses suit le code source officiel de l’API et se vérifie à la première lecture en recette, comme la lecture des sites des communes réelles.
 
+### Conseil municipal (T32, décision 0070)
+
+- Console de la mairie, onglet « Conseil municipal » : `GET api/admin/conseil` (élus, commissions, rôles, élus du RNE à ajouter), `POST …/conseil/rne`, `POST …/conseil/elus`, `PUT`/`DELETE …/conseil/elus/:id`, `POST …/conseil/commissions`, `PUT`/`DELETE …/conseil/commissions/:id` ; journal `conseil.*`. Photo (usage `conseil`) : portrait + vignette carrée 360 px (`vignetteDepuis`), refusée par la base sans `photo_accord` ; retirée, elle est effacée du stockage.
+- Habitant : `GET api/conseil` (élus ordonnés, commissions par rôle ; ni accord ni source exposés). Écran `#conseil` (grille, fiche `#fiche-elu`), raccourci dans Ma mairie, plan du site ; tuile facultative (module `conseil`).
+- Base : migration `0050_conseil_municipal.sql` (`conseil_elu`, `conseil_commission`, `conseil_membre`).
+- Tests : `tests/conseil.test.js`, `tests/db/conseil.test.js`, `tests/e2e/conseil.test.js`.
+
 ### Déchetteries (T16, décision 0025)
 
 - Comcom (`routes/dechetteries.js`, admin du territoire) : `GET`/`POST /api/admin/territoire/dechetteries`, `PUT …/:id` `{nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver, dechets_acceptes, actif}` (horaires `[{jour 1–7, ouverture, fermeture}]`, bascules `MM-JJ`), `PUT …/:id/fermetures` `{fermetures: [{du, au, motif}]}`.

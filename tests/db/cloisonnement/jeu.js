@@ -256,6 +256,20 @@ export const TABLES = [
     table: 'annuaire_evenement', portee: 'commune',
     ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), genre: 'association', cle: `nom:essai ${k.toLowerCase()}`, nom: `Essai ${k}`, action: 'completer', par_email: 'asso@essai.invalid' }),
   },
+  {
+    // Conseil municipal (T32) : élus, commissions et membres, saisis par la mairie.
+    table: 'conseil_elu', portee: 'commune',
+    ligne: (k) => ({ id: id(2100, k), territoire_id: t(k), commune_id: c(k), prenom: 'Camille', nom: `Essai ${k}`, fonction: 'Maire', source: 'mairie' }),
+  },
+  {
+    table: 'conseil_commission', portee: 'commune',
+    ligne: (k) => ({ id: id(2110, k), territoire_id: t(k), commune_id: c(k), nom: `Finances ${k}` }),
+  },
+  {
+    table: 'conseil_membre', portee: 'commune',
+    ligne: (k) => ({ commission_id: id(2110, k), elu_id: id(2100, k), territoire_id: t(k), commune_id: c(k), role: 'president' }),
+    neuve: (k) => ({ role: 'membre', elu_id: id(2100, k), commission_id: id(2110, k) }),
+  },
 ];
 
 // Valeurs par défaut des descripteurs.

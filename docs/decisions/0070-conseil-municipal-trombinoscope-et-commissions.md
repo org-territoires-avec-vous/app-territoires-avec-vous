@@ -1,0 +1,24 @@
+# 0070 — Conseil municipal : trombinoscope des élus et commissions
+
+- **Statut** : accepté (15 décembre 2026, demande du porteur, commissions dès la v1)
+- **Contexte** :
+  - MAT a un écran « Conseil municipal » (`openConseil` → `buildTrombi`, `js/mat-*.js`) : grille de portraits, badge de fonction, fiche de l’élu avec ses délégations et ses commissions. Les élus y sont **recopiés en dur** dans `ELUS`, photos dans `img/trombi/` (deux fichiers par élu : vignette 360 px et portrait, ADR-0041 de MAT).
+  - TAV ne peut rien écrire en dur (règle 3) : la liste est en base, saisie par la mairie.
+  - La fiche mairie relève déjà les élus du RNE (décision 0021) : c’est une liste de départ, pas une publication.
+- **Décision** :
+  - Trois tables, RLS forcée, FK composites : `conseil_elu` (prénom, nom, fonction, délégation, portrait et vignette, accord photo, source `rne`/`mairie`), `conseil_commission` (nom), `conseil_membre` (commission, élu, rôle : présidence, titulaire, suppléance, délégation, référent, membre). Migration `0050`.
+  - **Rien d’autre que la fonction, la délégation, la photo et les commissions.** Pas d’âge, de profession, de nombre de mandats ni de hameau (MAT les affiche) : ce sont des données personnelles que la mairie n’a pas à publier pour informer l’habitant, et qui se périment sans que personne le voie.
+  - **Photo seulement avec l’accord de l’élu**, et cet accord est exigé **par la base** (`CHECK photo_media IS NULL OR photo_accord`), pas par une case de l’interface. Sans photo : les initiales.
+  - Deux fichiers par élu comme MAT : portrait et vignette carrée de 360 px, tirée **dans le navigateur** (`vignetteDepuis`, `public/compression.js`). La grille ne charge que les vignettes.
+  - **Liste de départ depuis le RNE, à la demande** : la console propose « Ajouter ces N élus » pour ceux qui manquent (comparaison sans accent ni casse) ; rien n’est publié tout seul. Fonction absente du RNE ⇒ « Membre du conseil municipal », jamais devinée.
+  - Ordre : maire, adjoints dans l’ordre de leur rang, conseillers délégués, puis les autres, par nom.
+  - Écran habitant `#conseil` au format de MAT (grille, badge de fonction **sous** la photo sur fond opaque, fiche en panneau avec Échap et retour du focus) ; raccourci en tête de l’écran Ma mairie ; au plan du site dans toutes les communes ; tuile facultative (module `conseil`).
+  - Console de la mairie : onglet « Conseil municipal » (élus, commissions et représentations). Journal `conseil.*`.
+- **Écarts avec MAT** :
+  - Pas d’âge, de profession, de mandats ni de hameau (ci-dessus).
+  - Commissions affichées dans la fiche de l’élu seulement, comme MAT, mais saisies une fois par commission (MAT les recopie élu par élu).
+  - Photo retirée ⇒ fichiers **effacés** du stockage, pas seulement détachés.
+- **Conséquences** :
+  - Un changement d’élu (démission, élection partielle) est à saisir par la mairie ; le RNE ne fait que proposer.
+  - L’accord photo est déclaratif : la mairie le coche sous sa responsabilité. Retirer l’accord oblige à retirer la photo.
+  - Tests : `tests/conseil.test.js`, `tests/db/conseil.test.js`, cloisonnement (`tests/db/cloisonnement/jeu.js`), `tests/db/acces.test.js`, `tests/e2e/conseil.test.js`.

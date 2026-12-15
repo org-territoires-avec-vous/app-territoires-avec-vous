@@ -213,6 +213,13 @@ Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est v
 - Recette avant ouverture de la tuile : cinq sites communaux réels de structures différentes, réponses réelles de l’API Sirene.
 - Tuile en option, au plan du site ; E2E mobile et bureau : clavier, axe, texte ≥ 12 px, cibles ≥ 24 px, réseau externe coupé.
 
+**T32 Conseil municipal : trombinoscope et commissions** (décision 0070) ← T10, T11, T12
+- Élus en base (prénom, nom, fonction, délégation, photo), ordre maire → adjoints → délégués → conseillers ; liste de départ proposée depuis le RNE, ajoutée à la demande.
+- Photo seulement avec l’accord de l’élu, exigé par la base ; portrait + vignette 360 px tirée dans le navigateur ; photo retirée = fichiers effacés.
+- Commissions et représentations (rôles : présidence, titulaire, suppléance, délégation, référent, membre), affichées dans la fiche de l’élu.
+- Pas d’âge, de profession, de mandats ni de hameau.
+- RLS forcée, FK composites, test « A ne voit ni ne modifie B » ; E2E mobile et bureau (noms accessibles, fiche au clavier, plan du site).
+
 ## Dépendances
 
 ```
@@ -225,4 +232,5 @@ T01 → T02 → T03 → T04 ─┬→ T05 ────────────�
                                   T08, T13 → T26, T27 ; T18 → T28
                                   T10, T19 → T29
                                   T10, T18, T19 → T31
+                                  T10, T11, T12 → T32
 ```

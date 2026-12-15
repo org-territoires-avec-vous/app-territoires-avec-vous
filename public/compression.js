@@ -70,3 +70,21 @@ export async function iconeDepuis(fichier, cote = 512) {
     image.close();
   }
 }
+
+// Vignette d’un portrait d’élu (T32, comme MAT, ADR-0041) : carré de 360 px pris
+// en haut de la photo (là où est le visage), en WebP (JPEG à défaut). La grille
+// charge la vignette ; le portrait ne l’est qu’à l’ouverture d’une fiche.
+export async function vignetteDepuis(fichier, cote = 360) {
+  const image = await createImageBitmap(fichier, { imageOrientation: 'from-image' });
+  try {
+    const c = Math.min(image.width, image.height);
+    const toile = document.createElement('canvas');
+    toile.width = cote; toile.height = cote;
+    toile.getContext('2d').drawImage(image, (image.width - c) / 2, 0, c, c, 0, 0, cote, cote);
+    const enBlob = (type) => new Promise((resolve) => { toile.toBlob(resolve, type, 0.82); });
+    const webp = await enBlob('image/webp');
+    return webp?.type === 'image/webp' ? webp : enBlob('image/jpeg');
+  } finally {
+    image.close();
+  }
+}

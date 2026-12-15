@@ -245,6 +245,26 @@
   .panneau-icone { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px; font-size: 20px; background: rgb(255 255 255 / 0.2); }
   .panneau-fermer { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / 0.18); color: #ffffff; font-size: 0.95rem; }
   .panneau-corps { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  /* Conseil municipal (T32, décision 0070), le trombinoscope de MAT : grille de 3,
+     vignette carrée cadrée en haut, fonction sur un bandeau OPAQUE (sur une photo,
+     le contraste ne se mesure pas), texte à 12 px au moins (décision 0045). */
+  .trombi-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0 0 4px; list-style: none; }
+  .trombi-grille li { margin: 0; }
+  .trombi-elu { display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: 100%; min-height: 0; padding: 0; border: 0; background: none; color: var(--texte-page); font: inherit; text-align: center; cursor: pointer; }
+  .trombi-cadre { position: relative; display: block; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--carte-fond); box-shadow: 0 3px 10px rgb(0 0 0 / 0.12); }
+  .trombi-cadre img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .trombi-initiales { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.6rem; font-weight: 900; color: #ffffff; background: color-mix(in srgb, var(--entete, #2d6a4f) 70%, #000000); }
+  .trombi-fonction { display: block; padding: 3px 4px; font-size: 0.75rem; font-weight: 900; line-height: 1.2; color: #ffffff; background: color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000); border-radius: 8px; overflow-wrap: anywhere; }
+  .trombi-fonction.maire { background: #7d5a00; }
+  .trombi-nom { display: block; font-size: 0.75rem; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+  .trombi-nom span { display: block; font-weight: 700; color: var(--texte-doux); }
+  .trombi-elu:hover .trombi-cadre { transform: scale(0.97); }
+  @media (prefers-reduced-motion: no-preference) { .trombi-cadre { transition: transform 0.18s ease; } }
+  #fiche-elu .fiche-elu-photo { display: block; width: 100%; height: 250px; object-fit: contain; background: #1a1a1a; border-radius: 14px; }
+  #fiche-elu .fiche-elu-nom { margin: 4px 0 0; font-size: 1rem; font-weight: 900; }
+  #fiche-elu .fiche-elu-fonction { margin: 0; font-size: 0.8rem; font-weight: 800; color: var(--texte-doux); }
+  #fiche-elu .fiche-elu-delegation { margin: 0; font-size: 0.8rem; }
+  #fiche-elu .urg-bloc ul { margin: 0; padding-left: 18px; font-size: 0.8rem; line-height: 1.5; }
   .urg-bloc { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--carte-bord); background: var(--tuile-fond); }
   .urg-bloc h3 { margin: 0 0 8px; font-size: 0.75rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; color: var(--texte-doux); }
   .urg-urgences { padding: 14px; border-radius: 16px; border-color: rgb(255 255 255 / 0.12); background: #991b1b linear-gradient(135deg, #7f1d1d, #b91c1c); box-shadow: 0 10px 24px rgb(127 29 29 / 0.22); }
@@ -335,7 +355,7 @@
   #actualites { --ecran-picto: "🔔"; } #agenda { --ecran-picto: "📅"; } #communes { --ecran-picto: "📍"; } #services { --ecran-picto: "🏢"; } #marches { --ecran-picto: "🧺"; } #carburants { --ecran-picto: "⛽"; } #transports { --ecran-picto: "🚌"; } #mairie { --ecran-picto: "🏛️"; }
   #signaler { --ecran-picto: "🚨"; } #mel { --ecran-picto: "👩‍💼"; } #participer, #idees { --ecran-picto: "💡"; } #meteo { --ecran-picto: "🌤️"; }
   #dechets { --ecran-picto: "♻️"; } #urbanisme { --ecran-picto: "🏘️"; } #nouveautes { --ecran-picto: "🆕"; } #bienvenue { --ecran-picto: "📦"; }
-  #documents { --ecran-picto: "📁"; } #sondages { --ecran-picto: "📊"; } #associations { --ecran-picto: "🤝"; } #entreprises { --ecran-picto: "🛠️"; }
+  #documents { --ecran-picto: "📁"; } #sondages { --ecran-picto: "📊"; } #associations { --ecran-picto: "🤝"; } #entreprises { --ecran-picto: "🛠️"; } #conseil { --ecran-picto: "🏛️"; }
   /* Cartes blanches sur le corps de l’écran (MAT : .card, .contact-card). */
   .ecran .publication, .ecran .bloc-env, .ecran .fiche-carte { margin: 0 0 12px; padding: 14px 16px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 18px; background: var(--tuile-fond); box-shadow: 0 2px 12px rgb(26 61 43 / 0.08); }
   .ecran .publication h3, .ecran .bloc-env h3, .ecran .fiche-carte h3 { font-size: 0.95rem; margin-bottom: 4px; }
@@ -626,6 +646,7 @@
 <section id="services" class="ecran"></section>
 <section id="associations" class="ecran"></section>
 <section id="entreprises" class="ecran"></section>
+<section id="conseil" class="ecran"></section>
 <section id="marches" class="ecran"></section>
 <section id="carburants" class="ecran"></section>
 <section id="transports" class="ecran"></section>
@@ -698,6 +719,10 @@
 <div class="panneau-corps">
 {{urgences}}
 </div>
+</dialog>
+<dialog id="fiche-elu" class="panneau" aria-labelledby="fiche-elu-nom">
+<div class="panneau-entete"><span class="panneau-icone" aria-hidden="true">🏛️</span><h2 id="fiche-elu-titre">Conseil municipal</h2><button type="button" class="fermer panneau-fermer" aria-label="Fermer la fiche de l’élu">✕</button></div>
+<div class="panneau-corps"></div>
 </dialog>
 <dialog id="aide-installation" class="panneau" aria-labelledby="titre-installation">
 <div class="panneau-entete"><span class="panneau-icone" aria-hidden="true">📲</span><h2 id="titre-installation">Installer {{nom_court}}</h2><button type="button" class="fermer panneau-fermer" aria-label="Fermer">✕</button></div>
