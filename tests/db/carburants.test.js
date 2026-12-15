@@ -157,7 +157,8 @@ test('« Autour de moi » : classement autour de la position, qui n’est enregi
                                              WHERE t.relkind = 'r' AND n.nspname IN ('public', 'app', 'migration')`);
     const trouvees = [];
     for (const { t } of tables) {
-      const { rows } = await c.query(`SELECT count(*)::int AS n FROM ${t} x WHERE row_to_json(x)::text ~ '48\\.47'`);
+      // Pas après « chiffre: » : un horodatage « …17:47:48.47… » n’est pas une position (« "lat":48.47 » en est une).
+      const { rows } = await c.query(`SELECT count(*)::int AS n FROM ${t} x WHERE row_to_json(x)::text ~ '(^|[^0-9]:|[^:0-9])48\\.47'`);
       if (rows[0].n) trouvees.push(t);
     }
     return trouvees;
