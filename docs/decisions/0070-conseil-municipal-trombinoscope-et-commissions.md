@@ -20,5 +20,6 @@
   - Photo retirée ⇒ fichiers **effacés** du stockage, pas seulement détachés.
 - **Conséquences** :
   - Un changement d’élu (démission, élection partielle) est à saisir par la mairie ; le RNE ne fait que proposer.
+  - Sans `RNE_API_URL`, rien n’est proposé : la console le dit (« le Répertoire national des élus n’a pas encore été lu »), plutôt qu’une liste vide qui passerait pour une commune sans élus. Adresse relevée le 15 décembre 2026 dans `render.yaml` ; après l’avoir renseignée, l’intercommunalité relance « Préremplir la fiche ».
   - L’accord photo est déclaratif : la mairie le coche sous sa responsabilité. Retirer l’accord oblige à retirer la photo.
   - Tests : `tests/conseil.test.js`, `tests/db/conseil.test.js`, cloisonnement (`tests/db/cloisonnement/jeu.js`), `tests/db/acces.test.js`, `tests/e2e/conseil.test.js`.

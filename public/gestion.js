@@ -1361,7 +1361,10 @@ CHARGEURS['onglet-conseil'] = async function conseil(p) {
     elt('h3', { texte: 'Répertoire national des élus' }),
     elt('p', { class: 'aide', texte: `${d.rne.a_ajouter.length} élu(s) du répertoire ne figurent pas encore dans votre liste${d.rne.lu_le ? ` (répertoire lu le ${date(d.rne.lu_le)})` : ''} : ${d.rne.a_ajouter.map(nom).join(', ')}. Ils s’ajoutent avec la fonction du répertoire, sans photo ni délégation ; rien n’est retiré.` }),
     bouton(`Ajouter ces ${d.rne.a_ajouter.length} élu(s)`, () => agir(st, 'Élus du répertoire ajoutés.', () => api('conseil/rne', 'POST', {}), () => recharger(p))),
-  ] : [];
+  ] : d.rne.lu_le ? [] : [
+    // Jamais lu (source non configurée ou en panne) : le dire, sinon une liste vide passe pour une commune sans élus.
+    elt('p', { class: 'aide', texte: 'Le Répertoire national des élus n’a pas encore été lu pour votre commune : la liste ne peut pas être proposée. L’intercommunalité peut relancer le préremplissage de la fiche ; vous pouvez aussi ajouter les élus vous-même.' }),
+  ];
   const elus = elt('ul', { class: 'lignes' }, ...d.elus.map((e) => {
     const id = e.id.slice(0, 8);
     return elt('li', {},
