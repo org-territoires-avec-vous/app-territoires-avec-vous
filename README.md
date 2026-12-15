@@ -211,7 +211,7 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 
 ### Conseil municipal (T32, décision 0070)
 
-- Console de la mairie, onglet « Conseil municipal » : `GET api/admin/conseil` (élus, commissions, rôles, élus du RNE à ajouter), `POST …/conseil/rne`, `POST …/conseil/elus`, `PUT`/`DELETE …/conseil/elus/:id`, `POST …/conseil/commissions`, `PUT`/`DELETE …/conseil/commissions/:id` ; journal `conseil.*`. Photo (usage `conseil`) : portrait + vignette carrée 360 px (`vignetteDepuis`), refusée par la base sans `photo_accord` ; retirée, elle est effacée du stockage.
+- Console de la mairie, onglet « Conseil municipal » : `GET api/admin/conseil` (élus, commissions, rôles, élus du RNE à ajouter), `POST …/conseil/rne/lire` (relit le RNE depuis l’onglet : `{etat: ok|vide|indisponible|non_configuree, detail}`, la liste lue devient la proposition, rien n’est ajouté au conseil), `POST …/conseil/rne`, `POST …/conseil/elus`, `PUT`/`DELETE …/conseil/elus/:id`, `POST …/conseil/commissions`, `PUT`/`DELETE …/conseil/commissions/:id` ; journal `conseil.*`. Photo (usage `conseil`) : portrait + vignette carrée 360 px (`vignetteDepuis`), refusée par la base sans `photo_accord` ; retirée, elle est effacée du stockage.
 - Habitant : `GET api/conseil` (élus ordonnés, commissions par rôle ; ni accord ni source exposés). Écran `#conseil` (grille, fiche `#fiche-elu`), raccourci dans Ma mairie, plan du site ; tuile facultative (module `conseil`).
 - Base : migration `0050_conseil_municipal.sql` (`conseil_elu`, `conseil_commission`, `conseil_membre`).
 - Tests : `tests/conseil.test.js`, `tests/db/conseil.test.js`, `tests/e2e/conseil.test.js`.

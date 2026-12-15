@@ -79,6 +79,35 @@ export const ROUTES_CONSEIL = [
     executer: (req, { pool, stockage }) => withContext(pool, contexteAdmin(req.admin), async (q) => ({ statut: 200, corps: await lireConseil(q, stockage) })),
   },
   {
+    // Relire le RNE depuis l’onglet de la mairie (sans attendre le préremplissage
+    // de l’intercommunalité). La liste lue remplace la proposition de la fiche ;
+    // rien n’est ajouté au conseil sans « Ajouter ». Une panne est nommée, jamais
+    // présentée comme une commune sans élus.
+    methode: 'post', chemin: '/api/admin/conseil/rne/lire',
+    roles: ['admin_commune'],
+    executer: async (req, { pool, sourcesFiche }) => {
+      const a = req.admin;
+      const commune = await withContext(pool, contexteAdmin(a), async (q) => (await q.query('SELECT id, territoire_id, code_insee::text FROM commune WHERE id = $1', [a.commune_id])).rows[0]);
+      if (!commune) return { statut: 404, corps: { erreur: 'introuvable' } };
+      let elus;
+      try {
+        if (!sourcesFiche?.rne) throw Object.assign(new Error('RNE : source non configurée'), { nonConfiguree: true });
+        elus = (await sourcesFiche.rne(commune))?.champs?.elus ?? [];
+      } catch (e) {
+        return { statut: 200, corps: { etat: e?.nonConfiguree ? 'non_configuree' : 'indisponible', detail: String(e?.message ?? e).slice(0, 300) } };
+      }
+      if (!elus.length) return { statut: 200, corps: { etat: 'vide', detail: 'Le répertoire ne contient aucun élu pour cette commune.' } };
+      return withContext(pool, contexteAdmin(a), async (q) => {
+        await q.query('INSERT INTO commune_fiche (commune_id, territoire_id) VALUES ($1, $2) ON CONFLICT (commune_id) DO NOTHING', [a.commune_id, a.territoire_id]);
+        const { rows: [f] } = await q.query('SELECT provenance FROM commune_fiche WHERE commune_id = $1 FOR UPDATE', [a.commune_id]);
+        const provenance = { ...f.provenance, elus: { source: 'rne', libelle: 'Répertoire national des élus', lu_le: new Date().toISOString(), etat: 'a_verifier' } };
+        await q.query('UPDATE commune_fiche SET elus = $2, provenance = $3, maj_le = now() WHERE commune_id = $1', [a.commune_id, JSON.stringify(elus), JSON.stringify(provenance)]);
+        await journaliser(q, a, a.commune_id, { action: 'conseil.rne.lire', detail: { elus: elus.length } });
+        return { statut: 200, corps: { etat: 'ok', elus: elus.length } };
+      });
+    },
+  },
+  {
     // Reprendre la liste du RNE : ajoute les élus absents, ne retire ni ne modifie rien.
     methode: 'post', chemin: '/api/admin/conseil/rne',
     roles: ['admin_commune'],
