@@ -96,3 +96,10 @@ test('zone au point (T17) : adresse apicarto, partition gardée, réponse vide �
   assert.equal(normaliserZone({ type: 'FeatureCollection', features: [] }), null);
   assert.throws(() => normaliserZone({}), /mal formée/);
 });
+
+test('RNE : une réponse sur plusieurs pages est refusée, jamais tronquée en silence', () => {
+  const ligne = { "Nom de l'élu": 'PETIT', "Prénom de l'élu": 'Léa', 'Libellé de la fonction': 'Maire' };
+  assert.throws(() => normaliserRne({ data: [ligne], links: { next: 'https://rne.essai.invalid/page/2' } }), /incomplète/);
+  assert.throws(() => normaliserRne({ data: [ligne], meta: { total: 29 } }), /incomplète/);
+  assert.equal(normaliserRne({ data: [ligne], links: { next: null }, meta: { total: 1 } }).champs.elus.length, 1);
+});
