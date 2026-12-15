@@ -15,7 +15,8 @@
 //   POST /connexion/fin         révoque la session
 //   GET  /admin                 console (connecté) ou renvoi vers la connexion ;
 //                               ?console=commune|territoire choisit la console
-//                               sur l’adresse d’une commune (décision 0061)
+//                               sur l’adresse d’une commune (décision 0061) ;
+//                               le super-admin y entre en contrôle (décision 0071)
 import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,13 +34,13 @@ const SCRIPT_GESTION = readFileSync(join(RACINE, 'public', 'gestion.js'));
 const ONGLETS = {
   admin_commune: ['tableau', 'actualites', 'signalements', 'idees', 'marches', 'transports', 'annuaire', 'conseil', 'mairie', 'apparence', 'mel'].map((id) => [id, M.onglets[id]]),
   admin_territoire: ['communes', 'territoire-actualites', 'services', 'territoire-mel', 'carburants', 'dechetteries'].map((id) => [id, M.onglets[id]]),
-  super_admin: ['anomalies', 'supervision', 'territoires', 'plu'].map((id) => [id, M.onglets[id]]),
+  super_admin: ['anomalies', 'supervision', 'territoires', 'mairies', 'plu'].map((id) => [id, M.onglets[id]]),
 };
 
 // Icônes des onglets, comme l’administration de MAT (décoratives : CSS, texte de remplacement vide).
 const ICONES = {
   tableau: '📊', actualites: '🔔', signalements: '🚨', idees: '💡', mairie: '🏛️', apparence: '🎨', mel: '👩‍💼', arrivee: '🧭', anomalie: '🪲',
-  communes: '🏘️', 'territoire-actualites': '📣', services: '🏢', 'territoire-mel': '👩‍💼', marches: '🧺', carburants: '⛽', transports: '🚌', annuaire: '🤝', conseil: '🏛️', dechetteries: '♻️', anomalies: '🪲', supervision: '🧪', territoires: '🗺️', plu: '🏘️',
+  communes: '🏘️', 'territoire-actualites': '📣', services: '🏢', 'territoire-mel': '👩‍💼', marches: '🧺', carburants: '⛽', transports: '🚌', annuaire: '🤝', conseil: '🏛️', dechetteries: '♻️', anomalies: '🪲', supervision: '🧪', territoires: '🗺️', mairies: '🔍', plu: '🏘️',
 };
 
 // Bouton d’anomalie (T19, BF-50) : dans chaque espace admin. La capture
@@ -230,8 +231,9 @@ ${formulaireCode(a.base, demande)}`);
     const liste = [
       ...(ONGLETS[a.role] ?? []),
       ...(a.role === 'admin_commune' ? [['arrivee', M.onglets.arrivee, '<section id="arrivee" aria-labelledby="arrivee-titre"></section>']] : []),
-      // Le super-admin reçoit les anomalies : il ne s’en envoie pas (onglet « Anomalies »).
-      ...(a.role === 'super_admin' ? [] : [['anomalie', M.onglets.anomalie, formulaireAnomalie(a)]]),
+      // Le super-admin reçoit les anomalies : il ne s’en envoie pas (onglet « Anomalies »),
+      // pas même depuis la console d’une commune (décision 0071).
+      ...(a.role === 'super_admin' || a.controle ? [] : [['anomalie', M.onglets.anomalie, formulaireAnomalie(a)]]),
     ];
     const onglets = liste.map(([id, libelle], i) => `<button type="button" role="tab" id="tab-${id}" aria-controls="onglet-${id}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ''}${ICONES[id] ? ` data-icone="${ICONES[id]}"` : ''}>${echapper(libelle)}</button>`).join('');
     const panneaux = liste.map(([id, , contenu], i) => `<section id="onglet-${id}" role="tabpanel" aria-labelledby="tab-${id}"${i ? ' hidden' : ''}>${contenu ?? `<p>${echapper(M.chargement)}</p>`}</section>`).join('\n');
@@ -239,7 +241,8 @@ ${formulaireCode(a.base, demande)}`);
 <div class="barre"><p class="role">${echapper(M.roles[a.role] ?? a.role)}</p>
 <div class="actions"><a href="${echapper(base)}">${echapper(M.voir_application)}</a>
 <form method="post" action="${echapper(base)}connexion/fin"><button type="submit" class="secondaire">${echapper(M.deconnexion)}</button></form></div>
-${M.roles_aide[a.role] ? `<p class="aide">${echapper(M.roles_aide[a.role])}</p>` : ''}
+${a.controle ? `<p class="controle" role="note">${echapper(M.controle_aide)}</p>`
+    : M.roles_aide[a.role] ? `<p class="aide">${echapper(M.roles_aide[a.role])}</p>` : ''}
 ${mesConsoles}</div>
 <div role="tablist" aria-label="${echapper(M.onglets.titre)}">${onglets}</div>
 ${panneaux}

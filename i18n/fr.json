@@ -38,6 +38,7 @@
     "console_commune": "🏛️ Mairie de {nom}",
     "console_territoire": "🏘️ {nom}",
     "console_plateforme": "🛠️ Plateforme",
+    "controle_aide": "Contrôle super-admin : vous voyez et agissez comme la mairie. Chaque action est inscrite au journal comme une intervention de votre part.",
     "roles_aide": {
       "admin_territoire": "Vous administrez l’intercommunalité : communes, actualités du territoire, déchetteries. La fiche, les actualités et l’accueil d’une commune relèvent de son administrateur : pour les gérer vous-même, invitez votre adresse comme administrateur de la commune (onglet « Communes ») ; sa console apparaîtra dans « Vos consoles ».",
       "super_admin": "Vous administrez la plateforme : anomalies remontées par les admins, supervision, territoires."
@@ -47,7 +48,7 @@
       "tableau": "Vue générale", "actualites": "Actualités", "signalements": "Signalements", "idees": "Idées", "mairie": "Fiche mairie", "apparence": "Apparence", "mel": "MEL",
       "arrivee": "Mise en service", "anomalie": "Anomalie",
       "communes": "Communes", "territoire-actualites": "Actualités du territoire", "services": "Services", "territoire-mel": "MEL", "marches": "Marchés", "carburants": "Carburants", "transports": "Bus et trains", "annuaire": "Annuaire", "conseil": "Conseil municipal", "dechetteries": "Déchetteries",
-      "anomalies": "Anomalies", "supervision": "Supervision", "territoires": "Territoires", "plu": "Règles du PLU"
+      "anomalies": "Anomalies", "supervision": "Supervision", "territoires": "Territoires", "mairies": "Consoles des mairies", "plu": "Règles du PLU"
     }
   },
   "invitation": {

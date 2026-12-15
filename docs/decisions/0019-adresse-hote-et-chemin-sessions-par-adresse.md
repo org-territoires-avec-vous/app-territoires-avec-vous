@@ -8,4 +8,5 @@
   - le rôle d’un admin dépend de l’adresse : admin de **cette** commune, sinon de son territoire ; le super-admin seulement sur l’adresse de la plateforme ;
   - ouvrir le lien (GET) affiche un bouton ; seule sa validation (POST) consomme le lien — les antivirus de messagerie ouvrent les liens et les consommeraient.
 - **Conséquences** : un admin de deux communes se connecte deux fois ; le super-admin n’a aucun droit sur l’adresse d’une commune (il passe par la console de la plateforme) ; tout lien interne se construit depuis `req.adresse.base`.
+- **Révision (décision 0071)** : le super-admin entre désormais dans la console de chaque commune, en contrôle (rôle de la mairie, journalisé comme une intervention).
 - **Complément (décision 0061)** : code à 6 chiffres en plus du lien (session dans le navigateur de l’élu), choix de la console sur l’adresse d’une commune (`?console=`), liste « Vos consoles ». Les sessions restent par adresse.
