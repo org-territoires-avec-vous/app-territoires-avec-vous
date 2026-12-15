@@ -162,7 +162,7 @@ Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est v
 - Sauvegarde quotidienne vérifiée ; restauration testée en recette (procédure écrite).
 
 **T22 Bascule de Mézières** ← T21, recette validée, fonctions propres à MAT reprises en modules optionnels
-- Inventaire des fonctions de MAT signé : chacune reprise, ou abandonnée par décision écrite (abandonnés : Facebook, jeu, atelier fichiers).
+- Inventaire des fonctions de MAT signé : chacune reprise, ou abandonnée par décision écrite (abandonnés : Facebook, jeu, atelier fichiers). Proposition à signer : `docs/inventaire-mat.md`.
 - Script de migration des contenus de MAT (actus, FAQ, arbre, catégories), exécuté sur une copie.
 - `mezieres-lez-clery.fr` servi par la plateforme avec les clés VAPID de MAT : un abonnement existant reçoit une notification de test.
 - Plan de retour arrière écrit et répété.
