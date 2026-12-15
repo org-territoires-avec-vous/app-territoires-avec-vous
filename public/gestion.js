@@ -1290,6 +1290,119 @@ CHARGEURS['onglet-annuaire'] = async function annuaire(p) {
       elt('span', { class: 'titre', texte: f.nom }), elt('span', { class: 'meta', texte: `masqué : ${f.masque_motif}` }), afficher(f.genre, f)))) : null);
 };
 
+// ---------------------------------------------------------------------------
+// Commune — Conseil municipal (T32, décision 0070) : le trombinoscope de MAT.
+// Liste de départ reprise du Répertoire national des élus à la demande ; une
+// photo n’est publiée qu’avec l’accord de l’élu (vérifié aussi par la base).
+const FONCTIONS_COURANTES = ['Maire', '1er adjoint', '1re adjointe', '2e adjoint', '2e adjointe', '3e adjoint', '3e adjointe', '4e adjoint', '4e adjointe',
+  'Conseiller délégué', 'Conseillère déléguée', 'Conseiller municipal', 'Conseillère municipale'];
+
+function formulaireElu(px, e, libelle, envoyer) {
+  const fichier = elt('input', { id: `${px}-photo`, name: `${px}-photo`, type: 'file', accept: 'image/png,image/jpeg,image/webp' });
+  const form = elt('form', { novalidate: true },
+    champ(`${px}-prenom`, 'Prénom', entree(`${px}-prenom`, { maxlength: 80, value: e?.prenom ?? '', autocomplete: 'off' })),
+    champ(`${px}-nom`, 'Nom', entree(`${px}-nom`, { maxlength: 80, value: e?.nom ?? '', autocomplete: 'off' })),
+    champ(`${px}-fonction`, 'Fonction', entree(`${px}-fonction`, { maxlength: 80, value: e?.fonction ?? '', list: 'fonctions-elus', autocomplete: 'off' }),
+      'Telle qu’elle doit s’afficher : « Maire », « 2e adjointe », « Conseiller délégué »… Elle range la liste : le maire, les adjoints dans l’ordre, les délégués, puis les autres.'),
+    champ(`${px}-delegation`, 'Délégation (facultative)', entree(`${px}-delegation`, { maxlength: 200, value: e?.delegation ?? '' }), 'Par exemple « Urbanisme et travaux ».'),
+    e?.photo ? elt('img', { class: 'apercu-elu', src: e.vignette ?? e.photo, alt: `Photo actuelle de ${e.prenom} ${e.nom}`, width: 96, height: 96 }) : null,
+    champ(`${px}-photo`, e?.photo ? 'Remplacer la photo' : 'Photo (facultative)', fichier, 'Un portrait, de préférence vertical. Il est réduit dans le navigateur avant l’envoi.'),
+    interrupteur(`${px}-accord`, 'L’élu a donné son accord pour la publication de sa photo', Boolean(e?.photo_accord)),
+    e?.photo ? interrupteur(`${px}-sans-photo`, 'Retirer la photo (elle est effacée)', false) : null,
+    elt('button', { type: 'submit' }, libelle));
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const v = (k) => document.getElementById(`${px}-${k}`).value.trim();
+    const accord = document.getElementById(`${px}-accord`).checked;
+    const sansPhoto = document.getElementById(`${px}-sans-photo`)?.checked ?? false;
+    envoyer(async () => {
+      let photo = sansPhoto ? null : e?.photo_media ?? null;
+      let vignette = sansPhoto ? null : e?.vignette_media ?? null;
+      if (fichier.files[0] && !sansPhoto) {
+        if (!accord) throw new Error('cochez l’accord de l’élu pour publier sa photo');
+        const { envoyerPhoto, envoyerFichier, vignetteDepuis } = await import('./compression.js');
+        const alt = `Photo de ${v('prenom')} ${v('nom')}`;
+        photo = (await envoyerPhoto('', fichier.files[0], 'conseil', alt)).id;
+        vignette = (await envoyerFichier('', await vignetteDepuis(fichier.files[0]), 'conseil', alt)).id;
+      }
+      return { prenom: v('prenom'), nom: v('nom'), fonction: v('fonction'), delegation: v('delegation') || null,
+        photo_media: photo, vignette_media: vignette, photo_accord: accord };
+    });
+  });
+  return form;
+}
+
+function formulaireCommission(px, c, elus, roles, libelle, envoyer) {
+  const membres = new Map((c?.membres ?? []).map((m) => [m.elu_id, m.role]));
+  const options = [['', 'Pas membre'], ...Object.entries(roles)];
+  const liste = elt('fieldset', { class: 'membres-commission' }, elt('legend', { texte: 'Membres et rôle de chacun' }),
+    ...elus.map((e) => champ(`${px}-m-${e.id}`, `${e.prenom} ${e.nom}`, choixListe(`${px}-m-${e.id}`, options, membres.get(e.id) ?? ''))));
+  const form = elt('form', { novalidate: true },
+    champ(`${px}-nom`, 'Nom de la commission ou de l’organisme', entree(`${px}-nom`, { maxlength: 150, value: c?.nom ?? '' }),
+      'Une commission municipale (« Finances ») ou une représentation extérieure (syndicat, SIVU, CNAS…).'),
+    elus.length ? liste : vide('Ajoutez d’abord les élus.'),
+    elt('button', { type: 'submit' }, libelle));
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    envoyer({
+      nom: document.getElementById(`${px}-nom`).value.trim(),
+      membres: elus.map((e) => ({ elu_id: e.id, role: document.getElementById(`${px}-m-${e.id}`).value })).filter((m) => m.role),
+    });
+  });
+  return form;
+}
+
+CHARGEURS['onglet-conseil'] = async function conseil(p) {
+  const d = await api('conseil');
+  const st = etat('conseil-etat');
+  const nom = (e) => `${e.prenom} ${e.nom}`;
+  const enregistrer = (message, chemin, methode) => (preparer) => agir(st, message, async () => api(chemin, methode, await preparer()), () => recharger(p));
+  const rne = d.rne.a_ajouter.length ? [
+    elt('h3', { texte: 'Répertoire national des élus' }),
+    elt('p', { class: 'aide', texte: `${d.rne.a_ajouter.length} élu(s) du répertoire ne figurent pas encore dans votre liste${d.rne.lu_le ? ` (répertoire lu le ${date(d.rne.lu_le)})` : ''} : ${d.rne.a_ajouter.map(nom).join(', ')}. Ils s’ajoutent avec la fonction du répertoire, sans photo ni délégation ; rien n’est retiré.` }),
+    bouton(`Ajouter ces ${d.rne.a_ajouter.length} élu(s)`, () => agir(st, 'Élus du répertoire ajoutés.', () => api('conseil/rne', 'POST', {}), () => recharger(p))),
+  ] : [];
+  const elus = elt('ul', { class: 'lignes' }, ...d.elus.map((e) => {
+    const id = e.id.slice(0, 8);
+    return elt('li', {},
+      elt('span', { class: 'titre', texte: nom(e) }),
+      elt('span', { class: 'meta', texte: [e.fonction, e.delegation, e.photo_media ? 'photo publiée' : 'sans photo', e.source === 'rne' ? 'repris du répertoire' : null].filter(Boolean).join(' · ') }),
+      elt('details', {}, elt('summary', { texte: 'Modifier' }),
+        formulaireElu(`elu-${id}`, e, 'Enregistrer les modifications', enregistrer(`« ${nom(e)} » mis à jour.`, `conseil/elus/${e.id}`, 'PUT'))),
+      bouton('Retirer', () => {
+        if (!window.confirm(`Retirer « ${nom(e)} » du conseil ? Sa photo est effacée.`)) return;
+        agir(st, `« ${nom(e)} » retiré.`, () => api(`conseil/elus/${e.id}`, 'DELETE'), () => recharger(p));
+      }, { class: 'secondaire danger', 'aria-label': `Retirer « ${nom(e)} »` }));
+  }));
+  const commissions = elt('ul', { class: 'lignes' }, ...d.commissions.map((c) => {
+    const id = c.id.slice(0, 8);
+    const noms = c.membres.map((m) => { const e = d.elus.find((x) => x.id === m.elu_id); return e ? `${nom(e)} (${d.roles[m.role].toLowerCase()})` : null; }).filter(Boolean);
+    return elt('li', {},
+      elt('span', { class: 'titre', texte: c.nom }),
+      elt('span', { class: 'meta', texte: noms.length ? noms.join(', ') : 'aucun membre' }),
+      elt('details', {}, elt('summary', { texte: 'Modifier' }),
+        formulaireCommission(`com-${id}`, c, d.elus, d.roles, 'Enregistrer les modifications',
+          (corps) => agir(st, `« ${c.nom} » mise à jour.`, () => api(`conseil/commissions/${c.id}`, 'PUT', corps), () => recharger(p)))),
+      bouton('Supprimer', () => {
+        if (!window.confirm(`Supprimer « ${c.nom} » ?`)) return;
+        agir(st, `« ${c.nom} » supprimée.`, () => api(`conseil/commissions/${c.id}`, 'DELETE'), () => recharger(p));
+      }, { class: 'secondaire danger', 'aria-label': `Supprimer « ${c.nom} »` }));
+  }));
+  remplir(p, elt('h2', { texte: 'Conseil municipal' }), st,
+    elt('p', { class: 'aide', texte: 'Les élus et les commissions saisis ici s’affichent dans l’écran « Conseil municipal » (ouvert depuis « Contacter la mairie », ou par une tuile de l’accueil). Une photo n’est publiée qu’avec l’accord de l’élu ; retirer un élu ou sa photo l’efface.' }),
+    elt('datalist', { id: 'fonctions-elus' }, ...FONCTIONS_COURANTES.map((f) => elt('option', { value: f }))),
+    ...rne,
+    elt('h3', { texte: `Élus (${d.elus.length})` }),
+    elt('details', {}, elt('summary', { texte: 'Ajouter un élu' }),
+      formulaireElu('elu-nouveau', null, 'Enregistrer l’élu', enregistrer('Élu enregistré.', 'conseil/elus', 'POST'))),
+    d.elus.length ? elus : vide('Aucun élu pour le moment.'),
+    elt('h3', { texte: `Commissions et représentations (${d.commissions.length})` }),
+    elt('details', {}, elt('summary', { texte: 'Ajouter une commission ou une représentation' }),
+      formulaireCommission('com-nouvelle', null, d.elus, d.roles, 'Enregistrer la commission',
+        (corps) => agir(st, 'Commission enregistrée.', () => api('conseil/commissions', 'POST', corps), () => recharger(p)))),
+    d.commissions.length ? commissions : vide('Aucune commission pour le moment.'));
+};
+
 CHARGEURS['onglet-marches'] = async function marches(p) {
   const { marches: liste, proposes } = await api('marches');
   const st = etat('marches-etat');

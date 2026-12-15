@@ -18,6 +18,7 @@ import { dateParis, passages } from '../lib/marches.js';
 import { positionArrondie } from '../lib/carburants.js';
 import { empreinte, lireDemande, mailCode, nouveauCode, nouvelleDemande } from '../lib/annuaire-interesses.js';
 import { secteur } from '../lib/annuaire-sirene.js';
+import { ROLES as ROLES_CONSEIL, presenterConseil } from '../lib/conseil.js';
 import { CATEGORIES as CATEGORIES_IDEE, ICONES as ICONES_IDEE, STATUTS as STATUTS_IDEE, lireIdee } from '../lib/idees.js';
 
 const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos, p.video_media,
@@ -119,6 +120,19 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
       categories: CATEGORIES_SERVICE,
       services: rows.map((s) => ({ ...s, lieux: s.lieux.map((l) => ({ ...l, distance_km: l.distance_km === null ? null : Number(l.distance_km) })) })),
     };
+  }));
+
+  // Conseil municipal (T32, décision 0070) : les élus de la commune de l’adresse,
+  // dans l’ordre (maire, adjoints, délégués, conseillers), et les commissions.
+  // Une liste vide dit « pas encore publiée » ; rien n’est repris du RNE sans la mairie.
+  router.get('/api/conseil', avecCommune(async (q) => {
+    const { rows: elus } = await q.query('SELECT id, prenom, nom, fonction, delegation, photo_media, vignette_media FROM conseil_elu');
+    const { rows: commissions } = await q.query('SELECT id, nom FROM conseil_commission');
+    const { rows: membres } = await q.query('SELECT commission_id, elu_id, role FROM conseil_membre');
+    const ids = elus.flatMap((e) => [e.photo_media, e.vignette_media]).filter(Boolean);
+    const { rows: medias } = ids.length ? await q.query('SELECT id, cle_objet FROM media WHERE id = ANY($1)', [ids]) : { rows: [] };
+    const cles = new Map(medias.map((m) => [m.id, m.cle_objet]));
+    return { roles: ROLES_CONSEIL, ...presenterConseil(elus, commissions, membres, (id) => (stockage && cles.has(id) ? stockage.urlPublique(cles.get(id)) : null)) };
   }));
 
   // Associations et entreprises (T31, décision 0068) : lues sur le site de la

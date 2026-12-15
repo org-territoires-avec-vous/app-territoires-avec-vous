@@ -35,6 +35,9 @@ const SERV = { A: uid(3121), B: uid(3121), C: uid(3123) };
 const MARCHE = { A: uid(3131), B: uid(3132), C: uid(3133) };
 const PROP = { A: uid(3141), B: uid(3142), C: uid(3143) };
 const FAQT = { A: uid(3151), B: uid(3151), C: uid(3153) };
+// Conseil municipal (T32) : un élu et une commission par commune.
+const ELU = { A: uid(3161), B: uid(3162), C: uid(3163) };
+const COM = { A: uid(3171), B: uid(3172), C: uid(3173) };
 
 // Admins fictifs : identité injectée (la session réelle arrive avec T07).
 const ADMINS = {
@@ -59,7 +62,22 @@ async function nettoyer(c) {
   await c.query('DELETE FROM faq_proposition WHERE faq_id = ANY($1)', [Object.values(FAQ)]);
   await c.query('DELETE FROM faq_entree WHERE id = ANY($1) OR service_id = ANY($2)', [[...Object.values(FAQ), ...Object.values(FAQT)], Object.values(SERV)]);
   await c.query('DELETE FROM service_territoire WHERE id = ANY($1)', [Object.values(SERV)]);
+  await c.query('DELETE FROM conseil_elu WHERE commune_id = ANY($1)', [[A, B, C]]);
+  await c.query('DELETE FROM conseil_commission WHERE commune_id = ANY($1)', [[A, B, C]]);
   await c.query('COMMIT');
+}
+
+// Élus et commissions (T32) : les routes DELETE les suppriment pour de bon ; on
+// les resème avant chaque test d’une route de suppression.
+async function semerConseil() {
+  await seed.query('BEGIN');
+  await seed.query(`SELECT set_config('app.role', 'super_admin', true)`);
+  for (const [k, c, t] of [['A', A, T1], ['B', B, T1], ['C', C, T2]]) {
+    await seed.query(`INSERT INTO conseil_elu (id, territoire_id, commune_id, prenom, nom, fonction, source) VALUES ($1, $2, $3, 'Camille', 'Essai', 'Maire', 'mairie')
+                      ON CONFLICT (id) DO NOTHING`, [ELU[k], t, c]);
+    await seed.query(`INSERT INTO conseil_commission (id, territoire_id, commune_id, nom) VALUES ($1, $2, $3, 'Finances') ON CONFLICT (id) DO NOTHING`, [COM[k], t, c]);
+  }
+  await seed.query('COMMIT');
 }
 
 before(async () => {
@@ -105,6 +123,7 @@ before(async () => {
                       VALUES ($1, $2, 'territoire', 'actualite', 'Essai', 'Essai', 'publiee')`, [id, t]);
   }
   await seed.query('COMMIT');
+  await semerConseil();
 
   pool = creerPool(url);
   const app = construireApp({
@@ -135,7 +154,7 @@ after(async () => {
 
 const appel = (chemin, role, methode = 'get') => fetch(base + chemin, { method: methode.toUpperCase(), headers: role ? { 'x-essai-role': role } : {} });
 // Identifiants des ressources de A, B, C par type (routes « ressource »).
-const RESSOURCES = { signalement: SIG, commune: { A, B, C }, media: MEDIA, publication: PUB, dechetterie: DECH, mel_question: MELQ, publication_territoire: PUBT, idee: IDEE, faq_entree: FAQ, service_territoire: SERV, marche: MARCHE, faq_proposition: PROP, faq_territoire: FAQT };
+const RESSOURCES = { signalement: SIG, commune: { A, B, C }, media: MEDIA, publication: PUB, dechetterie: DECH, mel_question: MELQ, publication_territoire: PUBT, idee: IDEE, faq_entree: FAQ, service_territoire: SERV, marche: MARCHE, faq_proposition: PROP, faq_territoire: FAQT, conseil_elu: ELU, conseil_commission: COM };
 const concret = (r, k = 'A') => r.chemin
   .replace(':id', r.ressource ? RESSOURCES[r.ressource][k] : SIG.A)
   .replace(':siren', '999999999')
@@ -153,6 +172,7 @@ test('le registre déclare des rôles connus, et au moins une route par portée'
 
 for (const r of ROUTES_ADMIN) {
   test(`${r.methode.toUpperCase()} ${r.chemin} : 401 sans session, 403 pour ${ROLES_ADMIN.filter((x) => !r.roles.includes(x)).join(', ') || 'aucun rôle'}`, opts, async () => {
+    if (r.methode === 'delete') await semerConseil();
     assert.equal((await appel(concret(r), null, r.methode)).status, 401);
     for (const role of ROLES_ADMIN) {
       const s = (await appel(concret(r), role, r.methode)).status;
@@ -165,6 +185,7 @@ for (const r of ROUTES_ADMIN) {
 
   if (r.ressource) {
     test(`${r.methode.toUpperCase()} ${r.chemin} : 404 pour une ressource d’une autre commune`, opts, async () => {
+      if (r.methode === 'delete') await semerConseil();
       const ok = (s) => ![401, 403, 404].includes(s);
       const st = async (k, role) => (await appel(concret(r, k), role, r.methode)).status;
       // admin_commune A : B (même territoire) et C (autre territoire) invisibles.

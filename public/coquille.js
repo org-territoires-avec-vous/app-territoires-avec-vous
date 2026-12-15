@@ -343,6 +343,57 @@ async function associations() {
     ...cartes, declarer);
 }
 
+// Conseil municipal (T32, décision 0070), le trombinoscope de MAT : une grille
+// de vignettes, la fiche d’un élu dans une fenêtre (photo, fonction, délégation,
+// commissions par rôle). Rien d’inventé : sans photo, les initiales ; un champ
+// absent ne s’affiche pas ; une liste vide le dit.
+const PICTOS_ROLE = { president: '👑', titulaire: '✅', suppleant: '🪪', delegue: '🎯', referent: '🎯', membre: '👥' };
+function ficheElu(e, roles, origine) {
+  const d = $('#fiche-elu');
+  if (!d?.showModal) return;
+  const nom = `${e.prenom} ${e.nom}`;
+  const n = Object.values(e.commissions).reduce((s, l) => s + l.length, 0);
+  const blocs = Object.entries(e.commissions).map(([role, liste]) => el('section', { class: 'urg-bloc' },
+    el('h3', {}, el('span', { 'aria-hidden': 'true', texte: `${PICTOS_ROLE[role] ?? '•'} ` }), roles[role] ?? role),
+    el('ul', {}, ...liste.map((c) => el('li', { texte: c })))));
+  d.querySelector('.panneau-corps').replaceChildren(
+    ...(e.photo ? [el('img', { class: 'fiche-elu-photo', src: e.photo, alt: `Photo de ${nom}` })] : []),
+    el('p', { class: 'fiche-elu-nom', id: 'fiche-elu-nom', texte: nom }),
+    el('p', { class: 'fiche-elu-fonction', texte: e.fonction }),
+    ...(e.delegation ? [el('p', { class: 'fiche-elu-delegation' }, el('span', { 'aria-hidden': 'true', texte: '🏷️ ' }), e.delegation)] : []),
+    ...(n ? [el('p', { class: 'aide', texte: `Commissions et représentations : ${n} participation${n > 1 ? 's' : ''}` }), ...blocs] : []));
+  d.onclose = () => { if (origine?.isConnected) origine.focus(); };
+  d.querySelector('.fermer').onclick = () => d.close();
+  d.showModal();
+}
+async function conseil() {
+  const zone = $('#conseil');
+  if (!zone) return;
+  let r;
+  try { r = await json('api/conseil'); } catch {
+    zone.replaceChildren(el('h2', { texte: 'Conseil municipal' }), el('p', { texte: INDISPONIBLE })); return;
+  }
+  if (!r.elus.length) {
+    zone.replaceChildren(el('h2', { texte: 'Conseil municipal' }),
+      el('div', { class: 'etat-vide' }, el('p', { texte: 'La liste des élus n’est pas encore publiée par la mairie.' })));
+    return;
+  }
+  const initiales = (e) => `${e.prenom[0] ?? ''}${e.nom[0] ?? ''}`.toUpperCase();
+  const vignette = (e) => {
+    const b = el('button', { type: 'button', class: 'trombi-elu', 'aria-haspopup': 'dialog' },
+      el('span', { class: 'trombi-cadre', 'aria-hidden': 'true' },
+        e.vignette ? el('img', { src: e.vignette, alt: '', loading: 'lazy', decoding: 'async', width: '360', height: '360' }) : el('span', { class: 'trombi-initiales', texte: initiales(e) })),
+      el('span', { class: `trombi-fonction${/^maire\b/i.test(e.fonction) ? ' maire' : ''}`, texte: e.fonction }),
+      el('span', { class: 'trombi-nom' }, e.prenom, el('span', { texte: e.nom })));
+    b.addEventListener('click', () => ficheElu(e, r.roles, b));
+    return el('li', {}, b);
+  };
+  zone.replaceChildren(
+    el('h2', { texte: 'Conseil municipal' }),
+    el('p', { class: 'aide', texte: `${r.elus.length} élu${r.elus.length > 1 ? 's' : ''}. Touchez une photo pour voir la fonction, la délégation et les commissions.` }),
+    el('ul', { class: 'trombi-grille' }, ...r.elus.map(vignette)));
+}
+
 const ICONES_SECTEUR = {
   Agriculture: '🌾', 'Artisanat et fabrication': '🧰', 'Bâtiment et travaux': '🏗️', Commerces: '🛍️',
   'Automobile et transport': '🚗', 'Restauration et hébergement': '🍽️', 'Santé et social': '🩺', Services: '🤝',
@@ -2005,4 +2056,4 @@ fenetres();
 bandeauInstallation();
 suivreLecture();
 guideArrivee();
-for (const f of [installation, essentiel, bandeau, actualites, communes, services, associations, entreprises, marches, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
+for (const f of [installation, essentiel, bandeau, actualites, communes, services, associations, entreprises, conseil, marches, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});

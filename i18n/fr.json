@@ -46,7 +46,7 @@
       "titre": "Rubriques de la console",
       "tableau": "Vue générale", "actualites": "Actualités", "signalements": "Signalements", "idees": "Idées", "mairie": "Fiche mairie", "apparence": "Apparence", "mel": "MEL",
       "arrivee": "Mise en service", "anomalie": "Anomalie",
-      "communes": "Communes", "territoire-actualites": "Actualités du territoire", "services": "Services", "territoire-mel": "MEL", "marches": "Marchés", "carburants": "Carburants", "transports": "Bus et trains", "annuaire": "Annuaire", "dechetteries": "Déchetteries",
+      "communes": "Communes", "territoire-actualites": "Actualités du territoire", "services": "Services", "territoire-mel": "MEL", "marches": "Marchés", "carburants": "Carburants", "transports": "Bus et trains", "annuaire": "Annuaire", "conseil": "Conseil municipal", "dechetteries": "Déchetteries",
       "anomalies": "Anomalies", "supervision": "Supervision", "territoires": "Territoires", "plu": "Règles du PLU"
     }
   },
@@ -90,7 +90,7 @@
     "pied": "Informations légales",
     "espace_elus": "Espace élus",
     "accueil": "Accueil",
-    "services_territoire": "Services du territoire", "marches": "Marchés", "carburants": "Carburants", "transports": "Bus et trains",
+    "services_territoire": "Services du territoire", "marches": "Marchés", "carburants": "Carburants", "transports": "Bus et trains", "conseil": "Conseil municipal",
     "nouvelle_fenetre": "(nouvelle fenêtre)",
     "editeur": "Éditeur",
     "directeur": "Directeur de la publication",
@@ -106,6 +106,7 @@
     "mairie_itineraire": "Itinéraire",
     "mairie_signaler": "Faire un signalement",
     "mairie_mel": "Poser une question à MEL",
+    "mairie_conseil": "Conseil municipal : vos élus",
     "horaires": "Horaires d’ouverture",
     "plan-du-site": {
       "titre": "Plan du site"
