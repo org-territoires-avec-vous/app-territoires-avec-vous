@@ -21,6 +21,8 @@ const STATIQUES = {
   'compression.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'compression.js')) },
   'sw.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'sw.js')) },
   'icone.svg': { type: 'image/svg+xml', corps: readFileSync(join(RACINE, 'public', 'icone.svg')) },
+  // Vignette de l’auteur (encart des mentions légales), recopiée de MAT (img/trombi/…-vignette.webp, 360 px).
+  'auteur.webp': { type: 'image/webp', corps: readFileSync(join(RACINE, 'public', 'auteur.webp')) },
 
   // Leaflet 1.9.4 (licence BSD-2, public/vendor/leaflet/LICENSE), auto-hébergé : carte des signalements.
   'vendor/leaflet/leaflet.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'vendor', 'leaflet', 'leaflet.js')) },

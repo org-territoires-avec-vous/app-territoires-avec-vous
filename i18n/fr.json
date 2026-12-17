@@ -116,7 +116,16 @@
       "titre": "Mentions légales",
       "editeur": "Cette application est éditée par la mairie de {commune}, qui en publie et modère les contenus.",
       "directeur": "Le maire de {commune}.",
-      "plateforme": "L’application repose sur la plateforme commune « Territoires Avec Vous », mise à disposition des communes par {territoire}. Son code est publié sous licence libre MIT."
+      "plateforme": "L’application repose sur la plateforme commune « Territoires Avec Vous », mise à disposition des communes par {territoire}. Son code est publié sous licence libre MIT.",
+      "auteur": {
+        "titre": "Auteur de la plateforme",
+        "nom": "Fabrice Auffret",
+        "fonction": "Conseiller délégué Communication & Innovations — Commune de Mézières-lez-Cléry",
+        "role": "Concepteur & développeur de « Mézières Avec Toi » et de « Territoires Avec Vous »",
+        "linkedin": "Suivre sur LinkedIn",
+        "linkedin_url": "https://www.linkedin.com/in/fabrice-auffret-166b7bb7/",
+        "contact": "Vous souhaitez proposer la plateforme à votre territoire, ou échanger sur le projet ? N’hésitez pas à me contacter."
+      }
     },
     "donnees-personnelles": {
       "titre": "Données personnelles",
