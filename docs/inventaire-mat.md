@@ -60,6 +60,7 @@ Proposition : **Reprendre** (bloque la bascule), **Après** (reprise prévue, ne
 | 41 | Badge « Territoria d’Or 2026 » | `index.html` | **Absent** | **À trancher** : donnée de la commune (distinction), ou abandon | |
 | 42 | Le Majordome (présentation de MAT) | `ov-majordome` | **Absent** | **Abandonner** : présente MAT, pas la plateforme | |
 | 43 | Le jeu du moment | `mat-jeu`, `jeux/` | Abandonné | Abandonner (déjà décidé) | |
+| 44 | Randonnées : carte interactive des circuits | Lien externe vers le dépôt à part `mairie-mezieres/randonnees` (GitHub Pages, `rando.html`) : tuile, pied de page, bannière bureau ; MAT n’en embarque aucun code | Repris par une tuile « lien externe » (0041) | **Donnée** : tuile vers la même adresse, saisie par Mézières. Ni migration ni copie du dépôt, qui reste un site à part à garder en ligne après la bascule. Chiffres de la bannière bureau (12 circuits, 87 km, 3 niveaux) écrits en dur dans MAT : **non repris** | |
 
 ## 2. Administration et automatismes
 
