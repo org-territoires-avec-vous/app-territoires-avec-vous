@@ -47,7 +47,7 @@
       "titre": "Rubriques de la console",
       "tableau": "Vue générale", "actualites": "Actualités", "signalements": "Signalements", "idees": "Idées", "mairie": "Fiche mairie", "apparence": "Apparence", "mel": "MEL",
       "arrivee": "Mise en service", "anomalie": "Anomalie",
-      "communes": "Communes", "territoire-actualites": "Actualités du territoire", "services": "Services", "territoire-mel": "MEL", "marches": "Marchés", "carburants": "Carburants", "transports": "Bus et trains", "annuaire": "Annuaire", "conseil": "Conseil municipal", "dechetteries": "Déchetteries",
+      "communes": "Communes", "territoire-actualites": "Actualités du territoire", "services": "Services", "territoire-mel": "MEL", "marches": "Marchés", "carburants": "Carburants", "sorties": "Événements", "transports": "Bus et trains", "annuaire": "Annuaire", "conseil": "Conseil municipal", "dechetteries": "Déchetteries",
       "anomalies": "Anomalies", "supervision": "Supervision", "territoires": "Territoires", "mairies": "Consoles des mairies", "plu": "Règles du PLU"
     }
   },
@@ -91,7 +91,7 @@
     "pied": "Informations légales",
     "espace_elus": "Espace élus",
     "accueil": "Accueil",
-    "services_territoire": "Services du territoire", "marches": "Marchés", "carburants": "Carburants", "transports": "Bus et trains", "conseil": "Conseil municipal",
+    "services_territoire": "Services du territoire", "marches": "Marchés", "sorties": "Événements", "carburants": "Carburants", "transports": "Bus et trains", "conseil": "Conseil municipal",
     "nouvelle_fenetre": "(nouvelle fenêtre)",
     "editeur": "Éditeur",
     "directeur": "Directeur de la publication",

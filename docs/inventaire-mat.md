@@ -23,7 +23,7 @@ Proposition : **Reprendre** (bloque la bascule), **Après** (reprise prévue, ne
 | 4 | Version bureau ≥ 1024 px, trois colonnes | `mat-desktop` | Repris (0029) | — | |
 | 5 | Actualités : photos, carrousel, vidéo et son | `ov-actu`, `mat-actus`, `mat-photos` | Repris (0022, 0041) | — | |
 | 6 | Agenda | `ov-agenda`, `ov-event`, `mat-agenda` | Repris : iCal, OpenAgenda, saisie (0022, 0066) | — | |
-| 7 | Événements locaux | `ov-events-locaux` | Repris dans l’agenda du territoire, sans écran séparé (0054) | — | |
+| 7 | Événements locaux | `ov-events-locaux` | Repris (0072) : écran « Événements » (tuile facultative, rubrique des « Marchés »), agendas OpenAgenda choisis par l’intercommunalité, vrai rayon mesuré au lieu de l’événement | — | |
 | 8 | MEL : questions, arbre, catégories | `ov-mel`, `mat-mel` | Repris (0027, 0060, 0065) | Contenus : voir §3 | |
 | 9 | Signalement : photo, GPS, catégorie | `ov-signal`, `mat-forms` | Repris (0014, 0044, 0056) | — | |
 | 10 | Suivi de mes signalements, réponse poussée | `ov-suivi`, `mat-pwa-notif` | Repris : suivi par jeton, push au changement de statut ou de réponse | — | |

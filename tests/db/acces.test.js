@@ -159,6 +159,7 @@ const concret = (r, k = 'A') => r.chemin
   .replace(':id', r.ressource ? RESSOURCES[r.ressource][k] : SIG.A)
   .replace(':siren', '999999999')
   .replace(':station', '99000001')
+  .replace(':agenda', '00000000-0000-4000-8000-000000000000')
   .replace(':modele', 'bruit-loiret')
   .replace(':publication', PUB[k]);
 

@@ -14,6 +14,7 @@ import { ROUTES_TERRITOIRE } from './territoire.js';
 import { ROUTES_SERVICES } from './services.js';
 import { ROUTES_MARCHES } from './marches.js';
 import { ROUTES_CARBURANTS } from './carburants.js';
+import { ROUTES_SORTIES } from './sorties.js';
 import { ROUTES_TRANSPORTS } from './transports.js';
 import { ROUTES_ANNUAIRE } from './annuaire.js';
 import { ROUTES_CONSEIL } from './conseil.js';
@@ -441,6 +442,7 @@ export const ROUTES_ADMIN = [
   ...ROUTES_MARCHES,
   ...ROUTES_MEL_TERRITOIRE,
   ...ROUTES_CARBURANTS,
+  ...ROUTES_SORTIES,
   ...ROUTES_TRANSPORTS,
   ...ROUTES_ANNUAIRE,
   ...ROUTES_CONSEIL,
