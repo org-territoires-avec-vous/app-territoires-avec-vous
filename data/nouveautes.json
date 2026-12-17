@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.50",
+    "date": "2026-12-17",
+    "points": [
+      "Événements : l’écran « Sorties autour de nous » de MAT (plan du site, ou tuile ajoutée par votre mairie) — les sorties dans le rayon de votre mairie, y compris hors du territoire, avec la distance de chacune.",
+      "Les manifestations de l’agenda du territoire y figurent aussi ; un même événement ne s’affiche qu’une fois."
+    ]
+  },
+  {
     "version": "0.49",
     "date": "2026-12-15",
     "points": [

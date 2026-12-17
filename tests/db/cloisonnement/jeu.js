@@ -221,6 +221,19 @@ export const TABLES = [
     neuve: () => ({ station_id: '99009999' }),
   },
   {
+    // Sorties autour de nous (décision 0072) : les agendas suivis par
+    // l’intercommunalité, et leurs événements (écrits par la tâche seule).
+    table: 'sortie_agenda', portee: 'territoire',
+    ligne: (k) => ({ id: uid(2200 + Number(k.slice(1))), territoire_id: TERRITOIRES[k].id, agenda: `9900${k.slice(1)}`, nom: `Agenda ${k}` }),
+    neuve: () => ({ agenda: '99009999' }),
+  },
+  {
+    table: 'sortie', portee: 'territoire',
+    ligne: (k) => ({ territoire_id: TERRITOIRES[k].id, agenda_id: uid(2200 + Number(k.slice(1))), uid: `essai-${k}`, titre: 'Essai', cle: '2030-01-05|essai',
+      debut: '2030-01-05T10:00:00Z', latitude: 47.8, longitude: 1.7, lien: 'https://openagenda.com/agendas/1/events/1' }),
+    neuve: () => ({ uid: 'essai-neuve' }),
+  },
+  {
     // Bus et trains (T30) : le choix d’affichage d’un arrêt, fait par la mairie
     // pour SA commune (clé : commune, source, arrêt ; pas d’id).
     table: 'transport_choix', portee: 'commune',

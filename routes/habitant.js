@@ -16,6 +16,7 @@ import { CATEGORIES_MEL } from '../lib/mel-categories.js';
 import { CATEGORIES as CATEGORIES_SERVICE } from '../lib/services.js';
 import { dateParis, passages } from '../lib/marches.js';
 import { positionArrondie } from '../lib/carburants.js';
+import { cleDoublon, dedoublonner } from '../lib/sorties.js';
 import { empreinte, lireDemande, mailCode, nouveauCode, nouvelleDemande } from '../lib/annuaire-interesses.js';
 import { secteur } from '../lib/annuaire-sirene.js';
 import { ROLES as ROLES_CONSEIL, presenterConseil } from '../lib/conseil.js';
@@ -204,6 +205,46 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
       marches: rows.map(({ distance_km: d, ...m }) => ({
         ...m, ici: m.commune_id === a.commune_id, distance_km: d === null ? null : Number(d), passages: passages(m, aujourdhui),
       })),
+    };
+  }));
+
+  // Sorties autour de nous (décision 0072) : dans le rayon de la mairie, les
+  // manifestations de l’agenda du territoire (distance entre mairies, comme
+  // « Autour de nous ») et les événements des agendas OpenAgenda suivis par
+  // l’intercommunalité (distance au lieu de l’événement). Un même événement
+  // ne s’affiche qu’une fois : l’agenda du territoire passe devant.
+  router.get('/api/sorties', avecCommune(async (q, _req, a) => {
+    const { rows: agenda } = await q.query('SELECT * FROM app.agenda_territoire()');
+    const { rows: ext } = await q.query('SELECT * FROM app.sorties_autour()');
+    const { rows: agendas } = await q.query('SELECT * FROM app.sorties_agendas()');
+    const { rows: [c] } = await q.query(
+      `SELECT c.nom, c.latitude IS NOT NULL AS situee, coalesce(p.rayon_evenements_km, 15) AS rayon, t.nom AS territoire
+         FROM commune c JOIN territoire t ON t.id = c.territoire_id LEFT JOIN commune_preference p ON p.commune_id = c.id WHERE c.id = $1`, [a.commune_id],
+    );
+    const rayon = c?.rayon ?? 15;
+    const maintenant = new Date();
+    const territoire = agenda
+      .filter((e) => e.debut && new Date(e.fin ?? e.debut) >= maintenant)
+      .filter((e) => e.canal === 'territoire' || e.commune_id === a.commune_id || (e.distance_km !== null && Number(e.distance_km) <= rayon))
+      .map((e) => ({
+        source: e.canal === 'territoire' ? 'territoire' : 'commune', titre: e.titre, debut: e.debut, fin: e.fin, lieu: e.lieu,
+        commune: e.canal === 'territoire' ? (c?.territoire ?? null) : e.commune, ici: e.commune_id === a.commune_id,
+        distance_km: e.canal === 'territoire' || e.distance_km === null ? null : Number(e.distance_km),
+        cle: cleDoublon(e.titre, e.debut),
+      }));
+    const externes = ext.map((e) => ({
+      source: 'openagenda', agenda: e.agenda, uid: e.uid, titre: e.titre, debut: e.debut, fin: e.fin, lieu: e.lieu, ville: e.ville,
+      lien: e.lien, distance_km: Number(e.distance_km), cle: e.cle,
+    }));
+    const { gardes, ecartes } = dedoublonner([...territoire, ...externes]);
+    gardes.sort((x, y) => new Date(x.debut) - new Date(y.debut));
+    return {
+      commune: c?.nom ?? null,
+      mairie_situee: Boolean(c?.situee),
+      rayon_km: rayon,
+      agendas: agendas.map((x) => ({ nom: x.nom, lu_le: x.lu_le, en_panne: Boolean(x.echec_le && (!x.lu_le || x.echec_le > x.lu_le)) })),
+      doublons: ecartes,
+      evenements: gardes.slice(0, 200).map(({ cle, uid, ...e }) => e),
     };
   }));
 

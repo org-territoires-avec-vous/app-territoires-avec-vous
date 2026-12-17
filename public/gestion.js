@@ -853,6 +853,58 @@ CHARGEURS['onglet-territoire-mel'] = async function melTerritoire(p) {
       elt('span', { class: 'meta', texte: `${x.commune} · ${ETATS_PROPOSITION[x.statut]} le ${date(x.traite_le)}${x.motif_refus ? ` — motif : ${x.motif_refus}` : ''}` })))) : null);
 };
 
+// Événements — sorties autour de nous (décision 0072) : les agendas OpenAgenda
+// lus pour tout le territoire. Chacun dit ce que sa dernière lecture a donné
+// (lus, gardés, trop loin, sans lieu, doublons) : un agenda inutile ou en panne se voit.
+CHARGEURS['onglet-sorties'] = async function sorties(p) {
+  const d = await api('territoire/sorties');
+  const st = etat('sorties-etat');
+  const bilan = (a) => {
+    if (!a.lu_le) return 'Pas encore lu : la lecture se fait toutes les 3 heures (ou « Lire maintenant »).';
+    return `Lu le ${date(a.lu_le)} : ${a.lus} événement(s) lu(s), ${a.gardes} dans le rayon d’une commune, ${a.loin} trop loin, `
+      + `${a.sans_lieu} sans lieu localisé (non affichés), ${a.doublons} doublon(s) écarté(s).`;
+  };
+  const panne = (a) => (a.echec_le && (!a.lu_le || a.echec_le > a.lu_le)
+    ? `Attention, dernière lecture en échec le ${date(a.echec_le)} — ${a.motif ?? 'motif inconnu'}. Les événements déjà lus restent affichés.` : null);
+  const ul = elt('ul', { class: 'lignes' }, ...d.agendas.map((a) => {
+    const retirer = elt('button', { type: 'button', class: 'secondaire' }, `Ne plus suivre « ${a.nom} »`);
+    retirer.addEventListener('click', () => agir(st, 'Agenda retiré : ses événements ne s’affichent plus.', () => api(`territoire/sorties/agendas/${a.id}`, 'DELETE'), () => recharger(p)));
+    return elt('li', {},
+      elt('span', { class: 'titre', texte: a.nom }),
+      elt('span', { class: 'meta', texte: `Agenda OpenAgenda ${a.agenda}${a.modele ? ' · proposé' : ''} · ajouté le ${date(a.cree_le)}` }),
+      elt('p', { class: 'aide', texte: bilan(a) }),
+      panne(a) ? elt('p', { class: 'aide', texte: panne(a) }) : null,
+      retirer);
+  }));
+  const ulP = elt('ul', { class: 'lignes' }, ...d.proposes.map((m) => {
+    const b = elt('button', { type: 'button' }, `Suivre « ${m.nom} »`);
+    b.addEventListener('click', () => agir(st, 'Agenda ajouté : il sera lu dans l’heure.', () => api('territoire/sorties/agendas', 'POST', { modele: m.id }), () => recharger(p)));
+    return elt('li', {},
+      elt('span', { class: 'titre', texte: m.nom }),
+      elt('span', { class: 'meta', texte: `Agenda OpenAgenda ${m.agenda} · ${m.origine}` }),
+      b);
+  }));
+  const form = elt('form', { novalidate: true },
+    champ('sortie-agenda', 'Agenda OpenAgenda', entree('sortie-agenda', { maxlength: 300, autocomplete: 'off' }),
+      'Son adresse sur openagenda.com (…/agendas/12345678/…) ou son identifiant. Un agenda large (département, office de tourisme) convient : seuls les événements dans le rayon d’une commune sont gardés.'),
+    champ('sortie-nom', 'Nom affiché aux habitants', entree('sortie-nom', { maxlength: 120 })),
+    elt('button', { type: 'submit' }, 'Suivre cet agenda'));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = (k) => document.getElementById(`sortie-${k}`).value.trim();
+    agir(st, 'Agenda ajouté : il sera lu dans l’heure.', () => api('territoire/sorties/agendas', 'POST', { agenda: v('agenda'), nom: v('nom') }), () => recharger(p));
+  });
+  const lire = elt('button', { type: 'button', class: 'secondaire' }, 'Lire maintenant');
+  lire.addEventListener('click', () => agir(st, 'Agendas relus.', () => api('territoire/sorties/lire', 'POST'), () => recharger(p)));
+  remplir(p, elt('h2', { texte: 'Événements' }), st,
+    elt('p', { class: 'aide', texte: 'L’écran « Événements » des habitants montre, dans le rayon de leur mairie, l’agenda du territoire et les événements des agendas OpenAgenda suivis ici. La distance se mesure au lieu de chaque événement : un événement hors du territoire mais proche s’affiche. Un même événement ne s’affiche qu’une fois (même identifiant, ou même jour et même titre) ; l’agenda du territoire passe devant.' }),
+    elt('h3', { texte: `Agendas suivis (${d.agendas.length})` }), d.agendas.length ? ul : vide('Aucun agenda suivi : seules les manifestations du territoire s’affichent.'),
+    d.agendas.length ? lire : null,
+    elt('h3', { texte: `Agendas proposés (${d.proposes.length})` }),
+    d.proposes.length ? ulP : vide('Aucun agenda proposé pour votre département.'),
+    elt('h3', { texte: 'Suivre un autre agenda' }), form);
+};
+
 // Carburants (T29, décision 0058) : nommer une station pour tout le
 // territoire, par l’identifiant relevé sur prix-carburants.gouv.fr. L’adresse
 // que donne la source s’affiche à côté : un identifiant recopié de travers se voit.

@@ -589,6 +589,51 @@ async function marches() {
   ]));
 }
 
+// Événements — sorties autour de nous (décision 0072), l’écran « Événements
+// locaux » de MAT : dans le rayon de la mairie, l’agenda du territoire et les
+// agendas OpenAgenda suivis par l’intercommunalité, un événement une seule
+// fois, triés par date. Chaque carte dit d’où vient l’événement et à quelle
+// distance ; un agenda en panne et les doublons écartés sont nommés.
+async function sorties() {
+  const zone = $('#sorties');
+  if (!zone) return;
+  const titre = el('h2', { texte: 'Événements' });
+  const r = await json('api/sorties').catch(() => null);
+  if (!r) { zone.replaceChildren(titre, el('p', { texte: INDISPONIBLE })); return; }
+  const km = (d) => `${String(d).replace('.', ',')} km`;
+  const pave = (d) => {
+    const f = (o) => new Intl.DateTimeFormat('fr-FR', { ...o, timeZone: 'Europe/Paris' }).format(new Date(d));
+    return el('div', { class: 'pave-date', 'aria-hidden': 'true' }, el('b', { texte: f({ day: 'numeric' }) }), el('span', { texte: f({ month: 'short' }).replace('.', '') }));
+  };
+  const origine = (e) => {
+    if (e.source === 'openagenda') return `${e.ville ?? 'Lieu'}, à ${km(e.distance_km)} — agenda « ${e.agenda} »`;
+    if (e.source === 'territoire') return e.commune ?? 'Intercommunalité';
+    if (e.ici) return `${e.commune} (ma commune)`;
+    return `${e.commune}, à ${km(e.distance_km)}`;
+  };
+  const carte = (e) => el('article', { class: 'publication evenement' }, pave(e.debut),
+    el('div', { class: 'evenement-corps' },
+      el('h3', { texte: e.titre }),
+      el('p', { class: 'date', texte: quand(e.debut) }),
+      el('p', { class: 'origine' }, el('span', { 'aria-hidden': 'true', texte: '🏘️ ' }), origine(e)),
+      ...(e.lieu ? [el('p', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), `Lieu : ${e.lieu}`)] : []),
+      ...(e.lien ? [el('p', {}, lienExterne(e.lien, 'Voir sur OpenAgenda'))] : [])));
+  const intro = el('p', { class: 'aide', texte: `Sorties et événements dans un rayon de ${r.rayon_km} km autour de ${r.commune ?? 'la mairie'}.` });
+  const notes = [];
+  if (!r.mairie_situee) notes.push('La position de la mairie n’est pas connue : seuls les événements de la commune s’affichent.');
+  if (!r.agendas.length) notes.push('Aucun agenda extérieur n’est encore suivi par l’intercommunalité : seules les manifestations du territoire s’affichent.');
+  for (const a of r.agendas.filter((x) => x.en_panne)) {
+    notes.push(`L’agenda « ${a.nom} » n’a pas pu être relu${a.lu_le ? ` : événements lus le ${dateHeureFr(a.lu_le)}` : ''}.`);
+  }
+  const etat = el('p', { role: 'status', class: 'aide', texte: `${r.evenements.length} événement${r.evenements.length > 1 ? 's' : ''} à venir.`
+    + (r.doublons ? ` ${r.doublons} doublon${r.doublons > 1 ? 's' : ''} écarté${r.doublons > 1 ? 's' : ''} (même jour, même titre).` : '') });
+  const sources = r.agendas.length
+    ? [el('p', { class: 'aide', texte: `Sources : agenda du territoire, et ${r.agendas.map((a) => `« ${a.nom} »`).join(', ')} (OpenAgenda).` })]
+    : [];
+  zone.replaceChildren(titre, intro, ...notes.map((n) => el('p', { class: 'aide', texte: n })), etat,
+    ...(r.evenements.length ? r.evenements.map(carte) : [el('p', { texte: 'Aucun événement à venir autour de nous.' })]), ...sources);
+}
+
 // Carburants (T29, décision 0058) : les stations dans le rayon de la mairie,
 // ou « Autour de moi » (position arrondie à deux décimales, envoyée dans le
 // corps de la demande, jamais enregistrée). Distance à vol d’oiseau, écrite
@@ -2056,4 +2101,4 @@ fenetres();
 bandeauInstallation();
 suivreLecture();
 guideArrivee();
-for (const f of [installation, essentiel, bandeau, actualites, communes, services, associations, entreprises, conseil, marches, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
+for (const f of [installation, essentiel, bandeau, actualites, communes, services, associations, entreprises, conseil, marches, sorties, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});

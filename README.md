@@ -170,6 +170,13 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 - Base : migration `0033_carburants.sql` (`carburant_station`, `carburant_prix`, `carburant_flux` : données publiques de la plateforme, écrites par les seules fonctions de la tâche ; `carburant_nom` : par territoire).
 - Tests : `tests/carburants.test.js` (enregistrements sans enseigne, enseignes OpenStreetMap par identifiant — fixture `tests/fixtures/overpass-enseignes.js`, `overpass-api.de` injoignable en développement —, dates par carburant, fuseau, panne, deux dates dans une station, relevé d’hier 23 h 30, changements d’heure), `tests/db/carburants.test.js`, `tests/e2e/carburants.test.js`. ⚠️ L’hôte du flux n’est pas joignable depuis l’environnement de développement : la forme des enregistrements (`tests/fixtures/carburants-flux.js`) suit la documentation du jeu de données et se vérifie à la première lecture en recette.
 
+### Événements — sorties autour de nous (décision 0072)
+
+- Intercommunalité, onglet « Événements » : `GET api/admin/territoire/sorties` (agendas suivis et bilan de leur dernière lecture : lus, gardés, trop loin, sans lieu, doublons ; agendas proposés du département, `data/sorties-modeles.json`), `POST …/sorties/agendas` (`{modele}` ou `{agenda, nom}`, adresse openagenda.com ou identifiant), `DELETE …/sorties/agendas/:agenda`, `POST …/sorties/lire` (lecture immédiate). Journal `sorties.ajouter_agenda`, `sorties.retirer_agenda`. Une mairie n’y a pas accès (RLS).
+- Tâche horaire (`lib/sorties.js`, `tacheSorties`) : chaque agenda relu au plus toutes les 3 heures (`OPENAGENDA_API_KEY`), événements avec coordonnées seulement, gardés dans le rayon d’au moins une commune servie (`app.sorties_importer`) ; panne ⇒ rien retiré, échec noté.
+- Habitant : `GET api/sorties` (rayon de la mairie : agenda du territoire + agendas suivis, dédoublonnés, triés par date ; agendas et pannes ; doublons écartés). Écran `#sorties`, au plan du site dans toutes les communes ; tuile facultative « Événements — Sorties autour de nous » (module `sorties`, rubrique des « Marchés »).
+- Base : migration `0052_sorties.sql`. Tests : `tests/sorties.test.js`, `tests/db/sorties.test.js`, `tests/e2e/sorties.test.js`.
+
 ### Météo, alertes, eau (T15, décision 0024)
 
 Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens), rendue par `public/meteo-mat.js` ; prévision en cache 30 min, repli daté jusqu’à 6 h sur une panne d’Open-Meteo (décision 0043).

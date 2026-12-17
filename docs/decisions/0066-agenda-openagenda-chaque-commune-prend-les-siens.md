@@ -13,7 +13,7 @@
   - Comme l’iCal : lecture seule (`source_ical` = « openagenda:<agenda>:<événement> », déclencheur `proteger_import_ical`), source en panne ⇒ **rien n’est retiré** et l’état nomme la panne, retiré de la source ⇒ retiré de l’agenda. L’import iCal ne touche pas aux événements d’OpenAgenda, et inversement.
 - **Écarts avec MAT** :
   - Lecture par le serveur, pas par le navigateur : la clé ne part pas chez l’habitant et les événements rejoignent l’agenda de l’application (au lieu d’un écran séparé). L’API d’OpenAgenda n’est donc appelée que par le serveur.
-  - Pas de rayon de 20 km autour de la mairie : la commune du lieu fait foi ; « Autour de nous » de l’agenda du territoire joue ce rôle.
+  - Pas de rayon de 20 km autour de la mairie : la commune du lieu fait foi ; « Autour de nous » de l’agenda du territoire joue ce rôle. **Révisé le 17 décembre 2026** : le rayon autour de la mairie, mesuré au lieu de chaque événement, est l’écran « Événements » (décision 0072), dont les agendas sont choisis par l’intercommunalité ; l’import par commune décrit ici ne change pas.
 - **Conséquences** :
   - `api.openagenda.com` est injoignable depuis l’environnement de développement : l’import est testé sur une API simulée (`tests/openagenda.test.js`, `tests/db/openagenda.test.js`). **À vérifier en recette** avec un vrai agenda et une vraie clé : forme des champs `location.insee` et `location.city`, pagination `after`.
   - Sans clé, l’état d’une commune qui déclare un agenda dit « clé OpenAgenda non configurée sur la plateforme » ; rien n’est lu.
