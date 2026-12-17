@@ -163,6 +163,13 @@ test('pages obligatoires : pied de page partout, rien d’inventé', opts, async
   assert.match(ml, /02 00 00 00 00/);
   assert.match(ml, /<dt>Adresse<\/dt><dd>Information indisponible pour l’instant\.<\/dd>/, 'adresse absente = indisponible');
   assert.match(ml, /Territoire Accueil/);
+  // Encart de l’auteur (comme la page « Partager » de MAT) : dernier bloc, lien LinkedIn annoncé, vignette servie.
+  assert.match(ml, /<h2>Auteur de la plateforme<\/h2>[\s\S]*href="https:\/\/www\.linkedin\.com\/in\/fabrice-auffret-166b7bb7\/" target="_blank" rel="noopener noreferrer">[\s\S]*Suivre sur LinkedIn<span class="visually-hidden"> \(nouvelle fenêtre\)<\/span><\/a>/);
+  assert.match(ml, /<img src="\/accueil-a\/auteur\.webp" alt=""/, 'vignette décorative : le nom la suit');
+  assert.ok(ml.indexOf('Auteur de la plateforme') > ml.indexOf('licence libre MIT'), 'l’encart vient en fin de page');
+  const vignette = await appeler(port, { hote: HOTE, chemin: '/accueil-a/auteur.webp' });
+  assert.equal(vignette.status, 200);
+  assert.match(vignette.headers['content-type'], /image\/webp/);
   const plan = await (await habitant('/accueil-a/plan-du-site')).text();
   assert.match(plan, /Contacter la mairie/);
   assert.doesNotMatch(plan, />Agenda</, 'une tuile masquée ne figure pas au plan');
