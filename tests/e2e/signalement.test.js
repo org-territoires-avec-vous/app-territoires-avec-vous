@@ -71,7 +71,7 @@ test('signaler sans compte, puis suivre son signalement', opts, async () => {
   assert.match(await page.locator('#signaler').innerText(), /Choisissez une catégorie/);
   await page.getByRole('group', { name: 'Catégorie' }).getByRole('button', { name: 'Voirie' }).click();
   await page.getByLabel('Description').fill('Nid-de-poule rue des Écoles');
-  await page.getByLabel(/^Contact/).fill('habitant@essai.invalid');
+  await page.getByRole('textbox', { name: /^Contact/ }).fill('habitant@essai.invalid');
   await page.getByRole('button', { name: 'Envoyer le signalement' }).click();
   await page.getByText('Signalement envoyé').waitFor();
   assert.equal(mails.length, 1);

@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.52",
+    "date": "2026-12-18",
+    "points": [
+      "Sur ordinateur, l’application prend la mise en page de MAT : un grand bandeau « Bienvenue à … » sur une photo de la commune, une barre des rubriques, et trois colonnes — la mairie au quotidien, vous aider et participer, actualités et agenda.",
+      "Votre mairie choisit la photo du bandeau ; sans photo, il prend la couleur de la commune."
+    ]
+  },
+  {
     "version": "0.51",
     "date": "2026-12-17",
     "points": [

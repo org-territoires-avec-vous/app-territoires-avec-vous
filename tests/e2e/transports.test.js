@@ -115,16 +115,21 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     const page = await contexte.newPage();
     await page.goto(`${base}/voyageuse-a/`);
     const bus = page.locator('a.carte-bus'); const carbu = page.locator('a.carte-carburant');
-    await page.locator('#carte-bus').filter({ hasText: /→ Ville A|→ Grande Ville/ }).waitFor();
-    await page.locator('#carte-carburant').filter({ hasNotText: 'Chargement…' }).waitFor();
-    const [b, c] = [await bus.boundingBox(), await carbu.boundingBox()];
-    assert.equal(Math.round(b.y), Math.round(c.y), 'sur la même ligne');
-    assert.ok(b.x < c.x, 'le bus à gauche, le carburant à droite (MAT)');
-    assert.match(await page.locator('#carte-bus-detail').innerText(), /^(Car 8 · Mairie|Car 8 · Le Hameau|Train K16 · Gare de .+ · (retard 5 min · )?⚠️ info trafic)$/, 'l’alerte des trains ne marque que la carte d’un train');
-    assert.equal(await page.locator('#carte-carburant').innerText(), 'Aucun prix de Gazole', 'aucun prix inventé');
+    if (largeur < 1024) {
+      await page.locator('#carte-bus').filter({ hasText: /→ Ville A|→ Grande Ville/ }).waitFor();
+      await page.locator('#carte-carburant').filter({ hasNotText: 'Chargement…' }).waitFor();
+      const [b, c] = [await bus.boundingBox(), await carbu.boundingBox()];
+      assert.equal(Math.round(b.y), Math.round(c.y), 'sur la même ligne');
+      assert.ok(b.x < c.x, 'le bus à gauche, le carburant à droite (MAT)');
+      assert.match(await page.locator('#carte-bus-detail').innerText(), /^(Car 8 · Mairie|Car 8 · Le Hameau|Train K16 · Gare de .+ · (retard 5 min · )?⚠️ info trafic)$/, 'l’alerte des trains ne marque que la carte d’un train');
+      assert.equal(await page.locator('#carte-carburant').innerText(), 'Aucun prix de Gazole', 'aucun prix inventé');
+    } else {
+      // Bureau (décision 0074) : la carte « Bus et trains » de MAT, colonne de gauche.
+      await page.locator('#d-transports').filter({ hasText: /→ Ville A|→ Grande Ville/ }).waitFor();
+    }
     await mesurer(page);
 
-    await bus.click();
+    await (largeur < 1024 ? bus : page.getByRole('link', { name: 'Tout voir : horaires des bus et des trains' })).click();
     const zone = page.locator('#transports');
     await zone.getByRole('heading', { name: 'Bus et trains', level: 2 }).waitFor();
     const texte = await zone.innerText();

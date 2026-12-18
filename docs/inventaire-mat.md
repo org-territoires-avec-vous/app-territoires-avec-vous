@@ -20,7 +20,7 @@ Proposition : **Reprendre** (bloque la bascule), **Après** (reprise prévue, ne
 | 1 | Accueil : bandeau, tuiles, rubriques | `index.html`, `mat-core` | Repris (0033, 0034) | — | |
 | 2 | Essentiel : mairie, météo, déchets, prochaine manifestation | `mat-widgets`, `mat-ambiance` | Repris (0031) | — | |
 | 3 | Ciel météo et festif, fête du jour, jours fériés | `mat-ambiance`, `mat-jours-feries` | Repris (0035) | — | |
-| 4 | Version bureau ≥ 1024 px, trois colonnes | `mat-desktop` | Repris (0029) | — | |
+| 4 | Version bureau ≥ 1024 px, trois colonnes | `mat-desktop` | Repris (0074, remplace 0029) | — | Photo de fond choisie par la mairie ; randonnée, galerie photos et collectes non reprises (pas de données) |
 | 5 | Actualités : photos, carrousel, vidéo et son | `ov-actu`, `mat-actus`, `mat-photos` | Repris (0022, 0041) | — | |
 | 6 | Agenda | `ov-agenda`, `ov-event`, `mat-agenda` | Repris : iCal, OpenAgenda, saisie (0022, 0066) | — | |
 | 7 | Événements locaux | `ov-events-locaux` | Repris (0072) : écran « Événements » (tuile facultative, rubrique des « Marchés »), agendas OpenAgenda choisis par l’intercommunalité, vrai rayon mesuré au lieu de l’événement | — | |

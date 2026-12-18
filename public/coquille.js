@@ -15,7 +15,7 @@
 import { ambiance, etatMairie, fetes, heureDeParis, heureFr, libelleJours, numeroJour, pictoMeteo } from './essentiel.js';
 import { feteDuJour, libelleFete } from './fete-du-jour.js';
 import { LIBELLES as CARBURANTS, ORDRE as ORDRE_CARBURANTS, ageJours, distanceFr, fraicheur, jourMoisFr, libelleAge, nomStation, ordonner, prixFr, releveFr } from './carburants.js';
-import { autourExact, etatTrafic, libelleJour, libelleLigne, planning, prochainsParDirection, quand as quandDepart, sansTempsReel, semaine, toutProchain } from './transports.js';
+import { autourExact, estSupprime, etatTrafic, libelleJour, libelleLigne, planning, prochainsParDirection, quand as quandDepart, sansTempsReel, semaine, toutProchain } from './transports.js';
 
 const enregistrement = 'serviceWorker' in navigator
   ? navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => null)
@@ -1050,6 +1050,7 @@ async function signaler() {
   const poserCategories = (liste) => {
     const garder = choix?.libelle();
     choix = choixParBoutons('sig-categorie', 'Catégorie', liste.map((c) => ({ valeur: c.id, libelle: c.libelle, icone: c.icone })), 'cat-btn');
+    choisirSignalement = (l) => choix.choisirLibelle(l);
     zoneChoix.replaceChildren(choix.noeud);
     return garder ? choix.choisirLibelle(garder) : null;
   };
@@ -1728,6 +1729,122 @@ async function carteAgenda(maintenant) {
   return libelleJours(prochain.debut, maintenant) === 'Aujourd’hui';
 }
 
+// Version bureau (≥ 1024 px, décision 0074), recopiée de MAT (js/mat-desktop.js) :
+// la structure est écrite par le serveur (lib/pages.js), on remplit ici les
+// cartes avec les MÊMES lectures que les écrans (json() les partage : aucune
+// requête de plus). Une source en panne s’affiche « indisponible », une liste
+// vide le dit : jamais une valeur par défaut.
+let choisirSignalement = null;
+const vide = (texte) => el('p', { class: 'd-vide', texte });
+function remplacer(id, ...enfants) { const n = document.getElementById(id); if (n) n.replaceChildren(...enfants); return n; }
+const jourCourt = (d) => new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', timeZone: 'Europe/Paris' }).format(new Date(d)).replace('.', '');
+
+async function bureauMeteo() {
+  const e = await json('api/environnement').catch(() => null);
+  const m = e?.meteo?.etat === 'ok' ? e.meteo.donnees : null;
+  const temp = $('#d-meteo-temp');
+  if (!m || m.actuel.temperature === null) { temp?.classList.add('indispo'); ecrire('d-meteo-temp', INDISPO_COURT); if (!m) return; }
+  const a = m.actuel;
+  ecrire('d-meteo-ico', pictoMeteo(a.code, ''));
+  if (a.temperature !== null) ecrire('d-meteo-temp', `${Math.round(a.temperature)} °C`);
+  ecrire('d-meteo-desc', ciel(a.code) ?? '');
+  const vent = $('#d-meteo-vent');
+  if (vent && a.vent !== null && a.vent !== undefined) { vent.querySelector('strong').textContent = `${Math.round(a.vent)} km/h`; vent.hidden = false; }
+}
+
+// Le prochain départ de chaque direction, arrêt par arrêt (MAT : Mairie, Le Bréau ×
+// deux directions) ; « dans N min » à 30 min au plus, comme la carte du téléphone.
+async function bureauTransports() {
+  const { d } = await lireTransports();
+  if (!d) { remplacer('d-transports', vide(INDISPO_COURT)); return; }
+  const ici = maintenantParis();
+  const lignes = d.arrets.flatMap((a) => prochainsParDirection(a.departs, ici).slice(0, 2).map((x) => ({ a, x }))).slice(0, 4);
+  if (!lignes.length) { remplacer('d-transports', vide(d.arrets.length ? 'Plus de départ aujourd’hui' : 'Aucun arrêt proche')); return; }
+  remplacer('d-transports', ...lignes.map(({ a, x }) => {
+    const q = quandDepart(x, ici);
+    return el('p', { class: 'd-bus-item' },
+      el('span', { class: 'd-bus-stop', texte: a.train ? `Gare de ${a.nom}` : a.nom }),
+      el('span', { class: 'd-bus-dir', texte: `${libelleLigne(x)} → ${x.destination ?? '?'}` }),
+      el('span', { class: `d-bus-time${/^dans|^maintenant/.test(q) ? ' d-bus-soon' : ''}`, texte: estSupprime(x) ? `${q} (supprimé)` : q }));
+  }));
+}
+
+async function bureauDechets() {
+  const r = await json('api/dechetteries').catch(() => null);
+  if (!r) { remplacer('d-dechets', vide(INDISPO_COURT)); return; }
+  if (!r.dechetteries.length) { remplacer('d-dechets', vide('Aucune déchetterie renseignée')); return; }
+  const [d] = maDechetterie(r);
+  remplacer('d-dechets', el('p', { class: 'd-dechet-nom' }, el('span', { 'aria-hidden': 'true', texte: '🏭 ' }), d.nom), el('p', { class: 'd-dechet-etat' }, etatSite(d)));
+}
+
+// Signalement rapide : les quatre premières catégories de la commune (MAT en
+// écrit quatre à la main ; ici elles viennent de la base). Le clic ouvre
+// l’écran avec la catégorie déjà choisie.
+async function bureauSignalement() {
+  const r = await json('api/signalements/categories').catch(() => null);
+  if (!r?.categories?.length) return;
+  remplacer('d-signal', ...r.categories.slice(0, 4).map((c) => {
+    const a = el('a', { href: '#signaler' }, ...(c.icone ? [el('span', { 'aria-hidden': 'true', texte: `${c.icone} ` })] : []), c.libelle);
+    a.addEventListener('click', () => setTimeout(() => choisirSignalement?.(c.libelle), 0));
+    return a;
+  }));
+}
+
+async function bureauActualites() {
+  const r = await json('api/publications').catch(() => null);
+  if (!r) { remplacer('d-actus', vide(INDISPO_COURT)); return; }
+  if (!r.publications.length) { remplacer('d-actus', vide('Aucune actualité')); return; }
+  // Trois et non cinq (MAT) : à cinq, la carte faisait déborder sa colonne.
+  remplacer('d-actus', ...r.publications.slice(0, 3).map((p) => {
+    const extrait = (p.corps ?? '').replace(/\s+/g, ' ').trim();
+    return el('a', { class: 'd-actu-item', href: '#actualites' },
+      ...(p.photos?.[0]?.url ? [el('img', { class: 'd-actu-img', src: p.photos[0].url, alt: '', loading: 'lazy' })] : []),
+      el('span', { class: 'd-actu-body' },
+        ...(p.publie_le ? [el('span', { class: 'd-actu-date', texte: jourCourt(p.publie_le) })] : []),
+        el('strong', { class: 'd-actu-title', texte: p.titre }),
+        ...(extrait ? [el('span', { class: 'd-actu-excerpt', texte: extrait.length > 90 ? `${extrait.slice(0, 90)}…` : extrait })] : [])));
+  }));
+}
+
+async function bureauProchain(maintenant) {
+  const r = await json('api/agenda').catch(() => null);
+  const e = r?.evenements.find((x) => x.debut && new Date(x.fin ?? x.debut) >= maintenant);
+  if (!e) return;
+  remplacer('d-prochain', el('a', { class: 'd-featured', href: '#agenda' },
+    el('p', { class: 'd-featured-badge', texte: 'Prochain évènement' }),
+    el('h3', { class: 'd-featured-title', texte: e.titre }),
+    ...(e.lieu ? [el('p', { class: 'd-featured-lieu' }, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), e.lieu)] : []),
+    el('p', { class: 'd-featured-meta', texte: `${dateFr(e.debut)} · ${libelleJours(e.debut, maintenant)}` }),
+    ...(e.corps ? [el('p', { class: 'd-featured-desc', texte: e.corps })] : []),
+    el('p', { class: 'd-featured-plus', texte: 'Voir l’agenda complet →' })));
+}
+
+async function bureauSorties() {
+  const r = await json('api/sorties').catch(() => null);
+  if (!r) return;
+  const badge = $('#d-sorties-badge');
+  if (badge && Number.isFinite(r.rayon_km)) badge.lastChild.textContent = badge.dataset.rayon.replace('{rayon}', String(r.rayon_km).replace('.', ','));
+  remplacer('d-sorties', ...r.evenements.slice(0, 3).map((e) => el('li', { class: 'd-event-card' },
+    el('p', { class: 'd-event-card-date', texte: dateFr(e.debut) }),
+    el('p', { class: 'd-event-card-title', texte: e.titre }),
+    ...(e.ville ?? e.commune ? [el('p', { class: 'd-event-card-place', texte: e.ville ?? e.commune })] : []))));
+}
+
+function bureauHoraires(p) {
+  for (const tr of document.querySelectorAll('.d-horaires tr[data-du]')) {
+    const du = numeroJour(tr.dataset.du); const au = numeroJour(tr.dataset.au || tr.dataset.du);
+    tr.classList.toggle('aujourdhui', du !== null && au !== null && (du <= au ? p.jour >= du && p.jour <= au : p.jour >= du || p.jour <= au));
+  }
+}
+
+async function bureau() {
+  if (!$('.d-main-grid')) return;
+  const maintenant = new Date();
+  bureauHoraires(heureDeParis(maintenant));
+  await Promise.all([bureauMeteo(), bureauTransports(), bureauDechets(), bureauSignalement(), bureauActualites(), bureauProchain(maintenant), bureauSorties()]
+    .map((p) => p.catch(() => {})));
+}
+
 // Le ciel, repris de MAT (js/mat-ambiance.js, licence MIT) : couches
 // décoratives générées, positions tirées au hasard. Un pictogramme passe par
 // data-c (affiché en CSS) : la couche ne contient aucun texte.
@@ -1893,15 +2010,18 @@ const CLE_PERSO = 'tav_personnalisation';
 const PERSO = ['taille', 'theme', 'animations', 'contraste', 'daltonien', 'cibles', 'interligne', 'lecture', 'entete', 'encarts'];
 const lirePerso = () => { try { return JSON.parse(localStorage.getItem(CLE_PERSO) ?? '{}') ?? {}; } catch { return {}; } };
 function fenetres() {
-  const lier = (bouton, dialogue) => {
-    const b = $(bouton); const d = $(dialogue);
-    if (!b || !d?.showModal) return;
-    b.addEventListener('click', () => d.showModal());
+  // Deux boutons par fenêtre : l’entête du téléphone et la barre du bureau
+  // (décision 0074) ; le focus revient à celui qui l’a ouverte.
+  const lier = (dialogue, ...boutons) => {
+    const d = $(dialogue);
+    if (!d?.showModal) return;
+    let ouvreur = null;
+    for (const b of boutons.map((s) => $(s)).filter(Boolean)) b.addEventListener('click', () => { ouvreur = b; d.showModal(); });
     d.querySelector('.fermer')?.addEventListener('click', () => d.close());
-    d.addEventListener('close', () => b.focus());
+    d.addEventListener('close', () => ouvreur?.focus());
   };
-  lier('#ouvrir-urgences', '#urgences');
-  lier('#ouvrir-personnalisation', '#personnalisation');
+  lier('#urgences', '#ouvrir-urgences', '#bureau-urgences');
+  lier('#personnalisation', '#ouvrir-personnalisation', '#bureau-personnalisation');
   const form = $('#personnalisation form');
   if (!form) return;
   const racine = document.documentElement;
@@ -2101,4 +2221,4 @@ fenetres();
 bandeauInstallation();
 suivreLecture();
 guideArrivee();
-for (const f of [installation, essentiel, bandeau, actualites, communes, services, associations, entreprises, conseil, marches, sorties, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
+for (const f of [installation, essentiel, bureau, bandeau, actualites, communes, services, associations, entreprises, conseil, marches, sorties, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});

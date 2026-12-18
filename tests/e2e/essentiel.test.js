@@ -92,13 +92,18 @@ test('quatre cartes lues à leur source ; ciel couvert et fête locale ; mesuré
   for (const largeur of [375, 1280]) {
     const { page, contexte } = await ouvrir('/essentiel-a/', { largeur });
     const z = page.locator('#essentiel');
-    const texte = await z.innerText(); // titres de carte en capitales (CSS, décision 0033) : comparaisons /i
-    assert.match(texte, /Mairie\s+Ouverte\s+Jusqu’à 23\sh\s59/i);
-    assert.match(texte, /Météo\s+6 °C\s+Couvert/i);
-    assert.match(texte, /Déchets\s+Déchetterie fermée\s+Site du bandeau/i);
-    assert.match(texte, /Prochaine manifestation\s+(Aujourd’hui|Demain)\s+Fête du village/i);
-    for (const [nom, ancre] of [['Mairie', '#mairie'], ['Météo', '#meteo'], ['Déchets', '#dechets'], ['Prochaine manifestation', '#agenda']]) {
-      assert.equal(await z.getByRole('link', { name: new RegExp(`^${nom}`) }).getAttribute('href'), ancre, `${largeur} px : carte ${nom}`);
+    const texte = await z.textContent();
+    // Les cartes ne s’affichent que sur mobile ; au bureau, la mise en page de MAT
+    // les remplace (décision 0074) : on n’y mesure que le rendu (axe, tailles).
+    if (largeur < 1024) {
+      const vu = await z.innerText(); // titres de carte en capitales (CSS, décision 0033) : comparaisons /i
+      assert.match(vu, /Mairie\s+Ouverte\s+Jusqu’à 23\sh\s59/i);
+      assert.match(vu, /Météo\s+6 °C\s+Couvert/i);
+      assert.match(vu, /Déchets\s+Déchetterie fermée\s+Site du bandeau/i);
+      assert.match(vu, /Prochaine manifestation\s+(Aujourd’hui|Demain)\s+Fête du village/i);
+      for (const [nom, ancre] of [['Mairie', '#mairie'], ['Météo', '#meteo'], ['Déchets', '#dechets'], ['Prochaine manifestation', '#agenda']]) {
+        assert.equal(await z.getByRole('link', { name: new RegExp(`^${nom}`) }).getAttribute('href'), ancre, `${largeur} px : carte ${nom}`);
+      }
     }
     const effets = await z.getAttribute('data-effets');
     assert.equal(await z.getAttribute('data-meteo'), 'couvert');

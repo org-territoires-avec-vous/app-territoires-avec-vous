@@ -574,6 +574,16 @@ CHARGEURS['onglet-apparence'] = async function apparence(p) {
     if (!logo) { apercu.replaceChildren(elt('p', { class: 'meta', texte: 'Aucun logo : l’entête affiche le nom de l’application.' })); return; }
     try { const { url } = await api(`fichiers/${logo}/url`); apercu.replaceChildren(elt('img', { src: url, alt: 'Logo actuel' })); } catch { apercu.replaceChildren(elt('p', { class: 'meta', texte: 'Logo enregistré (aperçu indisponible).' })); }
   };
+  // Photo de fond de la version ordinateur (décision 0074) : le bandeau d’accueil
+  // au-delà de 1024 px, comme la photo du village dans MAT. Décorative (alt vide).
+  let photo = identite?.photo_media ?? null;
+  const apercuPhoto = elt('div', { class: 'logo-apercu photo-apercu' });
+  const montrerPhoto = async () => {
+    if (!photo) { apercuPhoto.replaceChildren(elt('p', { class: 'meta', texte: 'Aucune photo : le bandeau prend la couleur de la commune.' })); return; }
+    try { const { url } = await api(`fichiers/${photo}/url`); apercuPhoto.replaceChildren(elt('img', { src: url, alt: 'Photo de fond actuelle' })); } catch { apercuPhoto.replaceChildren(elt('p', { class: 'meta', texte: 'Photo enregistrée (aperçu indisponible).' })); }
+  };
+  const fichierPhoto = elt('input', { id: 'id-photo', name: 'id-photo', type: 'file', accept: 'image/png,image/jpeg,image/webp' });
+  const retirerPhoto = bouton('Retirer la photo', () => { photo = null; fichierPhoto.value = ''; montrerPhoto(); ident.dispatchEvent(new Event('change')); }, { class: 'secondaire danger' });
   const fichierLogo = elt('input', { id: 'id-logo', name: 'id-logo', type: 'file', accept: 'image/png,image/jpeg,image/webp' });
   const retirer = bouton('Retirer le logo', () => { logo = null; icone = null; montrerLogo(); ident.dispatchEvent(new Event('change')); }, { class: 'secondaire danger' });
   const ident = elt('form', { id: 'identite', novalidate: true },
@@ -584,6 +594,9 @@ CHARGEURS['onglet-apparence'] = async function apparence(p) {
       champ('id-logo', 'Envoyer un logo (PNG, JPEG ou WebP)', fichierLogo, 'Fond transparent de préférence ; il est réduit dans le navigateur avant l’envoi. Il sert aussi d’icône quand un habitant installe l’application sur son téléphone.'),
       logo && !icone ? elt('p', { class: 'aide', texte: 'Renvoyez le logo pour créer l’icône d’installation : en attendant, le téléphone affiche l’icône générique.' }) : null,
       retirer),
+    elt('fieldset', {}, elt('legend', { texte: 'Photo de fond (version ordinateur)' }), apercuPhoto,
+      champ('id-photo', 'Envoyer une photo de la commune (PNG, JPEG ou WebP)', fichierPhoto, 'Affichée derrière « Bienvenue à … » quand l’application est ouverte sur un ordinateur. Une photo en largeur (paysage), d’au moins 1 600 px : le bourg, l’église, la mairie… Un voile sombre est posé sur sa moitié gauche pour que le texte reste lisible quelle que soit la photo. Elle est réduite dans le navigateur avant l’envoi.'),
+      retirerPhoto),
     elt('button', { type: 'submit' }, 'Enregistrer l’identité'));
   ident.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -597,9 +610,14 @@ CHARGEURS['onglet-apparence'] = async function apparence(p) {
         // Icône d’installation tirée du même logo (décision 0048).
         icone = (await envoyerFichier('', await iconeDepuis(fichierLogo.files[0]), 'identite', `Icône de ${nom}`)).id;
       }
+      if (fichierPhoto.files[0]) {
+        st.textContent = 'Envoi de la photo…';
+        const { envoyerPhoto } = await import('./compression.js');
+        photo = (await envoyerPhoto('', fichierPhoto.files[0], 'identite', null, { maxCote: 2400, maxOctets: 1_500_000 })).id;
+      }
       return api('identite', 'PUT', {
         nom_app: document.getElementById('id-nom').value, nom_court: document.getElementById('id-court').value, palette,
-        logo_media: logo, photo_media: identite?.photo_media ?? null, icone_media: icone,
+        logo_media: logo, photo_media: photo, icone_media: icone,
       });
     }, () => recharger(p));
   });
@@ -670,7 +688,7 @@ CHARGEURS['onglet-apparence'] = async function apparence(p) {
     ajout ? elt('div', { class: 'actions' }, champ('tuile-ajout', 'Ajouter une tuile', ajout),
       bouton('Ajouter', () => { const m = g.modules.find((x) => x.code === ajout.value); tuiles.push({ module: m.code, libelle: m.libelle, icone: m.icone, visible: true }); ajout.querySelector(`option[value="${m.code}"]`).remove(); modifie(); dessiner(); }, { class: 'secondaire' })) : null,
     enregistrer, lien);
-  await montrerLogo();
+  await Promise.all([montrerLogo(), montrerPhoto()]);
 };
 
 // ---------------------------------------------------------------------------

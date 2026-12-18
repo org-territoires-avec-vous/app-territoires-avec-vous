@@ -108,7 +108,9 @@ test('nom, logo, photo et couleurs dans la PWA et le manifest, sans redéploieme
   const page = await appeler(port, { hote: HOTE, chemin: '/identite-a/' });
   assert.match(page.corps, /<title>Identité A Avec Toi<\/title>/);
   assert.ok(page.corps.includes('src="https://s3.essai.invalid/b/t/999000961/c/99961/identite/logo.png" alt=""'));
-  assert.ok(page.corps.includes('alt="Le lavoir au printemps"'));
+  // Photo : fond du bandeau de la version bureau (décision 0074), décorative.
+  assert.ok(page.corps.includes('<div class="d-hero-bg" aria-hidden="true"><img src="https://s3.essai.invalid/b/t/999000961/c/99961/identite/photo.webp" alt=""></div>'));
+  assert.ok(page.corps.includes('<div class="d-hero">'));
   assert.ok(page.corps.includes('--principale: #0f766e;'));
   assert.ok(!page.corps.includes('prefers-color-scheme'), 'thème sombre seulement sur choix, comme MAT');
   assert.ok(page.corps.includes(':root[data-theme="sombre"] { --principale: #5eead4;'), 'thème sombre choisi par l’habitant');
@@ -134,6 +136,11 @@ test('nom, logo, photo et couleurs dans la PWA et le manifest, sans redéploieme
   assert.equal(m2.theme_color, '#9f1239');
   assert.deepEqual(m2.icons.map((i) => i.src), ['/identite-a/icone.png', '/identite-a/icone.svg'], 'plus de logo : les icônes de la plateforme seules');
   assert.equal((await appeler(port, { hote: HOTE, chemin: '/identite-a/logo' })).status, 404);
+  // Photo retirée : le bandeau du bureau prend la couleur de la commune, aucune image inventée.
+  assert.equal((await mettre('A', { ...VALIDE, nom_app: 'Nouveau nom', palette: 'bordeaux', logo_media: null, photo_media: null })).status, 200);
+  const sansPhoto = (await appeler(port, { hote: HOTE, chemin: '/identite-a/' })).corps;
+  assert.ok(sansPhoto.includes('class="d-hero d-hero-sans-photo"'));
+  assert.ok(!sansPhoto.includes('class="d-hero-bg"'));
 });
 
 test('cloisonnement : l’admin de B ne touche que l’identité de B', opts, async () => {
