@@ -1106,22 +1106,56 @@ CHARGEURS['onglet-territoire-actualites'] = async function actusTerritoire(p) {
   for (const c of lignes) {
     cibles.append(elt('label', { class: 'option' }, elt('input', { type: 'checkbox', name: 'cible', value: c.id }), elt('span', { texte: c.nom })));
   }
+  // Mêmes médias qu’une commune (décision 0041) : photos décrites, vidéo sous engagement.
+  const photos = elt('input', { id: 'pt-photos', name: 'pt-photos', type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true });
+  const descriptions = elt('div', {});
+  const video = elt('input', { id: 'pt-video', name: 'pt-video', type: 'file', accept: 'video/mp4' });
+  const engagement = elt('label', { class: 'option', for: 'pt-engagement', hidden: true },
+    elt('input', { id: 'pt-engagement', type: 'checkbox' }),
+    elt('span', { texte: 'Je m’engage : la vidéo porte des sous-titres incrustés et tout l’essentiel y est dit à l’oral.' }));
   const form = elt('form', { id: 'publier-territoire', novalidate: true },
     champ('pt-type', 'Type', choixListe('pt-type', TYPES, 'actualite')),
     champ('pt-titre', 'Titre', entree('pt-titre', { maxlength: 200 })),
     champ('pt-corps', 'Texte', zoneTexte('pt-corps', { maxlength: 20000 })),
+    champ('pt-photos', 'Photos (10 au plus)', photos, 'Compressées dans le navigateur avant l’envoi. La première sert de couverture.'),
+    descriptions,
+    champ('pt-video', 'Courte vidéo (facultative, MP4, 50 Mo au plus)', video, 'Jamais lue automatiquement.'),
+    engagement,
     cibles,
     interrupteur('pt-notifier', 'Envoyer une notification aux abonnés « Intercommunalité »', false),
     elt('button', { type: 'submit' }, 'Publier'));
+  photos.addEventListener('change', () => {
+    descriptions.replaceChildren(...[...photos.files].slice(0, 10).map((f, i) => champ(`pt-alt-${i}`, `Description de la photo ${i + 1} (${f.name})`,
+      entree(`pt-alt-${i}`, { maxlength: 300 }), i ? null : 'Ce que montre la photo, en une phrase. Vide si elle est décorative.')));
+  });
+  video.addEventListener('change', () => { engagement.hidden = !video.files.length; });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const v = (id) => document.getElementById(id).value.trim();
     if (!v('pt-titre') || !v('pt-corps')) { st.textContent = 'Indiquez un titre et un texte.'; return; }
-    agir(st, 'Publication de l’intercommunalité enregistrée.', () => api('territoire/publications', 'POST', {
+    if (photos.files.length > 10) { st.textContent = '10 photos au plus.'; return; }
+    if (video.files.length && !document.getElementById('pt-engagement').checked) {
+      st.textContent = 'Cochez l’engagement d’accessibilité pour publier une vidéo.'; document.getElementById('pt-engagement').focus(); return;
+    }
+    const corps = {
       type: v('pt-type'), titre: v('pt-titre'), corps: v('pt-corps'),
       communes: [...cibles.querySelectorAll('input:checked')].map((x) => x.value),
       notifier: document.getElementById('pt-notifier').checked,
-    }), () => recharger(p));
+    };
+    agir(st, 'Publication de l’intercommunalité enregistrée.', async () => {
+      const { envoyerPhoto, envoyerFichier } = await import('./compression.js');
+      corps.photos = [];
+      for (const [i, f] of [...photos.files].entries()) {
+        st.textContent = `Envoi de la photo ${i + 1} sur ${photos.files.length}…`;
+        corps.photos.push((await envoyerPhoto('', f, 'publication', v(`pt-alt-${i}`) || null, undefined, 'territoire/fichiers')).id);
+      }
+      if (video.files.length) {
+        st.textContent = 'Envoi de la vidéo…';
+        corps.video = (await envoyerFichier('', video.files[0], 'video', null, 'territoire/fichiers')).id;
+        corps.video_accessible = true;
+      }
+      return api('territoire/publications', 'POST', corps);
+    }, () => recharger(p));
   });
   const ul = elt('ul', { class: 'lignes' });
   for (const x of publications) {
