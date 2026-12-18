@@ -111,6 +111,11 @@ Autorisation du porteur (5 décembre 2026), **valable jusqu’à la mise en prod
 - la PR est celle de Claude, ouverte pour un ticket ou une demande du porteur ; jamais une PR d’un tiers ou d’un robot ;
 - fusion par commit de fusion (`merge`), en épinglant le `sha` vérifié.
 
+Après une fusion (demande du porteur, 18 décembre 2026) :
+
+- **dire la version attendue** sur l’application (« vX · Nouveautés » de l’entête = 1ʳᵉ entrée de `data/nouveautes.json`) ;
+- **vérifier la CI de `main`** sur le commit de fusion : Render ne déploie que si les contrôles passent (`autoDeployTrigger: checksPass`). `main` rouge = rien n’est déployé, l’habitant reste sur l’ancienne version : corriger aussitôt et le dire.
+
 CI rouge ou conflit : on ne fusionne pas, on corrige ou on signale au porteur. ⛔ **Dès qu’un environnement de production existe**, cette autorisation tombe : Claude ne fusionne plus que vers `develop` (recette), le passage `develop` → `main` revient au porteur. Mettre ce paragraphe à jour à ce moment-là.
 
 ## Édition de fichiers
