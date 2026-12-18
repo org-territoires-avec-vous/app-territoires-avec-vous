@@ -19,6 +19,7 @@ const U = uid(9541);
 const ADMINS = {
   A: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: A },
   B: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: B },
+  CC: { utilisateur_id: U, role: 'admin_territoire', territoire_id: T, commune_id: null },
 };
 const PREFIXE_A = 't/999000951/c/99951/';
 
@@ -188,6 +189,46 @@ test('vidéo MP4 : acceptée seulement si c’en est une, publiée seulement ave
   assert.equal(r.status, 201);
   const ligne = await enSuperAdmin(url, (c) => c.query('SELECT video_media, video_accessible FROM publication WHERE id = $1', [r.corps.id]).then((x) => x.rows[0]));
   assert.deepEqual(ligne, { video_media: video, video_accessible: true });
+  await assert.rejects(enSuperAdmin(url, (c) => c.query('UPDATE publication SET video_accessible = false WHERE id = $1', [r.corps.id])), /publication_video_engagement/);
+});
+
+// Complément du 18 décembre 2026 : l’intercommunalité met les mêmes médias
+// qu’une commune dans ses actualités, rangés sous t/{siren}/territoire/.
+async function envoyerCC({ usage, type, octets }) {
+  const d = await api('CC', '/api/admin/territoire/fichiers/envoi', { usage, type, taille: octets.length });
+  assert.equal(d.status, 200, JSON.stringify(d.corps));
+  const put = await fetch(d.corps.url, { method: 'PUT', headers: d.corps.en_tetes, body: octets });
+  assert.equal(put.status, 200);
+  return { cle: d.corps.cle, confirme: await api('CC', '/api/admin/territoire/fichiers/confirmer', { cle: d.corps.cle, texte_alt: 'Essai' }) };
+}
+
+test('intercommunalité : photos et vidéo de ses actualités, comme une commune', opts, async () => {
+  assert.equal((await api('CC', '/api/admin/territoire/fichiers/envoi', { usage: 'identite', type: 'image/png', taille: 10 })).status, 400, 'médias d’actualité seulement');
+  assert.equal((await api('A', '/api/admin/territoire/fichiers/envoi', { usage: 'publication', type: 'image/webp', taille: 10 })).status, 403);
+  const photo = await envoyerCC({ usage: 'publication', type: 'image/webp', octets: WEBP });
+  assert.match(photo.cle, /^t\/999000951\/territoire\/publication\/[0-9a-f-]{36}\.webp$/);
+  assert.equal(photo.confirme.status, 201);
+  const m = await enSuperAdmin(url, (c) => c.query('SELECT territoire_id, commune_id, prive FROM media WHERE cle_objet = $1', [photo.cle]).then((r) => r.rows[0]));
+  assert.deepEqual(m, { territoire_id: T, commune_id: null, prive: false });
+  const faux = await envoyerCC({ usage: 'video', type: 'video/mp4', octets: PNG });
+  assert.equal(faux.confirme.status, 415, 'contenu qui n’est pas un MP4');
+  const video = (await envoyerCC({ usage: 'video', type: 'video/mp4', octets: MP4 })).confirme.corps.id;
+  // Une clé de commune ne se confirme pas par la route de l’intercommunalité.
+  const dA = await api('A', '/api/admin/fichiers/envoi', { usage: 'publication', type: 'image/webp', taille: WEBP.length });
+  await fetch(dA.corps.url, { method: 'PUT', headers: dA.corps.en_tetes, body: WEBP });
+  assert.equal((await api('CC', '/api/admin/territoire/fichiers/confirmer', { cle: dA.corps.cle })).status, 404);
+  const photoA = (await api('A', '/api/admin/fichiers/confirmer', { cle: dA.corps.cle })).corps.id;
+
+  const pub = { titre: 'Intercommunalité', corps: 'En images.', photos: [photo.confirme.corps.id], video };
+  const poster = (corps) => envoyerJson('CC', 'POST', '/api/admin/territoire/publications', corps);
+  assert.equal((await poster(pub)).status, 400, 'vidéo sans engagement');
+  assert.equal((await poster({ ...pub, photos: [video], video: null })).status, 400, 'une vidéo n’est pas une photo');
+  assert.equal((await poster({ ...pub, photos: [photoA], video: null })).status, 400, 'photo d’une commune');
+  assert.equal((await poster({ ...pub, photos: Array(11).fill(photo.confirme.corps.id), video: null })).status, 400, '10 photos au plus');
+  const r = await poster({ ...pub, video_accessible: true });
+  assert.equal(r.status, 201, JSON.stringify(r.corps));
+  const ligne = await enSuperAdmin(url, (c) => c.query('SELECT canal, photos, video_media, video_accessible FROM publication WHERE id = $1', [r.corps.id]).then((x) => x.rows[0]));
+  assert.deepEqual(ligne, { canal: 'territoire', photos: [photo.confirme.corps.id], video_media: video, video_accessible: true });
   await assert.rejects(enSuperAdmin(url, (c) => c.query('UPDATE publication SET video_accessible = false WHERE id = $1', [r.corps.id])), /publication_video_engagement/);
 });
 

@@ -15,6 +15,18 @@ const date = (v) => {
   return Number.isNaN(d.getTime()) ? undefined : d;
 };
 
+// Photos (10 au plus) et vidéo d’une publication, commune ou intercommunalité
+// (décision 0041) : une seule vidéo, et jamais sans l’engagement d’accessibilité.
+export function lireMedias(b) {
+  const photos = b.photos ?? [];
+  const video = b.video ?? null;
+  const erreurs = [];
+  if (!Array.isArray(photos) || photos.length > 10 || !photos.every((x) => UUID.test(x))) erreurs.push('photos : identifiants de médias');
+  if (video !== null && !UUID.test(String(video))) erreurs.push('vidéo : identifiant de média');
+  if (video !== null && b.video_accessible !== true) erreurs.push('vidéo : engagement d’accessibilité requis (sous-titres incrustés, l’essentiel dit à l’oral)');
+  return { photos, video, erreurs };
+}
+
 // Valide une publication. Statut : brouillon, programmée (publie_le futur) ou publiée.
 export function lirePublication(b) {
   const titre = texte(b.titre, 200);
@@ -22,18 +34,12 @@ export function lirePublication(b) {
   const type = b.type === undefined ? 'actualite' : ['actualite', 'evenement'].includes(b.type) ? b.type : null;
   const debut = date(b.debut); const fin = date(b.fin); const publieLe = date(b.publie_le);
   const lieu = b.lieu === undefined || b.lieu === null ? null : texte(b.lieu, 300);
-  const photos = b.photos ?? [];
-  const erreurs = [];
+  const { photos, video, erreurs } = lireMedias(b);
   if (!titre || !corps || !type) erreurs.push('titre, corps et type attendus');
   if ([debut, fin, publieLe].includes(undefined)) erreurs.push('date illisible');
   if (type === 'evenement' && !debut) erreurs.push('un événement a une date de début');
   if (debut && fin && fin < debut) erreurs.push('la fin précède le début');
   if (b.lieu && !lieu) erreurs.push('lieu trop long');
-  if (!Array.isArray(photos) || photos.length > 10 || !photos.every((x) => UUID.test(x))) erreurs.push('photos : identifiants de médias');
-  // Vidéo (décision 0041) : une seule, et jamais sans l’engagement d’accessibilité.
-  const video = b.video ?? null;
-  if (video !== null && !UUID.test(String(video))) erreurs.push('vidéo : identifiant de média');
-  if (video !== null && b.video_accessible !== true) erreurs.push('vidéo : engagement d’accessibilité requis (sous-titres incrustés, l’essentiel dit à l’oral)');
   if (erreurs.length) return { erreur: erreurs.join(' ; ') };
   const statut = b.brouillon === true ? 'brouillon' : publieLe && publieLe > new Date() ? 'programmee' : 'publiee';
   return {

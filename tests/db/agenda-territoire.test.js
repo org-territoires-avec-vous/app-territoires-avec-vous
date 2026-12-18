@@ -183,3 +183,32 @@ test('l’agenda de la commune reste inchangé (ses manifestations seulement)', 
   const r = await habitant('a', 'api/agenda');
   assert.deepEqual(r.corps.evenements.map((e) => e.titre), ['Loto de A']);
 });
+
+// Photos d’une manifestation de l’intercommunalité (complément du 18 décembre
+// 2026 à la décision 0041) : média sans commune, du même territoire. Avant la
+// migration 0053, la jointure « m.commune_id = p.commune_id » (NULL = NULL)
+// les écartait toutes ; une photo d’une commune ne s’y glisse pas pour autant.
+test('photos d’une manifestation de l’intercommunalité : médias du territoire seulement', opts, async () => {
+  const [M1, M2] = [uid(6951), uid(6952)];
+  await enSuperAdmin(url, async (c) => {
+    await c.query(`INSERT INTO media (id, territoire_id, commune_id, cle_objet, type_mime, taille_octets, texte_alt) VALUES
+                     ($1, $3, NULL, 't/999000691/territoire/publication/a.webp', 'image/webp', 10, 'Forum'),
+                     ($2, $3, $4, 't/999000691/c/99691/publication/b.webp', 'image/webp', 10, 'De A')
+                   ON CONFLICT (id) DO NOTHING`, [M1, M2, T1, A]);
+    await c.query(`UPDATE publication SET photos = $1 WHERE titre = 'Forum du territoire' AND territoire_id = $2`, [[M1, M2], T1]);
+  });
+  const client = await connecter(url);
+  try {
+    await client.query('BEGIN');
+    await poserContexte(client, { role: 'public', territoire: T1, commune: A });
+    const { rows } = await client.query(`SELECT photos FROM app.agenda_territoire() WHERE titre = 'Forum du territoire'`);
+    assert.deepEqual(rows[0].photos, [{ cle: 't/999000691/territoire/publication/a.webp', alt: 'Forum' }]);
+  } finally {
+    await client.query('ROLLBACK');
+    await client.end();
+    await enSuperAdmin(url, async (c) => {
+      await c.query('UPDATE publication SET photos = \'{}\' WHERE territoire_id = $1', [T1]);
+      await c.query('DELETE FROM media WHERE id = ANY($1)', [[M1, M2]]);
+    });
+  }
+});

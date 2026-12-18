@@ -36,20 +36,21 @@ export async function compresser(fichier, { maxOctets = 1_000_000, maxCote = 160
 
 // Envoi complet depuis la console : demande, envoi direct au stockage, confirmation.
 // `options` : celles de compresser (la photo de fond du bureau garde 2 400 px).
-export async function envoyerPhoto(base, fichier, usage, texteAlt = null, options = undefined) {
-  return envoyerFichier(base, await compresser(fichier, options), usage, texteAlt);
+// `espace` : « fichiers » (la commune) ou « territoire/fichiers » (l’intercommunalité).
+export async function envoyerPhoto(base, fichier, usage, texteAlt = null, options = undefined, espace = 'fichiers') {
+  return envoyerFichier(base, await compresser(fichier, options), usage, texteAlt, espace);
 }
 
 // Même chemin sans compression (vidéo MP4 : envoyée telle quelle, décision 0041).
-export async function envoyerFichier(base, blob, usage, texteAlt = null) {
+export async function envoyerFichier(base, blob, usage, texteAlt = null, espace = 'fichiers') {
   const json = (r) => r.json().then((corps) => { if (!r.ok) throw new Error(corps.erreur ?? `HTTP ${r.status}`); return corps; });
   const poster = (chemin, corps) => fetch(base + chemin, {
     method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps),
   }).then(json);
-  const d = await poster('api/admin/fichiers/envoi', { usage, type: blob.type, taille: blob.size });
+  const d = await poster(`api/admin/${espace}/envoi`, { usage, type: blob.type, taille: blob.size });
   const put = await fetch(d.url, { method: 'PUT', headers: d.en_tetes, body: blob });
   if (!put.ok) throw new Error(`envoi refusé par le stockage (HTTP ${put.status})`);
-  return poster('api/admin/fichiers/confirmer', { cle: d.cle, texte_alt: texteAlt });
+  return poster(`api/admin/${espace}/confirmer`, { cle: d.cle, texte_alt: texteAlt });
 }
 
 // Icône d’installation de la commune (décision 0048) : PNG carré 512 px, fond
