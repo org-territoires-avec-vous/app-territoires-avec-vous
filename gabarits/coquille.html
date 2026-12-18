@@ -108,18 +108,6 @@
   dt { font-weight: 700; }
   dd { margin: 0 0 0.5rem; }
   #mairie a { display: inline-block; padding: 4px 0; color: inherit; }
-  /* Bureau (T23, décision 0029) : la même page. Bandeau sur toute la largeur,
-     cartes de l’essentiel sur une ligne, rubriques en trois colonnes CSS
-     équilibrées par le navigateur (ordre de lecture inchangé). */
-  @media (min-width: 1024px) {
-    .bandeau-haut { padding: 1.5rem 2rem 2rem; }
-    .entete { padding: 1.5rem 2rem 2rem; }
-    .entete-haut, .entete .essentiel { max-width: 72rem; margin-inline: auto; }
-    main { box-sizing: border-box; max-width: 76rem; padding: 0 2rem 2rem; }
-    .rubriques { columns: 3; column-gap: 2rem; }
-    .rubrique { break-inside: avoid; padding-top: 0.1px; }
-    .ecran, .retour { max-width: 48rem; margin-inline: auto; }
-  }
 
   /* L’essentiel (décision 0031, repris de MAT) : quatre cartes (mairie, météo,
      déchets, prochaine manifestation), urgences et personnalisation, sur un
@@ -590,6 +578,168 @@
   .puce { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.875rem; border-radius: 999px; border: 1px solid var(--principale, #1f4d36); color: inherit; font-weight: 800; text-decoration: none; }
   .guide-pied { margin-top: 1.5rem; text-align: center; }
   @media (min-width: 1024px) { .cartes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  /* ── Version bureau (≥ 1024 px), recopiée de MAT (css/mat-desktop.css) —
+     décision 0074. Les blocs .d-* n’existent qu’au bureau ; l’entête et les
+     tuiles du téléphone, eux, disparaissent au-dessus de 1024 px (MAT masque
+     .header et .content). Écarts avec MAT, tous deux voulus :
+     • les couleurs : le vert de Mézières (--forest, --leaf, --mist) devient la
+       couleur de la commune (palette fermée, décision 0011) ;
+     • le plancher de texte de 12 px (décision 0045) : MAT descend à 9 px au
+       bureau (.58rem), on remonte tout ce qui passait dessous à .75rem. */
+  .d-entete, .d-main-grid, .d-rando-banner { display: none; }
+  :root { --d-fonce: color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000); --d-feuille: var(--entete, #2d6a4f);
+    --d-brume: color-mix(in srgb, var(--entete, #2d6a4f) 16%, #ffffff); --d-bord: color-mix(in srgb, var(--entete, #2d6a4f) 12%, #ffffff);
+    --d-titre: var(--d-fonce); --d-carte: #ffffff; --d-ligne: #f0f0f0; }
+  :root[data-theme="sombre"] { --d-titre: #f1f5f9; --d-carte: #1e293b; --d-brume: #2d3748; --d-bord: rgb(255 255 255 / 0.08); --d-ligne: rgb(255 255 255 / 0.08); }
+  :root[data-contraste="eleve"] { --d-bord: var(--texte-page); --d-titre: var(--texte-page); }
+  /* Bordure d’un bouton : ≥ 1,5:1 sur la barre (décision 0050), dans chaque thème. */
+  :root { --d-bouton-bord: color-mix(in srgb, var(--entete, #2d6a4f) 60%, #ffffff); }
+  :root[data-theme="sombre"] { --d-bouton-bord: rgb(255 255 255 / 0.4); }
+  :root[data-contraste="eleve"] { --d-bouton-bord: var(--texte-page); }
+  @media (min-width: 1024px) {
+    .entete, .accueil > .rubriques { display: none; }
+    main { max-width: none; padding: 0 0 1rem; }
+    .accueil > .bandeau, .accueil > #notifications { max-width: 1400px; margin-inline: auto; box-sizing: border-box; }
+    .accueil > #notifications { padding: 0 32px; }
+    .d-entete { display: block; }
+    /* NAV — collante, comme MAT. */
+    .d-nav { position: sticky; top: 0; z-index: 100; background: var(--d-carte); border-bottom: 2px solid var(--d-bord); box-shadow: 0 2px 8px rgb(26 61 43 / 0.08); padding: 0 32px; }
+    .d-nav-inner { display: flex; align-items: center; justify-content: space-between; max-width: 1400px; margin: 0 auto; min-height: 70px; padding: 6px 0; gap: 12px; }
+    .d-nav-logo { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .d-nav-img { width: 34px; height: 34px; border-radius: 8px; object-fit: contain; }
+    .d-nav-title { font-size: 0.95rem; font-weight: 900; color: var(--d-titre); }
+    .d-nav-links { display: flex; gap: 2px; flex-wrap: wrap; }
+    .d-nav-links a, .d-btn-primary, .d-btn-sec, .d-nav-urgence, .d-nav-acc, .d-signal-grid a, .d-bouton-plein, .d-mel-cta-btn, .d-suivi-btn, .d-mairie-actions a { gap: 5px; }
+    .d-nav-links a { color: var(--d-titre); font-size: 0.85rem; font-weight: 800; padding: 8px 12px; border-radius: 10px; text-decoration: none; display: inline-flex; align-items: center; }
+    .d-nav-links a:hover { background: var(--d-brume); }
+    .d-nav-tools { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    /* Urgences : le dégradé rouge du téléphone (blanc sur #b91c1c → 6,4:1). */
+    .d-nav-urgence, .d-nav-acc { display: inline-flex; align-items: center; }
+    .d-nav-urgence { background: linear-gradient(135deg, #b91c1c, #dc2626); border: none; border-radius: 10px; padding: 8px 14px; font-size: 0.75rem; font-weight: 900; color: #ffffff; box-shadow: 0 3px 10px rgb(185 28 28 / 0.4); }
+    .d-nav-acc { background: var(--d-brume); border: 1px solid var(--d-bouton-bord); border-radius: 10px; padding: 7px 12px; font-size: 0.75rem; font-weight: 800; color: var(--d-titre); }
+    /* HERO. ⛔ CONTRASTE (RGAA 3.2), repris de MAT : le fond déclaré n’est jamais
+       vu (la photo le recouvre) ; c’est la couleur du PIRE cas réel — le voile
+       à 0,78 sur un pixel blanc assombri par le filtre — pour que les contrôles
+       mesurent la vérité. Le voile est calculé pour ce pire cas, pas pour la
+       photo du jour : la mairie peut en changer à tout moment. Ne pas alléger. */
+    .d-hero { display: block; position: relative; height: 340px; overflow: hidden; color: #ffffff; background: color-mix(in srgb, var(--d-fonce) 78%, #d1d1d1); }
+    .d-hero-sans-photo { background: linear-gradient(160deg, var(--d-fonce) 0%, var(--d-feuille) 100%); }
+    .d-hero-bg { position: absolute; inset: 0; }
+    .d-hero-bg img { width: 100%; height: 100%; object-fit: cover; object-position: center 35%; filter: brightness(0.82); }
+    .d-hero-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--d-fonce) 78%, transparent) 0%, color-mix(in srgb, var(--d-fonce) 78%, transparent) 46%, color-mix(in srgb, var(--d-fonce) 30%, transparent) 74%, color-mix(in srgb, var(--d-fonce) 10%, transparent) 100%); }
+    .d-hero-inner { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 0 32px; height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 32px; }
+    .d-hero-text { flex: 1; max-width: 560px; }
+    .d-hero-badge { display: inline-flex; align-items: center; gap: 6px; background: rgb(0 0 0 / 0.18); border: 1px solid rgb(255 255 255 / 0.25); border-radius: 20px; padding: 5px 12px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 14px; }
+    .d-hero-title { font-family: Georgia, 'Times New Roman', serif; font-size: 2.6rem; font-weight: 700; margin: 0 0 12px; line-height: 1.1; text-shadow: 0 2px 12px rgb(0 0 0 / 0.3); }
+    .d-hero-title em { font-style: italic; color: #a7f3d0; }
+    .d-hero-desc { font-size: 0.88rem; line-height: 1.6; margin: 0 0 20px; }
+    .d-hero-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+    .d-btn-primary, .d-btn-sec { display: inline-flex; align-items: center; border-radius: 12px; padding: 11px 20px; font-size: 0.84rem; font-weight: 800; text-decoration: none; color: #ffffff; }
+    .d-btn-primary { background: linear-gradient(135deg, var(--d-feuille), var(--d-fonce)); box-shadow: 0 4px 14px rgb(26 61 43 / 0.4); }
+    .d-btn-sec { background: rgb(0 0 0 / 0.25); border: 1px solid rgb(255 255 255 / 0.35); }
+    /* Carte météo : à droite, là où le voile s’éclaircit. ⛔ Écart avec MAT
+       (blanc à 18 % sur la photo) : son fond est sombre et assez couvrant pour
+       que le blanc reste lisible sur la photo la plus claire. */
+    .d-meteo-card { flex-shrink: 0; width: 220px; display: block; box-sizing: border-box; background: color-mix(in srgb, var(--d-fonce) 72%, transparent); backdrop-filter: blur(10px); border: 2px solid rgb(255 255 255 / 0.4); border-radius: 18px; padding: 16px; color: #ffffff; text-decoration: none; box-shadow: 0 4px 18px rgb(0 0 0 / 0.2); }
+    .d-meteo-label { font-size: 0.75rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .d-meteo-click-hint { text-transform: none; letter-spacing: 0; font-weight: 700; }
+    .d-meteo-ico { display: block; font-size: 2.2rem; line-height: 1; margin-bottom: 6px; }
+    .d-meteo-temp { display: block; font-size: 2.4rem; font-weight: 900; line-height: 1; margin-bottom: 4px; }
+    .d-meteo-desc { display: block; font-size: 0.78rem; }
+    .d-meteo-temp.indispo { font-size: 1.1rem; }
+    .d-meteo-row { display: flex; justify-content: space-between; font-size: 0.75rem; padding: 5px 0 0; margin-top: 8px; border-top: 1px solid rgb(255 255 255 / 0.2); }
+    .d-meteo-row[hidden] { display: none; }
+    /* TROIS COLONNES (MAT) : sans fond, donc ce qu’on voit d’une colonne est la
+       hauteur de son contenu — l’écart se mesure (tests/e2e/bureau.test.js). */
+    .d-main-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; max-width: 1400px; margin: 24px auto; padding: 0 32px; box-sizing: border-box; }
+    .d-col { min-width: 0; }
+    .d-col-titre { font-size: 0.75rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.09em; color: var(--texte-doux); background: var(--page); padding: 0 4px 8px; border-bottom: 2px solid var(--d-brume); margin: 0 0 14px; }
+    .d-card { background: var(--d-carte); border-radius: 18px; border: 1px solid var(--d-bord); overflow: hidden; margin-bottom: 16px; box-shadow: 0 2px 8px rgb(26 61 43 / 0.05); }
+    .d-card-hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--d-ligne); }
+    .d-card-hdr h3 { margin: 0; font-size: 0.82rem; font-weight: 900; color: var(--d-titre); }
+    /* ⛔ WCAG 2.5.8 (MAT) : la marge négative compense le padding, 24 px sans déplacer le libellé. */
+    .d-card-hdr a { color: var(--texte-doux); font-size: 0.75rem; font-weight: 800; padding: 5px 6px; margin: -5px -6px; text-decoration: none; }
+    .d-card-hdr a:hover { text-decoration: underline; }
+    .d-card-body { padding: 12px 16px; }
+    .d-loading, .d-vide { font-size: 0.75rem; color: var(--texte-doux); padding: 8px 0; margin: 0; text-align: center; }
+    .d-texte { font-size: 0.78rem; line-height: 1.5; margin: 0 0 10px; }
+    .d-bouton-plein { display: flex; align-items: center; justify-content: center; background: var(--d-fonce); color: #ffffff; border-radius: 10px; padding: 8px; font-size: 0.76rem; font-weight: 800; text-decoration: none; }
+    /* Mairie : tableau de données (RGAA 5.4 à 5.7, comme MAT). */
+    .d-horaires { width: 100%; border-collapse: collapse; font-size: 0.75rem; margin: 0 0 10px; }
+    .d-horaires th, .d-horaires td { padding: 5px 8px; text-align: left; }
+    .d-horaires th { font-weight: 700; color: var(--texte-doux); }
+    .d-horaires tr:nth-child(even) { background: color-mix(in srgb, var(--d-brume) 40%, var(--d-carte)); }
+    .d-horaires tr.aujourdhui { background: var(--d-brume); }
+    .d-horaires tr.aujourdhui th, .d-horaires tr.aujourdhui td { color: var(--d-titre); font-weight: 900; }
+    .d-mairie-actions { display: flex; gap: 8px; }
+    .d-mairie-actions a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; background: var(--d-fonce); color: #ffffff; text-decoration: none; border-radius: 10px; padding: 9px 8px; font-size: 0.75rem; font-weight: 800; }
+    /* Bus et trains. */
+    .d-bus-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--d-ligne); font-size: 0.78rem; }
+    .d-bus-item:last-child { border-bottom: none; }
+    .d-bus-stop { font-weight: 700; color: var(--d-titre); min-width: 64px; }
+    .d-bus-dir { flex: 1; color: var(--texte-doux); font-weight: 600; }
+    .d-bus-time { font-weight: 900; color: var(--d-titre); background: var(--d-brume); border-radius: 6px; padding: 2px 8px; font-size: 0.76rem; white-space: nowrap; }
+    .d-bus-soon { background: #fef3c7; color: #92400e; }
+    /* Déchets. */
+    .d-dechet-nom { font-size: 0.82rem; font-weight: 800; color: var(--d-titre); margin: 0 0 4px; }
+    .d-dechet-etat { font-size: 0.78rem; margin: 0; }
+    /* Cartes « guide » (Je viens d’emménager, Mon village en 3D). */
+    .d-guide-card { display: flex; align-items: center; gap: 14px; background: var(--d-carte); border: 1px solid var(--d-bord); border-left: 4px solid var(--d-feuille); border-radius: 18px; padding: 16px 18px; margin-bottom: 16px; color: inherit; text-decoration: none; box-shadow: 0 2px 8px rgb(26 61 43 / 0.05); }
+    .d-guide-card:hover { box-shadow: 0 6px 18px rgb(26 61 43 / 0.12); }
+    .d-guide-ico { font-size: 1.8rem; flex-shrink: 0; line-height: 1; }
+    .d-guide-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .d-guide-title { font-size: 0.92rem; font-weight: 900; color: var(--d-titre); line-height: 1.25; }
+    .d-guide-sub { font-size: 0.75rem; color: var(--texte-doux); line-height: 1.45; }
+    .d-guide-arrow { font-size: 1.1rem; font-weight: 900; color: var(--d-titre); flex-shrink: 0; }
+    /* MEL. */
+    .d-mel-cta-panel { background: var(--d-carte); border-radius: 18px; border: 1px solid var(--d-bord); overflow: hidden; padding: 0 0 16px; margin-bottom: 20px; box-shadow: 0 2px 8px rgb(26 61 43 / 0.05); }
+    .d-mel-hdr { display: flex; align-items: center; gap: 10px; padding: 14px 16px; margin-bottom: 12px; background: var(--d-brume); border-bottom: 1px solid var(--d-bord); }
+    .d-mel-img { width: 38px; height: 38px; display: grid; place-items: center; font-size: 1.6rem; border-radius: 10px; background: linear-gradient(135deg, #fff8e8, #ffe08a); }
+    .d-mel-name { font-size: 0.82rem; font-weight: 900; color: var(--d-titre); margin: 0; }
+    .d-mel-online { font-size: 0.75rem; font-weight: 700; color: #097552; margin-left: 6px; }
+    :root[data-theme="sombre"] .d-mel-online { color: #34d399; }
+    .d-mel-sub { font-size: 0.75rem; color: var(--texte-doux); margin: 1px 0 0; }
+    .d-mel-cta-btn { display: flex; align-items: center; justify-content: center; margin: 0 16px; background: linear-gradient(135deg, var(--d-fonce), var(--d-feuille)); color: #ffffff; border-radius: 12px; padding: 13px; font-size: 0.88rem; font-weight: 900; text-decoration: none; letter-spacing: 0.02em; }
+    /* Signalement rapide : les catégories de la commune (lues en base). */
+    .d-signal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 16px 0; }
+    .d-signal-grid a { display: flex; align-items: center; justify-content: center; text-align: center; background: var(--d-brume); border: 1px solid var(--d-bord); border-radius: 12px; padding: 12px 8px; font-size: 0.76rem; font-weight: 800; color: var(--d-titre); text-decoration: none; }
+    .d-signal-grid:empty { display: none; }
+    .d-suivi-btn { display: flex; justify-content: center; margin: 8px 16px 16px; padding: 7px 10px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; color: #1e40af; font-size: 0.75rem; text-decoration: none; }
+    :root[data-theme="sombre"] .d-suivi-btn { background: #1e293b; border-color: rgb(255 255 255 / 0.12); color: #93c5fd; }
+    /* Actualités. */
+    .d-actu-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--d-ligne); color: inherit; text-decoration: none; align-items: flex-start; }
+    .d-actu-item:last-child { border-bottom: none; }
+    .d-actu-img { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; flex-shrink: 0; background: var(--d-brume); }
+    .d-actu-body { flex: 1; min-width: 0; }
+    .d-actu-date { display: block; font-size: 0.75rem; color: var(--texte-doux); }
+    .d-actu-title { display: -webkit-box; font-size: 0.78rem; font-weight: 800; color: var(--d-titre); line-height: 1.3; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .d-actu-item:hover .d-actu-title { text-decoration: underline; }
+    .d-actu-excerpt { font-size: 0.75rem; color: var(--texte-doux); margin: 2px 0 0; line-height: 1.4; }
+    /* Prochain évènement. ⛔ Description plafonnée à trois lignes (ADR-0049 de
+       MAT : six paragraphes faisaient une carte plus haute qu’une colonne). */
+    .d-featured { display: block; background: linear-gradient(135deg, var(--d-fonce), var(--d-feuille)); border-radius: 18px; padding: 20px; color: #ffffff; text-decoration: none; position: relative; overflow: hidden; margin-bottom: 16px; }
+    .d-featured-badge { font-size: 0.75rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 10px; }
+    .d-featured-title { font-size: 1.1rem; font-weight: 900; line-height: 1.25; margin: 0 0 6px; }
+    .d-featured-meta, .d-featured-lieu { font-size: 0.75rem; margin: 0 0 8px; }
+    .d-featured-desc { font-size: 0.78rem; margin: 8px 0 0; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .d-featured-plus { font-size: 0.75rem; margin: 8px 0 0; }
+    /* Bandeau « Sorties locales » (MAT : .d-rando-banner, moitié « événements »). */
+    .d-rando-banner { display: block; background: linear-gradient(135deg, var(--d-fonce) 0%, var(--d-feuille) 60%, #4c1d95 100%); padding: 40px 32px; color: #ffffff; }
+    .d-rando-inner { max-width: 1400px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 32px; }
+    .d-events-left { flex: 1; min-width: 200px; }
+    .d-rando-badge { font-size: 0.75rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; margin: 0 0 10px; }
+    .d-rando-title { font-family: Georgia, 'Times New Roman', serif; font-size: 2rem; font-weight: 700; margin: 0 0 10px; line-height: 1.15; color: #ffffff; padding: 0; }
+    .d-rando-desc { font-size: 0.82rem; line-height: 1.6; margin: 0 0 20px; max-width: 40rem; }
+    .d-events-preview { width: 260px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0; }
+    .d-events-preview:empty { display: none; }
+    .d-event-card { background: rgb(0 0 0 / 0.28); border-radius: 12px; padding: 10px 12px; border: 1px solid rgb(255 255 255 / 0.2); }
+    .d-event-card-date { font-size: 0.75rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 4px; }
+    .d-event-card-title { font-size: 0.78rem; font-weight: 800; line-height: 1.3; margin: 0; }
+    .d-event-card-place { font-size: 0.75rem; margin: 2px 0 0; }
+    /* Pied de page : bande fine de MAT (.d-footer). */
+    footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px; padding: 5px 32px; margin-top: 0; }
+    footer ul { margin: 0; justify-content: flex-end; }
+  }
 </style>
 <script>
   /* Personnalisation de l’habitant (décision 0031), appliquée avant l’affichage : aucun éclair de mauvais thème. */
@@ -632,12 +782,13 @@
 </div>
 </section>
 </header>
+{{bureau_entete}}
 <main id="contenu">
 <div class="accueil">
-{{photo}}
 <section id="bandeau-territoire" class="bandeau" hidden></section>
 {{grille}}
 <section id="notifications" hidden></section>
+{{bureau}}
 </div>
 <p class="retour"><a href="#" id="retour-accueil"><span aria-hidden="true">✕</span><span class="visually-hidden">{{retour}}</span></a></p>
 <div class="ecrans">

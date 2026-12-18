@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { withContext } from '../db/contexte.js';
 import { Router } from 'express';
 import { grille } from '../lib/accueil.js';
-import { PAGES, P, PICTOS_PIED, contenuPage, grilleHtml, guideArriveeHtml, mairieHtml, piedHtml, urgencesHtml } from '../lib/pages.js';
+import { PAGES, P, PICTOS_PIED, bureauEnteteHtml, bureauHtml, contenuPage, grilleHtml, guideArriveeHtml, mairieHtml, piedHtml, urgencesHtml } from '../lib/pages.js';
 
 const RACINE = join(import.meta.dirname, '..');
 const COQUILLE = readFileSync(join(RACINE, 'gabarits', 'coquille.html'), 'utf8');
@@ -150,6 +150,8 @@ export function coquille(c, base, { urlPublique = null } = {}) {
   const id = identite(c);
   const image = (cle, alt, classe) => (cle && urlPublique
     ? `<img class="${classe}" src="${echapper(urlPublique(cle))}" alt="${echapper(alt ?? '')}">` : '');
+  const url = (cle) => (cle && urlPublique ? urlPublique(cle) : null);
+  const tuiles = (c.tuiles ?? []).map((t) => ({ ...t, image_url: url(t.image_cle) }));
   return COQUILLE
     .replaceAll('{{nom_app}}', echapper(id.nom))
     .replaceAll('{{nom_court}}', echapper(id.nomCourt))
@@ -157,9 +159,11 @@ export function coquille(c, base, { urlPublique = null } = {}) {
     .replaceAll('{{base}}', echapper(base))
     // Le logo accompagne le nom : décoratif (alt vide), sauf texte de remplacement saisi.
     .replace('{{logo}}', image(c.logo_cle, c.logo_alt, 'logo'))
-    .replace('{{photo}}', image(c.photo_cle, c.photo_alt, 'photo'))
+    // Version bureau (décision 0074) : la photo choisie par la mairie fait le fond du bandeau.
+    .replace('{{bureau_entete}}', bureauEnteteHtml({ ...c, tuiles, nom_app: id.nom }, base, { photo: url(c.photo_cle), logo: url(c.logo_cle) }))
+    .replace('{{bureau}}', bureauHtml({ ...c, tuiles, nom_app: id.nom }))
     .replace('{{variables}}', variables(c.jetons))
-    .replace('{{grille}}', grilleHtml((c.tuiles ?? []).map((t) => ({ ...t, image_url: t.image_cle && urlPublique ? urlPublique(t.image_cle) : null })), base))
+    .replace('{{grille}}', grilleHtml(tuiles, base))
     .replace('{{retour}}', echapper(P.retour))
     .replace('{{version}}', echapper(NOUVEAUTES[0]?.version ?? ''))
     .replaceAll('{{libelle_nouveautes}}', echapper(P.nouveautes))

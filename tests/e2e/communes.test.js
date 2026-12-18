@@ -103,6 +103,6 @@ test('changer de commune, suivre une voisine, lire ses actualités', opts, async
   await page.goto(`${base}/voisine-a/#communes`);
   await page.locator('#communes').getByRole('link', { name: 'Voisine B' }).click();
   await page.waitForURL(`${base}/voisine-b/`);
-  assert.match(await page.locator('h1').innerText(), /Voisine B/);
+  assert.match(await page.locator('h1:visible').innerText(), /Voisine B/);
   await contexte.close();
 });

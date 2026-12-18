@@ -262,9 +262,9 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 
 ### Version bureau (T23, décision 0029)
 
-- Au-delà de 1024 px, même coquille : cartes de l’essentiel sur une ligne, rubriques en trois colonnes (décisions 0033 et 0034).
+- Au-delà de 1024 px, même coquille, la mise en page de MAT (décision 0074) : bandeau « Bienvenue à … » sur la photo choisie par la mairie (console → Apparence ; sans photo, la couleur de la commune), barre des rubriques, trois colonnes de cartes, bandeau « Sorties locales ». L’entête et les tuiles du téléphone sont masqués.
 - Sections « Agenda » (`GET api/agenda`) et « Ma mairie » (fiche : adresse, téléphone, e-mail, horaires ; « indisponible » sinon) sur l’accueil, aux deux largeurs.
-- `tests/e2e/bureau.test.js` : mêmes écrans à 375 et 1280 px, axe, texte ≥ 12 px, cibles ≥ 24 px, repères, écart de hauteur des colonnes de rubriques ≤ 25 % (40 % provisoirement, décision 0029) ; chaque écran mesuré.
+- `tests/e2e/bureau.test.js` : mêmes écrans à 375 et 1280 px, axe, texte ≥ 12 px, cibles ≥ 24 px, repères, écart de hauteur des trois colonnes ≤ 25 % (bas de la dernière carte) ; cartes remplies par les données de la commune, « indisponible » sinon ; chaque écran mesuré.
 
 ### Supervision (T19, décision 0028)
 

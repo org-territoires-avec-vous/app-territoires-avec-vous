@@ -35,8 +35,9 @@ export async function compresser(fichier, { maxOctets = 1_000_000, maxCote = 160
 }
 
 // Envoi complet depuis la console : demande, envoi direct au stockage, confirmation.
-export async function envoyerPhoto(base, fichier, usage, texteAlt = null) {
-  return envoyerFichier(base, await compresser(fichier), usage, texteAlt);
+// `options` : celles de compresser (la photo de fond du bureau garde 2 400 px).
+export async function envoyerPhoto(base, fichier, usage, texteAlt = null, options = undefined) {
+  return envoyerFichier(base, await compresser(fichier, options), usage, texteAlt);
 }
 
 // Même chemin sans compression (vidéo MP4 : envoyée telle quelle, décision 0041).
