@@ -38,12 +38,15 @@ export function lirePublication(b) {
   if (!titre || !corps || !type) erreurs.push('titre, corps et type attendus');
   if ([debut, fin, publieLe].includes(undefined)) erreurs.push('date illisible');
   if (type === 'evenement' && !debut) erreurs.push('un événement a une date de début');
+  // Une actualité « ajoutée aussi à l’agenda » (comme MAT) y entre à sa date.
+  const agenda = type === 'actualite' && b.agenda === true;
+  if (agenda && !debut) erreurs.push('une actualité ajoutée à l’agenda a une date');
   if (debut && fin && fin < debut) erreurs.push('la fin précède le début');
   if (b.lieu && !lieu) erreurs.push('lieu trop long');
   if (erreurs.length) return { erreur: erreurs.join(' ; ') };
   const statut = b.brouillon === true ? 'brouillon' : publieLe && publieLe > new Date() ? 'programmee' : 'publiee';
   return {
-    titre, corps, type, debut, fin, lieu, photos, video, statut,
+    titre, corps, type, debut, fin, lieu, photos, video, statut, agenda,
     publie_le: statut === 'brouillon' ? null : statut === 'programmee' ? publieLe : new Date(),
     notifier: b.notifier === true,
   };
@@ -92,10 +95,10 @@ export const ROUTES_PUBLICATIONS = [
         }
         const { rows: [r] } = await q.query(
           `INSERT INTO publication (territoire_id, commune_id, canal, type, titre, corps, debut, fin, lieu, photos, statut, publie_le, notifier, auteur_id,
-                                    video_media, video_accessible)
-           VALUES ($1, $2, 'commune', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
+                                    video_media, video_accessible, agenda)
+           VALUES ($1, $2, 'commune', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id`,
           [a.territoire_id, a.commune_id, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.photos, p.statut, p.publie_le, p.notifier, a.utilisateur_id,
-            p.video, p.video !== null],
+            p.video, p.video !== null, p.agenda],
         );
         await journaliser(q, a, a.commune_id, { action: 'publication.creer', cible: r.id, detail: { statut: p.statut } });
         return r;

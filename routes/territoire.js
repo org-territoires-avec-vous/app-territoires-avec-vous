@@ -13,6 +13,7 @@ import { interroger, ecrireFiche, presenterFiche } from '../lib/preremplissage.j
 import { notifierPublication } from '../lib/push.js';
 import { prefixeTerritoire, demanderEnvoi, verifierEnvoi, RefusFichier, USAGES_TERRITOIRE } from '../lib/fichiers.js';
 import { lireMedias } from './publications.js';
+import { vueGenerale } from '../lib/vue-generale.js';
 
 const I = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'i18n', 'fr.json'), 'utf8')).invitation;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,253}\.[^\s@]+$/;
@@ -54,6 +55,12 @@ export const ROUTES_TERRITOIRE = [
         return { statut: 200, corps: { email: v || null } };
       });
     },
+  },
+  {
+    // Vue générale du territoire : les chiffres de chaque commune et leurs totaux.
+    methode: 'get', chemin: '/api/admin/territoire/tableau',
+    roles: ['admin_territoire'],
+    traiter: (q) => vueGenerale(q),
   },
   {
     methode: 'get', chemin: '/api/admin/territoire/communes',
@@ -206,6 +213,12 @@ export const ROUTES_TERRITOIRE = [
         return { statut: 400, corps: { erreur: 'titre, corps et communes (identifiants) attendus' } };
       }
       const { photos, video, erreurs } = lireMedias(b);
+      // Date et lieu : un événement, ou une actualité « ajoutée aussi à l’agenda ».
+      const debut = b.debut ? new Date(b.debut) : null;
+      const lieu = typeof b.lieu === 'string' && b.lieu.trim() ? b.lieu.trim().slice(0, 300) : null;
+      const agenda = type === 'actualite' && b.agenda === true;
+      if (debut && Number.isNaN(debut.getTime())) erreurs.push('date illisible');
+      if ((type === 'evenement' || agenda) && !debut) erreurs.push(agenda ? 'une actualité ajoutée à l’agenda a une date' : 'un événement a une date de début');
       if (erreurs.length) return { statut: 400, corps: { erreur: erreurs.join(' ; ') } };
       const r = await withContext(pool, contexteTerritoire(req.admin), async (q) => {
         // Médias publics de l’intercommunalité (sans commune) : ni ceux d’une
@@ -218,9 +231,9 @@ export const ROUTES_TERRITOIRE = [
           throw Object.assign(new Error('photo ou vidéo inconnue ou privée'), { statut: 400 });
         }
         const { rows: [p] } = await q.query(
-          `INSERT INTO publication (territoire_id, canal, type, titre, corps, statut, publie_le, notifier, auteur_id, photos, video_media, video_accessible)
-           VALUES ($1, 'territoire', $2, $3, $4, 'publiee', now(), $5, $6, $7, $8, $9) RETURNING id`,
-          [req.admin.territoire_id, type, titre, corps, b.notifier === true, req.admin.utilisateur_id, photos, video, video !== null],
+          `INSERT INTO publication (territoire_id, canal, type, titre, corps, statut, publie_le, notifier, auteur_id, photos, video_media, video_accessible, debut, lieu, agenda)
+           VALUES ($1, 'territoire', $2, $3, $4, 'publiee', now(), $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+          [req.admin.territoire_id, type, titre, corps, b.notifier === true, req.admin.utilisateur_id, photos, video, video !== null, debut, lieu, agenda],
         );
         if (communes.length) {
           const { rowCount } = await q.query('SELECT 1 FROM commune WHERE id = ANY($1)', [communes]);

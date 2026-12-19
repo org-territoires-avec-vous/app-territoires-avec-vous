@@ -65,9 +65,11 @@ async function agir(zone, message, fn, recharger) {
     const z = document.getElementById(zone.id) ?? zone;
     // Le message peut dépendre de la réponse (ex. : à combien d’abonnés la
     // notification est partie).
-    message = typeof message === 'function' ? message(r) : message;
+    // Un bilan calculé (notification) reste affiché : il se lit, il ne s’efface pas.
+    const bilan = typeof message === 'function';
+    message = bilan ? message(r) : message;
     z.textContent = message;
-    effacerPlusTard(z, message);
+    if (!bilan) effacerPlusTard(z, message);
   } catch (e) {
     zone.textContent = `Impossible : ${e.message}.`;
   }
@@ -81,8 +83,12 @@ function bilanNotification(base, r, demandee) {
   if (!n) return r?.statut && r.statut !== 'publiee' ? `${base} La notification partira à la publication.` : base;
   if (n.sans_cle) return `${base} Aucune notification envoyée : les notifications ne sont pas configurées sur le serveur.`;
   if (n.erreur) return `${base} La notification n’a pas pu partir (${n.erreur}).`;
-  if (!n.envoyes) return `${base} Aucun abonné n’a encore activé les notifications : personne n’a été prévenu.`;
-  return `${base} Notification envoyée à ${n.envoyes} abonné${n.envoyes > 1 ? 's' : ''}.`;
+  const pl = (x, mot) => `${x} ${mot}${x > 1 ? 's' : ''}`;
+  // Refus du service push : dit tel quel, jamais confondu avec « aucun abonné ».
+  const refus = n.erreurs ? ` ${pl(n.erreurs, 'envoi')} refusé${n.erreurs > 1 ? 's' : ''} par le service de notification${n.raison ? ` (${n.raison})` : ''} : signalez-le à l’équipe technique.` : '';
+  const expires = n.expires ? ` ${pl(n.expires, 'téléphone')} n’${n.expires > 1 ? 'étaient' : 'était'} plus abonné${n.expires > 1 ? 's' : ''}.` : '';
+  if (!n.envoyes && !n.erreurs && !n.expires) return `${base} Aucun abonné n’a encore activé les notifications : personne n’a été prévenu.`;
+  return `${base} Notification envoyée à ${pl(n.envoyes, 'abonné')}.${refus}${expires}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -122,68 +128,129 @@ for (const o of onglets) {
 }
 
 // ---------------------------------------------------------------------------
+// Photos et vidéo d’une publication (commune ou intercommunalité) : chaque
+// photo choisie s’affiche en vignette avec sa description et un bouton
+// « Retirer » ; on peut en ajouter en plusieurs fois (10 au plus). La vidéo
+// choisie se retire de même. Rien ne part avant « Publier ».
+function choixMedias(prefixe) {
+  const choisies = [];
+  const photos = elt('input', { id: `${prefixe}-photos`, name: `${prefixe}-photos`, type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true });
+  const apercus = elt('ul', { class: 'apercus-photos' });
+  const rendre = () => {
+    apercus.replaceChildren(...choisies.map((c, i) => {
+      const alt = entree(`${prefixe}-alt-${i}`, { maxlength: 300 });
+      alt.value = c.alt;
+      alt.addEventListener('input', () => { c.alt = alt.value; });
+      return elt('li', {},
+        elt('img', { src: c.url, alt: `Aperçu de la photo ${i + 1}` }),
+        elt('div', { class: 'apercu-texte' },
+          champ(`${prefixe}-alt-${i}`, `Description de la photo ${i + 1}${i ? '' : ' (couverture)'}`, alt, i ? null : 'Ce que montre la photo, en une phrase. Vide si elle est décorative.'),
+          bouton(`Retirer`, () => {
+            URL.revokeObjectURL(c.url);
+            choisies.splice(i, 1);
+            rendre();
+            photos.focus();
+          }, { class: 'secondaire', 'aria-label': `Retirer la photo ${i + 1}` })));
+    }));
+  };
+  photos.addEventListener('change', () => {
+    for (const f of photos.files) if (choisies.length < 10) choisies.push({ fichier: f, url: URL.createObjectURL(f), alt: '' });
+    photos.value = '';
+    rendre();
+  });
+  const video = elt('input', { id: `${prefixe}-video`, name: `${prefixe}-video`, type: 'file', accept: 'video/mp4' });
+  // Comme MAT : pas de vidéo sans l’engagement (le serveur et la base le revérifient).
+  const engagement = elt('label', { class: 'option', for: `${prefixe}-engagement`, hidden: true },
+    elt('input', { id: `${prefixe}-engagement`, type: 'checkbox' }),
+    elt('span', { texte: 'Je m’engage : la vidéo porte des sous-titres incrustés et tout l’essentiel y est dit à l’oral.' }));
+  const retirerVideo = bouton('Retirer la vidéo', () => { video.value = ''; video.dispatchEvent(new Event('change')); video.focus(); }, { class: 'secondaire' });
+  retirerVideo.hidden = true;
+  video.addEventListener('change', () => { engagement.hidden = !video.files.length; retirerVideo.hidden = !video.files.length; });
+  return {
+    champs: [
+      champ(`${prefixe}-photos`, 'Ajouter des photos (10 au plus)', photos, 'Compressées dans le navigateur avant l’envoi. La première sert de couverture.'),
+      apercus,
+      champ(`${prefixe}-video`, 'Courte vidéo (facultative, MP4, 50 Mo au plus)', video, 'Jamais lue automatiquement.'),
+      retirerVideo, engagement,
+    ],
+    photos: () => choisies,
+    video: () => video.files[0] ?? null,
+    engagee: () => document.getElementById(`${prefixe}-engagement`).checked,
+  };
+}
+
 // Commune — Actualités et agenda.
 const TYPES = [['actualite', 'Actualité'], ['evenement', 'Événement (agenda)']];
+// Date et lieu d’une publication : un événement en a toujours ; une actualité
+// seulement si « Ajouter aussi à l’agenda » est cochée (comme MAT, décochée par
+// défaut). Les champs n’apparaissent que lorsqu’ils servent.
+function blocAgenda(prefixe) {
+  const agenda = interrupteur(`${prefixe}-agenda`, 'Ajouter aussi à l’agenda', false);
+  const dates = elt('div', { class: 'bloc-agenda', hidden: true },
+    champ(`${prefixe}-debut`, 'Date et heure', entree(`${prefixe}-debut`, { type: 'datetime-local' }), 'Obligatoire pour paraître dans l’agenda.'),
+    champ(`${prefixe}-lieu`, 'Lieu (facultatif)', entree(`${prefixe}-lieu`, { maxlength: 300 })));
+  let form = null;
+  const type = () => form?.querySelector(`#${prefixe}-type`)?.value;
+  const coche = () => agenda.querySelector('input').checked;
+  const maj = () => { agenda.hidden = type() === 'evenement'; dates.hidden = !(type() === 'evenement' || coche()); };
+  return {
+    champs: [agenda, dates],
+    brancher: (f) => { form = f; f.addEventListener('change', maj); maj(); },
+    valeurs: () => {
+      if (dates.hidden) return { debut: null, lieu: null, agenda: false };
+      const debut = dates.querySelector(`#${prefixe}-debut`).value;
+      return { debut: debut ? new Date(debut).toISOString() : null, lieu: dates.querySelector(`#${prefixe}-lieu`).value.trim() || null, agenda: type() === 'actualite' };
+    },
+    manque: () => !dates.hidden && !dates.querySelector(`#${prefixe}-debut`).value,
+  };
+}
+
 const STATUTS_PUB = { brouillon: 'brouillon', programmee: 'programmée', publiee: 'publiée', archivee: 'archivée' };
 
 CHARGEURS['onglet-actualites'] = async function actualites(p) {
   const d = await api('publications');
   const prefs = await api('preferences');
   const st = etat('actualites-etat');
-  const photos = elt('input', { id: 'pub-photos', name: 'pub-photos', type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true });
-  const descriptions = elt('div', {});
-  const video = elt('input', { id: 'pub-video', name: 'pub-video', type: 'file', accept: 'video/mp4' });
-  // Comme MAT : pas de vidéo sans l’engagement (le serveur et la base le revérifient).
-  const engagement = elt('label', { class: 'option', for: 'pub-engagement', hidden: true },
-    elt('input', { id: 'pub-engagement', type: 'checkbox' }),
-    elt('span', { texte: 'Je m’engage : la vidéo porte des sous-titres incrustés et tout l’essentiel y est dit à l’oral.' }));
+  const medias = choixMedias('pub');
+  const quand = blocAgenda('pub');
   const form = elt('form', { id: 'publier', novalidate: true },
     elt('h3', { texte: 'Publier' }),
     champ('pub-type', 'Type', choixListe('pub-type', TYPES, 'actualite')),
     champ('pub-titre', 'Titre', entree('pub-titre', { maxlength: 200, required: true })),
     champ('pub-corps', 'Texte', zoneTexte('pub-corps', { maxlength: 20000, required: true })),
-    champ('pub-debut', 'Date et heure de l’événement', entree('pub-debut', { type: 'datetime-local' }), 'Obligatoire pour un événement.'),
-    champ('pub-lieu', 'Lieu', entree('pub-lieu', { maxlength: 300 })),
+    ...quand.champs,
     champ('pub-le', 'Publier plus tard (facultatif)', entree('pub-le', { type: 'datetime-local' }), 'Vide : publiée tout de suite.'),
-    champ('pub-photos', 'Photos (10 au plus)', photos, 'Compressées dans le navigateur avant l’envoi. La première sert de couverture.'),
-    descriptions,
-    champ('pub-video', 'Courte vidéo (facultative, MP4, 50 Mo au plus)', video, 'Jamais lue automatiquement.'),
-    engagement,
-    interrupteur('pub-notifier', 'Envoyer une notification aux abonnés « Ma commune »', false),
+    ...medias.champs,
+    // Cochée par défaut (porteur, 19 décembre 2026) : une publication prévient ses abonnés.
+    interrupteur('pub-notifier', 'Envoyer une notification aux abonnés « Ma commune »', true),
     interrupteur('pub-brouillon', 'Garder en brouillon', false),
     elt('button', { type: 'submit' }, 'Publier'));
-  // Une description par photo (texte alternatif, lu par la synthèse vocale).
-  photos.addEventListener('change', () => {
-    descriptions.replaceChildren(...[...photos.files].slice(0, 10).map((f, i) => champ(`pub-alt-${i}`, `Description de la photo ${i + 1} (${f.name})`,
-      entree(`pub-alt-${i}`, { maxlength: 300 }), i ? null : 'Ce que montre la photo, en une phrase. Vide si elle est décorative.')));
-  });
-  video.addEventListener('change', () => { engagement.hidden = !video.files.length; });
+  quand.brancher(form);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = (id) => document.getElementById(id).value.trim();
-    if (photos.files.length > 10) { st.textContent = '10 photos au plus.'; return; }
-    if (video.files.length && !document.getElementById('pub-engagement').checked) {
+    if (medias.video() && !medias.engagee()) {
       st.textContent = 'Cochez l’engagement d’accessibilité pour publier une vidéo.'; document.getElementById('pub-engagement').focus(); return;
     }
     const corps = {
       type: v('pub-type'), titre: v('pub-titre'), corps: v('pub-corps'),
-      debut: v('pub-debut') ? new Date(v('pub-debut')).toISOString() : null,
-      lieu: v('pub-lieu') || null,
+      ...quand.valeurs(),
       publie_le: v('pub-le') ? new Date(v('pub-le')).toISOString() : null,
       notifier: document.getElementById('pub-notifier').checked,
       brouillon: document.getElementById('pub-brouillon').checked,
     };
     if (!corps.titre || !corps.corps) { st.textContent = 'Indiquez un titre et un texte.'; return; }
+    if (quand.manque()) { st.textContent = 'Indiquez la date et l’heure.'; document.getElementById('pub-debut').focus(); return; }
     agir(st, (r) => bilanNotification('Publication enregistrée.', r, corps.notifier), async () => {
       const { envoyerPhoto, envoyerFichier } = await import('./compression.js');
       corps.photos = [];
-      for (const [i, f] of [...photos.files].entries()) {
-        st.textContent = `Envoi de la photo ${i + 1} sur ${photos.files.length}…`;
-        corps.photos.push((await envoyerPhoto('', f, 'publication', v(`pub-alt-${i}`) || null)).id);
+      for (const [i, c] of medias.photos().entries()) {
+        st.textContent = `Envoi de la photo ${i + 1} sur ${medias.photos().length}…`;
+        corps.photos.push((await envoyerPhoto('', c.fichier, 'publication', c.alt.trim() || null)).id);
       }
-      if (video.files.length) {
+      if (medias.video()) {
         st.textContent = 'Envoi de la vidéo…';
-        corps.video = (await envoyerFichier('', video.files[0], 'video')).id;
+        corps.video = (await envoyerFichier('', medias.video(), 'video')).id;
         corps.video_accessible = true;
       }
       return api('publications', 'POST', corps);
@@ -362,7 +429,8 @@ function formulaireCategories(p, categories, st) {
 // Commune — Vue générale (décision 0040), comme l’administration de MAT :
 // fréquentation, ce qui attend la mairie, dernière activité.
 const ECRANS = { actualites: 'Actualités', agenda: 'Agenda', signaler: 'Signaler', mel: 'MEL', meteo: 'Météo', dechets: 'Déchets', mairie: 'Ma mairie',
-  idees: 'Vos idées', participer: 'Je participe', urbanisme: 'Urbanisme', communes: 'Communes du territoire', nouveautes: 'Nouveautés', 'guide-arrivee': 'Je viens d’emménager' };
+  idees: 'Vos idées', participer: 'Je participe', urbanisme: 'Urbanisme', communes: 'Communes du territoire', nouveautes: 'Nouveautés', 'guide-arrivee': 'Je viens d’emménager',
+  carburants: 'Carburants', services: 'Services du territoire', transports: 'Bus et trains', marches: 'Marchés', sorties: 'Événements', conseil: 'Conseil municipal', annuaire: 'Annuaire', personnalisation: 'Personnalisation', urgences: 'Urgences' };
 const ACTIONS = { 'idee.suite': 'Idée : suite donnée', 'signalement.categories': 'Catégories de signalement modifiées', 'signalement.lire': 'Signalement consulté',
   'signalement.traiter': 'Signalement traité', 'signalement.transmettre': 'Signalement transmis à l’intercommunalité', 'publication.creer': 'Actualité publiée', 'publication.archiver': 'Actualité archivée',
   'relais.ajouter': 'Actualité du territoire relayée', 'relais.retirer': 'Relais retiré', 'fiche.saisir': 'Fiche mairie modifiée', 'fiche.valider': 'Fiche mairie vérifiée',
@@ -419,6 +487,82 @@ CHARGEURS['onglet-tableau'] = async function tableau(p) {
           elt('span', { class: 'meta', texte: `${date(a.le)}${a.intervention ? ' · intervention de l’intercommunalité' : ''}` }))))
           : vide('Aucune action enregistrée.'))));
 };
+
+// ---------------------------------------------------------------------------
+// Vue générale de l’intercommunalité et de la plateforme (porteur, 19 décembre
+// 2026) : des chiffres qui parlent d’un coup d’œil — grandes tuiles illustrées,
+// tendance sur le mois précédent, visites par jour, classement des communes —
+// puis le détail commune par commune dans un tableau (qui sert aussi de
+// lecture sans graphique). Une seule couleur de barre : la longueur dit tout.
+const nombreFr = (n) => new Intl.NumberFormat('fr-FR').format(n);
+const pluriel = (n, un, plusieurs) => `${nombreFr(n)} ${n > 1 ? plusieurs : un}`;
+function tendance(actuel, precedent) {
+  if (!precedent) return actuel ? 'premier mois mesuré' : null;
+  const ecart = Math.round(((actuel - precedent) / precedent) * 100);
+  return ecart === 0 ? '= stable sur le mois précédent' : `${ecart > 0 ? '▲ +' : '▼ '}${ecart} % sur le mois précédent`;
+}
+const tuileChiffre = (icone, valeur, libelle, precision) => elt('li', {},
+  elt('span', { class: 'icone', 'aria-hidden': 'true', texte: icone }),
+  elt('span', { class: 'valeur', texte: nombreFr(valeur) }), elt('span', { class: 'libelle', texte: libelle }),
+  precision ? elt('span', { class: 'precision', texte: precision }) : null);
+const palmares = (lignes, valeur, unite) => {
+  const max = Math.max(1, ...lignes.map(valeur));
+  return elt('ol', { class: 'carte palmares' }, ...lignes.map((l) => elt('li', {},
+    elt('span', { class: 'nom', texte: l.nom }),
+    elt('span', { class: 'jauge', 'aria-hidden': 'true' }, elt('span', { style: `width:${Math.max(2, Math.round((valeur(l) / max) * 100))}%` })),
+    elt('span', { class: 'nombre', texte: unite(valeur(l)) }))));
+};
+const tableauDetail = (legende, entete, lignes) => elt('div', { class: 'defilement' },
+  elt('table', { class: 'detail' }, elt('caption', { texte: legende }),
+    elt('thead', {}, elt('tr', {}, ...entete.map(([t]) => elt('th', { scope: 'col', texte: t })))),
+    elt('tbody', {}, ...lignes.map((l) => elt('tr', {}, ...entete.map(([, f], i) => {
+      const v = f(l);
+      if (!i) return elt('th', { scope: 'row', texte: v });
+      return typeof v === 'number' ? elt('td', { class: 'n', texte: nombreFr(v) }) : elt('td', { texte: v ?? '' });
+    }))))));
+const pour100 = (l) => (l.population ? Math.round((l.installations / l.population) * 1000) / 10 : null);
+
+function vueGeneraleTerritoire(p, t, { plateforme = false } = {}) {
+  const x = t.totaux;
+  const max = Math.max(1, ...t.jours.map((j) => j.visites));
+  const barres = elt('div', { class: 'histogramme', 'aria-hidden': 'true' },
+    ...t.jours.map((j) => elt('span', { style: `height:${Math.max(2, Math.round((j.visites / max) * 100))}%`, title: `${j.jour} : ${j.visites}` })));
+  const evol = tendance(x.visites, x.visites_precedent);
+  const portee = plateforme ? `${pluriel(t.territoires.length, 'territoire', 'territoires')}, ${pluriel(x.communes, 'commune servie', 'communes servies')}` : pluriel(x.communes, 'commune servie', 'communes servies');
+  const equipees = t.communes.filter((c) => pour100(c) !== null).sort((a, b) => pour100(b) - pour100(a));
+  const colonnes = [['Commune', (l) => l.nom], ['Visites (30 j)', (l) => l.visites], ['Installations', (l) => l.installations], ['Abonnés', (l) => l.abonnes],
+    ['Signalements (30 j)', (l) => l.signalements], ['En attente > 7 j', (l) => l.attente], ['Idées (30 j)', (l) => l.idees], ['Questions à MEL (30 j)', (l) => l.mel], ['Actualités (30 j)', (l) => l.publications]];
+  remplir(p, elt('h2', { texte: 'Vue générale' }),
+    elt('p', { class: 'chapeau' }, elt('strong', { texte: `${pluriel(x.visites, 'visite', 'visites')} ces 30 derniers jours` }), ` · ${portee}${evol ? ` · ${evol}` : ''}`),
+    elt('div', { class: 'tableau-grille' },
+      elt('section', { class: 'bloc large' }, elt('h3', { texte: 'L’essentiel du mois' }),
+        elt('ul', { class: 'chiffres illustres' },
+          tuileChiffre('👀', x.visites, 'visites sur 30 jours', evol),
+          tuileChiffre('📲', x.installations, 'installations de l’application', x.population ? `${String(Math.round((x.installations / x.population) * 1000) / 10).replace('.', ',')} pour 100 habitants` : null),
+          tuileChiffre('🔔', x.abonnes, 'abonnés aux notifications de leur commune', `${nombreFr(x.abonnes_territoire)} aux actualités de l’intercommunalité`),
+          tuileChiffre('🚨', x.signalements, 'signalements reçus', x.attente ? `${nombreFr(x.attente)} en attente depuis plus de 7 jours` : 'aucun en attente depuis plus de 7 jours'),
+          tuileChiffre('💡', x.idees, 'idées déposées'),
+          tuileChiffre('👩‍💼', x.mel, 'questions posées à MEL'),
+          tuileChiffre('📣', x.publications, 'actualités publiées par les communes')),
+        elt('div', { class: 'carte' }, elt('p', { class: 'meta', texte: 'Visites par jour, toutes communes, 30 derniers jours (une visite = un appareil, une fois par jour).' }), barres)),
+      ...(plateforme ? [bloc('Territoires les plus actifs (visites, 30 jours)',
+        t.territoires.length ? palmares(t.territoires.slice(0, 10), (l) => l.visites, (n) => pluriel(n, 'visite', 'visites')) : vide('Aucun territoire ouvert.'))] : []),
+      bloc('Communes les plus actives (visites, 30 jours)',
+        t.communes.length ? palmares(t.communes.slice(0, 10), (l) => l.visites, (n) => pluriel(n, 'visite', 'visites')) : vide('Aucune commune servie pour l’instant.')),
+      bloc('Communes les mieux équipées (installations pour 100 habitants)',
+        equipees.length ? palmares(equipees.slice(0, 10), pour100, (n) => `${String(n).replace('.', ',')} pour 100`) : vide('Population des communes indisponible.')),
+      bloc('Écrans les plus ouverts (30 jours)',
+        t.ecrans.length ? palmares(t.ecrans.map((e) => ({ nom: ECRANS[e.ecran] ?? e.ecran, n: e.ouvertures })), (l) => l.n, (n) => pluriel(n, 'ouverture', 'ouvertures'))
+          : vide('Aucune ouverture d’écran enregistrée pour l’instant.')),
+      ...(plateforme ? [elt('section', { class: 'bloc large' }, elt('h3', { texte: 'Territoire par territoire' }),
+        tableauDetail('Chiffres des 30 derniers jours, par territoire', [['Territoire', (l) => l.nom], ['Communes', (l) => l.communes], ...colonnes.slice(1)], t.territoires))] : []),
+      elt('section', { class: 'bloc large' }, elt('h3', { texte: 'Commune par commune' }),
+        t.communes.length ? tableauDetail('Chiffres des 30 derniers jours, par commune', plateforme ? [colonnes[0], ['Territoire', (l) => l.territoire], ...colonnes.slice(1)] : colonnes, t.communes)
+          : vide('Aucune commune servie pour l’instant.'))));
+}
+
+CHARGEURS['onglet-territoire-tableau'] = async function tableauTerritoire(p) { vueGeneraleTerritoire(p, await api('territoire/tableau')); };
+CHARGEURS['onglet-plateforme-tableau'] = async function tableauPlateforme(p) { vueGeneraleTerritoire(p, await api('plateforme/tableau'), { plateforme: true }); };
 
 // ---------------------------------------------------------------------------
 // Commune — Boîte à idées (décision 0040), comme MAT : statut, réponse publique, masquage.
@@ -1119,51 +1263,43 @@ CHARGEURS['onglet-territoire-actualites'] = async function actusTerritoire(p) {
     cibles.append(elt('label', { class: 'option' }, elt('input', { type: 'checkbox', name: 'cible', value: c.id }), elt('span', { texte: c.nom })));
   }
   // Mêmes médias qu’une commune (décision 0041) : photos décrites, vidéo sous engagement.
-  const photos = elt('input', { id: 'pt-photos', name: 'pt-photos', type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true });
-  const descriptions = elt('div', {});
-  const video = elt('input', { id: 'pt-video', name: 'pt-video', type: 'file', accept: 'video/mp4' });
-  const engagement = elt('label', { class: 'option', for: 'pt-engagement', hidden: true },
-    elt('input', { id: 'pt-engagement', type: 'checkbox' }),
-    elt('span', { texte: 'Je m’engage : la vidéo porte des sous-titres incrustés et tout l’essentiel y est dit à l’oral.' }));
+  const medias = choixMedias('pt');
+  const quand = blocAgenda('pt');
   const form = elt('form', { id: 'publier-territoire', novalidate: true },
     champ('pt-type', 'Type', choixListe('pt-type', TYPES, 'actualite')),
     champ('pt-titre', 'Titre', entree('pt-titre', { maxlength: 200 })),
     champ('pt-corps', 'Texte', zoneTexte('pt-corps', { maxlength: 20000 })),
-    champ('pt-photos', 'Photos (10 au plus)', photos, 'Compressées dans le navigateur avant l’envoi. La première sert de couverture.'),
-    descriptions,
-    champ('pt-video', 'Courte vidéo (facultative, MP4, 50 Mo au plus)', video, 'Jamais lue automatiquement.'),
-    engagement,
+    ...quand.champs,
+    ...medias.champs,
     cibles,
-    interrupteur('pt-notifier', 'Envoyer une notification aux abonnés « Intercommunalité »', false),
+    // Cochée par défaut (porteur, 19 décembre 2026) : une publication prévient ses abonnés.
+    interrupteur('pt-notifier', 'Envoyer une notification aux abonnés « Intercommunalité »', true),
     elt('button', { type: 'submit' }, 'Publier'));
-  photos.addEventListener('change', () => {
-    descriptions.replaceChildren(...[...photos.files].slice(0, 10).map((f, i) => champ(`pt-alt-${i}`, `Description de la photo ${i + 1} (${f.name})`,
-      entree(`pt-alt-${i}`, { maxlength: 300 }), i ? null : 'Ce que montre la photo, en une phrase. Vide si elle est décorative.')));
-  });
-  video.addEventListener('change', () => { engagement.hidden = !video.files.length; });
+  quand.brancher(form);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const v = (id) => document.getElementById(id).value.trim();
     if (!v('pt-titre') || !v('pt-corps')) { st.textContent = 'Indiquez un titre et un texte.'; return; }
-    if (photos.files.length > 10) { st.textContent = '10 photos au plus.'; return; }
-    if (video.files.length && !document.getElementById('pt-engagement').checked) {
+    if (quand.manque()) { st.textContent = 'Indiquez la date et l’heure.'; document.getElementById('pt-debut').focus(); return; }
+    if (medias.video() && !medias.engagee()) {
       st.textContent = 'Cochez l’engagement d’accessibilité pour publier une vidéo.'; document.getElementById('pt-engagement').focus(); return;
     }
     const corps = {
       type: v('pt-type'), titre: v('pt-titre'), corps: v('pt-corps'),
+      ...quand.valeurs(),
       communes: [...cibles.querySelectorAll('input:checked')].map((x) => x.value),
       notifier: document.getElementById('pt-notifier').checked,
     };
     agir(st, (r) => bilanNotification('Publication de l’intercommunalité enregistrée.', r, corps.notifier), async () => {
       const { envoyerPhoto, envoyerFichier } = await import('./compression.js');
       corps.photos = [];
-      for (const [i, f] of [...photos.files].entries()) {
-        st.textContent = `Envoi de la photo ${i + 1} sur ${photos.files.length}…`;
-        corps.photos.push((await envoyerPhoto('', f, 'publication', v(`pt-alt-${i}`) || null, undefined, 'territoire/fichiers')).id);
+      for (const [i, c] of medias.photos().entries()) {
+        st.textContent = `Envoi de la photo ${i + 1} sur ${medias.photos().length}…`;
+        corps.photos.push((await envoyerPhoto('', c.fichier, 'publication', c.alt.trim() || null, undefined, 'territoire/fichiers')).id);
       }
-      if (video.files.length) {
+      if (medias.video()) {
         st.textContent = 'Envoi de la vidéo…';
-        corps.video = (await envoyerFichier('', video.files[0], 'video', null, 'territoire/fichiers')).id;
+        corps.video = (await envoyerFichier('', medias.video(), 'video', null, 'territoire/fichiers')).id;
         corps.video_accessible = true;
       }
       return api('territoire/publications', 'POST', corps);

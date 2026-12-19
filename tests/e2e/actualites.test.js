@@ -119,6 +119,23 @@ test('tuile Actualités : pastille des publications non lues, effacée à l’ou
   await contexte.close();
 });
 
+test('« J’aime » comme MAT : compteur, état retenu sur l’appareil', opts, async () => {
+  const { page, contexte } = await ouvrir('/onglets-a/#actualites', { viewport: { width: 390, height: 844 } });
+  const bouton = page.locator('#actualites article', { hasText: 'Fête du village' }).getByRole('button', { name: /J’aime/ });
+  await bouton.waitFor();
+  assert.equal(await bouton.getAttribute('aria-pressed'), 'false');
+  assert.ok((await bouton.boundingBox()).height >= 24);
+  await bouton.click();
+  await page.waitForFunction(() => document.querySelector('#actualites .jaime[aria-pressed="true"] .jaime-compte')?.textContent === '1');
+  await page.reload();
+  const apres = page.locator('#actualites article', { hasText: 'Fête du village' }).getByRole('button', { name: 'J’aime · 1' });
+  await apres.waitFor({ state: 'attached' });
+  assert.equal(await apres.getAttribute('aria-pressed'), 'true', 'retenu sur l’appareil');
+  await apres.evaluate((b) => b.click());
+  await page.waitForFunction(() => document.querySelector('#actualites .jaime')?.getAttribute('aria-pressed') === 'false');
+  await contexte.close();
+});
+
 // Serveur sans clés VAPID : la section de « Personnalisation » le dit au lieu de disparaître, sinon
 // personne ne sait que les notifications existent.
 test('notifications non configurées : le bloc le dit', opts, async () => {

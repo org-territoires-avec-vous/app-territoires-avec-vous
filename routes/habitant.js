@@ -22,7 +22,7 @@ import { secteur } from '../lib/annuaire-sirene.js';
 import { ROLES as ROLES_CONSEIL, presenterConseil } from '../lib/conseil.js';
 import { CATEGORIES as CATEGORIES_IDEE, ICONES as ICONES_IDEE, STATUTS as STATUTS_IDEE, lireIdee } from '../lib/idees.js';
 
-const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos, p.video_media,
+const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos, p.video_media, p.jaime,
   p.source_ical IS NOT NULL AS importe`;
 const B64URL = /^[A-Za-z0-9_-]{1,200}={0,2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -368,7 +368,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   router.get('/api/agenda', avecCommune(async (q, _req, a) => {
     const { rows } = await q.query(
       `SELECT ${CHAMPS} FROM publication p
-        WHERE p.type = 'evenement' AND coalesce(p.fin, p.debut) >= now() - interval '1 day'
+        WHERE (p.type = 'evenement' OR p.agenda) AND coalesce(p.fin, p.debut) >= now() - interval '1 day'
           AND (p.commune_id = $1 OR EXISTS (SELECT 1 FROM publication_relai r WHERE r.publication_id = p.id AND r.commune_id = $1))
         ORDER BY p.debut LIMIT 100`, [a.commune_id],
     );
@@ -642,6 +642,14 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     const { rows: [r] } = await q.query('INSERT INTO idee (territoire_id, commune_id, texte, categorie) VALUES ($1, $2, $3, $4) RETURNING id',
       [a.territoire_id, a.commune_id, l.idee.texte, l.idee.categorie]);
     return { statut: 201, corps: { id: r.id } };
+  }));
+  // « J’aime » (comme MAT) : +1 ou −1 sur une publication du territoire ;
+  // l’appareil retient qu’il a aimé (aucun identifiant n’est envoyé).
+  router.post('/api/publications/:id/jaime', avecCommune(async (q, req) => {
+    if (!UUID.test(req.params.id) || typeof req.body?.aime !== 'boolean') return { statut: 400, corps: { erreur: 'aime (vrai ou faux) attendu' } };
+    if (!limiteVotes(`${req.ip}|${req.adresse.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de demandes, réessayez plus tard' } };
+    const { rows: [r] } = await q.query('SELECT app.aimer_publication($1, $2) AS jaime', [req.params.id, req.body.aime]);
+    return r.jaime === null ? { statut: 404, corps: { erreur: 'introuvable' } } : { statut: 200, corps: { jaime: r.jaime } };
   }));
   router.post('/api/idees/:id/vote', avecCommune(async (q, req) => {
     if (!UUID.test(req.params.id)) return { statut: 404, corps: { erreur: 'introuvable' } };

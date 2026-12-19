@@ -45,7 +45,7 @@
     },
     "onglets": {
       "titre": "Rubriques de la console",
-      "tableau": "Vue générale", "actualites": "Actualités", "signalements": "Signalements", "idees": "Idées", "mairie": "Fiche mairie", "apparence": "Apparence", "mel": "MEL",
+      "tableau": "Vue générale", "territoire-tableau": "Vue générale", "plateforme-tableau": "Vue générale", "actualites": "Actualités", "signalements": "Signalements", "idees": "Idées", "mairie": "Fiche mairie", "apparence": "Apparence", "mel": "MEL",
       "arrivee": "Mise en service", "anomalie": "Anomalie",
       "communes": "Communes", "territoire-actualites": "Actualités du territoire", "services": "Services", "territoire-mel": "MEL", "marches": "Marchés", "carburants": "Carburants", "sorties": "Événements", "transports": "Bus et trains", "annuaire": "Annuaire", "conseil": "Conseil municipal", "dechetteries": "Déchetteries",
       "anomalies": "Anomalies", "supervision": "Supervision", "territoires": "Territoires", "mairies": "Consoles des mairies", "plu": "Règles du PLU"

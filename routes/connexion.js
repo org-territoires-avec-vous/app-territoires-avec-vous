@@ -32,14 +32,17 @@ const M = JSON.parse(readFileSync(join(RACINE, 'i18n', 'fr.json'), 'utf8')).conn
 const SCRIPT_CONSOLE = readFileSync(join(RACINE, 'public', 'console.js'));
 const SCRIPT_GESTION = readFileSync(join(RACINE, 'public', 'gestion.js'));
 const ONGLETS = {
-  admin_commune: ['tableau', 'actualites', 'signalements', 'idees', 'marches', 'transports', 'annuaire', 'conseil', 'mairie', 'apparence', 'mel'].map((id) => [id, M.onglets[id]]),
-  admin_territoire: ['communes', 'territoire-actualites', 'services', 'territoire-mel', 'carburants', 'sorties', 'dechetteries'].map((id) => [id, M.onglets[id]]),
-  super_admin: ['anomalies', 'supervision', 'territoires', 'mairies', 'plu'].map((id) => [id, M.onglets[id]]),
+  // Par ordre d’importance (porteur, 19 décembre 2026 : des élus qui y viennent
+  // souvent pour publier) : le quotidien d’abord, le paramétrage — fait une
+  // fois — à la fin (« Mise en service » est ajoutée après).
+  admin_commune: ['actualites', 'signalements', 'idees', 'tableau', 'mel', 'conseil', 'marches', 'annuaire', 'transports', 'mairie', 'apparence'].map((id) => [id, M.onglets[id]]),
+  admin_territoire: ['territoire-actualites', 'territoire-tableau', 'services', 'sorties', 'territoire-mel', 'carburants', 'dechetteries', 'communes'].map((id) => [id, M.onglets[id]]),
+  super_admin: ['plateforme-tableau', 'anomalies', 'supervision', 'territoires', 'mairies', 'plu'].map((id) => [id, M.onglets[id]]),
 };
 
 // Icônes des onglets, comme l’administration de MAT (décoratives : CSS, texte de remplacement vide).
 const ICONES = {
-  tableau: '📊', actualites: '🔔', signalements: '🚨', idees: '💡', mairie: '🏛️', apparence: '🎨', mel: '👩‍💼', arrivee: '🧭', anomalie: '🪲',
+  tableau: '📊', 'territoire-tableau': '📊', 'plateforme-tableau': '📊', actualites: '🔔', signalements: '🚨', idees: '💡', mairie: '🏛️', apparence: '🎨', mel: '👩‍💼', arrivee: '🧭', anomalie: '🪲',
   communes: '🏘️', 'territoire-actualites': '📣', services: '🏢', 'territoire-mel': '👩‍💼', marches: '🧺', carburants: '⛽', sorties: '🎭', transports: '🚌', annuaire: '🤝', conseil: '🏛️', dechetteries: '♻️', anomalies: '🪲', supervision: '🧪', territoires: '🗺️', mairies: '🔍', plu: '🏘️',
 };
 

@@ -70,7 +70,35 @@ function carte(p) {
     el('h3', { texte: p.titre }),
     el('p', { class: 'date', texte: p.publie_le ? `Publié le ${dateFr(p.publie_le)}` : '' }),
     ...medias, ...video,
-    el('p', { texte: p.corps }));
+    el('p', { texte: p.corps }),
+    ...(p.importe ? [] : [boutonJaime(p)]));
+}
+
+// « ❤️ J’aime » (comme MAT, `mat_liked_actus_v1`) : l’appareil retient ce qu’il
+// a aimé ; le compteur est mis à jour tout de suite et rétabli si l’envoi échoue.
+const CLE_JAIME = `tav_jaime:${new URL('.', location.href).pathname}`;
+const aimees = () => { try { const v = JSON.parse(localStorage.getItem(CLE_JAIME) ?? '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
+const noterAimee = (id, oui) => { try { const m = aimees(); if (oui) m[id] = 1; else delete m[id]; localStorage.setItem(CLE_JAIME, JSON.stringify(m)); } catch { /* gardé pour cette visite */ } };
+function boutonJaime(p) {
+  let n = Number(p.jaime) || 0;
+  let aime = Boolean(aimees()[p.id]);
+  const b = el('button', { type: 'button', class: 'jaime' });
+  const peindre = () => {
+    b.replaceChildren('❤️ J’aime', ...(n ? [el('span', { class: 'jaime-compte', texte: String(n) })] : []));
+    b.setAttribute('aria-pressed', String(aime));
+    b.setAttribute('aria-label', n ? `J’aime · ${n}` : 'J’aime');
+  };
+  peindre();
+  b.addEventListener('click', async () => {
+    const avant = { n, aime };
+    aime = !aime; n = Math.max(0, n + (aime ? 1 : -1)); peindre(); b.disabled = true;
+    try {
+      const r = await json(`api/publications/${p.id}/jaime`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ aime }) });
+      n = Number(r.jaime) || 0; noterAimee(p.id, aime);
+    } catch { ({ n, aime } = avant); }
+    peindre(); b.disabled = false;
+  });
+  return b;
 }
 
 function remplir(panneau, publications) {

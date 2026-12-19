@@ -184,6 +184,9 @@
   .legende-carte li { display: flex; align-items: center; gap: 0.5rem; }
   .pastille-carte { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid #ffffff; box-shadow: 0 0 0 1px #4a4a4a; }
   #idees button[type="submit"] { background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); }
+  .publication .jaime { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 10px 14px; border-radius: 11px; border: 1.5px solid var(--carte-bord); background: var(--page); color: var(--carte-texte); font: inherit; font-size: 0.76rem; font-weight: 900; cursor: pointer; }
+  .publication .jaime[aria-pressed="true"] { background: #fde68a; color: #7c2d12; border-color: #f59e0b; }
+  .publication .jaime-compte { font-size: 0.75rem; }
   .idee .soutien[aria-pressed="true"] { background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); opacity: 1; cursor: default; }
   .statut-idee { display: inline-block; margin: 0.25rem 0; padding: 0 0.75rem; border-radius: 999px; font-weight: 800; background: #e7e5e4; color: #1c1917; }
   .statut-idee.statut-retenue { background: #d1fae5; color: #064e3b; }

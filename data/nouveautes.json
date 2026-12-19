@@ -1,5 +1,31 @@
 [
   {
+    "version": "0.61",
+    "date": "2026-12-19",
+    "points": [
+      "Console de l’intercommunalité : nouvel onglet « Vue générale » — visites, installations, abonnés, signalements, idées, questions à MEL et actualités de toutes les communes, en grandes tuiles illustrées, avec la tendance du mois, les visites par jour, le classement des communes et le détail commune par commune.",
+      "Console de la plateforme : la même vue générale, territoire par territoire, en premier onglet."
+    ]
+  },
+  {
+    "version": "0.60",
+    "date": "2026-12-19",
+    "points": [
+      "« ❤️ J’aime » sur les actualités, comme dans MAT : le compteur s’affiche, et votre téléphone retient ce que vous avez aimé.",
+      "Publier : « Ajouter aussi à l’agenda » (décochée par défaut) range une actualité datée dans l’agenda ; la date et le lieu n’apparaissent que lorsqu’ils servent."
+    ]
+  },
+  {
+    "version": "0.59",
+    "date": "2026-12-19",
+    "points": [
+      "Console : les onglets sont rangés par ordre d’importance — Actualités en premier, le paramétrage à la fin.",
+      "Publier : les photos choisies s’affichent en vignettes et se retirent d’un bouton ; la vidéo aussi.",
+      "Publier : « Envoyer une notification aux abonnés » est cochée par défaut, et la console dit exactement ce qu’est devenue la notification (envoyée, refusée et pourquoi, ou aucun abonné).",
+      "Notifications envoyées en priorité haute : elles arrivent plus vite sur un téléphone en veille."
+    ]
+  },
+  {
     "version": "0.58",
     "date": "2026-12-19",
     "points": [

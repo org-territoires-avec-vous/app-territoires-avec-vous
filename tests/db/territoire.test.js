@@ -146,7 +146,7 @@ test('publier dans le canal Territoire : sélection ou toutes les communes', opt
   assert.equal(await voitPublic(B, T1, ciblee), false, 'commune non visée');
   assert.equal(await voitPublic(C, T2, ciblee), false, 'autre territoire');
 
-  const r2 = await api('/api/admin/territoire/publications', { type: 'evenement', titre: 'Pour tous', corps: 'Essai' });
+  const r2 = await api('/api/admin/territoire/publications', { type: 'evenement', titre: 'Pour tous', corps: 'Essai', debut: new Date(Date.now() + 86400_000).toISOString() });
   assert.equal(r2.status, 201);
   const { id: toutes } = await r2.json();
   assert.equal(await voitPublic(A, T1, toutes), true);

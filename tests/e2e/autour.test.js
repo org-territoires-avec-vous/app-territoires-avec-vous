@@ -156,7 +156,9 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     if (largeur >= 1024) assert.match(b, /Sur un ordinateur, la position est souvent estimée/);
     await mesurer(page);
     // Rien n’est gardé sur le téléphone.
-    assert.ok(!(await page.evaluate(() => JSON.stringify({ ...localStorage }))).includes('47.9'));
+    // Horodatages retirés : « …T12:54:47.912Z » contient « 47.9 » sans être une position.
+    const stocke = (await page.evaluate(() => JSON.stringify({ ...localStorage }))).replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, '');
+    assert.ok(!stocke.includes('47.9'), stocke);
 
     // Fermé au clavier : il ne revient pas pour la même position.
     await bandeau.getByRole('button', { name: 'Fermer le bandeau « Vous êtes à Bourg Est »' }).focus();
