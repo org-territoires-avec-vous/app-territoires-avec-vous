@@ -220,6 +220,14 @@ Ordre d’exécution ; « ← » indique les dépendances. Chaque critère est v
 - Pas d’âge, de profession, de mandats ni de hameau.
 - RLS forcée, FK composites, test « A ne voit ni ne modifie B » ; E2E mobile et bureau (noms accessibles, fiche au clavier, plan du site).
 
+**T33 « Autour de moi » partout et bandeau « Vous êtes à … »** (décision 0075) ← T16, T26, T27, T29, T30
+- Écrans Déchets, Marchés (onglet Territoire), Événements et Services du territoire : bouton « 📍 Autour de moi » sous « Où chercher », mêmes règles que les carburants (position arrondie à deux décimales, dans le corps d’un `POST`, jamais enregistrée ni journalisée, limite de débit) ; refus ou panne ⇒ mode mairie annoncé ; limites nommées à l’écran (sites hors territoire inconnus, lieu sans coordonnées compté).
+- Position gardée en mémoire de la page seulement (10 min au plus), réutilisée d’un écran à l’autre ; un rechargement l’efface.
+- `POST api/autour` : commune du point par `geo.api.gouv.fr` (comme T24), puis une ligne par service présent (prochains départs, marché du jour, déchetterie la plus proche, station la moins chère avec sa date) ; une donnée absente omet la ligne, aucune ligne ⇒ pas de bandeau.
+- Bandeau « Vous êtes à … » sur l’accueil, mobile et bureau, seulement si la commune du point n’est pas celle de l’adresse ; lien vers l’application de cette commune si elle est servie et du même territoire ; fermeture jusqu’à la prochaine position.
+- Aucune table ni aucun journal ne reçoit la position (test catalogue et journaux) ; une commune d’un autre territoire n’apparaît jamais (test).
+- E2E mobile et bureau : position injectée, refus, réutilisation, clavier, axe, texte ≥ 12 px, cibles ≥ 24 px, réseau externe coupé.
+
 ## Dépendances
 
 ```
@@ -233,4 +241,5 @@ T01 → T02 → T03 → T04 ─┬→ T05 ────────────�
                                   T10, T19 → T29
                                   T10, T18, T19 → T31
                                   T10, T11, T12 → T32
+                                  T16, T26, T27, T29, T30 → T33
 ```
