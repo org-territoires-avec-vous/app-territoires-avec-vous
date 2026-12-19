@@ -42,3 +42,16 @@ jobs:
           DATABASE_MIGRATOR_URL: ${{ secrets.RECETTE_DATABASE_URL }}
           ACTION: ${{ inputs.action }}
         run: node scripts/donnees-demo.js "$ACTION"
+      - name: Redémarrage du service (photos des actualités)
+        # Les photos sont envoyées par le service au démarrage (lib/demo.js) :
+        # lui seul a les clés du stockage.
+        if: inputs.action == 'ajouter'
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$HOOK" ]; then
+            curl -sf -X POST "$HOOK" >/dev/null
+            echo "Service redémarré : photos rattachées au démarrage." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::RENDER_DEPLOY_HOOK absent : les photos seront rattachées au prochain démarrage du service."
+          fi

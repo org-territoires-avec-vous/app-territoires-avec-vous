@@ -87,12 +87,11 @@ test('deux onglets distincts, au nom du territoire, navigables au clavier', opts
   await contexte.close();
 });
 
-test('bandeau du territoire : affiché chez A, masqué chez B (choix de sa mairie)', opts, async () => {
+// Bandeau du territoire retiré de l’accueil (porteur, 19 décembre 2026) : les
+// publications de l’intercommunalité restent dans l’onglet des actualités.
+test('accueil : plus de bandeau du territoire', opts, async () => {
   const a = await ouvrir('/onglets-a/');
-  await a.page.locator('#bandeau-territoire:not([hidden])').waitFor();
-  assert.match(await a.page.locator('#bandeau-territoire').innerText(), /Territoire fictif E2E[\s\S]*Collecte des encombrants/);
+  await a.page.locator('.tuile').first().waitFor({ state: 'attached' });
+  assert.equal(await a.page.locator('#bandeau-territoire').count(), 0);
   await a.contexte.close();
-  const b = await ouvrir('/onglets-b/');
-  assert.ok(await b.page.locator('#bandeau-territoire').isHidden());
-  await b.contexte.close();
 });

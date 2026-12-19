@@ -31,9 +31,21 @@ if (recette) {
   } catch (e) {
     // Une source publique en panne n’empêche pas le service de démarrer : relancé au prochain démarrage.
     console.error(`recette : amorçage incomplet (${e.message})`);
-  } finally {
-    await pool.fermer();
   }
+  // Photos des actualités de démonstration (lib/demo.js) : envoyées par le
+  // service, seul détenteur des clés du stockage. Un échec ne bloque rien.
+  const { configS3: c3, creerStockage: cs } = await import('../lib/s3.js');
+  if (c3(env)) {
+    const { withContext } = await import('../db/contexte.js');
+    const { attacherPhotosDemo } = await import('../lib/demo.js');
+    try {
+      const n = await withContext(pool, { role: 'super_admin' }, (q) => attacherPhotosDemo(q, cs(c3(env))));
+      if (n) console.log(`recette : ${n} photo(s) de démonstration rattachée(s)`);
+    } catch (e) {
+      console.error(`recette : photos de démonstration non rattachées (${e.message})`);
+    }
+  }
+  await pool.fermer();
 }
 // 4. Stockage : règle CORS du bucket posée par l’application (sans elle, le
 // navigateur refuse l’envoi des fichiers). Un échec n’empêche pas de démarrer.

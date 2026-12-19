@@ -5,8 +5,8 @@
 // workers, donc deux applications installables et deux abonnements push.
 //
 // Actualités : deux onglets distincts, « Ma commune » et celui du territoire (à
-// son nom, lu dans l’API : aucun nom écrit ici) ; bandeau du territoire sur
-// l’accueil si la mairie l’a choisi. Abonnements séparés « Ma commune » / « Mon
+// son nom, lu dans l’API : aucun nom écrit ici). Plus de bandeau du
+// territoire sur l’accueil (retiré à la demande du porteur, 19 décembre 2026). Abonnements séparés « Ma commune » / « Mon
 // territoire ».
 //
 // Agenda : « Ma commune » et le territoire (décision 0054), même motif d’onglets.
@@ -1095,15 +1095,6 @@ function autourIci() {
     zone.hidden = false;
   });
   return Promise.resolve();
-}
-
-async function bandeau() {
-  const zone = $('#bandeau-territoire');
-  if (!zone) return;
-  const a = await json('api/accueil');
-  if (!a.bandeau?.length) { zone.hidden = true; return; }
-  zone.replaceChildren(el('h2', { texte: a.territoire ?? 'Territoire' }), el('ul', {}, ...a.bandeau.map((p) => el('li', { texte: p.titre }))));
-  zone.hidden = false;
 }
 
 // La clé publique VAPID en base64url → octets.
@@ -2434,4 +2425,4 @@ fenetres();
 bandeauInstallation();
 suivreLecture();
 guideArrivee();
-for (const f of [installation, essentiel, bureau, bandeau, autourIci, actualites, communes, services, associations, entreprises, conseil, marches, sorties, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
+for (const f of [installation, essentiel, bureau, autourIci, actualites, communes, services, associations, entreprises, conseil, marches, sorties, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
