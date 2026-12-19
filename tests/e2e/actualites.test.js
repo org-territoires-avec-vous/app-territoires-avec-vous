@@ -119,12 +119,14 @@ test('tuile Actualités : pastille des publications non lues, effacée à l’ou
   await contexte.close();
 });
 
-// Serveur sans clés VAPID : le bloc le dit au lieu de disparaître, sinon
+// Serveur sans clés VAPID : la section de « Personnalisation » le dit au lieu de disparaître, sinon
 // personne ne sait que les notifications existent.
 test('notifications non configurées : le bloc le dit', opts, async () => {
-  const { page, contexte } = await ouvrir('/onglets-a/');
-  const bloc = page.locator('#notifications');
+  const { page, contexte } = await ouvrir('/onglets-a/', { viewport: { width: 390, height: 844 } });
+  await page.locator('#ouvrir-personnalisation').click();
+  const bloc = page.locator('#personnalisation #notifications');
   await bloc.getByText('pas encore disponibles').waitFor();
   assert.equal(await bloc.isVisible(), true);
+  assert.equal(await page.locator('#actualites .notif-barre').isHidden(), true, 'pas de rappel sans notifications possibles');
   await contexte.close();
 });

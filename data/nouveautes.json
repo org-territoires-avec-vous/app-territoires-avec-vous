@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.58",
+    "date": "2026-12-19",
+    "points": [
+      "Notifications : les réglages (ma commune, l’intercommunalité) passent dans « Personnalisation » ; le bloc en bas de l’accueil disparaît.",
+      "Actualités : une seule ligne « Être prévenu à chaque publication — Activer », affichée seulement tant que les notifications ne sont pas activées."
+    ]
+  },
+  {
     "version": "0.57",
     "date": "2026-12-19",
     "points": [

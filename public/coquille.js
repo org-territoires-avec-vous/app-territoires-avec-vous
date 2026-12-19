@@ -159,12 +159,11 @@ async function actualites() {
   const marquerVues = () => { try { localStorage.setItem(CLE_ACTUS_VUES, JSON.stringify(ids)); } catch { /* pastille gardée */ } pastilleActus(ids); };
   if (document.body.dataset.ecran === 'actualites') marquerVues(); else pastilleActus(ids);
   document.addEventListener('tav:ecran', (e) => { if (e.detail === 'actualites') marquerVues(); });
-  // Interrupteurs de notifications en tête de l’écran (rappel, sans prendre de place).
+  // Rappel d’une ligne tant que les notifications ne sont pas activées.
   const barre = el('div', { class: 'notif-barre' });
   barre.hidden = true;
-  const rendreBarre = () => interrupteursNotifs(barre, 'notif-actus', { compact: true }).then((ok) => { barre.hidden = !ok; });
-  rendreBarre().catch(() => {});
-  document.addEventListener('tav:notifs', () => { if (!barre.contains(document.activeElement)) rendreBarre().catch(() => {}); });
+  rappelNotifs(barre).catch(() => {});
+  document.addEventListener('tav:notifs', () => { if (!barre.contains(document.activeElement)) rappelNotifs(barre).catch(() => {}); });
   zone.replaceChildren(el('h2', { texte: 'Actualités' }), barre, ...ongletsAria('', 'Actualités', [
     { id: 'commune', libelle: 'Ma commune', charger: (p) => remplir(p, commune.publications) },
     { id: 'territoire', libelle: territoire.territoire ?? 'Territoire', charger: (p) => remplir(p, territoire.publications) },
@@ -1180,56 +1179,56 @@ async function enregistrerNotifs(c, demander) {
   return true;
 }
 let nomTerritoire = null;
-// Deux interrupteurs (ma commune, l’intercommunalité) et un lien vers les
-// communes à suivre. `prefixe` distingue les identifiants des deux endroits.
-async function interrupteursNotifs(zone, prefixe, { compact = false } = {}) {
+const BLOQUEES = 'Notifications bloquées par le navigateur : autorisez-les dans ses réglages.';
+// Réglages, dans la fenêtre « Personnalisation » (comme MAT, menu des
+// notifications) : deux interrupteurs (ma commune, l’intercommunalité) au format
+// des autres options, et un lien vers les communes à suivre.
+async function reglagesNotifs(zone) {
   const e = await etatNotifs();
-  if (!e.dispo) return false;
   if (nomTerritoire === null) {
     try { ({ territoire: nomTerritoire } = await json('api/publications?onglet=territoire')); } catch { /* libellé générique */ }
   }
-  const message = el('p', { role: 'status', class: 'aide' });
-  const inter = (cle, libelle) => {
-    const c = el('input', { type: 'checkbox', role: 'switch', id: `${prefixe}-${cle}` });
+  const message = el('p', { role: 'status', class: 'perso-note' });
+  const inter = (cle, titre, detail) => {
+    const c = el('input', { type: 'checkbox', role: 'switch', id: `notif-${cle}` });
     c.checked = e[cle];
     c.addEventListener('change', async () => {
       const actuel = await etatNotifs();
       const choix = { ma_commune: actuel.ma_commune, mon_territoire: actuel.mon_territoire, [cle]: c.checked };
       try {
-        if (await enregistrerNotifs(choix, true)) message.textContent = c.checked ? `Notifications activées : ${libelle}.` : `Notifications désactivées : ${libelle}.`;
-        else { c.checked = false; message.textContent = 'Notifications bloquées par le navigateur : autorisez-les dans ses réglages.'; }
+        if (await enregistrerNotifs(choix, true)) message.textContent = c.checked ? `Notifications activées : ${titre}.` : `Notifications désactivées : ${titre}.`;
+        else { c.checked = false; message.textContent = BLOQUEES; }
       } catch { c.checked = !c.checked; message.textContent = 'Enregistrement impossible pour le moment.'; }
     });
-    return el('label', { class: 'notif-interrupteur', for: c.id }, c, el('span', { texte: libelle }));
+    return el('label', { class: 'option', for: c.id },
+      el('span', { class: 'option-texte' }, el('span', { class: 'option-titre', texte: titre }), el('span', { class: 'option-detail', texte: detail })),
+      c, el('span', { class: 'interrupteur', 'aria-hidden': 'true' }));
   };
-  const territoire = nomTerritoire ? `${nomTerritoire}` : 'L’intercommunalité';
-  const aucune = !e.ma_commune && !e.mon_territoire;
+  const suivre = el('a', { href: '#communes', texte: 'les suivre' });
+  suivre.addEventListener('click', () => zone.closest('dialog')?.close());
   zone.replaceChildren(
-    compact
-      ? el('p', { class: 'notif-titre' }, el('span', { 'aria-hidden': 'true', texte: '🔔 ' }), aucune ? 'Être prévenu à chaque publication :' : 'Notifications :')
-      : el('h2', { texte: 'Notifications' }),
-    el('div', { class: 'notif-choix' }, inter('ma_commune', 'Ma commune'), inter('mon_territoire', territoire)),
-    el('p', { class: 'aide' }, 'Autres communes : ', el('a', { href: '#communes', texte: 'les suivre' }), compact ? '.' : ' depuis « Changer de commune ».'),
+    el('h3', {}, el('span', { 'aria-hidden': 'true', texte: '🔔 ' }), 'Notifications'),
+    inter('ma_commune', 'Ma commune', 'Une alerte à chaque publication de la mairie'),
+    inter('mon_territoire', nomTerritoire ?? 'L’intercommunalité', 'Une alerte à chaque publication de l’intercommunalité'),
+    el('p', { class: 'perso-note' }, 'Autres communes : ', suivre, ' depuis « Changer de commune ».'),
     message,
   );
-  if (e.refusees) message.textContent = 'Notifications bloquées par le navigateur : autorisez-les dans ses réglages.';
-  return true;
+  if (e.refusees) message.textContent = BLOQUEES;
 }
 
-// Bloc de l’accueil.
+// Fenêtre « Personnalisation » : la section des notifications.
 async function notifications() {
   const zone = $('#notifications');
   if (!zone) return;
+  zone.hidden = false;
   if (!(await preparerPush())) {
-    // Le dire plutôt que cacher le bloc, sans quoi personne ne sait que les notifications existent.
-    zone.replaceChildren(el('h2', { texte: 'Notifications' }), el('p', { texte: 'Les notifications ne sont pas encore disponibles pour cette commune.' }));
-    zone.hidden = false;
+    // Le dire plutôt que cacher la section, sans quoi personne ne sait que les notifications existent.
+    zone.replaceChildren(el('h3', {}, el('span', { 'aria-hidden': 'true', texte: '🔔 ' }), 'Notifications'), el('p', { class: 'perso-note', texte: 'Les notifications ne sont pas encore disponibles pour cette commune.' }));
     return;
   }
-  const rendre = () => interrupteursNotifs(zone, 'notif');
+  const rendre = () => reglagesNotifs(zone);
   await rendre();
-  zone.hidden = false;
-  // Choix changés ailleurs (écran Actualités, proposition) : le bloc suit.
+  // Choix changés ailleurs (rappel des Actualités, proposition) : la section suit.
   document.addEventListener('tav:notifs', () => { if (!zone.contains(document.activeElement)) rendre().catch(() => {}); });
   // Communes suivies changées : l’abonnement les reprend.
   document.addEventListener('tav:suivies', async () => {
@@ -1237,6 +1236,28 @@ async function notifications() {
     if (e.abonne) enregistrerNotifs({ ma_commune: e.ma_commune, mon_territoire: e.mon_territoire }, false).catch(() => {});
   });
 }
+
+// Rappel d’une ligne en tête de l’écran Actualités, tant qu’aucune notification
+// n’est active (et qu’elles sont possibles et non refusées) : « Activer » les
+// met en service pour la commune et l’intercommunalité ; le réglage fin est
+// dans « Personnalisation ».
+async function rappelNotifs(zone) {
+  const e = await etatNotifs();
+  if (!e.dispo || e.refusees || e.ma_commune || e.mon_territoire) { zone.hidden = true; return; }
+  const bouton = el('button', { type: 'button', texte: 'Activer' });
+  const texte = el('p', { class: 'notif-texte' }, el('span', { 'aria-hidden': 'true', texte: '🔔 ' }), 'Être prévenu à chaque publication');
+  const message = el('p', { role: 'status', class: 'aide' });
+  bouton.addEventListener('click', async () => {
+    try {
+      if (await enregistrerNotifs({ ma_commune: true, mon_territoire: true }, true)) {
+        zone.replaceChildren(el('p', { role: 'status', class: 'aide', texte: 'Notifications activées. Pour les régler : « Personnalisation ».' }));
+      } else message.textContent = BLOQUEES;
+    } catch { message.textContent = 'Activation impossible pour le moment.'; }
+  });
+  zone.replaceChildren(el('div', { class: 'notif-ligne' }, texte, bouton), message);
+  zone.hidden = false;
+}
+
 
 // Proposition après l’installation, une fois par appareil (MAT :
 // `showPostInstallNotifPrompt`) : seulement si les notifications sont possibles,
@@ -1255,7 +1276,7 @@ async function proposerNotifs() {
     try {
       if (await enregistrerNotifs({ ma_commune: true, mon_territoire: true }, true)) d.close();
       else etat.textContent = 'Notifications bloquées par le navigateur : autorisez-les dans ses réglages.';
-    } catch { etat.textContent = 'Activation impossible pour le moment. Réessayez depuis l’écran Actualités.'; }
+    } catch { etat.textContent = 'Activation impossible pour le moment. Réessayez depuis « Personnalisation ».'; }
   };
   d.showModal();
 }
