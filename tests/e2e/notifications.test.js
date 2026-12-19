@@ -1,7 +1,7 @@
-// E2E : notifications comme MAT — interrupteurs en tête de l’écran Actualités
-// (ma commune, l’intercommunalité), bloc de l’accueil qui suit, proposition
-// après l’installation (une fois). Le service push du navigateur est simulé :
-// la CI n’appelle aucun service extérieur.
+// E2E : notifications comme MAT — réglages dans « Personnalisation » (ma
+// commune, l’intercommunalité), rappel d’une ligne dans Actualités tant que
+// rien n’est activé, proposition après l’installation (une fois). Le service
+// push du navigateur est simulé : la CI n’appelle aucun service extérieur.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -58,13 +58,12 @@ async function ouvrir(chemin, { reponse = 'granted', installee = false } = {}) {
   const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 } });
   await couperReseauExterne(contexte);
   await contexte.addInitScript(({ reponse, installee, ENDPOINT }) => {
-    let permission = 'default';
-    Object.defineProperty(Notification, 'permission', { get: () => permission });
-    Notification.requestPermission = async () => { permission = reponse; return reponse; };
-    let sub = null;
+    // Gardés le temps de l’onglet, comme le navigateur les garderait d’un rechargement à l’autre.
+    Object.defineProperty(Notification, 'permission', { get: () => sessionStorage.getItem('essai-permission') ?? 'default' });
+    Notification.requestPermission = async () => { sessionStorage.setItem('essai-permission', reponse); return reponse; };
     const faux = { endpoint: ENDPOINT, toJSON: () => ({ endpoint: ENDPOINT, keys: { p256dh: 'BCleEssai', auth: 'authEssai' } }) };
-    PushManager.prototype.getSubscription = async () => sub;
-    PushManager.prototype.subscribe = async () => { sub = faux; return sub; };
+    PushManager.prototype.getSubscription = async () => (sessionStorage.getItem('essai-abonne') ? faux : null);
+    PushManager.prototype.subscribe = async () => { sessionStorage.setItem('essai-abonne', '1'); return faux; };
     if (installee) {
       const mm = window.matchMedia.bind(window);
       window.matchMedia = (q) => (q === '(display-mode: standalone)' ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : mm(q));
@@ -75,41 +74,54 @@ async function ouvrir(chemin, { reponse = 'granted', installee = false } = {}) {
   return { page, contexte };
 }
 
-test('écran Actualités : deux interrupteurs, enregistrés sur le serveur, repris par le bloc de l’accueil', opts, async () => {
+test('Actualités : rappel d’une ligne tant que rien n’est activé, « Activer » abonne commune et intercommunalité', opts, async () => {
+  await enSuperAdmin(url, (c) => c.query('DELETE FROM push_abonnement WHERE endpoint = $1', [ENDPOINT]));
   const { page, contexte } = await ouvrir('/notifs-a/#actualites');
   const barre = page.locator('#actualites .notif-barre');
-  await barre.waitFor();
-  assert.match(await barre.innerText(), /Être prévenu à chaque publication/);
-  const commune = barre.getByRole('switch', { name: 'Ma commune' });
-  const territoire = barre.getByRole('switch', { name: 'Territoire fictif notifs' });
-  assert.equal(await commune.isChecked(), false);
-  assert.equal(await territoire.isChecked(), false);
-  // Les autres communes se suivent depuis « Changer de commune ».
-  assert.equal(await barre.getByRole('link', { name: 'les suivre' }).getAttribute('href'), '#communes');
-  // Compact : la barre ne mange pas l’écran.
-  assert.ok((await barre.boundingBox()).height < 200, 'barre compacte');
-
-  await commune.check();
-  await barre.getByText('Notifications activées : Ma commune.').waitFor();
-  assert.deepEqual(await abonnement(), { ma_commune: true, mon_territoire: false });
-  await page.locator('#notifications').getByRole('switch', { name: 'Ma commune', includeHidden: true }).and(page.locator(':checked')).waitFor({ state: 'attached' });
-
-  await territoire.check();
-  await barre.getByText('Notifications activées : Territoire fictif notifs.').waitFor();
+  await barre.getByRole('button', { name: 'Activer' }).waitFor();
+  assert.ok((await barre.boundingBox()).height < 80, 'une ligne, pas un panneau');
+  await barre.getByRole('button', { name: 'Activer' }).click();
+  await barre.getByText('Notifications activées').waitFor();
   assert.deepEqual(await abonnement(), { ma_commune: true, mon_territoire: true });
-  await commune.uncheck();
-  await barre.getByText('Notifications désactivées : Ma commune.').waitFor();
-  assert.deepEqual(await abonnement(), { ma_commune: false, mon_territoire: true });
+  // Plus de rappel une fois activées.
+  await page.reload();
+  await page.locator('#actualites').getByRole('tab', { name: 'Ma commune', includeHidden: true }).waitFor({ state: 'attached' });
+  await page.locator('#notifications h3').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('#actualites .notif-barre').isHidden(), true);
   await contexte.close();
 });
 
-test('autorisation refusée par le navigateur : l’interrupteur revient et le dit', opts, async () => {
+test('Personnalisation : deux interrupteurs enregistrés sur le serveur ; plus de bloc sur l’accueil', opts, async () => {
+  await enSuperAdmin(url, (c) => c.query('DELETE FROM push_abonnement WHERE endpoint = $1', [ENDPOINT]));
+  const { page, contexte } = await ouvrir('/notifs-a/');
+  assert.equal(await page.locator('.accueil #notifications').count(), 0, 'plus de bloc en bas de l’accueil');
+  await page.locator('#ouvrir-personnalisation').click();
+  const fenetre = page.locator('#personnalisation');
+  const commune = fenetre.getByRole('switch', { name: /Ma commune/ });
+  const territoire = fenetre.getByRole('switch', { name: /Territoire fictif notifs/ });
+  await commune.waitFor({ state: 'attached' });
+  assert.equal(await commune.isChecked(), false);
+  await commune.click();
+  await fenetre.getByText('Notifications activées : Ma commune.').waitFor();
+  assert.deepEqual(await abonnement(), { ma_commune: true, mon_territoire: false });
+  await territoire.click();
+  await fenetre.getByText('Notifications activées : Territoire fictif notifs.').waitFor();
+  assert.deepEqual(await abonnement(), { ma_commune: true, mon_territoire: true });
+  assert.equal(await territoire.isChecked(), true);
+  // Les autres communes : le lien ferme la fenêtre et ouvre « Changer de commune ».
+  await fenetre.getByRole('link', { name: 'les suivre' }).click();
+  await page.locator('#communes.ouvert').waitFor();
+  assert.equal(await fenetre.isVisible(), false);
+  await contexte.close();
+});
+
+test('autorisation refusée par le navigateur : rien n’est enregistré, et c’est dit', opts, async () => {
+  await enSuperAdmin(url, (c) => c.query('DELETE FROM push_abonnement WHERE endpoint = $1', [ENDPOINT]));
   const { page, contexte } = await ouvrir('/notifs-a/#actualites', { reponse: 'denied' });
   const barre = page.locator('#actualites .notif-barre');
-  const commune = barre.getByRole('switch', { name: 'Ma commune' });
-  await commune.click();
+  await barre.getByRole('button', { name: 'Activer' }).click();
   await barre.getByText('Notifications bloquées par le navigateur').waitFor();
-  assert.equal(await commune.isChecked(), false);
+  assert.equal(await abonnement(), null);
   await contexte.close();
 });
 
@@ -122,7 +134,7 @@ test('application installée : alertes proposées une fois, comme MAT', opts, as
   await fenetre.waitFor({ state: 'hidden' });
   assert.deepEqual(await abonnement(), { ma_commune: true, mon_territoire: true });
   await page.reload();
-  await page.locator('#notifications h2').waitFor();
+  await page.locator('#notifications h3').waitFor({ state: 'attached' });
   assert.equal(await page.locator('#proposer-notifs[open]').count(), 0, 'proposée une seule fois');
   await contexte.close();
 });
