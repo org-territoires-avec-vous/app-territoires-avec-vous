@@ -9,12 +9,14 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const ici = dirname(fileURLToPath(import.meta.url));
-const page = join(ici, 'presentation.html');
+const pages = ['presentation.html', 'assemblage.html'].map((p) => join(ici, p));
 const police = readFileSync(join(ici, '..', 'public', 'polices', 'nunito-variable-latin.woff2')).toString('base64');
 const bloc = `<style id="polices">@font-face{font-family:Nunito;font-style:normal;font-weight:200 1000;font-display:block;src:url(data:font/woff2;base64,${police}) format('woff2')}</style>`;
-const avant = readFileSync(page, 'utf8');
 const motif = /<style id="polices">[^<]*<\/style>/;
-if (!motif.test(avant)) throw new Error('bloc <style id="polices"> introuvable');
-const apres = avant.replace(motif, () => bloc);
-writeFileSync(page, apres);
-console.log(`police intégrée : ${(police.length / 1024).toFixed(0)} Ko de base64 ; page ${(avant.length / 1024).toFixed(0)} → ${(apres.length / 1024).toFixed(0)} Ko`);
+for (const page of pages) {
+  const avant = readFileSync(page, 'utf8');
+  if (!motif.test(avant)) throw new Error(`bloc <style id="polices"> introuvable dans ${page}`);
+  const apres = avant.replace(motif, () => bloc);
+  writeFileSync(page, apres);
+  console.log(`${page} : police intégrée, ${(avant.length / 1024).toFixed(0)} → ${(apres.length / 1024).toFixed(0)} Ko`);
+}

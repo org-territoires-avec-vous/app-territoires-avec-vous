@@ -133,3 +133,29 @@ des communes sont « choisies pour l’illustration », les lettres dans les
 pastilles ne sont pas des blasons, et les cartes d’agenda n’ont pas de titre (un
 titre inventé sous le nom d’une vraie commune se lirait comme une annonce : leçon
 du film de MAT, ADR-0050 de `app-mezieres`).
+
+## Second film : l’assemblage (`assemblage.html`, vertical 9:16, 23,3 s)
+
+Les 25 communes arrivent une à une et s’emboîtent jusqu’à former le territoire, puis le logo se dessine. Même architecture que le premier film (page = film, `filmSeek(t)` pur, aucune animation CSS).
+
+```bash
+# 1. contours (une fois) : DEUX fichiers, la CCTVL est à cheval sur le Loiret et le Loir-et-Cher
+#    (Beauce la Romaine, Binas, Saint-Laurent-des-Bois, Villermain sont dans le 41)
+node film/communes-svg.js communes-45.geojson communes-41.geojson   # → film/donnees/communes-cctvl.json + injection
+node film/integrer-police.js
+node film/planche.js --page=assemblage 1 3 7 12.4 16 23         # images fixes de contrôle
+node film/rendre-video.js --page=assemblage                      # → sortie/tav-assemblage-9x16.mp4 (crf 22, plafond 16 Mo)
+node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --entree=0.05 --sortie=0.3
+```
+
+| # | Durée | Ce qu’on voit | Ce qu’on lit |
+| --- | --- | --- | --- |
+| 1 | 2,2 s | La première commune arrive et se verrouille (éclair, secousse) | son nom, « 1 / 25 » |
+| 2 | 8,0 s | Les 24 autres, de plus en plus vite | le nom de la dernière, le compteur |
+| 3 | 2,3 s | Une onde de lumière ouest → est | « 25 communes » |
+| 4 | 3,3 s | Les couleurs se fondent en un dégradé, les frontières s’effacent | « Un seul territoire. » |
+| 5 | 7,5 s | Le logo se dessine | — |
+
+- Les **contours ne se retouchent pas à la main** : ce sont ceux de l’IGN, chaque maire connaît les siens. Loiret : `geo.api.gouv.fr` (fichier fourni par le porteur) ; Loir-et-Cher : `gregoiredavid/france-geojson` (d’après IGN ADMIN EXPRESS, licence ouverte Etalab), `geo.api.gouv.fr` étant injoignable depuis l’environnement de dev.
+- ⚠️ Le marqueur d’injection est `const DONNEES = /*COMMUNES*/…/*FIN*/` : un marqueur nu a d’abord été écrit dans le commentaire d’en-tête, qui le cite.
+- La durée (23,3 s) est celle de `s4-guitar.mp3` : la piste ne boucle pas, d’où des fondus quasi nuls pour ne pas manger son attaque.

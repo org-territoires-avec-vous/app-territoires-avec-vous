@@ -38,16 +38,22 @@ const args = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith
 }));
 const piste = process.argv.slice(2).find((a) => !a.startsWith('--'));
 if (!piste || !existsSync(piste)) {
-  console.error('Usage : node film/ajouter-musique.js <piste audio> [--format=16x9] [--fondu=2.5]');
+  console.error('Usage : node film/ajouter-musique.js <piste audio> [--format=16x9] [--fondu=2.5] [--entree=1.5] [--sortie=3]');
   process.exit(1);
 }
-const format = args.format || '16x9';
+const nomPage = args.page || 'presentation';
+const format = args.format || (nomPage === 'assemblage' ? '9x16' : '16x9');
 const FONDU = +(args.fondu || 2.5);        // s — raccord de boucle
+// Fondus d’entrée et de sortie. Une piste composée à la durée du film (assemblage)
+// a déjà son attaque et sa chute : un fondu de 1,5 s en entrée en mangerait le premier
+// accord, d’où --entree=0.05 --sortie=0.3 pour elle.
+const ENTREE = +(args.entree ?? 1.5);
+const SORTIE = +(args.sortie ?? 3);
 const REPRISE = +(args.reprise || 0);
 const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg';
 const FFPROBE = FFMPEG.replace(/ffmpeg$/, 'ffprobe');
-const film = join(ici, 'sortie', `tav-presentation-${format}.mp4`);
-const sortie = join(ici, 'sortie', `tav-presentation-${format}-musique.mp4`);
+const film = join(ici, 'sortie', `tav-${nomPage}-${format}.mp4`);
+const sortie = join(ici, 'sortie', `tav-${nomPage}-${format}-musique.mp4`);
 if (!existsSync(film)) {
   console.error(`✗ ${film} absent : lancer d’abord node film/rendre-video.js`);
   process.exit(1);
@@ -77,8 +83,8 @@ for (let i = 1; i < copies; i++) {
   chaine += `${prec}[${i + 1}:a:0]acrossfade=d=${FONDU}:c1=qsin:c2=qsin${lbl};`;
   prec = lbl;
 }
-const finFondu = Math.max(0, dFilm - 3);
-chaine += `${prec}atrim=0:${dFilm},asetpts=N/SR/TB,loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:d=1.5,afade=t=out:st=${finFondu}:d=3,aresample=48000[son]`;
+const finFondu = Math.max(0, dFilm - SORTIE);
+chaine += `${prec}atrim=0:${dFilm},asetpts=N/SR/TB,loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:d=${ENTREE},afade=t=out:st=${finFondu}:d=${SORTIE},aresample=48000[son]`;
 
 const r = spawnSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', film, ...entrees,
   '-filter_complex', chaine, '-map', '0:v:0', '-map', '[son]',

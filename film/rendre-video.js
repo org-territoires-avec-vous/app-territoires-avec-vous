@@ -3,6 +3,7 @@
 //   node film/rendre-video.js                      # 16:9, 30 i/s, film complet
 //   node film/rendre-video.js --de=40 --a=58       # un extrait (relecture rapide)
 //   node film/rendre-video.js --fps=25 --crf=22    # réglages ponctuels
+//   node film/rendre-video.js --page=assemblage    # le film court vertical
 //
 // Principe : Playwright ouvre la page, appelle filmSeek(i/FPS), photographie, et
 // pousse l’image dans ffmpeg par un TUYAU (-f image2pipe). Jamais sur le disque :
@@ -30,12 +31,19 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 // se projette (aucun plafond d’envoi, vu en grand) → crf bas. Un format destiné
 // aux messages (WhatsApp refuse au-delà d’environ 16 Mo) prendrait un crf plus
 // élevé et un plafond.
-const FORMATS = {
-  '16x9': { w: 1920, h: 1080, crf: 18, plafondMo: null, fichier: 'tav-presentation-16x9' },
+// Un film = une page ; chaque page a ses formats (le premier est celui par défaut).
+// Le vertical part par message et sur les réseaux : crf plus élevé et plafond de
+// 16 Mo (au-delà, WhatsApp refuse l’envoi).
+const PAGES = {
+  presentation: { '16x9': { w: 1920, h: 1080, crf: 18, plafondMo: null, fichier: 'tav-presentation-16x9' } },
+  assemblage: { '9x16': { w: 1080, h: 1920, crf: 22, plafondMo: 16, fichier: 'tav-assemblage-9x16' } },
 };
-const format = args.format || '16x9';
+const nomPage = args.page || 'presentation';
+const FORMATS = PAGES[nomPage];
+if (!FORMATS) throw new Error(`page inconnue : ${nomPage} (connues : ${Object.keys(PAGES).join(', ')})`);
+const format = args.format || Object.keys(FORMATS)[0];
 const F = FORMATS[format];
-if (!F) throw new Error(`format inconnu : ${format} (connus : ${Object.keys(FORMATS).join(', ')})`);
+if (!F) throw new Error(`format inconnu pour ${nomPage} : ${format} (connus : ${Object.keys(FORMATS).join(', ')})`);
 const FPS = +(args.fps || 30);
 const CRF = +(args.crf || F.crf);
 const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg';
@@ -55,7 +63,7 @@ const navigateur = await chromium.launch();
 const page = await navigateur.newPage({ viewport: { width: F.w, height: F.h }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
 
 // Aucune requête réseau : tout ce qui n’est pas la page elle-même est refusé et compté.
-const url = pathToFileURL(join(ici, 'presentation.html')).href;
+const url = pathToFileURL(join(ici, nomPage + '.html')).href;
 const refusees = [];
 await page.route('**/*', (r) => {
   if (r.request().url().split('?')[0] === url) return r.continue();

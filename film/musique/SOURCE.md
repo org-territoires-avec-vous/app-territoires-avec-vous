@@ -35,3 +35,16 @@ node film/ajouter-musique.js film/musique/piste-film-mat.m4a --fin=116.5 --repri
 # vers 15,5 s (introduction plus calme avant). Le raccord est au même niveau sonore
 # que le reste (±0,5 dB mesuré).
 ```
+
+## `s4-guitar.mp3` — film « assemblage »
+
+Fournie par le porteur le 19 décembre 2026. 23,3 s, aucune métadonnée.
+
+| | |
+| --- | --- |
+| Titre, auteur | **à renseigner** |
+| Source, licence, preuve | **à renseigner** — ⛔ pas de diffusion sans elles |
+
+```bash
+node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --entree=0.05 --sortie=0.3
+```
