@@ -13,6 +13,7 @@ import { interroger, ecrireFiche, presenterFiche } from '../lib/preremplissage.j
 import { notifierPublication } from '../lib/push.js';
 import { prefixeTerritoire, demanderEnvoi, verifierEnvoi, RefusFichier, USAGES_TERRITOIRE } from '../lib/fichiers.js';
 import { lireMedias } from './publications.js';
+import { vueGenerale } from '../lib/vue-generale.js';
 
 const I = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'i18n', 'fr.json'), 'utf8')).invitation;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,253}\.[^\s@]+$/;
@@ -54,6 +55,12 @@ export const ROUTES_TERRITOIRE = [
         return { statut: 200, corps: { email: v || null } };
       });
     },
+  },
+  {
+    // Vue générale du territoire : les chiffres de chaque commune et leurs totaux.
+    methode: 'get', chemin: '/api/admin/territoire/tableau',
+    roles: ['admin_territoire'],
+    traiter: (q) => vueGenerale(q),
   },
   {
     methode: 'get', chemin: '/api/admin/territoire/communes',

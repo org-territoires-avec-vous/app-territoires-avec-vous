@@ -3,6 +3,7 @@ import { withContext, avantContexte } from '../db/contexte.js';
 import { contexteAdmin } from '../lib/acces.js';
 import { prefixeCommune, verifierEnvoi, RefusFichier } from '../lib/fichiers.js';
 import { rapport, texteRapport } from '../lib/supervision.js';
+import { vueGenerale } from '../lib/vue-generale.js';
 
 const TYPES = { bug: 'Bug', amelioration: 'Demande d’amélioration' };
 
@@ -87,6 +88,12 @@ export const ROUTES_SUPERVISION = [
            FROM anomalie a JOIN utilisateur u ON u.id = a.auteur_id ORDER BY a.cree_le DESC LIMIT 200`,
       )).rows,
     }),
+  },
+  {
+    // Vue générale de la plateforme : tous les territoires, toutes les communes servies.
+    methode: 'get', chemin: '/api/admin/plateforme/tableau',
+    roles: ['super_admin'],
+    traiter: (q) => vueGenerale(q),
   },
   {
     // Le contenu du mail quotidien, à la demande.

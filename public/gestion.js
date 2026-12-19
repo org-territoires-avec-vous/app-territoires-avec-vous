@@ -429,7 +429,8 @@ function formulaireCategories(p, categories, st) {
 // Commune — Vue générale (décision 0040), comme l’administration de MAT :
 // fréquentation, ce qui attend la mairie, dernière activité.
 const ECRANS = { actualites: 'Actualités', agenda: 'Agenda', signaler: 'Signaler', mel: 'MEL', meteo: 'Météo', dechets: 'Déchets', mairie: 'Ma mairie',
-  idees: 'Vos idées', participer: 'Je participe', urbanisme: 'Urbanisme', communes: 'Communes du territoire', nouveautes: 'Nouveautés', 'guide-arrivee': 'Je viens d’emménager' };
+  idees: 'Vos idées', participer: 'Je participe', urbanisme: 'Urbanisme', communes: 'Communes du territoire', nouveautes: 'Nouveautés', 'guide-arrivee': 'Je viens d’emménager',
+  carburants: 'Carburants', services: 'Services du territoire', transports: 'Bus et trains', marches: 'Marchés', sorties: 'Événements', conseil: 'Conseil municipal', annuaire: 'Annuaire', personnalisation: 'Personnalisation', urgences: 'Urgences' };
 const ACTIONS = { 'idee.suite': 'Idée : suite donnée', 'signalement.categories': 'Catégories de signalement modifiées', 'signalement.lire': 'Signalement consulté',
   'signalement.traiter': 'Signalement traité', 'signalement.transmettre': 'Signalement transmis à l’intercommunalité', 'publication.creer': 'Actualité publiée', 'publication.archiver': 'Actualité archivée',
   'relais.ajouter': 'Actualité du territoire relayée', 'relais.retirer': 'Relais retiré', 'fiche.saisir': 'Fiche mairie modifiée', 'fiche.valider': 'Fiche mairie vérifiée',
@@ -486,6 +487,82 @@ CHARGEURS['onglet-tableau'] = async function tableau(p) {
           elt('span', { class: 'meta', texte: `${date(a.le)}${a.intervention ? ' · intervention de l’intercommunalité' : ''}` }))))
           : vide('Aucune action enregistrée.'))));
 };
+
+// ---------------------------------------------------------------------------
+// Vue générale de l’intercommunalité et de la plateforme (porteur, 19 décembre
+// 2026) : des chiffres qui parlent d’un coup d’œil — grandes tuiles illustrées,
+// tendance sur le mois précédent, visites par jour, classement des communes —
+// puis le détail commune par commune dans un tableau (qui sert aussi de
+// lecture sans graphique). Une seule couleur de barre : la longueur dit tout.
+const nombreFr = (n) => new Intl.NumberFormat('fr-FR').format(n);
+const pluriel = (n, un, plusieurs) => `${nombreFr(n)} ${n > 1 ? plusieurs : un}`;
+function tendance(actuel, precedent) {
+  if (!precedent) return actuel ? 'premier mois mesuré' : null;
+  const ecart = Math.round(((actuel - precedent) / precedent) * 100);
+  return ecart === 0 ? '= stable sur le mois précédent' : `${ecart > 0 ? '▲ +' : '▼ '}${ecart} % sur le mois précédent`;
+}
+const tuileChiffre = (icone, valeur, libelle, precision) => elt('li', {},
+  elt('span', { class: 'icone', 'aria-hidden': 'true', texte: icone }),
+  elt('span', { class: 'valeur', texte: nombreFr(valeur) }), elt('span', { class: 'libelle', texte: libelle }),
+  precision ? elt('span', { class: 'precision', texte: precision }) : null);
+const palmares = (lignes, valeur, unite) => {
+  const max = Math.max(1, ...lignes.map(valeur));
+  return elt('ol', { class: 'carte palmares' }, ...lignes.map((l) => elt('li', {},
+    elt('span', { class: 'nom', texte: l.nom }),
+    elt('span', { class: 'jauge', 'aria-hidden': 'true' }, elt('span', { style: `width:${Math.max(2, Math.round((valeur(l) / max) * 100))}%` })),
+    elt('span', { class: 'nombre', texte: unite(valeur(l)) }))));
+};
+const tableauDetail = (legende, entete, lignes) => elt('div', { class: 'defilement' },
+  elt('table', { class: 'detail' }, elt('caption', { texte: legende }),
+    elt('thead', {}, elt('tr', {}, ...entete.map(([t]) => elt('th', { scope: 'col', texte: t })))),
+    elt('tbody', {}, ...lignes.map((l) => elt('tr', {}, ...entete.map(([, f], i) => {
+      const v = f(l);
+      if (!i) return elt('th', { scope: 'row', texte: v });
+      return typeof v === 'number' ? elt('td', { class: 'n', texte: nombreFr(v) }) : elt('td', { texte: v ?? '' });
+    }))))));
+const pour100 = (l) => (l.population ? Math.round((l.installations / l.population) * 1000) / 10 : null);
+
+function vueGeneraleTerritoire(p, t, { plateforme = false } = {}) {
+  const x = t.totaux;
+  const max = Math.max(1, ...t.jours.map((j) => j.visites));
+  const barres = elt('div', { class: 'histogramme', 'aria-hidden': 'true' },
+    ...t.jours.map((j) => elt('span', { style: `height:${Math.max(2, Math.round((j.visites / max) * 100))}%`, title: `${j.jour} : ${j.visites}` })));
+  const evol = tendance(x.visites, x.visites_precedent);
+  const portee = plateforme ? `${pluriel(t.territoires.length, 'territoire', 'territoires')}, ${pluriel(x.communes, 'commune servie', 'communes servies')}` : pluriel(x.communes, 'commune servie', 'communes servies');
+  const equipees = t.communes.filter((c) => pour100(c) !== null).sort((a, b) => pour100(b) - pour100(a));
+  const colonnes = [['Commune', (l) => l.nom], ['Visites (30 j)', (l) => l.visites], ['Installations', (l) => l.installations], ['Abonnés', (l) => l.abonnes],
+    ['Signalements (30 j)', (l) => l.signalements], ['En attente > 7 j', (l) => l.attente], ['Idées (30 j)', (l) => l.idees], ['Questions à MEL (30 j)', (l) => l.mel], ['Actualités (30 j)', (l) => l.publications]];
+  remplir(p, elt('h2', { texte: 'Vue générale' }),
+    elt('p', { class: 'chapeau' }, elt('strong', { texte: `${pluriel(x.visites, 'visite', 'visites')} ces 30 derniers jours` }), ` · ${portee}${evol ? ` · ${evol}` : ''}`),
+    elt('div', { class: 'tableau-grille' },
+      elt('section', { class: 'bloc large' }, elt('h3', { texte: 'L’essentiel du mois' }),
+        elt('ul', { class: 'chiffres illustres' },
+          tuileChiffre('👀', x.visites, 'visites sur 30 jours', evol),
+          tuileChiffre('📲', x.installations, 'installations de l’application', x.population ? `${String(Math.round((x.installations / x.population) * 1000) / 10).replace('.', ',')} pour 100 habitants` : null),
+          tuileChiffre('🔔', x.abonnes, 'abonnés aux notifications de leur commune', `${nombreFr(x.abonnes_territoire)} aux actualités de l’intercommunalité`),
+          tuileChiffre('🚨', x.signalements, 'signalements reçus', x.attente ? `${nombreFr(x.attente)} en attente depuis plus de 7 jours` : 'aucun en attente depuis plus de 7 jours'),
+          tuileChiffre('💡', x.idees, 'idées déposées'),
+          tuileChiffre('👩‍💼', x.mel, 'questions posées à MEL'),
+          tuileChiffre('📣', x.publications, 'actualités publiées par les communes')),
+        elt('div', { class: 'carte' }, elt('p', { class: 'meta', texte: 'Visites par jour, toutes communes, 30 derniers jours (une visite = un appareil, une fois par jour).' }), barres)),
+      ...(plateforme ? [bloc('Territoires les plus actifs (visites, 30 jours)',
+        t.territoires.length ? palmares(t.territoires.slice(0, 10), (l) => l.visites, (n) => pluriel(n, 'visite', 'visites')) : vide('Aucun territoire ouvert.'))] : []),
+      bloc('Communes les plus actives (visites, 30 jours)',
+        t.communes.length ? palmares(t.communes.slice(0, 10), (l) => l.visites, (n) => pluriel(n, 'visite', 'visites')) : vide('Aucune commune servie pour l’instant.')),
+      bloc('Communes les mieux équipées (installations pour 100 habitants)',
+        equipees.length ? palmares(equipees.slice(0, 10), pour100, (n) => `${String(n).replace('.', ',')} pour 100`) : vide('Population des communes indisponible.')),
+      bloc('Écrans les plus ouverts (30 jours)',
+        t.ecrans.length ? palmares(t.ecrans.map((e) => ({ nom: ECRANS[e.ecran] ?? e.ecran, n: e.ouvertures })), (l) => l.n, (n) => pluriel(n, 'ouverture', 'ouvertures'))
+          : vide('Aucune ouverture d’écran enregistrée pour l’instant.')),
+      ...(plateforme ? [elt('section', { class: 'bloc large' }, elt('h3', { texte: 'Territoire par territoire' }),
+        tableauDetail('Chiffres des 30 derniers jours, par territoire', [['Territoire', (l) => l.nom], ['Communes', (l) => l.communes], ...colonnes.slice(1)], t.territoires))] : []),
+      elt('section', { class: 'bloc large' }, elt('h3', { texte: 'Commune par commune' }),
+        t.communes.length ? tableauDetail('Chiffres des 30 derniers jours, par commune', plateforme ? [colonnes[0], ['Territoire', (l) => l.territoire], ...colonnes.slice(1)] : colonnes, t.communes)
+          : vide('Aucune commune servie pour l’instant.'))));
+}
+
+CHARGEURS['onglet-territoire-tableau'] = async function tableauTerritoire(p) { vueGeneraleTerritoire(p, await api('territoire/tableau')); };
+CHARGEURS['onglet-plateforme-tableau'] = async function tableauPlateforme(p) { vueGeneraleTerritoire(p, await api('plateforme/tableau'), { plateforme: true }); };
 
 // ---------------------------------------------------------------------------
 // Commune — Boîte à idées (décision 0040), comme MAT : statut, réponse publique, masquage.

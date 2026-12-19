@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.61",
+    "date": "2026-12-19",
+    "points": [
+      "Console de l’intercommunalité : nouvel onglet « Vue générale » — visites, installations, abonnés, signalements, idées, questions à MEL et actualités de toutes les communes, en grandes tuiles illustrées, avec la tendance du mois, les visites par jour, le classement des communes et le détail commune par commune.",
+      "Console de la plateforme : la même vue générale, territoire par territoire, en premier onglet."
+    ]
+  },
+  {
     "version": "0.60",
     "date": "2026-12-19",
     "points": [

@@ -196,8 +196,16 @@ test('console de l’intercommunalité : communes, publication ciblée, archivag
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
   await page.goto(`${base}/gestion-b/admin`);
-  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Actualités du territoire', 'Services', 'Événements', 'MEL', 'Carburants', 'Déchetteries', 'Communes', 'Anomalie']);
+  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Actualités du territoire', 'Vue générale', 'Services', 'Événements', 'MEL', 'Carburants', 'Déchetteries', 'Communes', 'Anomalie']);
   await page.locator('#onglet-territoire-actualites').getByLabel('Titre', { exact: true }).waitFor();
+  // Vue générale du territoire : tuiles illustrées, classement, tableau commune par commune.
+  await page.getByRole('tab', { name: 'Vue générale' }).click();
+  const vg = page.locator('#onglet-territoire-tableau');
+  await vg.getByRole('heading', { name: 'L’essentiel du mois' }).waitFor();
+  assert.equal(await vg.locator('.chiffres.illustres > li').count(), 7);
+  const lignes = await vg.locator('table.detail tbody th').allInnerTexts();
+  assert.ok(lignes.includes('Gestion A') && lignes.includes('Gestion B'), 'toutes les communes servies du territoire');
+  await mesurer(page);
   await page.getByRole('tab', { name: 'Communes' }).click();
   const communes = page.locator('#onglet-communes');
   await communes.getByRole('heading', { name: 'Communes du territoire' }).waitFor();
@@ -266,7 +274,11 @@ test('console du super-admin : anomalies, supervision, territoires, pas d’ongl
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
   await page.goto(`http://127.0.0.1:${serveur.address().port}/admin`);
-  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Anomalies', 'Supervision', 'Territoires', 'Consoles des mairies', 'Règles du PLU']);
+  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Vue générale', 'Anomalies', 'Supervision', 'Territoires', 'Consoles des mairies', 'Règles du PLU']);
+  await page.locator('#onglet-plateforme-tableau').getByRole('heading', { name: 'Territoire par territoire' }).waitFor();
+  assert.ok(await page.locator('#onglet-plateforme-tableau table.detail').first().getByText('Territoire fictif onglets').count());
+  await mesurer(page);
+  await page.getByRole('tab', { name: 'Anomalies' }).click();
   await page.getByRole('heading', { name: 'Anomalies remontées par les admins' }).waitFor();
   await page.getByRole('tab', { name: 'Supervision' }).click();
   await page.locator('#onglet-supervision .rapport p').first().waitFor();

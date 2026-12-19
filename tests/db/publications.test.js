@@ -40,6 +40,7 @@ let pool; let serveur; let port;
 async function nettoyer(c) {
   await c.query('DELETE FROM publication WHERE territoire_id = ANY($1)', [[T1, T2]]);
   await c.query('DELETE FROM push_abonnement WHERE territoire_id = ANY($1)', [[T1, T2]]);
+  await c.query('DELETE FROM statistique_jour WHERE territoire_id = ANY($1)', [[T1, T2]]);
   await c.query('DELETE FROM commune_preference WHERE territoire_id = ANY($1)', [[T1, T2]]);
   await c.query('DELETE FROM domaine WHERE territoire_id = ANY($1)', [[T1, T2]]);
 }
@@ -290,4 +291,34 @@ test('« Ajouter aussi à l’agenda » : décoché par défaut, daté, dans l�
   assert.equal((await admin('T', '/api/admin/territoire/publications', { titre: 'Interco sans date', corps: 'X', agenda: true })).status, 400);
   const territoire = (await habitant('b', 'api/agenda/territoire')).corps.evenements.map((e) => e.id);
   assert.ok(territoire.includes(datee.corps.id) && territoire.includes(t.corps.id) && !territoire.includes(simple.corps.id));
+});
+
+test('vue générale : l’intercommunalité voit ses communes et leurs abonnés, jamais ceux d’un autre territoire', opts, async () => {
+  const avant = (await admin('T', '/api/admin/territoire/tableau')).corps;
+  const avantA = avant.communes.find((x) => x.nom === 'Pub A');
+  await enSuperAdmin(url, async (c) => {
+    await c.query(`INSERT INTO push_abonnement (territoire_id, commune_id, endpoint, cle_p256dh, cle_auth, ma_commune, mon_territoire) VALUES
+                     ($1, $2, 'https://push.essai.invalid/vg-a1', 'p', 'a', true, true), ($1, $2, 'https://push.essai.invalid/vg-a2', 'p', 'a', false, true),
+                     ($3, $4, 'https://push.essai.invalid/vg-c1', 'p', 'a', true, true)`, [T1, A, T2, C]);
+    await c.query(`INSERT INTO statistique_jour (territoire_id, commune_id, jour, cle, valeur)
+                   VALUES ($1, $2, (now() AT TIME ZONE 'Europe/Paris')::date, 'visite', 5) ON CONFLICT DO NOTHING`, [T1, A]);
+  });
+  const r = await admin('T', '/api/admin/territoire/tableau');
+  assert.equal(r.status, 200);
+  const noms = r.corps.communes.map((x) => x.nom);
+  assert.ok(noms.includes('Pub A') && noms.includes('Pub B') && !noms.includes('Pub C'), 'ses communes seulement');
+  const a = r.corps.communes.find((x) => x.nom === 'Pub A');
+  assert.equal(a.abonnes - avantA.abonnes, 1);
+  assert.equal(a.abonnes_territoire - avantA.abonnes_territoire, 2);
+  assert.ok(a.visites >= 5);
+  assert.equal(r.corps.jours.length, 30);
+  assert.equal(r.corps.totaux.abonnes_territoire - avant.totaux.abonnes_territoire, 2, 'rien de C');
+  assert.equal((await admin('A', '/api/admin/territoire/tableau')).status, 403, 'pas pour une mairie');
+  assert.equal((await admin('T', '/api/admin/plateforme/tableau')).status, 403, 'pas la plateforme');
+  // Une mairie, directement en base, ne lit pas les abonnés par commune.
+  const n = await enSuperAdmin(url, async (c) => {
+    await poserContexte(c, { role: 'admin_commune', territoire: T1, commune: A });
+    return (await c.query('SELECT count(*)::int AS n FROM app.abonnes_par_commune()')).rows[0].n;
+  });
+  assert.equal(n, 0);
 });
