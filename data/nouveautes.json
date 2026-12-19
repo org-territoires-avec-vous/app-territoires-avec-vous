@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.63",
+    "date": "2026-12-19",
+    "points": [
+      "Notifications : le contact de l’émetteur saisi sans « mailto: » faisait refuser tous les envois ; il est désormais complété automatiquement."
+    ]
+  },
+  {
     "version": "0.62",
     "date": "2026-12-19",
     "points": [
