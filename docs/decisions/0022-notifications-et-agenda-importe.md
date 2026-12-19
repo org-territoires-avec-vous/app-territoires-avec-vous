@@ -8,3 +8,7 @@
   - Publications programmées : une seule requête atomique les publie (`app.publier_programmees`) ; seules celles qu’elle a publiées sont notifiées, donc une fois, même à plusieurs instances.
   - Agenda iCal : événements identifiés par leur UID, non modifiables à la main (déclencheur : seuls l’import et le super-admin y touchent). Une source en panne ne retire rien et l’état de l’import nomme la panne ; un événement retiré de la source est retiré de l’agenda.
 - **Conséquences** : l’abonnement réel au service push du navigateur se vérifie en recette (réseau) ; en CI, le service push est simulé. Les heures sans fuseau d’un agenda iCal sont lues à l’heure de Paris.
+- **Complément (19 décembre 2026)** — signalé en recette : une publication « sans notification », sans pastille, et aucun moyen visible de s’abonner.
+  - Cause : clés `VAPID_*` absentes sur Render ⇒ `api/push/cle` en 503, le bloc « Notifications » de l’accueil se **masquait** en silence et rien n’était envoyé. Le bloc dit désormais « pas encore disponibles ».
+  - La console affiche le bilan de l’envoi (`notification` de la réponse) : non demandée, non configurée, aucun abonné, échec, ou N abonnés. Un « Publication enregistrée » seul se lisait comme un envoi réussi.
+  - Pastille « non lues » sur la tuile Actualités, comme MAT (`refreshActusBadge`) : identifiants des deux onglets non vus sur l’appareil (`tav_actus_vues:<chemin>`), marqués vus à l’ouverture de l’écran ; `setAppBadge` sur l’icône installée (page et service worker).
