@@ -181,6 +181,30 @@ function choixMedias(prefixe) {
 
 // Commune — Actualités et agenda.
 const TYPES = [['actualite', 'Actualité'], ['evenement', 'Événement (agenda)']];
+// Date et lieu d’une publication : un événement en a toujours ; une actualité
+// seulement si « Ajouter aussi à l’agenda » est cochée (comme MAT, décochée par
+// défaut). Les champs n’apparaissent que lorsqu’ils servent.
+function blocAgenda(prefixe) {
+  const agenda = interrupteur(`${prefixe}-agenda`, 'Ajouter aussi à l’agenda', false);
+  const dates = elt('div', { class: 'bloc-agenda', hidden: true },
+    champ(`${prefixe}-debut`, 'Date et heure', entree(`${prefixe}-debut`, { type: 'datetime-local' }), 'Obligatoire pour paraître dans l’agenda.'),
+    champ(`${prefixe}-lieu`, 'Lieu (facultatif)', entree(`${prefixe}-lieu`, { maxlength: 300 })));
+  let form = null;
+  const type = () => form?.querySelector(`#${prefixe}-type`)?.value;
+  const coche = () => agenda.querySelector('input').checked;
+  const maj = () => { agenda.hidden = type() === 'evenement'; dates.hidden = !(type() === 'evenement' || coche()); };
+  return {
+    champs: [agenda, dates],
+    brancher: (f) => { form = f; f.addEventListener('change', maj); maj(); },
+    valeurs: () => {
+      if (dates.hidden) return { debut: null, lieu: null, agenda: false };
+      const debut = dates.querySelector(`#${prefixe}-debut`).value;
+      return { debut: debut ? new Date(debut).toISOString() : null, lieu: dates.querySelector(`#${prefixe}-lieu`).value.trim() || null, agenda: type() === 'actualite' };
+    },
+    manque: () => !dates.hidden && !dates.querySelector(`#${prefixe}-debut`).value,
+  };
+}
+
 const STATUTS_PUB = { brouillon: 'brouillon', programmee: 'programmée', publiee: 'publiée', archivee: 'archivée' };
 
 CHARGEURS['onglet-actualites'] = async function actualites(p) {
@@ -188,19 +212,20 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
   const prefs = await api('preferences');
   const st = etat('actualites-etat');
   const medias = choixMedias('pub');
+  const quand = blocAgenda('pub');
   const form = elt('form', { id: 'publier', novalidate: true },
     elt('h3', { texte: 'Publier' }),
     champ('pub-type', 'Type', choixListe('pub-type', TYPES, 'actualite')),
     champ('pub-titre', 'Titre', entree('pub-titre', { maxlength: 200, required: true })),
     champ('pub-corps', 'Texte', zoneTexte('pub-corps', { maxlength: 20000, required: true })),
-    champ('pub-debut', 'Date et heure de l’événement', entree('pub-debut', { type: 'datetime-local' }), 'Obligatoire pour un événement.'),
-    champ('pub-lieu', 'Lieu', entree('pub-lieu', { maxlength: 300 })),
+    ...quand.champs,
     champ('pub-le', 'Publier plus tard (facultatif)', entree('pub-le', { type: 'datetime-local' }), 'Vide : publiée tout de suite.'),
     ...medias.champs,
     // Cochée par défaut (porteur, 19 décembre 2026) : une publication prévient ses abonnés.
     interrupteur('pub-notifier', 'Envoyer une notification aux abonnés « Ma commune »', true),
     interrupteur('pub-brouillon', 'Garder en brouillon', false),
     elt('button', { type: 'submit' }, 'Publier'));
+  quand.brancher(form);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = (id) => document.getElementById(id).value.trim();
@@ -209,13 +234,13 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
     }
     const corps = {
       type: v('pub-type'), titre: v('pub-titre'), corps: v('pub-corps'),
-      debut: v('pub-debut') ? new Date(v('pub-debut')).toISOString() : null,
-      lieu: v('pub-lieu') || null,
+      ...quand.valeurs(),
       publie_le: v('pub-le') ? new Date(v('pub-le')).toISOString() : null,
       notifier: document.getElementById('pub-notifier').checked,
       brouillon: document.getElementById('pub-brouillon').checked,
     };
     if (!corps.titre || !corps.corps) { st.textContent = 'Indiquez un titre et un texte.'; return; }
+    if (quand.manque()) { st.textContent = 'Indiquez la date et l’heure.'; document.getElementById('pub-debut').focus(); return; }
     agir(st, (r) => bilanNotification('Publication enregistrée.', r, corps.notifier), async () => {
       const { envoyerPhoto, envoyerFichier } = await import('./compression.js');
       corps.photos = [];
@@ -1162,24 +1187,29 @@ CHARGEURS['onglet-territoire-actualites'] = async function actusTerritoire(p) {
   }
   // Mêmes médias qu’une commune (décision 0041) : photos décrites, vidéo sous engagement.
   const medias = choixMedias('pt');
+  const quand = blocAgenda('pt');
   const form = elt('form', { id: 'publier-territoire', novalidate: true },
     champ('pt-type', 'Type', choixListe('pt-type', TYPES, 'actualite')),
     champ('pt-titre', 'Titre', entree('pt-titre', { maxlength: 200 })),
     champ('pt-corps', 'Texte', zoneTexte('pt-corps', { maxlength: 20000 })),
+    ...quand.champs,
     ...medias.champs,
     cibles,
     // Cochée par défaut (porteur, 19 décembre 2026) : une publication prévient ses abonnés.
     interrupteur('pt-notifier', 'Envoyer une notification aux abonnés « Intercommunalité »', true),
     elt('button', { type: 'submit' }, 'Publier'));
+  quand.brancher(form);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const v = (id) => document.getElementById(id).value.trim();
     if (!v('pt-titre') || !v('pt-corps')) { st.textContent = 'Indiquez un titre et un texte.'; return; }
+    if (quand.manque()) { st.textContent = 'Indiquez la date et l’heure.'; document.getElementById('pt-debut').focus(); return; }
     if (medias.video() && !medias.engagee()) {
       st.textContent = 'Cochez l’engagement d’accessibilité pour publier une vidéo.'; document.getElementById('pt-engagement').focus(); return;
     }
     const corps = {
       type: v('pt-type'), titre: v('pt-titre'), corps: v('pt-corps'),
+      ...quand.valeurs(),
       communes: [...cibles.querySelectorAll('input:checked')].map((x) => x.value),
       notifier: document.getElementById('pt-notifier').checked,
     };

@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.60",
+    "date": "2026-12-19",
+    "points": [
+      "« ❤️ J’aime » sur les actualités, comme dans MAT : le compteur s’affiche, et votre téléphone retient ce que vous avez aimé.",
+      "Publier : « Ajouter aussi à l’agenda » (décochée par défaut) range une actualité datée dans l’agenda ; la date et le lieu n’apparaissent que lorsqu’ils servent."
+    ]
+  },
+  {
     "version": "0.59",
     "date": "2026-12-19",
     "points": [

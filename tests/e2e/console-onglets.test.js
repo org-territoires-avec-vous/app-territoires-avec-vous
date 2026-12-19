@@ -121,6 +121,17 @@ test('console de la commune : onglets, publication, fiche de la mairie', opts, a
   // par erreur s’affiche en vignette et se retire avant l’envoi.
   await page.getByRole('tab', { name: 'Actualités' }).click();
   assert.equal(await page.getByRole('switch', { name: /Envoyer une notification/ }).isChecked(), true, 'notification cochée par défaut');
+  // « Ajouter aussi à l’agenda » (comme MAT) : décochée ; la date n’apparaît que si elle sert.
+  const agenda = page.getByRole('switch', { name: 'Ajouter aussi à l’agenda' });
+  assert.equal(await agenda.isChecked(), false, 'agenda décoché par défaut');
+  assert.equal(await page.locator('#pub-debut').isVisible(), false, 'pas de date pour une simple actualité');
+  await agenda.click();
+  assert.ok(await page.locator('#pub-debut').isVisible());
+  await agenda.click();
+  await page.locator('#pub-type').selectOption('evenement');
+  assert.ok(await page.locator('#pub-debut').isVisible(), 'un événement a toujours sa date');
+  assert.equal(await agenda.isVisible(), false, 'case inutile pour un événement');
+  await page.locator('#pub-type').selectOption('actualite');
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   await page.locator('#pub-photos').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer: png }, { name: 'b.png', mimeType: 'image/png', buffer: png }]);
   assert.equal(await page.locator('#onglet-actualites .apercus-photos img').count(), 2, 'vignettes des photos choisies');

@@ -259,3 +259,35 @@ test('agenda iCal : importé, visible, non modifiable ; une panne ne retire rien
   const titres = (await habitant('a', 'api/agenda')).corps.evenements.filter((e) => e.importe).map((e) => e.titre);
   assert.deepEqual(titres, ['Concert de Noël']);
 });
+
+test('« J’aime » : +1 / −1 sans descendre sous 0 ; ni brouillon, ni autre territoire', opts, async () => {
+  const p = await admin('A', '/api/admin/publications', { titre: 'À aimer', corps: 'X' });
+  const aimer = (commune, id, aime) => habitant(commune, `api/publications/${id}/jaime`, { aime });
+  assert.deepEqual((await aimer('a', p.corps.id, true)).corps, { jaime: 1 });
+  assert.deepEqual((await aimer('b', p.corps.id, true)).corps, { jaime: 2 }, 'même territoire : aimable depuis B');
+  assert.deepEqual((await aimer('a', p.corps.id, false)).corps, { jaime: 1 });
+  await aimer('a', p.corps.id, false);
+  assert.deepEqual((await aimer('a', p.corps.id, false)).corps, { jaime: 0 }, 'jamais sous 0');
+  assert.equal((await aimer('c', p.corps.id, true)).status, 404, 'autre territoire');
+  const brouillon = await admin('A', '/api/admin/publications', { titre: 'Brouillon aimé', corps: 'X', brouillon: true });
+  assert.equal((await aimer('a', brouillon.corps.id, true)).status, 404);
+  assert.equal((await habitant('a', `api/publications/${p.corps.id}/jaime`, { aime: 'oui' })).status, 400);
+  await aimer('a', p.corps.id, true);
+  assert.equal((await habitant('a', 'api/publications')).corps.publications.find((x) => x.id === p.corps.id).jaime, 1);
+});
+
+test('« Ajouter aussi à l’agenda » : décoché par défaut, daté, dans l’agenda et dans celui du territoire', opts, async () => {
+  const debut = new Date(Date.now() + 2 * 86400_000).toISOString();
+  const simple = await admin('A', '/api/admin/publications', { titre: 'Actu simple', corps: 'X', debut });
+  const datee = await admin('A', '/api/admin/publications', { titre: 'Actu à l’agenda', corps: 'X', debut, agenda: true });
+  assert.equal(datee.status, 201);
+  assert.equal((await admin('A', '/api/admin/publications', { titre: 'Sans date', corps: 'X', agenda: true })).status, 400);
+  const agenda = (await habitant('a', 'api/agenda')).corps.evenements.map((e) => e.id);
+  assert.ok(agenda.includes(datee.corps.id) && !agenda.includes(simple.corps.id));
+  assert.ok(ids(await habitant('a', 'api/publications')).includes(datee.corps.id), 'reste une actualité');
+  const t = await admin('T', '/api/admin/territoire/publications', { titre: 'Actu interco à l’agenda', corps: 'X', debut, lieu: 'Salle', agenda: true });
+  assert.equal(t.status, 201);
+  assert.equal((await admin('T', '/api/admin/territoire/publications', { titre: 'Interco sans date', corps: 'X', agenda: true })).status, 400);
+  const territoire = (await habitant('b', 'api/agenda/territoire')).corps.evenements.map((e) => e.id);
+  assert.ok(territoire.includes(datee.corps.id) && territoire.includes(t.corps.id) && !territoire.includes(simple.corps.id));
+});
