@@ -65,7 +65,7 @@ function carte(p) {
   }
   // Vidéo : jamais en lecture automatique, rien de chargé avant le clic.
   const video = p.video ? [el('video', { src: p.video, controls: '', preload: 'none', playsinline: '' })] : [];
-  return el('article', { class: 'publication' },
+  return el('article', { class: 'publication', 'data-publication': p.id },
     ...(p.commune ? [el('p', { class: 'source', texte: p.commune })] : []),
     el('h3', { texte: p.titre }),
     el('p', { class: 'date', texte: p.publie_le ? `Publié le ${dateFr(p.publie_le)}` : '' }),
@@ -182,7 +182,16 @@ function pastilleActus(ids) {
 async function actualites() {
   const zone = $('#actualites');
   if (!zone) return;
-  const [commune, territoire] = await Promise.all([json('api/publications'), json('api/publications?onglet=territoire')]);
+  let commune; let territoire;
+  try {
+    [commune, territoire] = await Promise.all([json('api/publications'), json('api/publications?onglet=territoire')]);
+  } catch {
+    // Jamais un écran vide (recette, 19 décembre 2026) : la panne est dite, et on peut réessayer.
+    const reessayer = el('button', { type: 'button', texte: 'Réessayer' });
+    reessayer.addEventListener('click', () => { lectures.delete('api/publications'); lectures.delete('api/publications?onglet=territoire'); zone.replaceChildren(); actualites().catch(() => {}); });
+    zone.replaceChildren(el('h2', { texte: 'Actualités' }), el('p', { texte: INDISPONIBLE }), reessayer);
+    return;
+  }
   const ids = [...new Set([...commune.publications, ...territoire.publications].map((p) => p.id))];
   const marquerVues = () => { try { localStorage.setItem(CLE_ACTUS_VUES, JSON.stringify(ids)); } catch { /* pastille gardée */ } pastilleActus(ids); };
   if (document.body.dataset.ecran === 'actualites') marquerVues(); else pastilleActus(ids);
@@ -198,6 +207,22 @@ async function actualites() {
     { id: 'suivies', libelle: 'Communes suivies', charger: (p) => { panneauSuivies(p).catch(() => {}); } },
   ]));
   document.addEventListener('tav:suivies', () => panneauSuivies($('#panneau-suivies')).catch(() => {}));
+  allerPublication();
+  window.addEventListener('hashchange', allerPublication);
+}
+
+// Notification touchée (#publication-<id>) : l’onglet qui la contient est
+// choisi et la publication amenée à l’écran, une fois les actualités chargées.
+function allerPublication() {
+  const m = /^#publication-([0-9a-f-]{36})$/i.exec(location.hash);
+  const article = m && document.querySelector(`#actualites article[data-publication="${m[1]}"]`);
+  if (!article) return;
+  const panneau = article.closest('[role="tabpanel"]');
+  if (panneau?.hidden) document.getElementById(panneau.getAttribute('aria-labelledby'))?.click();
+  article.classList.add('visee');
+  article.tabIndex = -1;
+  article.scrollIntoView({ block: 'start' });
+  article.focus({ preventScroll: true });
 }
 
 // Les communes du territoire (décision 0037) : passer de l’une à l’autre (un
@@ -557,6 +582,8 @@ async function agenda() {
     ...(e.debut ? [pave(e.debut)] : []),
     el('div', { class: 'evenement-corps' },
       el('h3', { texte: e.titre }),
+      // La première photo de la publication (recette : « je pensais que la photo serait reprise »).
+      ...(e.photos?.[0]?.url ? [el('img', { class: 'evenement-photo', src: e.photos[0].url, alt: e.photos[0].alt ?? '', loading: 'lazy' })] : []),
       el('p', { class: 'date', texte: e.debut ? quand(e.debut) : 'Date indisponible' }),
       ...(origine ? [el('p', { class: 'origine' }, el('span', { 'aria-hidden': 'true', texte: '🏘️ ' }), origine)] : []),
       ...(e.lieu ? [el('p', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), `Lieu : ${e.lieu}`)] : []),
@@ -2476,7 +2503,7 @@ function ecrans() {
       document.dispatchEvent(new CustomEvent('tav:ecran', { detail: ecran.id }));
       if (ecran.id === 'urbanisme') carte3d();
       const titre = ecran.querySelector('h2');
-      if ((cible === ecran || !cible) && titre) { titre.tabIndex = -1; titre.focus({ preventScroll: true }); } else cible.scrollIntoView();
+      if ((cible === ecran || !cible) && titre) { titre.tabIndex = -1; titre.focus({ preventScroll: true }); } else cible?.scrollIntoView();
     } else {
       delete document.body.dataset.ecran;
       if (origine?.isConnected) { origine.focus(); origine.scrollIntoView({ block: 'center' }); }

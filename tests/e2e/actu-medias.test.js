@@ -44,6 +44,8 @@ before(async () => {
                      ($1, $2, 'commune', 'actualite', 'Fête du village', 'En images.', 'publiee', now(), $3, $4, true),
                      ($1, $2, 'commune', 'actualite', 'Marché', 'Une photo.', 'publiee', now() - interval '1 day', $5, NULL, false)`,
     [T, A, M.slice(0, 3), M[4], [M[3]]]);
+    await c.query(`INSERT INTO publication (territoire_id, commune_id, canal, type, titre, corps, statut, publie_le, debut, photos) VALUES
+                     ($1, $2, 'commune', 'evenement', 'Concert', 'Sur la place.', 'publiee', now(), now() + interval '3 days', $3)`, [T, A, [M[1], M[2]]]);
   });
   pool = creerPool(url);
   serveur = construireApp({ sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, pool, stockage }).listen(0);
@@ -82,5 +84,16 @@ test('galerie, photo seule et vidéo d’une actualité', opts, async () => {
   await page.addScriptTag({ path: AXE });
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((x) => `${x.id} : ${x.nodes.map((n) => n.target).join(', ')}`), []);
+  await contexte.close();
+});
+
+test('agenda : la première photo de la publication est reprise', opts, async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 390, height: 900 } });
+  await couperReseauExterne(contexte);
+  const page = await contexte.newPage();
+  await page.goto(`${base}/medias-a/#agenda`);
+  const concert = page.locator('#agenda article', { hasText: 'Concert' }).first();
+  await concert.waitFor();
+  assert.deepEqual(await concert.locator('img.evenement-photo').evaluateAll((l) => l.map((i) => i.alt)), ['Photo 2']);
   await contexte.close();
 });
