@@ -15,7 +15,7 @@
 import { ambiance, etatMairie, fetes, heureDeParis, heureFr, libelleJours, numeroJour, pictoMeteo } from './essentiel.js';
 import { feteDuJour, libelleFete } from './fete-du-jour.js';
 import { LIBELLES as CARBURANTS, ORDRE as ORDRE_CARBURANTS, ageJours, distanceFr, fraicheur, jourMoisFr, libelleAge, nomStation, ordonner, prixFr, releveFr } from './carburants.js';
-import { autourExact, estSupprime, etatTrafic, libelleJour, libelleLigne, planning, prochainsParDirection, quand as quandDepart, sansTempsReel, semaine, toutProchain } from './transports.js';
+import { aVenir, autourExact, estSupprime, etatTrafic, libelleJour, libelleLigne, planning, prochainsParDirection, quand as quandDepart, sansTempsReel, semaine, toutProchain } from './transports.js';
 
 const enregistrement = 'serviceWorker' in navigator
   ? navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => null)
@@ -182,17 +182,25 @@ const dateLongue = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', 
 async function services() {
   const zone = $('#services');
   if (!zone) return;
-  let r;
-  try { r = await json('api/services'); } catch {
+  let base;
+  try { base = await json('api/services'); } catch {
     zone.replaceChildren(el('h2', { texte: 'Services du territoire' }), el('p', { texte: INDISPONIBLE })); return;
   }
-  const km = (d) => `${String(d).replace('.', ',')} km`;
+  // « Autour de moi » (décision 0075) : lieux mesurés depuis la position,
+  // services rangés du plus proche au plus loin dans leur catégorie ; un
+  // service itinérant ou sans lieu situé n’a pas de distance : en fin de liste.
+  let r = base; let avis = '';
+  const depuis = () => (r.autour === 'moi' ? 'de vous' : 'de la mairie');
   const lieu = (l) => el('li', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }),
-    l.itinerant ? `${l.libelle} (service itinérant)` : l.distance_km === null ? l.libelle : `${l.libelle}, à ${km(l.distance_km)} de la mairie`);
+    l.itinerant ? `${l.libelle} (service itinérant)` : l.distance_km === null ? l.libelle : `${l.libelle}, à ${kmFr(l.distance_km)} ${depuis()}`);
+  const plusProche = (s) => {
+    const d = s.lieux.filter((l) => !l.itinerant && l.distance_km !== null).map((l) => l.distance_km);
+    return d.length ? Math.min(...d) : Infinity;
+  };
   const fiche = (s) => el('article', { class: 'publication service' },
     el('h4', { texte: s.nom }),
     ...(s.description ? [el('p', { texte: s.description })] : []),
-    el('ul', { class: 'lieux' }, ...s.lieux.map(lieu)),
+    el('ul', { class: 'lieux' }, ...(r.autour === 'moi' ? [...s.lieux].sort((a, b) => (a.itinerant || a.distance_km === null ? Infinity : a.distance_km) - (b.itinerant || b.distance_km === null ? Infinity : b.distance_km)) : s.lieux).map(lieu)),
     s.horaires
       ? el('p', {}, el('strong', { texte: `Horaires (mis à jour le ${dateLongue(s.horaires_maj_le)}) : ` }), s.horaires)
       : el('p', { texte: 'Jours et horaires : renseignez-vous auprès du service.' }),
@@ -201,12 +209,33 @@ async function services() {
       ...(s.email ? [el('a', { href: `mailto:${s.email}` }, el('span', { 'aria-hidden': 'true', texte: '✉️ ' }), s.email)] : []),
       ...(s.site ? [el('a', { href: s.site, rel: 'noopener' }, el('span', { 'aria-hidden': 'true', texte: '🔗 ' }), `Page du service ${s.nom}`)] : []),
       ...(!s.telephone && !s.email && !s.site ? ['Contact du service : non indiqué ; la mairie peut vous orienter.'] : [])));
-  const groupes = Object.entries(r.categories).map(([code, libelle]) => [libelle, r.services.filter((s) => s.categorie === code)]).filter(([, l]) => l.length);
+  const etat = el('p', { role: 'status', class: 'aide' });
+  const contenu = el('div', {});
+  const afficher = () => {
+    const groupes = Object.entries(r.categories).map(([code, libelle]) => {
+      const liste = r.services.filter((s) => s.categorie === code);
+      if (r.autour === 'moi') liste.sort((a, b) => plusProche(a) - plusProche(b) || a.nom.localeCompare(b.nom, 'fr'));
+      return [libelle, liste];
+    }).filter(([, l]) => l.length);
+    const sansDistance = r.services.filter((s) => plusProche(s) === Infinity).length;
+    etat.textContent = [avis, r.autour === 'moi'
+      ? `Services rangés du plus proche au plus loin de vous, à vol d’oiseau.${sansDistance ? ` ${sansDistance} service${sansDistance > 1 ? 's' : ''} itinérant${sansDistance > 1 ? 's' : ''} ou sans lieu situé : sans distance, en fin de liste.` : ''}`
+      : ''].filter(Boolean).join(' ');
+    contenu.replaceChildren(...groupes.flatMap(([libelle, liste]) => [el('h3', { texte: libelle }), ...liste.map(fiche)]));
+  };
+  if (!base.services.length) {
+    zone.replaceChildren(el('h2', { texte: 'Services du territoire' }),
+      el('p', { texte: `Les services de ${base.territoire ?? 'l’intercommunalité'} ouverts aux habitants de la commune.` }),
+      el('div', { class: 'etat-vide' }, el('p', { texte: 'Aucun service de l’intercommunalité n’est encore renseigné pour la commune.' })));
+    return;
+  }
+  const filtres = ouChercher('services', { api: 'services', avis: 'Position indisponible : distances depuis la mairie.', etat,
+    montrer: (x, a) => { r = x ?? base; avis = a; afficher(); } });
   zone.replaceChildren(
     el('h2', { texte: 'Services du territoire' }),
-    el('p', { texte: `Les services de ${r.territoire ?? 'l’intercommunalité'} ouverts aux habitants de la commune.` }),
-    ...(groupes.length ? groupes.flatMap(([libelle, liste]) => [el('h3', { texte: libelle }), ...liste.map(fiche)])
-      : [el('div', { class: 'etat-vide' }, el('p', { texte: 'Aucun service de l’intercommunalité n’est encore renseigné pour la commune.' }))]));
+    el('p', { texte: `Les services de ${base.territoire ?? 'l’intercommunalité'} ouverts aux habitants de la commune.` }),
+    el('div', { class: 'filtres' }, filtres), etat, contenu);
+  afficher();
 }
 
 // Associations et entreprises (T31, décision 0068) : lues sur le site de la
@@ -531,9 +560,13 @@ async function marches() {
   const r = await json('api/marches').catch(() => null);
   const titre = el('h2', { texte: 'Marchés' });
   if (!r) { zone.replaceChildren(titre, el('p', { texte: INDISPONIBLE })); return; }
+  // « Autour de moi » (décision 0075) : la distance se dit depuis vous, y compris pour la commune de l’adresse.
+  let deVous = false;
   const origine = (m) => {
-    if (m.ici) return `${m.commune} (ma commune)`;
-    return m.distance_km === null ? m.commune : `${m.commune}, à ${String(m.distance_km).replace('.', ',')} km`;
+    const nom = m.ici ? `${m.commune} (ma commune)` : m.commune;
+    if (deVous) return m.distance_km === null ? `${nom}, distance inconnue` : `${nom}, à ${kmFr(m.distance_km)} de vous`;
+    if (m.ici) return nom;
+    return m.distance_km === null ? m.commune : `${m.commune}, à ${kmFr(m.distance_km)}`;
   };
   const periode = (m) => (m.du ? `Du ${dateFr(`${m.du}T12:00:00Z`)} au ${dateFr(`${m.au}T12:00:00Z`)}` : 'Toute l’année');
   const jours = (m) => m.jours.map((j) => JOURS_MARCHE[j - 1]).join(', ');
@@ -563,24 +596,41 @@ async function marches() {
   const panneauCommune = (p) => p.replaceChildren(...rendre(r.marches.filter((m) => m.ici), false));
   // « Autour de nous » au rayon de la mairie (décision 0054) ; une distance
   // inconnue n’est jamais devinée : le marché reste dans « Tout le territoire ».
+  // « Autour de moi » (décision 0075) : le même rayon, mesuré depuis votre
+  // position ; un marché sans position connue sort du filtre, et il est compté.
   const panneauTerritoire = (p) => {
     const dansRayon = (m) => m.ici || (m.distance_km !== null && m.distance_km <= r.rayon_km);
-    let filtre = 'tout';
+    let filtre = 'tout'; let autour = null; let avis = '';
     const liste = el('div', {});
     const etat = el('p', { role: 'status', class: 'aide' });
     const afficher = () => {
-      const vus = filtre === 'tout' ? r.marches : r.marches.filter(dansRayon);
-      const inconnues = filtre === 'tout' ? 0 : r.marches.filter((m) => !m.ici && m.distance_km === null).length;
+      deVous = filtre === 'moi';
+      const source = filtre === 'moi' ? autour.marches : r.marches;
+      const vus = filtre === 'tout' ? source : filtre === 'moi'
+        ? source.filter((m) => m.distance_km !== null && m.distance_km <= r.rayon_km).sort((a, b) => a.distance_km - b.distance_km)
+        : source.filter(dansRayon);
+      const inconnues = filtre === 'tout' ? 0 : source.filter((m) => (filtre === 'moi' || !m.ici) && m.distance_km === null).length;
       liste.replaceChildren(...rendre(vus, true));
-      etat.textContent = `${vus.length} marché${vus.length > 1 ? 's' : ''}.`
-        + (inconnues ? ` ${inconnues} dont la distance est inconnue : voir « Tout le territoire ».` : '');
+      etat.textContent = [avis, `${vus.length} marché${vus.length > 1 ? 's' : ''}${filtre === 'moi' ? ` à ${r.rayon_km} km de vous au plus, à vol d’oiseau` : ''}.`
+        + (inconnues ? ` ${inconnues} dont la distance est inconnue : voir « Tout le territoire ».` : '')].filter(Boolean).join(' ');
     };
-    const choix = [['tout', 'Tout le territoire'], ['autour', `Autour de nous (${r.rayon_km} km)`]].map(([v, l]) => {
-      const b = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': String(v === filtre), texte: l });
-      b.addEventListener('click', () => { filtre = v; for (const x of choix) x.setAttribute('aria-pressed', String(x === b)); afficher(); });
+    const choix = [['tout', 'Tout le territoire', ''], ['autour', `Autour de nous (${r.rayon_km} km)`, '🏛️ '], ['moi', `Autour de moi (${r.rayon_km} km)`, '📍 ']].map(([v, l, i]) => {
+      const b = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': String(v === filtre) }, ...(i ? [el('span', { 'aria-hidden': 'true', texte: i })] : []), l);
+      b.addEventListener('click', async () => {
+        avis = '';
+        if (v === 'moi') {
+          etat.textContent = 'Recherche de votre position…';
+          try { autour = await lireAutour('marches', await positionDeLaVisite()); } catch {
+            autour = null; avis = 'Position indisponible : marchés autour de la mairie.';
+          }
+        }
+        filtre = v === 'moi' && !autour ? 'autour' : v;
+        choix.forEach((x, k) => x.setAttribute('aria-pressed', String(['tout', 'autour', 'moi'][k] === filtre)));
+        afficher();
+      });
       return b;
     });
-    p.replaceChildren(el('div', { class: 'choix-boutons', role: 'group', 'aria-label': 'Distance' }, ...choix), etat, liste);
+    p.replaceChildren(el('div', { class: 'filtres' }, groupeFiltre('marches', 'Où chercher', ...choix)), etat, liste);
     afficher();
   };
   zone.replaceChildren(titre, ...ongletsAria('marches-', 'Marchés', [
@@ -598,18 +648,23 @@ async function sorties() {
   const zone = $('#sorties');
   if (!zone) return;
   const titre = el('h2', { texte: 'Événements' });
-  const r = await json('api/sorties').catch(() => null);
-  if (!r) { zone.replaceChildren(titre, el('p', { texte: INDISPONIBLE })); return; }
-  const km = (d) => `${String(d).replace('.', ',')} km`;
+  const base = await json('api/sorties').catch(() => null);
+  if (!base) { zone.replaceChildren(titre, el('p', { texte: INDISPONIBLE })); return; }
+  // « Autour de moi » (décision 0075) : le rayon de la mairie, mesuré depuis
+  // votre position ; seuls les événements déjà lus pour le territoire existent.
+  let r = base; let avis = '';
   const pave = (d) => {
     const f = (o) => new Intl.DateTimeFormat('fr-FR', { ...o, timeZone: 'Europe/Paris' }).format(new Date(d));
     return el('div', { class: 'pave-date', 'aria-hidden': 'true' }, el('b', { texte: f({ day: 'numeric' }) }), el('span', { texte: f({ month: 'short' }).replace('.', '') }));
   };
   const origine = (e) => {
-    if (e.source === 'openagenda') return `${e.ville ?? 'Lieu'}, à ${km(e.distance_km)} — agenda « ${e.agenda} »`;
+    const moi = r.autour === 'moi';
+    if (e.source === 'openagenda') return `${e.ville ?? 'Lieu'}, à ${kmFr(e.distance_km)}${moi ? ' de vous' : ''} — agenda « ${e.agenda} »`;
     if (e.source === 'territoire') return e.commune ?? 'Intercommunalité';
-    if (e.ici) return `${e.commune} (ma commune)`;
-    return `${e.commune}, à ${km(e.distance_km)}`;
+    const nom = e.ici ? `${e.commune} (ma commune)` : e.commune;
+    if (moi) return e.distance_km === null ? nom : `${nom}, à ${kmFr(e.distance_km)} de vous`;
+    if (e.ici) return nom;
+    return `${e.commune}, à ${kmFr(e.distance_km)}`;
   };
   const carte = (e) => el('article', { class: 'publication evenement' }, pave(e.debut),
     el('div', { class: 'evenement-corps' },
@@ -618,20 +673,35 @@ async function sorties() {
       el('p', { class: 'origine' }, el('span', { 'aria-hidden': 'true', texte: '🏘️ ' }), origine(e)),
       ...(e.lieu ? [el('p', {}, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), `Lieu : ${e.lieu}`)] : []),
       ...(e.lien ? [el('p', {}, lienExterne(e.lien, 'Voir sur OpenAgenda'))] : [])));
-  const intro = el('p', { class: 'aide', texte: `Sorties et événements dans un rayon de ${r.rayon_km} km autour de ${r.commune ?? 'la mairie'}.` });
-  const notes = [];
-  if (!r.mairie_situee) notes.push('La position de la mairie n’est pas connue : seuls les événements de la commune s’affichent.');
-  if (!r.agendas.length) notes.push('Aucun agenda extérieur n’est encore suivi par l’intercommunalité : seules les manifestations du territoire s’affichent.');
-  for (const a of r.agendas.filter((x) => x.en_panne)) {
-    notes.push(`L’agenda « ${a.nom} » n’a pas pu être relu${a.lu_le ? ` : événements lus le ${dateHeureFr(a.lu_le)}` : ''}.`);
-  }
-  const etat = el('p', { role: 'status', class: 'aide', texte: `${r.evenements.length} événement${r.evenements.length > 1 ? 's' : ''} à venir.`
-    + (r.doublons ? ` ${r.doublons} doublon${r.doublons > 1 ? 's' : ''} écarté${r.doublons > 1 ? 's' : ''} (même jour, même titre).` : '') });
-  const sources = r.agendas.length
-    ? [el('p', { class: 'aide', texte: `Sources : agenda du territoire, et ${r.agendas.map((a) => `« ${a.nom} »`).join(', ')} (OpenAgenda).` })]
+  const intro = el('p', { class: 'aide' });
+  const notes = el('div', {});
+  const etat = el('p', { role: 'status', class: 'aide' });
+  const liste = el('div', {});
+  const afficher = () => {
+    const moi = r.autour === 'moi';
+    intro.textContent = moi
+      ? `Sorties et événements dans un rayon de ${r.rayon_km} km autour de vous, à vol d’oiseau.`
+      : `Sorties et événements dans un rayon de ${r.rayon_km} km autour de ${r.commune ?? 'la mairie'}.`;
+    const n = [];
+    if (moi) n.push('Seuls les événements lus pour le territoire s’affichent : loin de lui, la liste peut être incomplète.');
+    else if (!r.mairie_situee) n.push('La position de la mairie n’est pas connue : seuls les événements de la commune s’affichent.');
+    if (!r.agendas.length) n.push('Aucun agenda extérieur n’est encore suivi par l’intercommunalité : seules les manifestations du territoire s’affichent.');
+    for (const a of r.agendas.filter((x) => x.en_panne)) {
+      n.push(`L’agenda « ${a.nom} » n’a pas pu être relu${a.lu_le ? ` : événements lus le ${dateHeureFr(a.lu_le)}` : ''}.`);
+    }
+    notes.replaceChildren(...n.map((x) => el('p', { class: 'aide', texte: x })));
+    etat.textContent = [avis, `${r.evenements.length} événement${r.evenements.length > 1 ? 's' : ''} à venir.`
+      + (r.doublons ? ` ${r.doublons} doublon${r.doublons > 1 ? 's' : ''} écarté${r.doublons > 1 ? 's' : ''} (même jour, même titre).` : '')].filter(Boolean).join(' ');
+    liste.replaceChildren(...(r.evenements.length ? r.evenements.map(carte)
+      : [el('p', { texte: moi ? 'Aucun événement à venir autour de vous.' : 'Aucun événement à venir autour de nous.' })]));
+  };
+  const sources = base.agendas.length
+    ? [el('p', { class: 'aide', texte: `Sources : agenda du territoire, et ${base.agendas.map((a) => `« ${a.nom} »`).join(', ')} (OpenAgenda).` })]
     : [];
-  zone.replaceChildren(titre, intro, ...notes.map((n) => el('p', { class: 'aide', texte: n })), etat,
-    ...(r.evenements.length ? r.evenements.map(carte) : [el('p', { texte: 'Aucun événement à venir autour de nous.' })]), ...sources);
+  const filtres = ouChercher('sorties', { api: 'sorties', avis: 'Position indisponible : événements autour de la mairie.', etat,
+    montrer: (x, a) => { r = x ?? base; avis = a; afficher(); } });
+  zone.replaceChildren(titre, intro, el('div', { class: 'filtres' }, filtres), notes, etat, liste, ...sources);
+  afficher();
 }
 
 // Carburants (T29, décision 0058) : les stations dans le rayon de la mairie,
@@ -648,6 +718,51 @@ function groupeFiltre(ecran, nom, ...bs) {
   return el('div', { class: 'filtre' }, el('p', { id, class: 'libelle-choix', texte: nom }),
     el('div', { class: 'choix-boutons', role: 'group', 'aria-labelledby': id }, ...bs));
 }
+// Position de la visite (décision 0075) : obtenue par un « Autour de moi »,
+// gardée EN MÉMOIRE DE LA PAGE seulement (ni localStorage, ni cookie, ni cache
+// du service worker), 10 minutes au plus ; les autres écrans la réutilisent
+// sans redemander, un rechargement l’efface. Elle part arrondie à deux
+// décimales (≈ 1 km) ; la position exacte ne sert qu’ici (distance aux arrêts).
+// Une demande laissée sans réponse (ni accord ni refus) ne bloque pas l’écran :
+// au bout de 20 s, échec.
+const DUREE_POSITION_MS = 10 * 60_000;
+let positionVisite = null;
+const arrondie = (p) => ({ latitude: Math.round(p.latitude * 100) / 100, longitude: Math.round(p.longitude * 100) / 100 });
+function positionDeLaVisite() {
+  if (positionVisite && Date.now() - positionVisite.le < DUREE_POSITION_MS) return Promise.resolve(positionVisite);
+  return new Promise((ok, ko) => {
+    if (!navigator.geolocation) { ko(new Error('absente')); return; }
+    const delai = setTimeout(() => ko(new Error('sans réponse')), 20_000);
+    navigator.geolocation.getCurrentPosition((p) => {
+      clearTimeout(delai);
+      positionVisite = { latitude: p.coords.latitude, longitude: p.coords.longitude, le: Date.now() };
+      document.dispatchEvent(new CustomEvent('tav:position'));
+      ok(positionVisite);
+    }, (e) => { clearTimeout(delai); ko(e); }, { timeout: 10_000, maximumAge: 120_000 });
+  });
+}
+const lireAutour = (api, p) => json(api ? `api/${api}/autour` : 'api/autour', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(arrondie(p)) });
+// « Où chercher » (décisions 0058, 0075) : « Autour de la mairie » / « Autour
+// de moi ». `montrer(r, avis)` reçoit la réponse lue autour de la position, ou
+// null (la mairie) avec l’avis à dire : refus, absence ou panne ⇒ la mairie.
+function ouChercher(ecran, { api, avis, etat, montrer }) {
+  const moi = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': 'false' }, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), 'Autour de moi');
+  const mairie = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': 'true' }, el('span', { 'aria-hidden': 'true', texte: '🏛️ ' }), 'Autour de la mairie');
+  const mode = (m) => { moi.setAttribute('aria-pressed', String(m === 'moi')); mairie.setAttribute('aria-pressed', String(m !== 'moi')); };
+  moi.addEventListener('click', async () => {
+    etat.textContent = 'Recherche de votre position…';
+    try {
+      const r = await lireAutour(api, await positionDeLaVisite());
+      mode('moi'); montrer(r, '');
+    } catch {
+      mode('mairie'); montrer(null, avis);
+    }
+  });
+  mairie.addEventListener('click', () => { mode('mairie'); montrer(null, ''); });
+  return groupeFiltre(ecran, 'Où chercher', mairie, moi);
+}
+const kmFr = (d) => `${String(d).replace('.', ',')} km`;
+
 const CLE_CARBURANT = 'tav_carburant';
 const CLE_PRIX_CARBURANTS = `tav_carburants:${new URL('.', location.href).pathname}`;
 async function carburants() {
@@ -740,19 +855,11 @@ async function carburants() {
   const moi = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': 'false' }, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), 'Autour de moi');
   const mairie = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': 'true' }, el('span', { 'aria-hidden': 'true', texte: '🏛️ ' }), 'Autour de la mairie');
   const mode = (m) => { moi.setAttribute('aria-pressed', String(m === 'moi')); mairie.setAttribute('aria-pressed', String(m !== 'moi')); };
-  // Une demande laissée sans réponse (ni accord ni refus) ne bloque pas
-  // l’écran : au bout de 20 s, retour à la mairie.
-  const position = () => new Promise((ok, ko) => {
-    if (!navigator.geolocation) { ko(new Error('absente')); return; }
-    const delai = setTimeout(() => ko(new Error('sans réponse')), 20_000);
-    navigator.geolocation.getCurrentPosition((p) => { clearTimeout(delai); ok(p); }, (e) => { clearTimeout(delai); ko(e); }, { timeout: 10_000, maximumAge: 300_000 });
-  });
+  // La position de la visite (décision 0075) : demandée une fois, réutilisée.
   moi.addEventListener('click', async () => {
     etat.textContent = 'Recherche de votre position…';
     try {
-      const p = await position();
-      const r = await json('api/carburants/autour', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ latitude: Math.round(p.coords.latitude * 100) / 100, longitude: Math.round(p.coords.longitude * 100) / 100 }) });
+      const r = await lireAutour('carburants', await positionDeLaVisite());
       d = r; hors = null; avis = ''; mode('moi');
     } catch {
       avis = 'Position indisponible : stations autour de la mairie.'; mode('mairie');
@@ -809,18 +916,12 @@ async function transports() {
   const moi = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': 'false' }, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), 'Autour de moi');
   const mairie = el('button', { type: 'button', class: 'cat-btn', 'aria-pressed': 'true' }, el('span', { 'aria-hidden': 'true', texte: '🏛️ ' }), 'Autour de la mairie');
   const mode = (m) => { moi.setAttribute('aria-pressed', String(m === 'moi')); mairie.setAttribute('aria-pressed', String(m !== 'moi')); };
-  const position = () => new Promise((ok, ko) => {
-    if (!navigator.geolocation) { ko(new Error('absente')); return; }
-    const delai = setTimeout(() => ko(new Error('sans réponse')), 20_000);
-    navigator.geolocation.getCurrentPosition((p) => { clearTimeout(delai); ok(p); }, (e) => { clearTimeout(delai); ko(e); }, { timeout: 10_000, maximumAge: 120_000 });
-  });
   moi.addEventListener('click', async () => {
     etat.textContent = 'Recherche de votre position…';
     try {
-      const p = await position();
-      const r = await json('api/transports/autour', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ latitude: Math.round(p.coords.latitude * 100) / 100, longitude: Math.round(p.coords.longitude * 100) / 100 }) });
-      d = { ...r, arrets: autourExact(r.arrets, { latitude: p.coords.latitude, longitude: p.coords.longitude }) };
+      const p = await positionDeLaVisite();
+      const r = await lireAutour('transports', p);
+      d = { ...r, arrets: autourExact(r.arrets, p) };
       hors = null; avis = ''; mode('moi');
     } catch {
       avis = 'Position indisponible : arrêts autour de la mairie.'; mode('mairie');
@@ -903,6 +1004,97 @@ async function transports() {
   };
   zone.replaceChildren(titre, el('div', { class: 'filtres' }, groupeFiltre('transports', 'Où chercher', mairie, moi)), etat, contenu);
   afficher();
+}
+
+// Bandeau « Vous êtes à … » (décision 0075) : quand une position de la visite
+// tombe dans une autre commune que celle de l’adresse, l’accueil dit ce qui est
+// autour — prochains départs, marché du jour, déchetterie, station en tête de
+// liste — et propose l’application de cette commune si elle est sur la
+// plateforme. Il ne demande jamais la position lui-même (il suit un « Autour
+// de moi ») ; une donnée absente omet la ligne, aucune ligne : pas de bandeau ;
+// panne : pas de bandeau. Pas d’aria-live (lecture en rafale, ADR-0056 de MAT).
+// Fermé, il ne revient qu’avec une nouvelle position. Chaque ligne suit la
+// règle de son écran (une seule règle, ADR-0047 de MAT).
+const minutesHeure = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+function lignesAutour(r, p) {
+  const lignes = [];
+  const ici = maintenantParis();
+  const t = r.transports;
+  if (t?.arrets?.length) {
+    const arrets = autourExact(t.arrets, p);
+    for (const a of arrets) {
+      const prochains = aVenir(a.departs, ici).filter((x) => !estSupprime(x)).slice(0, 2);
+      if (!prochains.length) continue;
+      const depart = (x) => `${libelleLigne(x)} → ${x.destination ?? 'destination non précisée'} ${quandDepart(x, ici)}${etatTrafic(x) ? ` (${etatTrafic(x)})` : ''}`;
+      lignes.push(['transports', a.train ? '🚆' : '🚌', `${a.train ? `Gare de ${a.nom}` : a.nom}${a.distance_km === null ? '' : `, à ${kmFr(a.distance_km)}`} : ${prochains.map(depart).join(' ; ')}`]);
+      break;
+    }
+  }
+  const m = r.marches;
+  if (m?.marches?.length) {
+    const aujourdhui = m.marches
+      .filter((x) => x.distance_km !== null && x.distance_km <= m.rayon_km)
+      .flatMap((x) => x.passages.filter((y) => y.groupe === 'aujourdhui').map((y) => [x, y]))
+      .sort(([a], [b]) => a.distance_km - b.distance_km);
+    if (aujourdhui.length) {
+      const [x, y] = aujourdhui[0];
+      lignes.push(['marches', '🧺', `${x.nom} (${x.commune}), aujourd’hui de ${heureMarche(x.heure_debut)} à ${heureMarche(x.heure_fin)}, à ${kmFr(x.distance_km)}${y.annule ? ` — annulé ce jour-là : ${y.motif}` : ''}`]);
+    }
+  }
+  const d = r.dechetteries?.dechetteries?.find((x) => x.distance_km !== null);
+  if (d) {
+    const e = d.etat; const maintenant = minutesHeure(ici.heure);
+    const enCours = e.aujourdhui.find((x) => minutesHeure(x.ouverture) <= maintenant && maintenant < minutesHeure(x.fermeture));
+    const suivante = e.aujourdhui.find((x) => minutesHeure(x.ouverture) > maintenant);
+    const statut = e.fermeture ? `fermée exceptionnellement (${e.fermeture.motif})`
+      : e.ouverte && enCours ? `ouverte jusqu’à ${heureCourte(enCours.fermeture)}`
+        : suivante ? `fermée, ouvre à ${heureCourte(suivante.ouverture)}` : 'fermée pour aujourd’hui';
+    lignes.push(['dechets', '🏭', `${d.nom}, à ${kmFr(d.distance_km)} : ${statut}`]);
+  }
+  const c = r.carburants;
+  if (c?.stations?.length) {
+    let carburant = 'gazole';
+    try { const v = localStorage.getItem(CLE_CARBURANT); if (CARBURANTS[v]) carburant = v; } catch { /* gazole */ }
+    const v = ordonner(c.stations, carburant, 'prix').classees[0];
+    if (v) {
+      const age = libelleAge(ageJours(v.maj));
+      lignes.push(['carburants', '⛽', `${CARBURANTS[carburant]} : ${prixFr(v.prix)} — ${nomStation(v.station)}, à ${kmFr(v.station.distance_km)}, ${age.charAt(0).toLowerCase()}${age.slice(1)}`]);
+    }
+  }
+  return lignes;
+}
+let autourFerme = null;
+function autourIci() {
+  const zone = $('#autour-ici');
+  if (!zone) return Promise.resolve();
+  document.addEventListener('tav:position', async () => {
+    const p = positionVisite;
+    if (!p || autourFerme === p) return;
+    let r = null;
+    try { r = await lireAutour('', p); } catch { r = null; }
+    if (p !== positionVisite) return; // une position plus récente est arrivée entre-temps
+    const lignes = r && !r.meme_commune && r.commune ? lignesAutour(r, p) : [];
+    if (!lignes.length) { zone.hidden = true; zone.replaceChildren(); return; }
+    const nom = r.commune.nom;
+    const fermer = el('button', { type: 'button', class: 'autour-fermer', 'aria-label': `Fermer le bandeau « Vous êtes à ${nom} »` }, el('span', { 'aria-hidden': 'true', texte: '✕' }));
+    fermer.addEventListener('click', () => {
+      autourFerme = p; zone.hidden = true; zone.replaceChildren();
+      document.querySelector('.accueil a[href], .accueil button')?.focus();
+    });
+    const lien = r.commune.lien;
+    const versCommune = lien
+      ? el('p', { class: 'autour-lien' }, el('a', { href: lien.hote === location.hostname ? lien.chemin : `https://${lien.hote}${lien.chemin}` },
+        el('span', { 'aria-hidden': 'true', texte: '↗️ ' }), `Ouvrir l’application de ${nom}`))
+      : r.commune.territoire && !r.commune.servie ? el('p', { class: 'aide', texte: `${nom} n’a pas encore son application.` }) : '';
+    const bureau = window.matchMedia?.('(min-width: 1024px)').matches;
+    zone.replaceChildren(
+      el('div', { class: 'autour-entete' }, el('h2', { id: 'autour-ici-titre' }, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), `Vous êtes à ${nom}`), fermer),
+      el('ul', { class: 'autour-lignes' }, ...lignes.map(([cle, picto, texte]) => el('li', { 'data-ligne': cle }, el('span', { 'aria-hidden': 'true', texte: `${picto} ` }), texte))),
+      versCommune,
+      el('p', { class: 'aide', texte: `Distances à vol d’oiseau depuis votre position, arrondie à 1 km et jamais enregistrée.${bureau ? ' Sur un ordinateur, la position est souvent estimée par votre appareil.' : ''}` }));
+    zone.hidden = false;
+  });
+  return Promise.resolve();
 }
 
 async function bandeau() {
@@ -1379,12 +1571,12 @@ function etatSite(d) {
   const statut = e.fermeture ? `Fermée exceptionnellement (${e.fermeture.motif})` : e.ouverte ? 'Ouverte' : 'Fermée';
   return el('strong', { class: `etat-pastille ${e.ouverte && !e.fermeture ? 'ouverte' : 'fermee'}`, texte: statut });
 }
-function detailSite(d) {
+function detailSite(d, depuis = 'de la mairie') {
   const e = d.etat;
   return [
     el('p', { texte: e.aujourdhui.length ? `Aujourd’hui (${e.jour}) : ${plagesTexte(e.aujourdhui)}` : `Aujourd’hui (${e.jour}) : fermée` }),
     blocHoraires(d),
-    el('p', { class: 'adresse-site', texte: `📍 ${d.adresse}${d.distance_km === null ? '' : ` · à ${String(d.distance_km).replace('.', ',')} km de la mairie`}` }),
+    el('p', { class: 'adresse-site', texte: `📍 ${d.adresse}${d.distance_km === null ? '' : ` · à ${kmFr(d.distance_km)} ${depuis}`}` }),
   ];
 }
 
@@ -1399,34 +1591,55 @@ function maDechetterie(r) {
   return [r.dechetteries.find((d) => d.id === id), ...r.dechetteries.filter((d) => d.id !== id)];
 }
 
+// « Autour de moi » (décision 0075) : les sites du territoire du plus proche
+// de vous au plus loin ; « Ma déchetterie » reste nommée, sans passer devant.
+// La réponse reste en mémoire de la page (re-rendu après « En faire ma
+// déchetterie »), jamais sur le téléphone.
+let dechetsAutour = null;
+let dechetsAvis = '';
 async function dechets() {
   const zone = $('#dechets');
   if (!zone) return;
   const titre = el('h2', { texte: 'Déchets' });
-  let r;
-  try { r = await json('api/dechetteries'); } catch {
+  let base;
+  try { base = await json('api/dechetteries'); } catch {
     zone.replaceChildren(titre, el('p', { texte: INDISPONIBLE }));
     return;
   }
-  if (!r.dechetteries.length) { zone.replaceChildren(titre, el('p', { texte: 'Aucune déchetterie renseignée par le territoire.' })); return; }
-  const [premier, ...autres] = maDechetterie(r);
+  if (!base.dechetteries.length) { zone.replaceChildren(titre, el('p', { texte: 'Aucune déchetterie renseignée par le territoire.' })); return; }
+  const r = dechetsAutour ?? base;
+  const moi = r.autour === 'moi';
   const choisir = (d) => {
     try { localStorage.setItem(CLE_DECHETTERIE, d.id); } catch { /* stockage indisponible */ }
     dechets().then(() => $('#ma-dechetterie-titre')?.focus()); carteDechets();
   };
+  const boutonChoisir = (d) => {
+    const bouton = el('button', { type: 'button', texte: 'En faire ma déchetterie' });
+    bouton.addEventListener('click', () => choisir(d));
+    return bouton;
+  };
+  const ma = maDechetterie(base)[0];
+  const [premier, ...autres] = moi ? r.dechetteries : maDechetterie(r);
+  const depuis = moi ? 'de vous' : 'de la mairie';
+  const etat = el('p', { role: 'status', class: 'aide', texte: [dechetsAvis,
+    moi ? 'Déchetteries rangées de la plus proche à la plus loin de vous, à vol d’oiseau. Seules les déchetteries du territoire sont connues.' : ''].filter(Boolean).join(' ') });
+  const filtres = ouChercher('dechets', { api: 'dechetteries', avis: 'Position indisponible : déchetteries autour de la mairie.', etat,
+    montrer: (x, a) => { dechetsAutour = x; dechetsAvis = a; dechets().then(() => $('#dechets .filtres button[aria-pressed="true"]')?.focus()); } });
+  for (const b of filtres.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.textContent.includes('moi') === moi));
+  const surtitre = moi ? (premier.id === ma.id ? '📍 La plus proche de vous — ma déchetterie' : '📍 La plus proche de vous') : '🏭 Ma déchetterie';
   zone.replaceChildren(titre,
     // Les encarts de la collecte (rappel, guide de tri) viendront ici, au-dessus.
+    el('div', { class: 'filtres' }, filtres), etat,
     el('article', { class: 'fiche-carte ma-dechetterie' },
-      el('p', { class: 'surtitre', texte: '🏭 Ma déchetterie' }),
+      el('p', { class: 'surtitre', texte: surtitre }),
       el('h3', { id: 'ma-dechetterie-titre', tabindex: '-1', texte: premier.nom }),
       el('p', {}, etatSite(premier)),
-      ...detailSite(premier)),
+      ...detailSite(premier, depuis),
+      ...(moi && premier.id !== ma.id ? [el('p', {}, boutonChoisir(premier))] : [])),
     ...(autres.length ? [el('h3', { texte: 'Autres déchetteries' }), ...autres.map((d) => {
-      const bouton = el('button', { type: 'button', texte: 'En faire ma déchetterie' });
-      bouton.addEventListener('click', () => choisir(d));
       return el('details', { class: 'site-replie' },
-        el('summary', {}, el('span', { class: 'nom-site', texte: d.nom }), etatSite(d)),
-        ...detailSite(d), el('p', {}, bouton));
+        el('summary', {}, el('span', { class: 'nom-site', texte: moi && d.id === ma.id ? `${d.nom} (ma déchetterie)` : d.nom }), etatSite(d)),
+        ...detailSite(d, depuis), ...(moi && d.id === ma.id ? [] : [el('p', {}, boutonChoisir(d))]));
     })] : []));
 }
 
@@ -2221,4 +2434,4 @@ fenetres();
 bandeauInstallation();
 suivreLecture();
 guideArrivee();
-for (const f of [installation, essentiel, bureau, bandeau, actualites, communes, services, associations, entreprises, conseil, marches, sorties, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
+for (const f of [installation, essentiel, bureau, bandeau, autourIci, actualites, communes, services, associations, entreprises, conseil, marches, sorties, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
