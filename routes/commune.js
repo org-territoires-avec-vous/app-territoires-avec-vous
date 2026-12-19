@@ -11,9 +11,11 @@ import { Router } from 'express';
 import { grille } from '../lib/accueil.js';
 import { PAGES, P, PICTOS_PIED, bureauEnteteHtml, bureauHtml, contenuPage, grilleHtml, guideArriveeHtml, mairieHtml, piedHtml, urgencesHtml } from '../lib/pages.js';
 
+import { badgePng } from '../lib/badge.js';
 const RACINE = join(import.meta.dirname, '..');
 const COQUILLE = readFileSync(join(RACINE, 'gabarits', 'coquille.html'), 'utf8');
 const INFORMATION = readFileSync(join(RACINE, 'gabarits', 'information.html'), 'utf8');
+const BADGES = new Map();
 const ICONE_GENERIQUE = readFileSync(join(RACINE, 'public', 'icone-512.png'));
 const STATIQUES = {
   'coquille.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'coquille.js')) },
@@ -248,6 +250,20 @@ export function routesCommune(obtenirPool, { stockage = null } = {}) {
       const c = urlPublique ? await lireCommune(obtenirPool(), a) : null;
       if (c?.icone_cle) return res.set('Cache-Control', 'no-cache').redirect(302, urlPublique(c.icone_cle));
       res.type('image/png').set('Cache-Control', 'no-cache').send(ICONE_GENERIQUE);
+    } catch (e) {
+      next(e);
+    }
+  });
+  // Petite icône de notification (badge Android) : initiales de la commune
+  // découpées dans un rond (lib/badge.js), dessinée une fois par nom.
+  router.get('/badge.png', async (req, res, next) => {
+    try {
+      const a = req.adresse;
+      if (!a?.commune_id) return introuvable(res);
+      const c = await lireCommune(obtenirPool(), a);
+      if (!c) return introuvable(res);
+      if (!BADGES.has(c.nom)) BADGES.set(c.nom, badgePng(c.nom));
+      res.type('image/png').set('Cache-Control', 'public, max-age=86400').send(BADGES.get(c.nom));
     } catch (e) {
       next(e);
     }

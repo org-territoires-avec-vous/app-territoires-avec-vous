@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.65",
+    "date": "2026-12-19",
+    "points": [
+      "Notifications (Android) : la petite icône de la barre d’état porte les trois premières lettres de la commune, découpées dans un rond — Meung et Mareau ne se confondent plus."
+    ]
+  },
+  {
     "version": "0.64",
     "date": "2026-12-19",
     "points": [
