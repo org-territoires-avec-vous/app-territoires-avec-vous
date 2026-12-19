@@ -138,3 +138,16 @@ test('application installée : alertes proposées une fois, comme MAT', opts, as
   assert.equal(await page.locator('#proposer-notifs[open]').count(), 0, 'proposée une seule fois');
   await contexte.close();
 });
+
+test('autre commune ouverte depuis une commune où les alertes sont actives : pas de proposition', opts, async () => {
+  const { page, contexte } = await ouvrir('/notifs-a/', { installee: true });
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('tav_notifications:/une-autre-commune/', JSON.stringify({ ma_commune: true, mon_territoire: true }));
+  });
+  await page.reload();
+  await page.locator('#notifications h3').waitFor({ state: 'attached' });
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('#proposer-notifs[open]').count(), 0);
+  await contexte.close();
+});

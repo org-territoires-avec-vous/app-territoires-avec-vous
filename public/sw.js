@@ -4,6 +4,13 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
+// Adresse de la commune qui a publié (une commune suivie n’est pas celle du
+// service worker) ; même hôte : même origine, sinon https.
+const base = (a) => {
+  if (!a || typeof a.hote !== 'string' || typeof a.chemin !== 'string' || !a.chemin.startsWith('/')) return self.registration.scope;
+  try { return new URL(a.chemin, a.hote === self.location.hostname ? self.location.origin : `https://${a.hote}`).href; } catch { return self.registration.scope; }
+};
+
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = {}; }
@@ -14,7 +21,7 @@ self.addEventListener('push', (e) => {
       icon: new URL('icone.png', self.registration.scope).href,
       // Barre d’état Android : silhouette aux initiales de la commune (comme le « MAT » de MAT).
       badge: new URL('badge.png', self.registration.scope).href,
-      data: { url: new URL(`#publication-${d.id ?? ''}`, self.registration.scope).href },
+      data: { url: new URL(`#publication-${d.id ?? ''}`, base(d.adresse)).href },
     }),
     // Pastille sur l’icône de l’application installée (comme MAT) ; la page
     // la remet au juste nombre à l’ouverture.
@@ -26,7 +33,8 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const url = e.notification.data?.url ?? self.registration.scope;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((fenetres) => {
-    const ouverte = fenetres.find((f) => f.url.startsWith(self.registration.scope));
+    const cible = url.split('#')[0];
+    const ouverte = fenetres.find((f) => f.url.startsWith(cible));
     return ouverte ? ouverte.navigate(url).then((f) => f?.focus()) : self.clients.openWindow(url);
   }));
 });

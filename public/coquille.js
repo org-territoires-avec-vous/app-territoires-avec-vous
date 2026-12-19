@@ -1223,6 +1223,9 @@ async function enregistrerNotifs(c, demander) {
   if (Notification.permission !== 'granted') return false;
   let sub = await p.reg.pushManager.getSubscription();
   if (!sub && !demander) return false;
+  // Première visite d’une commune : son service worker vient d’être enregistré
+  // et n’est pas encore actif ; s’abonner avant lève « no active Service Worker ».
+  if (!sub && !p.reg.active) await Promise.race([navigator.serviceWorker.ready, new Promise((r) => { setTimeout(r, 10000); })]);
   sub ??= await p.reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octets(p.cle) });
   const s = sub.toJSON();
   await json('api/push/abonnement', {
@@ -1314,6 +1317,22 @@ async function rappelNotifs(zone) {
 }
 
 
+// Notifications déjà actives pour une autre commune sur cet appareil (même
+// origine) : l’habitant qui passe d’une commune à l’autre les a déjà réglées,
+// et la suit peut-être déjà ; ne pas l’interrompre (le rappel des Actualités
+// et « Personnalisation » restent là s’il veut aussi celles d’ici).
+function notifsAilleurs() {
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (!k?.startsWith('tav_notifications:') || k === CLE_NOTIFS) continue;
+      const v = JSON.parse(localStorage.getItem(k) ?? 'null');
+      if (v?.ma_commune || v?.mon_territoire) return true;
+    }
+  } catch { /* stockage illisible : proposer */ }
+  return false;
+}
+
 // Proposition après l’installation, une fois par appareil (MAT :
 // `showPostInstallNotifPrompt`) : seulement si les notifications sont possibles,
 // pas déjà actives et pas refusées.
@@ -1322,7 +1341,7 @@ async function proposerNotifs() {
   if (!d?.showModal) return;
   try { if (localStorage.getItem(CLE_NOTIFS_PROPOSEES)) return; } catch { return; }
   const e = await etatNotifs();
-  if (!e.dispo || e.refusees || e.abonne) return;
+  if (!e.dispo || e.refusees || e.abonne || notifsAilleurs()) return;
   try { localStorage.setItem(CLE_NOTIFS_PROPOSEES, '1'); } catch { /* proposée à nouveau */ }
   const ok = d.querySelector('[data-action="activer"]');
   const etat = d.querySelector('[role="status"]');

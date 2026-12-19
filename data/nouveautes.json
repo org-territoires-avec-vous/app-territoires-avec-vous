@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.66",
+    "date": "2026-12-19",
+    "points": [
+      "Notification d’une commune suivie : la toucher ouvre l’actualité dans cette commune, et non dans la vôtre.",
+      "En passant d’une commune à l’autre, la proposition « Activer les alertes » ne s’affiche plus si vos notifications sont déjà actives ailleurs.",
+      "Activation des alertes à la première visite d’une commune : elle n’échoue plus (« Activation impossible »)."
+    ]
+  },
+  {
     "version": "0.65",
     "date": "2026-12-19",
     "points": [
