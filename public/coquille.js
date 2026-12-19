@@ -129,10 +129,36 @@ function ongletsAria(prefixe, nom, onglets) {
   return [liste, ...panneaux];
 }
 
+// Pastille « non lues » sur la tuile Actualités (comme MAT, `refreshActusBadge`) :
+// les publications des deux onglets qu’on n’a pas encore vues sur cet appareil ;
+// ouvrir l’écran les marque vues. Repris aussi sur l’icône de l’application
+// installée (`setAppBadge`), où le navigateur le permet.
+const CLE_ACTUS_VUES = `tav_actus_vues:${new URL('.', location.href).pathname}`;
+const actusVues = () => { try { const v = JSON.parse(localStorage.getItem(CLE_ACTUS_VUES) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+function pastilleActus(ids) {
+  const vues = new Set(actusVues());
+  const n = ids.filter((id) => !vues.has(id)).length;
+  const nb = n > 99 ? '99+' : String(n);
+  for (const a of document.querySelectorAll('a.tuile[href$="#actualites"]')) {
+    a.querySelector('.pastille-non-lues')?.remove();
+    a.querySelector('.non-lues-lecteur')?.remove();
+    if (!n) continue;
+    // Le chiffre sur l’icône (masquée aux lecteurs d’écran) ; la phrase dans le
+    // libellé, car un nombre seul ne dit pas ce qu’il compte (RGAA 1.1, comme MAT).
+    (a.querySelector('.tuile-icone') ?? a).append(el('span', { class: 'pastille-non-lues', texte: nb }));
+    (a.querySelector('.tuile-libelle') ?? a).append(el('span', { class: 'visually-hidden non-lues-lecteur', texte: n > 1 ? ` (${nb} actualités non lues)` : ' (1 actualité non lue)' }));
+  }
+  try { if ('setAppBadge' in navigator) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch { /* facultatif */ }
+}
+
 async function actualites() {
   const zone = $('#actualites');
   if (!zone) return;
   const [commune, territoire] = await Promise.all([json('api/publications'), json('api/publications?onglet=territoire')]);
+  const ids = [...new Set([...commune.publications, ...territoire.publications].map((p) => p.id))];
+  const marquerVues = () => { try { localStorage.setItem(CLE_ACTUS_VUES, JSON.stringify(ids)); } catch { /* pastille gardée */ } pastilleActus(ids); };
+  if (document.body.dataset.ecran === 'actualites') marquerVues(); else pastilleActus(ids);
+  document.addEventListener('tav:ecran', (e) => { if (e.detail === 'actualites') marquerVues(); });
   zone.replaceChildren(el('h2', { texte: 'Actualités' }), ...ongletsAria('', 'Actualités', [
     { id: 'commune', libelle: 'Ma commune', charger: (p) => remplir(p, commune.publications) },
     { id: 'territoire', libelle: territoire.territoire ?? 'Territoire', charger: (p) => remplir(p, territoire.publications) },
@@ -1105,7 +1131,13 @@ async function notifications() {
   const reg = await enregistrement;
   if (!zone || !reg?.pushManager || !('Notification' in window)) return;
   let cle;
-  try { ({ cle } = await json('api/push/cle')); } catch { return; }
+  try { ({ cle } = await json('api/push/cle')); } catch {
+    // Pas de clé (serveur non configuré) : le dire plutôt que cacher le bloc,
+    // sans quoi personne ne sait que les notifications existent.
+    zone.replaceChildren(el('h2', { texte: 'Notifications' }), el('p', { texte: 'Les notifications ne sont pas encore disponibles pour cette commune.' }));
+    zone.hidden = false;
+    return;
+  }
   const messageEtat = el('p', { role: 'status' });
   // Trois sources, au choix (décision 0037) : la commune, l’intercommunalité,
   // les communes suivies. Choix gardés sur l’appareil, renvoyés quand la liste
@@ -2314,6 +2346,7 @@ function ecrans() {
       if (!deja) ecran.scrollTop = 0;
       if (document.body.dataset.ecran !== ecran.id && /^[a-z-]{1,30}$/.test(ecran.id)) compter(`ecran:${ecran.id}`);
       document.body.dataset.ecran = ecran.id;
+      document.dispatchEvent(new CustomEvent('tav:ecran', { detail: ecran.id }));
       if (ecran.id === 'urbanisme') carte3d();
       const titre = ecran.querySelector('h2');
       if ((cible === ecran || !cible) && titre) { titre.tabIndex = -1; titre.focus({ preventScroll: true }); } else cible.scrollIntoView();

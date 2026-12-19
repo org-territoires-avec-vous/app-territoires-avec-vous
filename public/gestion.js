@@ -60,14 +60,29 @@ function effacerPlusTard(z, message) {
 async function agir(zone, message, fn, recharger) {
   zone.textContent = 'Enregistrement…';
   try {
-    await fn();
+    const r = await fn();
     if (recharger) await recharger();
     const z = document.getElementById(zone.id) ?? zone;
+    // Le message peut dépendre de la réponse (ex. : à combien d’abonnés la
+    // notification est partie).
+    message = typeof message === 'function' ? message(r) : message;
     z.textContent = message;
     effacerPlusTard(z, message);
   } catch (e) {
     zone.textContent = `Impossible : ${e.message}.`;
   }
+}
+
+// Ce qu’est devenue la notification d’une publication, dit à la mairie : « aucun
+// abonné » ou « non configurées » ne doit pas passer pour un envoi réussi.
+function bilanNotification(base, r, demandee) {
+  const n = r?.notification;
+  if (!demandee) return `${base} Aucune notification demandée.`;
+  if (!n) return r?.statut && r.statut !== 'publiee' ? `${base} La notification partira à la publication.` : base;
+  if (n.sans_cle) return `${base} Aucune notification envoyée : les notifications ne sont pas configurées sur le serveur.`;
+  if (n.erreur) return `${base} La notification n’a pas pu partir (${n.erreur}).`;
+  if (!n.envoyes) return `${base} Aucun abonné n’a encore activé les notifications : personne n’a été prévenu.`;
+  return `${base} Notification envoyée à ${n.envoyes} abonné${n.envoyes > 1 ? 's' : ''}.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -159,7 +174,7 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
       brouillon: document.getElementById('pub-brouillon').checked,
     };
     if (!corps.titre || !corps.corps) { st.textContent = 'Indiquez un titre et un texte.'; return; }
-    agir(st, 'Publication enregistrée.', async () => {
+    agir(st, (r) => bilanNotification('Publication enregistrée.', r, corps.notifier), async () => {
       const { envoyerPhoto, envoyerFichier } = await import('./compression.js');
       corps.photos = [];
       for (const [i, f] of [...photos.files].entries()) {
@@ -1139,7 +1154,7 @@ CHARGEURS['onglet-territoire-actualites'] = async function actusTerritoire(p) {
       communes: [...cibles.querySelectorAll('input:checked')].map((x) => x.value),
       notifier: document.getElementById('pt-notifier').checked,
     };
-    agir(st, 'Publication de l’intercommunalité enregistrée.', async () => {
+    agir(st, (r) => bilanNotification('Publication de l’intercommunalité enregistrée.', r, corps.notifier), async () => {
       const { envoyerPhoto, envoyerFichier } = await import('./compression.js');
       corps.photos = [];
       for (const [i, f] of [...photos.files].entries()) {

@@ -53,8 +53,8 @@ after(async () => {
   await enSuperAdmin(url, nettoyer);
 });
 
-async function ouvrir(chemin) {
-  const contexte = await navigateur.newContext();
+async function ouvrir(chemin, options = {}) {
+  const contexte = await navigateur.newContext(options);
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
   await page.goto(base + chemin);
@@ -94,4 +94,37 @@ test('accueil : plus de bandeau du territoire', opts, async () => {
   await a.page.locator('.tuile').first().waitFor({ state: 'attached' });
   assert.equal(await a.page.locator('#bandeau-territoire').count(), 0);
   await a.contexte.close();
+});
+
+// Pastille « non lues » sur la tuile Actualités (comme MAT) : les publications
+// des deux onglets pas encore vues sur l’appareil ; ouvrir l’écran les marque vues.
+test('tuile Actualités : pastille des publications non lues, effacée à l’ouverture', opts, async () => {
+  const { page, contexte } = await ouvrir('/onglets-a/', { viewport: { width: 390, height: 844 } });
+  const tuile = page.locator('a.tuile[href$="#actualites"]');
+  const pastille = tuile.locator('.pastille-non-lues');
+  await pastille.waitFor();
+  assert.equal(await pastille.innerText(), '2');
+  assert.match(await tuile.innerText(), /2 actualités non lues/, 'le nombre est dit aux lecteurs d’écran');
+  const r = await pastille.boundingBox();
+  assert.ok(r.height >= 20 && parseFloat(await pastille.evaluate((x) => getComputedStyle(x).fontSize)) >= 12);
+  assert.equal(await pastille.evaluate((x) => getComputedStyle(x).position), 'absolute', 'posée sur l’icône, pas dans le flux');
+
+  await tuile.click();
+  await page.locator('#actualites.ouvert').waitFor();
+  await page.locator('#retour-accueil').click();
+  assert.equal(await pastille.count(), 0, 'vues dès l’ouverture de l’écran');
+  await page.reload();
+  await page.locator('#actualites').getByRole('tab', { name: 'Ma commune', includeHidden: true }).waitFor({ state: 'attached' });
+  assert.equal(await tuile.locator('.pastille-non-lues').count(), 0, 'mémorisé sur l’appareil');
+  await contexte.close();
+});
+
+// Serveur sans clés VAPID : le bloc le dit au lieu de disparaître, sinon
+// personne ne sait que les notifications existent.
+test('notifications non configurées : le bloc le dit', opts, async () => {
+  const { page, contexte } = await ouvrir('/onglets-a/');
+  const bloc = page.locator('#notifications');
+  await bloc.getByText('pas encore disponibles').waitFor();
+  assert.equal(await bloc.isVisible(), true);
+  await contexte.close();
 });

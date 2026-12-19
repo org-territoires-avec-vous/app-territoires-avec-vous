@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.56",
+    "date": "2026-12-19",
+    "points": [
+      "Tuile Actualités : une pastille rouge compte les publications que vous n’avez pas encore vues ; elle s’efface quand vous ouvrez les actualités (et s’affiche aussi sur l’icône de l’application installée).",
+      "Notifications : le bloc d’abonnement de l’accueil dit clairement quand elles ne sont pas encore disponibles, au lieu de disparaître.",
+      "Console : après une publication, la mairie voit à combien d’abonnés la notification est partie, ou pourquoi elle n’est pas partie."
+    ]
+  },
+  {
     "version": "0.55",
     "date": "2026-12-19",
     "points": [

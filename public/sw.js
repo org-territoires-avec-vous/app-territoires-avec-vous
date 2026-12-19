@@ -8,11 +8,16 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = {}; }
   if (!d.titre) return;
-  e.waitUntil(self.registration.showNotification(d.titre, {
-    body: d.corps ?? '',
-    icon: new URL('icone.png', self.registration.scope).href,
-    data: { url: new URL(`#publication-${d.id ?? ''}`, self.registration.scope).href },
-  }));
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(d.titre, {
+      body: d.corps ?? '',
+      icon: new URL('icone.png', self.registration.scope).href,
+      data: { url: new URL(`#publication-${d.id ?? ''}`, self.registration.scope).href },
+    }),
+    // Pastille sur l’icône de l’application installée (comme MAT) ; la page
+    // la remet au juste nombre à l’ouverture.
+    self.navigator?.setAppBadge?.().catch(() => {}),
+  ]));
 });
 
 self.addEventListener('notificationclick', (e) => {
