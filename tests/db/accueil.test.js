@@ -20,8 +20,8 @@ const ADMINS = {
   B: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: B },
 };
 // Rendu par rubriques (décision 0033) : l’ordre est celui des rubriques, puis celui de la grille.
-const DEFAUT = ['MEL', 'Je viens d’emménager', 'Mon village', 'Documents officiels', 'Actualités', 'Agenda', 'Marchés', 'Bus et trains', 'Vos idées', 'Sondage citoyen',
-  'Signalement', 'Contacter la mairie', 'Associations', 'Entreprises et services', 'Services du territoire', 'Carburants'];
+const DEFAUT = ['MEL', 'Je viens d’emménager', 'Mon village', 'Documents officiels', 'Actualités', 'Agenda', 'Marchés', 'Vos idées', 'Sondage citoyen',
+  'Signalement', 'Contacter la mairie', 'Associations', 'Entreprises et services', 'Services du territoire'];
 
 let pool; let serveur; let port;
 
@@ -74,12 +74,12 @@ const grilleDe = async (slug) => {
   return libelles(html.match(/<nav class="rubriques"[\s\S]*?<\/nav>/)[0]);
 };
 
-test('grille par défaut : les mêmes 16 tuiles dans les deux communes', opts, async () => {
+test('grille par défaut : les mêmes 14 tuiles dans les deux communes', opts, async () => {
   assert.deepEqual(await grilleDe('accueil-a'), DEFAUT);
   assert.deepEqual(await grilleDe('accueil-b'), DEFAUT);
   const r = await (await admin('A', 'GET')).json();
   assert.equal(r.personnalisee, false);
-  assert.equal(r.tuiles.length, 16);
+  assert.equal(r.tuiles.length, 14);
 });
 
 test('la mairie réordonne, masque et ajoute : l’habitant le voit, l’autre commune non', opts, async () => {
@@ -110,18 +110,21 @@ test('tuiles par défaut : toujours dans la grille, jamais proposées à l’ajo
   // pleines, que les migrations sautaient) : la console la montre quand même.
   await enSuperAdmin(url, async (c) => {
     await c.query('DELETE FROM tuile WHERE commune_id = $1', [B]);
-    await c.query(`INSERT INTO tuile (territoire_id, commune_id, module, zone, ordre, visible) VALUES ($1, $2, 'mairie', 'accueil', 1, true), ($1, $2, 'carburants', 'accueil', 2, false)`, [T, B]);
+    await c.query(`INSERT INTO tuile (territoire_id, commune_id, module, zone, ordre, visible) VALUES ($1, $2, 'mairie', 'accueil', 1, true), ($1, $2, 'marches', 'accueil', 2, false), ($1, $2, 'carburants', 'accueil', 3, true)`, [T, B]);
   });
   const g = await (await admin('B', 'GET')).json();
-  assert.equal(g.tuiles.length, DEFAUT.length);
-  assert.deepEqual(g.tuiles.slice(0, 2).map((t) => [t.module, t.visible]), [['mairie', true], ['carburants', false]], 'une tuile masquée le reste');
-  assert.ok(g.tuiles.some((t) => t.module === 'transports' && t.visible));
-  assert.deepEqual(g.modules.filter((m) => ['services', 'carburants', 'transports', 'marches'].includes(m.code)), []);
+  // Une tuile « Carburants » d’avant la migration 0058 (déjà une carte de « L’essentiel ») reste lisible.
+  assert.equal(g.tuiles.length, DEFAUT.length + 1);
+  assert.deepEqual(g.tuiles.slice(0, 2).map((t) => [t.module, t.visible]), [['mairie', true], ['marches', false]], 'une tuile masquée le reste');
+  assert.ok(g.tuiles.some((t) => t.module === 'services' && t.visible));
+  // Ni les tuiles par défaut, ni les cartes de « L’essentiel » ne se proposent à l’ajout.
+  assert.deepEqual(g.modules.filter((m) => ['services', 'carburants', 'transports', 'marches', 'meteo', 'dechets'].includes(m.code)), []);
   // L’enregistrement remet les tuiles par défaut manquantes, la masquée reste masquée.
-  assert.equal((await admin('B', 'PUT', { tuiles: [{ module: 'mairie' }, { module: 'carburants', visible: false }] })).status, 200);
+  assert.equal((await admin('B', 'PUT', { tuiles: [{ module: 'mairie' }, { module: 'marches', visible: false }] })).status, 200);
   const ecrites = await enSuperAdmin(url, (c) => c.query(`SELECT module, visible FROM tuile WHERE commune_id = $1 AND zone = 'accueil'`, [B]).then((x) => x.rows));
   assert.equal(ecrites.length, DEFAUT.length);
-  assert.deepEqual(ecrites.filter((t) => !t.visible).map((t) => t.module), ['carburants']);
+  assert.ok(!ecrites.some((t) => ['carburants', 'transports'].includes(t.module)));
+  assert.deepEqual(ecrites.filter((t) => !t.visible).map((t) => t.module), ['marches']);
   await enSuperAdmin(url, (c) => c.query('DELETE FROM tuile WHERE commune_id = $1', [B]));
 });
 

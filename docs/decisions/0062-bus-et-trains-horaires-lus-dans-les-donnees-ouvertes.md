@@ -21,3 +21,4 @@
   - La production doit joindre `fr.ftp.opendatasoft.com` et `eu.ftp.opendatasoft.com` (archives de 15 et 5 Mo, une lecture par jour et par source).
   - Les noms d’arrêts sont ceux de la source (« Mairie », « le Bréau ») : on ne les réécrit pas.
   - Écart relevé dans MAT (lecture seule, signalé au porteur) : ses horaires « vacances, vers Saint-Laurent-Nouan » à l’arrêt Mairie (18:06, 18:31, 19:05) sont ceux du Bréau ; la source donne 12:57 et 18:08.
+- **Complément (19 décembre 2026)** : « Bus et trains » n’est plus une tuile par défaut ni proposée à l’ajout (migration `0058_essentiel_hors_tuiles.sql`) : la carte de « L’essentiel » (mobile) et celle du bureau y mènent.
