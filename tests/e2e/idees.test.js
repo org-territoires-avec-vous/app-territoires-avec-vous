@@ -106,7 +106,11 @@ test('idées, carte des signalements et vue générale', opts, async () => {
   await admin.goto(`${base}/idees-a/admin`);
   await admin.getByRole('tab', { name: 'Vue générale' }).click();
   await admin.getByRole('heading', { name: 'Vue générale' }).waitFor();
-  assert.match(await admin.locator('#onglet-tableau .chiffres').first().innerText(), /1\s+visites aujourd’hui/);
+  assert.match(await admin.locator('#onglet-tableau .chapeau').innerText(), /1 visite aujourd’hui/);
+  assert.equal(await admin.locator('#onglet-tableau .chiffres.illustres > li').count(), 7, 'tuiles illustrées, comme l’intercommunalité');
+  // Téléphone : rien ne dépasse en largeur.
+  await admin.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await admin.evaluate(() => document.documentElement.scrollWidth), 390);
   await admin.getByText('1 idée sans réponse').waitFor();
   await mesurer(admin, 'main');
 

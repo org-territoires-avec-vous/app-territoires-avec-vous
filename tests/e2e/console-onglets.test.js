@@ -277,6 +277,10 @@ test('console du super-admin : anomalies, supervision, territoires, pas d’ongl
   assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Vue générale', 'Anomalies', 'Supervision', 'Territoires', 'Consoles des mairies', 'Règles du PLU']);
   await page.locator('#onglet-plateforme-tableau').getByRole('heading', { name: 'Territoire par territoire' }).waitFor();
   assert.ok(await page.locator('#onglet-plateforme-tableau table.detail').first().getByText('Territoire fictif onglets').count());
+  // Téléphone (porteur, 19 décembre 2026) : le tableau défile dans son cadre, la page ne dépasse pas.
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await mesurer(page);
   await page.getByRole('tab', { name: 'Anomalies' }).click();
   await page.getByRole('heading', { name: 'Anomalies remontées par les admins' }).waitFor();
