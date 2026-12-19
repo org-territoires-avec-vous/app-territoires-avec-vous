@@ -29,6 +29,10 @@ Si le rôle `tav_app` ne peut pas être créé (propriétaire sans `CREATEROLE`)
 
 Limites de l’offre gratuite : le service s’endort après inactivité (premier accès lent) ; la base gratuite expire après 30 jours (à recréer, ou passer à une offre payante).
 
+## Jeu de démonstration
+
+Pour voir la recette « habitée » : **Actions → « Données de démonstration (recette) » → Run workflow** (`ajouter` ou `retirer`). Le script `scripts/donnees-demo.js` écrit, dans les deux premières communes ouvertes (en arrivée, puis actives), des actualités, des manifestations à venir, des signalements à différents statuts (avec réponse de la mairie) et des idées votées, ainsi que des actualités et manifestations de l’intercommunalité. Il refuse toute base qui n’est pas la recette ; rejouer n’ajoute rien ; `retirer` ne supprime que ses propres lignes. Secret utilisé : `RECETTE_DATABASE_URL`.
+
 ## Rejouer le déploiement en local
 
 ```sh
