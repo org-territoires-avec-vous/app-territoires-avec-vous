@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.67",
+    "date": "2026-12-19",
+    "points": [
+      "Accueil : boutons Urgences, Personnalisation et Changer de commune moins hauts.",
+      "Carburants et Bus et trains ne sont plus des tuiles : leur carte est déjà sur l’accueil. La console ne les propose plus à l’ajout."
+    ]
+  },
+  {
     "version": "0.66",
     "date": "2026-12-19",
     "points": [
