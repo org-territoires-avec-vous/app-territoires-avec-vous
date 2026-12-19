@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.68",
+    "date": "2026-12-19",
+    "points": [
+      "Accueil : tuiles plus compactes (toujours toutes à la même hauteur)."
+    ]
+  },
+  {
     "version": "0.67",
     "date": "2026-12-19",
     "points": [
