@@ -12,6 +12,8 @@ self.addEventListener('push', (e) => {
     self.registration.showNotification(d.titre, {
       body: d.corps ?? '',
       icon: new URL('icone.png', self.registration.scope).href,
+      // Barre d’état Android : silhouette aux initiales de la commune (comme le « MAT » de MAT).
+      badge: new URL('badge.png', self.registration.scope).href,
       data: { url: new URL(`#publication-${d.id ?? ''}`, self.registration.scope).href },
     }),
     // Pastille sur l’icône de l’application installée (comme MAT) ; la page

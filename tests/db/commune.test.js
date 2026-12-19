@@ -95,6 +95,8 @@ test('le manifest porte le nom, l’icône, la couleur ; sa portée est l’adre
   assert.equal(a.icons[0].src, '/commune-a/icone.png');
   assert.equal((await get(PARTAGE, '/commune-a/icone.png')).status, 200);
   assert.equal((await get(PARTAGE, '/commune-a/icone.svg')).status, 200);
+  assert.equal((await get(PARTAGE, '/commune-a/badge.png')).status, 200, 'petite icône de notification de la commune');
+  assert.equal((await get(PARTAGE, '/inconnue/badge.png')).status, 404);
   const p = JSON.parse((await get(PROPRE, '/manifest.webmanifest')).corps);
   assert.equal(p.scope, '/');
   const b = JSON.parse((await get(PARTAGE, '/commune-b/manifest.webmanifest')).corps);
