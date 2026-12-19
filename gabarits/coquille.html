@@ -67,7 +67,8 @@
      pastille d’icône, libellé et sous-titre). */
   .rubrique > h2 { margin: 0; padding: 9px 2px 6px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; line-height: 1.2; color: var(--texte-doux); }
   .tuiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-  .tuile { display: flex; align-items: center; gap: 9px; height: 100%; box-sizing: border-box; padding: 14px 10px; border-radius: 18px; background: var(--tuile-fond); box-shadow: var(--ombre); border: 1px solid rgb(0 0 0 / 0.06); color: inherit; text-decoration: none; overflow-wrap: break-word; }
+  /* Toutes les tuiles à la même hauteur, quel que soit leur texte (porteur, 19 décembre 2026) : 6 rem couvre quatre lignes (titre et sous-titre sur deux lignes, écran de 375 px), sans rien couper. */
+  .tuile { display: flex; align-items: center; gap: 9px; height: 100%; min-height: 6rem; box-sizing: border-box; padding: 14px 10px; border-radius: 18px; background: var(--tuile-fond); box-shadow: var(--ombre); border: 1px solid rgb(0 0 0 / 0.06); color: inherit; text-decoration: none; overflow-wrap: break-word; }
   .tuile-icone { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; font-size: 22px; background: color-mix(in srgb, var(--principale, #1f4d36) 14%, var(--tuile-fond)); }
   .tuile-libelle { display: block; font-size: 0.82rem; font-weight: 800; line-height: 1.2; }
   .tuile-sous-titre { display: block; margin-top: 1px; font-size: 0.75rem; font-weight: 600; color: var(--texte-doux); line-height: 1.25; }
@@ -536,7 +537,7 @@
   :root[data-contraste="eleve"] .tuile-libelle { font-weight: 900; }
   :root[data-contraste="eleve"] .tuile-mel { background: var(--tuile-fond); color: var(--texte-page); }
   :root[data-contraste="eleve"] .tuile-mel .tuile-libelle, :root[data-contraste="eleve"] .tuile-mel .tuile-sous-titre { color: var(--texte-page); }
-  :root[data-cibles="grandes"] .tuile { min-height: 5.5rem; padding: 1.125rem 0.875rem; }
+  :root[data-cibles="grandes"] .tuile { min-height: 6.5rem; padding: 1.125rem 0.875rem; }
   :root[data-cibles="grandes"] .tuile-icone { width: 3.25rem; height: 3.25rem; font-size: 1.75rem; }
   :root[data-cibles="grandes"] button, :root[data-cibles="grandes"] .retour a { min-height: 3.5rem; }
   :root[data-interligne="large"] p, :root[data-interligne="large"] li, :root[data-interligne="large"] dd, :root[data-interligne="large"] .tuile-sous-titre { line-height: 1.9; }
@@ -794,7 +795,6 @@
 {{bureau_entete}}
 <main id="contenu">
 <div class="accueil">
-<section id="bandeau-territoire" class="bandeau" hidden></section>
 <section id="autour-ici" class="bandeau autour-ici" aria-labelledby="autour-ici-titre" hidden></section>
 {{grille}}
 <section id="notifications" hidden></section>

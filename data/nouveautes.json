@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.55",
+    "date": "2026-12-19",
+    "points": [
+      "Accueil : toutes les tuiles ont la même hauteur ; « Contacter la mairie » tient sur deux lignes.",
+      "L’encart de l’intercommunalité disparaît de l’accueil : ses actualités restent dans l’onglet de l’intercommunalité des actualités."
+    ]
+  },
+  {
     "version": "0.54",
     "date": "2026-12-19",
     "points": [

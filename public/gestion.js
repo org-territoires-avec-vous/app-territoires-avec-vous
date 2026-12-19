@@ -194,8 +194,6 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
       elt('label', { class: 'option', for: id }, c, elt('span', { texte: 'Relayer dans notre fil' }))));
   }
 
-  const bandeau = elt('input', { id: 'pref-bandeau', type: 'checkbox', role: 'switch', checked: prefs.bandeau_territoire });
-  bandeau.addEventListener('change', () => agir(st, 'Préférence enregistrée.', () => api('preferences', 'PUT', { bandeau_territoire: bandeau.checked })));
   const ical = entree('pref-ical', { type: 'url', value: prefs.agenda_ical_url ?? '', placeholder: 'https://' });
   // OpenAgenda (décision 0066) : seuls les événements situés dans la commune sont importés.
   const oa = entree('pref-openagenda', { value: prefs.agenda_openagenda ?? '', inputmode: 'url', autocomplete: 'off' });
@@ -215,7 +213,6 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
     d.territoire.length ? relais : vide('Aucune publication de l’intercommunalité.'),
     elt('h3', { texte: 'Réglages' }),
     elt('div', { class: 'carte' },
-    elt('label', { class: 'option', for: 'pref-bandeau' }, bandeau, elt('span', { texte: 'Afficher le bandeau de l’intercommunalité sur l’accueil' })),
     champ('pref-rayon', 'Rayon autour de la mairie : agenda et carburants', rayon, 'À vol d’oiseau. Agenda : « Autour de nous » (les habitants peuvent aussi afficher tout le territoire) ; carburants : les stations affichées par défaut.'),
     champ('pref-ical', 'Agenda iCal de la commune (adresse https)', ical, prefs.agenda_ical_le ? `Dernier import : ${date(prefs.agenda_ical_le)} (${prefs.agenda_ical_etat ?? 'état inconnu'}).` : 'Aucun import pour le moment.'),
     elt('div', { class: 'actions' },

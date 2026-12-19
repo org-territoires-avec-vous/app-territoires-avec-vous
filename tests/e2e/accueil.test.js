@@ -72,6 +72,10 @@ test('accueil par rubriques sur mobile', opts, async () => {
     const x = async (sel) => new Set(await page.locator(sel).evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().x)))).size;
     assert.equal(await x('#rubrique-demarches + ul .tuile'), 2, `${largeur} px : tuiles par rangée`);
     assert.equal(await x('.rubrique'), 1, `${largeur} px : colonnes de rubriques`);
+    // Toutes les tuiles à la même hauteur (porteur, 19 décembre 2026), mesurée sur le rendu.
+    const hauteurs = new Set(await page.locator('nav .tuile').evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().height))));
+    assert.equal(hauteurs.size, 1, `${largeur} px : hauteurs ${await page.locator("nav .tuile").evaluateAll((es) => es.map((e) => `${e.innerText.replace(/\s+/g, " ")}=${Math.round(e.getBoundingClientRect().height)}`).join(" ; "))}`);
+    assert.deepEqual(await page.locator('a[href$="#mairie"] .tuile-sous-titre').count(), 0, '« Contacter la mairie » sans sous-titre');
     await contexte.close();
   }
 });

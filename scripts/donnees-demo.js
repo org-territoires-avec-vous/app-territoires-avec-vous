@@ -9,8 +9,11 @@
 // insérée avec ON CONFLICT DO NOTHING ; « retirer » supprime exactement ces
 // lignes, rien d’autre. Les dates sont relatives au jour du passage.
 // Contenu générique et fictif : aucun nom de personne, aucun contact.
+// Photos des actualités : rattachées par le service au démarrage suivant
+// (lui seul a les clés du stockage, lib/demo.js) ; le workflow le redémarre.
 import { createHash, randomBytes } from 'node:crypto';
 import { creerPool, withContext } from '../db/contexte.js';
+import { idDemo, communesDemo, PHOTOS_DEMO } from '../lib/demo.js';
 
 const action = process.argv[2] ?? 'ajouter';
 const url = process.env.DATABASE_MIGRATOR_URL;
@@ -19,11 +22,6 @@ if (!url || !['ajouter', 'retirer'].includes(action)) {
   process.exit(2);
 }
 
-// Identifiant stable dérivé d’une clé : rejouer ne duplique rien.
-const idDemo = (cle) => {
-  const h = createHash('md5').update(`demo:${cle}`).digest('hex');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
-};
 const JOUR = 86_400_000;
 const ilYa = (j, h = 10) => new Date(Date.now() - j * JOUR + (h - 10) * 3_600_000);
 const dans = (j, h) => { const d = new Date(Date.now() + j * JOUR); d.setUTCHours(h - 1, 0, 0, 0); return d; };
@@ -106,15 +104,10 @@ try {
     const { rows: [{ env }] } = await q.query('SELECT app.environnement() AS env');
     if (env !== 'recette') throw new Error(`base « ${env ?? 'sans environnement'} » : le jeu de démonstration ne va qu’en recette`);
 
-    const { rows: communes } = await q.query(
-      `SELECT c.id, c.territoire_id, c.nom, c.latitude::float8 AS lat, c.longitude::float8 AS lon
-         FROM commune c JOIN territoire t ON t.id = c.territoire_id
-        WHERE c.statut IN ('active', 'en_arrivee') AND c.fictive AND t.fictif
-        ORDER BY c.statut, c.nom LIMIT 2`,
-    );
+    const communes = await communesDemo(q);
     if (!communes.length) throw new Error('aucune commune ouverte (active ou en arrivée) en recette');
     const territoire = communes[0].territoire_id;
-    const jeux = communes.map((c, i) => ({ c, j: i === 0 ? 'A' : 'B' }));
+    const jeux = communes.map((c) => ({ c, j: c.jeu }));
 
     if (action === 'retirer') {
       const ids = [];
@@ -129,6 +122,8 @@ try {
       const p = await q.query('DELETE FROM publication WHERE id = ANY($1::uuid[])', [ids]);
       const s = await q.query('DELETE FROM signalement WHERE id = ANY($1::uuid[])', [sig]);
       const d = await q.query('DELETE FROM idee WHERE id = ANY($1::uuid[])', [ide]);
+      // Médias des photos (les objets restent au stockage : même clé au prochain ajout).
+      await q.query('DELETE FROM media WHERE id = ANY($1::uuid[])', [Object.keys(PHOTOS_DEMO).map((k) => idDemo(`media:${k}`))]);
       return `retiré : ${p.rowCount} publication(s), ${s.rowCount} signalement(s), ${d.rowCount} idée(s)`;
     }
 
