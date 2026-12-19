@@ -136,6 +136,32 @@ test('« J’aime » comme MAT : compteur, état retenu sur l’appareil', opts,
   await contexte.close();
 });
 
+test('notification touchée : l’onglet de la publication est choisi et elle est amenée à l’écran', opts, async () => {
+  const id = await enSuperAdmin(url, (c) => c.query(`SELECT id FROM publication WHERE territoire_id = $1 AND titre = 'Collecte des encombrants'`, [T]).then((r) => r.rows[0].id));
+  const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 } });
+  await couperReseauExterne(contexte);
+  const page = await contexte.newPage();
+  // Serveur lent (Render qui se réveille) : l’écran dit qu’il charge, jamais une page blanche.
+  let liberer;
+  const attente = new Promise((r) => { liberer = r; });
+  await page.route('**/api/publications*', async (route) => { await attente; await route.continue(); });
+  const erreurs = [];
+  page.on('pageerror', (e) => erreurs.push(e.message));
+  await page.goto(`${base}/onglets-a/#publication-${id}`);
+  const ecran = page.locator('#actualites.ouvert');
+  await ecran.waitFor();
+  assert.equal(await ecran.evaluate((e) => getComputedStyle(e, '::before').content), '"Chargement…"');
+  liberer();
+  const article = page.locator(`#actualites article[data-publication="${id}"]`);
+  await article.waitFor();
+  assert.equal(await page.locator('#actualites [role="tab"][aria-selected="true"]').innerText(), 'Territoire fictif E2E', 'onglet de l’intercommunalité');
+  assert.ok(await article.isVisible());
+  assert.match(await article.getAttribute('class'), /visee/);
+  // Le reste de l’accueil s’est chargé : le démarrage n’a pas été interrompu.
+  assert.deepEqual(erreurs, []);
+  await contexte.close();
+});
+
 // Serveur sans clés VAPID : la section de « Personnalisation » le dit au lieu de disparaître, sinon
 // personne ne sait que les notifications existent.
 test('notifications non configurées : le bloc le dit', opts, async () => {

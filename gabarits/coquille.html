@@ -102,6 +102,10 @@
      à l’accueil » le rend. Sans JavaScript, tout reste affiché. */
   .js .ecran { display: none; }
   .js .ecran.ouvert { display: block; }
+  /* Écran ouvert avant ses données (serveur qui se réveille) : jamais une page blanche. */
+  .js .ecran.ouvert:empty::before { content: 'Chargement…'; display: block; padding: 4.5rem 0 2rem; font-weight: 800; color: var(--texte-doux); }
+  .publication.visee { outline: 3px solid var(--principale, #1f4d36); outline-offset: 2px; }
+  .evenement-photo { display: block; width: 100%; max-height: 12rem; object-fit: cover; border-radius: 0.75rem; margin: 0.375rem 0; }
   .js body[data-ecran] .accueil { display: none; }
   .retour { display: none; margin: 1rem 0 0.5rem; }
   .js body[data-ecran] .retour { display: block; }

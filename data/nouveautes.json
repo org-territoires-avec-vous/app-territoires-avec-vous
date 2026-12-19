@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.64",
+    "date": "2026-12-19",
+    "points": [
+      "Toucher une notification ouvre l’actualité concernée, dans le bon onglet ; auparavant l’écran restait blanc et l’accueil bloqué sur « Chargement… ».",
+      "Un écran ouvert avant ses données affiche « Chargement… », jamais une page blanche ; si le serveur ne répond pas, les actualités le disent et proposent « Réessayer ».",
+      "Agenda : la photo de la publication est reprise."
+    ]
+  },
+  {
     "version": "0.63",
     "date": "2026-12-19",
     "points": [
