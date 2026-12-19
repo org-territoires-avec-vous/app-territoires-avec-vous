@@ -159,7 +159,13 @@ async function actualites() {
   const marquerVues = () => { try { localStorage.setItem(CLE_ACTUS_VUES, JSON.stringify(ids)); } catch { /* pastille gardée */ } pastilleActus(ids); };
   if (document.body.dataset.ecran === 'actualites') marquerVues(); else pastilleActus(ids);
   document.addEventListener('tav:ecran', (e) => { if (e.detail === 'actualites') marquerVues(); });
-  zone.replaceChildren(el('h2', { texte: 'Actualités' }), ...ongletsAria('', 'Actualités', [
+  // Interrupteurs de notifications en tête de l’écran (rappel, sans prendre de place).
+  const barre = el('div', { class: 'notif-barre' });
+  barre.hidden = true;
+  const rendreBarre = () => interrupteursNotifs(barre, 'notif-actus', { compact: true }).then((ok) => { barre.hidden = !ok; });
+  rendreBarre().catch(() => {});
+  document.addEventListener('tav:notifs', () => { if (!barre.contains(document.activeElement)) rendreBarre().catch(() => {}); });
+  zone.replaceChildren(el('h2', { texte: 'Actualités' }), barre, ...ongletsAria('', 'Actualités', [
     { id: 'commune', libelle: 'Ma commune', charger: (p) => remplir(p, commune.publications) },
     { id: 'territoire', libelle: territoire.territoire ?? 'Territoire', charger: (p) => remplir(p, territoire.publications) },
     { id: 'suivies', libelle: 'Communes suivies', charger: (p) => { panneauSuivies(p).catch(() => {}); } },
@@ -196,7 +202,7 @@ async function communes() {
   }));
   zone.replaceChildren(
     el('h2', { texte: r.territoire ? `Communes de ${r.territoire}` : 'Communes du territoire' }),
-    el('p', { texte: 'Touchez le nom d’une commune pour ouvrir son application. Les actualités des communes suivies s’affichent dans l’onglet « Communes suivies » des actualités.' }),
+    el('p', { texte: 'Touchez le nom d’une commune pour ouvrir son application. Les actualités des communes suivies s’affichent dans l’onglet « Communes suivies » des actualités ; si vos notifications sont activées, vous êtes aussi prévenu de leurs publications.' }),
     r.communes.length > 1 ? liste : el('p', { texte: 'Aucune autre commune du territoire n’a encore son application.' }),
     etat);
 }
@@ -1126,60 +1132,132 @@ function autourIci() {
 // La clé publique VAPID en base64url → octets.
 const octets = (b64) => Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
+// Notifications (décisions 0022, 0037) : un seul état, montré à trois endroits
+// — l’écran Actualités (deux interrupteurs, en tête), le bloc de l’accueil, et
+// la proposition qui suit l’installation (comme MAT). Choix gardés sur
+// l’appareil. Les communes suivies (écran « Changer de commune ») sont
+// notifiées dès que les notifications sont actives : suivre, c’est être prévenu.
+const CLE_NOTIFS = `tav_notifications:${new URL('.', location.href).pathname}`;
+const CLE_NOTIFS_PROPOSEES = `tav_notifications_proposees:${new URL('.', location.href).pathname}`;
+const lireChoixNotifs = () => { try { return JSON.parse(localStorage.getItem(CLE_NOTIFS) ?? 'null'); } catch { return null; } };
+let pushPret = null;
+// Clé du serveur et service worker : null si les notifications sont impossibles
+// ici (navigateur sans push, iPhone sans installation, serveur sans clés).
+function preparerPush() {
+  pushPret ??= (async () => {
+    if (!('Notification' in window)) return null;
+    const reg = await enregistrement;
+    if (!reg?.pushManager) return null;
+    try { return { reg, cle: (await json('api/push/cle')).cle }; } catch { return null; }
+  })();
+  return pushPret;
+}
+// Actives = permission accordée, abonnement présent, et au moins un choix enregistré.
+async function etatNotifs() {
+  const p = await preparerPush();
+  if (!p) return { dispo: false };
+  const choix = lireChoixNotifs();
+  const sub = Notification.permission === 'granted' ? await p.reg.pushManager.getSubscription().catch(() => null) : null;
+  return { dispo: true, refusees: Notification.permission === 'denied', ma_commune: Boolean(sub && choix?.ma_commune), mon_territoire: Boolean(sub && choix?.mon_territoire), abonne: Boolean(sub) };
+}
+// Enregistre les choix ; `demander` : geste de l’habitant, qui peut ouvrir la
+// demande d’autorisation du navigateur. Rend false si le navigateur refuse.
+async function enregistrerNotifs(c, demander) {
+  const p = await preparerPush();
+  if (!p) return false;
+  if (demander && Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') return false;
+  if (Notification.permission !== 'granted') return false;
+  let sub = await p.reg.pushManager.getSubscription();
+  if (!sub && !demander) return false;
+  sub ??= await p.reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octets(p.cle) });
+  const s = sub.toJSON();
+  await json('api/push/abonnement', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ endpoint: s.endpoint, keys: s.keys, ma_commune: c.ma_commune, mon_territoire: c.mon_territoire, communes_suivies: suivies() }),
+  });
+  try { localStorage.setItem(CLE_NOTIFS, JSON.stringify({ ma_commune: c.ma_commune, mon_territoire: c.mon_territoire })); } catch { /* valable pour cette visite */ }
+  document.dispatchEvent(new CustomEvent('tav:notifs'));
+  return true;
+}
+let nomTerritoire = null;
+// Deux interrupteurs (ma commune, l’intercommunalité) et un lien vers les
+// communes à suivre. `prefixe` distingue les identifiants des deux endroits.
+async function interrupteursNotifs(zone, prefixe, { compact = false } = {}) {
+  const e = await etatNotifs();
+  if (!e.dispo) return false;
+  if (nomTerritoire === null) {
+    try { ({ territoire: nomTerritoire } = await json('api/publications?onglet=territoire')); } catch { /* libellé générique */ }
+  }
+  const message = el('p', { role: 'status', class: 'aide' });
+  const inter = (cle, libelle) => {
+    const c = el('input', { type: 'checkbox', role: 'switch', id: `${prefixe}-${cle}` });
+    c.checked = e[cle];
+    c.addEventListener('change', async () => {
+      const actuel = await etatNotifs();
+      const choix = { ma_commune: actuel.ma_commune, mon_territoire: actuel.mon_territoire, [cle]: c.checked };
+      try {
+        if (await enregistrerNotifs(choix, true)) message.textContent = c.checked ? `Notifications activées : ${libelle}.` : `Notifications désactivées : ${libelle}.`;
+        else { c.checked = false; message.textContent = 'Notifications bloquées par le navigateur : autorisez-les dans ses réglages.'; }
+      } catch { c.checked = !c.checked; message.textContent = 'Enregistrement impossible pour le moment.'; }
+    });
+    return el('label', { class: 'notif-interrupteur', for: c.id }, c, el('span', { texte: libelle }));
+  };
+  const territoire = nomTerritoire ? `${nomTerritoire}` : 'L’intercommunalité';
+  const aucune = !e.ma_commune && !e.mon_territoire;
+  zone.replaceChildren(
+    compact
+      ? el('p', { class: 'notif-titre' }, el('span', { 'aria-hidden': 'true', texte: '🔔 ' }), aucune ? 'Être prévenu à chaque publication :' : 'Notifications :')
+      : el('h2', { texte: 'Notifications' }),
+    el('div', { class: 'notif-choix' }, inter('ma_commune', 'Ma commune'), inter('mon_territoire', territoire)),
+    el('p', { class: 'aide' }, 'Autres communes : ', el('a', { href: '#communes', texte: 'les suivre' }), compact ? '.' : ' depuis « Changer de commune ».'),
+    message,
+  );
+  if (e.refusees) message.textContent = 'Notifications bloquées par le navigateur : autorisez-les dans ses réglages.';
+  return true;
+}
+
+// Bloc de l’accueil.
 async function notifications() {
   const zone = $('#notifications');
-  const reg = await enregistrement;
-  if (!zone || !reg?.pushManager || !('Notification' in window)) return;
-  let cle;
-  try { ({ cle } = await json('api/push/cle')); } catch {
-    // Pas de clé (serveur non configuré) : le dire plutôt que cacher le bloc,
-    // sans quoi personne ne sait que les notifications existent.
+  if (!zone) return;
+  if (!(await preparerPush())) {
+    // Le dire plutôt que cacher le bloc, sans quoi personne ne sait que les notifications existent.
     zone.replaceChildren(el('h2', { texte: 'Notifications' }), el('p', { texte: 'Les notifications ne sont pas encore disponibles pour cette commune.' }));
     zone.hidden = false;
     return;
   }
-  const messageEtat = el('p', { role: 'status' });
-  // Trois sources, au choix (décision 0037) : la commune, l’intercommunalité,
-  // les communes suivies. Choix gardés sur l’appareil, renvoyés quand la liste
-  // des communes suivies change.
-  const CLE_NOTIFS = `tav_notifications:${new URL('.', location.href).pathname}`;
-  let choix;
-  try { choix = JSON.parse(localStorage.getItem(CLE_NOTIFS) ?? 'null'); } catch { choix = null; }
-  const coche = (id, valeur) => { const c = el('input', { type: 'checkbox', id }); c.checked = valeur; return c; };
-  const caseCommune = coche('notif-commune', choix?.ma_commune ?? true);
-  const caseTerritoire = coche('notif-territoire', choix?.mon_territoire ?? true);
-  const caseSuivies = coche('notif-suivies', choix?.suivies ?? true);
-  let territoire = null;
-  try { ({ territoire } = await json('api/publications?onglet=territoire')); } catch { /* libellé générique */ }
-  const bouton = el('button', { type: 'button', texte: 'Enregistrer mes notifications' });
-  const enregistrer = async (demander) => {
-    if (demander && (await Notification.requestPermission()) !== 'granted') { messageEtat.textContent = 'Notifications refusées par le navigateur.'; return; }
-    if (!demander && Notification.permission !== 'granted') return;
-    let sub = await reg.pushManager.getSubscription();
-    if (!sub && !demander) return;
-    sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octets(cle) });
-    const s = sub.toJSON();
-    const c = { ma_commune: caseCommune.checked, mon_territoire: caseTerritoire.checked, suivies: caseSuivies.checked };
-    await json('api/push/abonnement', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ endpoint: s.endpoint, keys: s.keys, ma_commune: c.ma_commune, mon_territoire: c.mon_territoire, communes_suivies: c.suivies ? suivies() : [] }),
-    });
-    try { localStorage.setItem(CLE_NOTIFS, JSON.stringify(c)); } catch { /* choix valable pour cette visite */ }
-    messageEtat.textContent = 'Préférences de notification enregistrées.';
-  };
-  bouton.addEventListener('click', () => enregistrer(true).catch(() => { messageEtat.textContent = 'Abonnement impossible pour le moment.'; }));
-  document.addEventListener('tav:suivies', () => enregistrer(false).catch(() => {}));
-  const option = (c, texte) => el('p', { class: 'option-notif' }, c, el('label', { for: c.id, texte: ` ${texte}` }));
-  zone.replaceChildren(
-    el('h2', { texte: 'Notifications' }),
-    el('p', { texte: 'Choisissez ce que vous recevez :' }),
-    option(caseCommune, 'Ma commune'),
-    option(caseTerritoire, territoire ? `${territoire} (intercommunalité)` : 'L’intercommunalité'),
-    option(caseSuivies, 'Les communes que je suis'),
-    el('p', {}, el('a', { class: 'lien-communes', href: '#communes', texte: 'Choisir les communes suivies' })),
-    bouton, messageEtat,
-  );
+  const rendre = () => interrupteursNotifs(zone, 'notif');
+  await rendre();
   zone.hidden = false;
+  // Choix changés ailleurs (écran Actualités, proposition) : le bloc suit.
+  document.addEventListener('tav:notifs', () => { if (!zone.contains(document.activeElement)) rendre().catch(() => {}); });
+  // Communes suivies changées : l’abonnement les reprend.
+  document.addEventListener('tav:suivies', async () => {
+    const e = await etatNotifs();
+    if (e.abonne) enregistrerNotifs({ ma_commune: e.ma_commune, mon_territoire: e.mon_territoire }, false).catch(() => {});
+  });
+}
+
+// Proposition après l’installation, une fois par appareil (MAT :
+// `showPostInstallNotifPrompt`) : seulement si les notifications sont possibles,
+// pas déjà actives et pas refusées.
+async function proposerNotifs() {
+  const d = $('#proposer-notifs');
+  if (!d?.showModal) return;
+  try { if (localStorage.getItem(CLE_NOTIFS_PROPOSEES)) return; } catch { return; }
+  const e = await etatNotifs();
+  if (!e.dispo || e.refusees || e.abonne) return;
+  try { localStorage.setItem(CLE_NOTIFS_PROPOSEES, '1'); } catch { /* proposée à nouveau */ }
+  const ok = d.querySelector('[data-action="activer"]');
+  const etat = d.querySelector('[role="status"]');
+  d.querySelectorAll('.fermer, [data-action="plus-tard"]').forEach((b) => { b.onclick = () => d.close(); });
+  ok.onclick = async () => {
+    try {
+      if (await enregistrerNotifs({ ma_commune: true, mon_territoire: true }, true)) d.close();
+      else etat.textContent = 'Notifications bloquées par le navigateur : autorisez-les dans ses réglages.';
+    } catch { etat.textContent = 'Activation impossible pour le moment. Réessayez depuis l’écran Actualités.'; }
+  };
+  d.showModal();
 }
 
 // Signalements (T14) : sans compte. Le jeton de suivi reste sur l’appareil.
@@ -2394,6 +2472,8 @@ function bandeauInstallation() {
   const cacher = (valeur) => {
     bandeau.hidden = true;
     try { localStorage.setItem(CLE_BANDEAU_INSTALLATION, valeur); } catch { /* reviendra à la prochaine visite */ }
+    // Installée depuis le navigateur : proposer les alertes, comme MAT.
+    if (valeur === 'installee') setTimeout(() => proposerNotifs().catch(() => {}), 800);
   };
   bandeau.hidden = installee || etat === 'installee' || etat === 'ecarte';
   const installer = () => {
@@ -2419,6 +2499,8 @@ function bandeauInstallation() {
 async function installation() {
   const installee = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
   if (!installee) return;
+  // Première ouverture de l’application installée : proposer les alertes (une fois, comme MAT).
+  proposerNotifs().catch(() => {});
   try { if (localStorage.getItem(CLE_INSTALLATION)) return; } catch { return; }
   const r = await fetch('api/installation', { method: 'POST' });
   if (r.ok) try { localStorage.setItem(CLE_INSTALLATION, '1'); } catch { /* recompté à la prochaine ouverture */ }

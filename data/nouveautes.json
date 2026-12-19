@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.57",
+    "date": "2026-12-19",
+    "points": [
+      "Actualités : deux interrupteurs en haut de l’écran pour être prévenu des publications de votre commune et de l’intercommunalité.",
+      "À la première ouverture de l’application installée, elle vous propose d’activer les alertes (une seule fois).",
+      "Les communes que vous suivez (« Changer de commune ») vous préviennent aussi de leurs publications dès que vos notifications sont activées."
+    ]
+  },
+  {
     "version": "0.56",
     "date": "2026-12-19",
     "points": [
