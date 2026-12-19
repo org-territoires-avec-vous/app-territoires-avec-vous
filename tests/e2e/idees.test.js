@@ -104,6 +104,7 @@ test('idées, carte des signalements et vue générale', opts, async () => {
   // Console : la vue générale compte la visite et l’idée à traiter.
   const admin = await contexte.newPage();
   await admin.goto(`${base}/idees-a/admin`);
+  await admin.getByRole('tab', { name: 'Vue générale' }).click();
   await admin.getByRole('heading', { name: 'Vue générale' }).waitFor();
   assert.match(await admin.locator('#onglet-tableau .chiffres').first().innerText(), /1\s+visites aujourd’hui/);
   await admin.getByText('1 idée sans réponse').waitFor();

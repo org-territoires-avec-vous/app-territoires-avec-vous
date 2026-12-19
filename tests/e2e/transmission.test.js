@@ -96,6 +96,7 @@ test('mairie sans adresse : bouton grisé ; l’intercommunalité saisit l’adr
 
   const ic = await contexte.newPage();
   await ic.goto(`${base}/transmet-b/admin`);
+  await ic.getByRole('tab', { name: 'Communes' }).click();
   const communes = ic.locator('#onglet-communes');
   await communes.getByRole('heading', { name: 'Signalements transmis par les mairies' }).waitFor();
   assert.ok(await communes.getByRole('button', { name: 'Enregistrer l’adresse' }).isDisabled(), 'grisé sans modification');

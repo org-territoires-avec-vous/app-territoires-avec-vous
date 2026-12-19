@@ -65,9 +65,11 @@ async function agir(zone, message, fn, recharger) {
     const z = document.getElementById(zone.id) ?? zone;
     // Le message peut dépendre de la réponse (ex. : à combien d’abonnés la
     // notification est partie).
-    message = typeof message === 'function' ? message(r) : message;
+    // Un bilan calculé (notification) reste affiché : il se lit, il ne s’efface pas.
+    const bilan = typeof message === 'function';
+    message = bilan ? message(r) : message;
     z.textContent = message;
-    effacerPlusTard(z, message);
+    if (!bilan) effacerPlusTard(z, message);
   } catch (e) {
     zone.textContent = `Impossible : ${e.message}.`;
   }
@@ -81,8 +83,12 @@ function bilanNotification(base, r, demandee) {
   if (!n) return r?.statut && r.statut !== 'publiee' ? `${base} La notification partira à la publication.` : base;
   if (n.sans_cle) return `${base} Aucune notification envoyée : les notifications ne sont pas configurées sur le serveur.`;
   if (n.erreur) return `${base} La notification n’a pas pu partir (${n.erreur}).`;
-  if (!n.envoyes) return `${base} Aucun abonné n’a encore activé les notifications : personne n’a été prévenu.`;
-  return `${base} Notification envoyée à ${n.envoyes} abonné${n.envoyes > 1 ? 's' : ''}.`;
+  const pl = (x, mot) => `${x} ${mot}${x > 1 ? 's' : ''}`;
+  // Refus du service push : dit tel quel, jamais confondu avec « aucun abonné ».
+  const refus = n.erreurs ? ` ${pl(n.erreurs, 'envoi')} refusé${n.erreurs > 1 ? 's' : ''} par le service de notification${n.raison ? ` (${n.raison})` : ''} : signalez-le à l’équipe technique.` : '';
+  const expires = n.expires ? ` ${pl(n.expires, 'téléphone')} n’${n.expires > 1 ? 'étaient' : 'était'} plus abonné${n.expires > 1 ? 's' : ''}.` : '';
+  if (!n.envoyes && !n.erreurs && !n.expires) return `${base} Aucun abonné n’a encore activé les notifications : personne n’a été prévenu.`;
+  return `${base} Notification envoyée à ${pl(n.envoyes, 'abonné')}.${refus}${expires}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -122,6 +128,57 @@ for (const o of onglets) {
 }
 
 // ---------------------------------------------------------------------------
+// Photos et vidéo d’une publication (commune ou intercommunalité) : chaque
+// photo choisie s’affiche en vignette avec sa description et un bouton
+// « Retirer » ; on peut en ajouter en plusieurs fois (10 au plus). La vidéo
+// choisie se retire de même. Rien ne part avant « Publier ».
+function choixMedias(prefixe) {
+  const choisies = [];
+  const photos = elt('input', { id: `${prefixe}-photos`, name: `${prefixe}-photos`, type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true });
+  const apercus = elt('ul', { class: 'apercus-photos' });
+  const rendre = () => {
+    apercus.replaceChildren(...choisies.map((c, i) => {
+      const alt = entree(`${prefixe}-alt-${i}`, { maxlength: 300 });
+      alt.value = c.alt;
+      alt.addEventListener('input', () => { c.alt = alt.value; });
+      return elt('li', {},
+        elt('img', { src: c.url, alt: `Aperçu de la photo ${i + 1}` }),
+        elt('div', { class: 'apercu-texte' },
+          champ(`${prefixe}-alt-${i}`, `Description de la photo ${i + 1}${i ? '' : ' (couverture)'}`, alt, i ? null : 'Ce que montre la photo, en une phrase. Vide si elle est décorative.'),
+          bouton(`Retirer`, () => {
+            URL.revokeObjectURL(c.url);
+            choisies.splice(i, 1);
+            rendre();
+            photos.focus();
+          }, { class: 'secondaire', 'aria-label': `Retirer la photo ${i + 1}` })));
+    }));
+  };
+  photos.addEventListener('change', () => {
+    for (const f of photos.files) if (choisies.length < 10) choisies.push({ fichier: f, url: URL.createObjectURL(f), alt: '' });
+    photos.value = '';
+    rendre();
+  });
+  const video = elt('input', { id: `${prefixe}-video`, name: `${prefixe}-video`, type: 'file', accept: 'video/mp4' });
+  // Comme MAT : pas de vidéo sans l’engagement (le serveur et la base le revérifient).
+  const engagement = elt('label', { class: 'option', for: `${prefixe}-engagement`, hidden: true },
+    elt('input', { id: `${prefixe}-engagement`, type: 'checkbox' }),
+    elt('span', { texte: 'Je m’engage : la vidéo porte des sous-titres incrustés et tout l’essentiel y est dit à l’oral.' }));
+  const retirerVideo = bouton('Retirer la vidéo', () => { video.value = ''; video.dispatchEvent(new Event('change')); video.focus(); }, { class: 'secondaire' });
+  retirerVideo.hidden = true;
+  video.addEventListener('change', () => { engagement.hidden = !video.files.length; retirerVideo.hidden = !video.files.length; });
+  return {
+    champs: [
+      champ(`${prefixe}-photos`, 'Ajouter des photos (10 au plus)', photos, 'Compressées dans le navigateur avant l’envoi. La première sert de couverture.'),
+      apercus,
+      champ(`${prefixe}-video`, 'Courte vidéo (facultative, MP4, 50 Mo au plus)', video, 'Jamais lue automatiquement.'),
+      retirerVideo, engagement,
+    ],
+    photos: () => choisies,
+    video: () => video.files[0] ?? null,
+    engagee: () => document.getElementById(`${prefixe}-engagement`).checked,
+  };
+}
+
 // Commune — Actualités et agenda.
 const TYPES = [['actualite', 'Actualité'], ['evenement', 'Événement (agenda)']];
 const STATUTS_PUB = { brouillon: 'brouillon', programmee: 'programmée', publiee: 'publiée', archivee: 'archivée' };
@@ -130,13 +187,7 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
   const d = await api('publications');
   const prefs = await api('preferences');
   const st = etat('actualites-etat');
-  const photos = elt('input', { id: 'pub-photos', name: 'pub-photos', type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true });
-  const descriptions = elt('div', {});
-  const video = elt('input', { id: 'pub-video', name: 'pub-video', type: 'file', accept: 'video/mp4' });
-  // Comme MAT : pas de vidéo sans l’engagement (le serveur et la base le revérifient).
-  const engagement = elt('label', { class: 'option', for: 'pub-engagement', hidden: true },
-    elt('input', { id: 'pub-engagement', type: 'checkbox' }),
-    elt('span', { texte: 'Je m’engage : la vidéo porte des sous-titres incrustés et tout l’essentiel y est dit à l’oral.' }));
+  const medias = choixMedias('pub');
   const form = elt('form', { id: 'publier', novalidate: true },
     elt('h3', { texte: 'Publier' }),
     champ('pub-type', 'Type', choixListe('pub-type', TYPES, 'actualite')),
@@ -145,24 +196,15 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
     champ('pub-debut', 'Date et heure de l’événement', entree('pub-debut', { type: 'datetime-local' }), 'Obligatoire pour un événement.'),
     champ('pub-lieu', 'Lieu', entree('pub-lieu', { maxlength: 300 })),
     champ('pub-le', 'Publier plus tard (facultatif)', entree('pub-le', { type: 'datetime-local' }), 'Vide : publiée tout de suite.'),
-    champ('pub-photos', 'Photos (10 au plus)', photos, 'Compressées dans le navigateur avant l’envoi. La première sert de couverture.'),
-    descriptions,
-    champ('pub-video', 'Courte vidéo (facultative, MP4, 50 Mo au plus)', video, 'Jamais lue automatiquement.'),
-    engagement,
-    interrupteur('pub-notifier', 'Envoyer une notification aux abonnés « Ma commune »', false),
+    ...medias.champs,
+    // Cochée par défaut (porteur, 19 décembre 2026) : une publication prévient ses abonnés.
+    interrupteur('pub-notifier', 'Envoyer une notification aux abonnés « Ma commune »', true),
     interrupteur('pub-brouillon', 'Garder en brouillon', false),
     elt('button', { type: 'submit' }, 'Publier'));
-  // Une description par photo (texte alternatif, lu par la synthèse vocale).
-  photos.addEventListener('change', () => {
-    descriptions.replaceChildren(...[...photos.files].slice(0, 10).map((f, i) => champ(`pub-alt-${i}`, `Description de la photo ${i + 1} (${f.name})`,
-      entree(`pub-alt-${i}`, { maxlength: 300 }), i ? null : 'Ce que montre la photo, en une phrase. Vide si elle est décorative.')));
-  });
-  video.addEventListener('change', () => { engagement.hidden = !video.files.length; });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = (id) => document.getElementById(id).value.trim();
-    if (photos.files.length > 10) { st.textContent = '10 photos au plus.'; return; }
-    if (video.files.length && !document.getElementById('pub-engagement').checked) {
+    if (medias.video() && !medias.engagee()) {
       st.textContent = 'Cochez l’engagement d’accessibilité pour publier une vidéo.'; document.getElementById('pub-engagement').focus(); return;
     }
     const corps = {
@@ -177,13 +219,13 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
     agir(st, (r) => bilanNotification('Publication enregistrée.', r, corps.notifier), async () => {
       const { envoyerPhoto, envoyerFichier } = await import('./compression.js');
       corps.photos = [];
-      for (const [i, f] of [...photos.files].entries()) {
-        st.textContent = `Envoi de la photo ${i + 1} sur ${photos.files.length}…`;
-        corps.photos.push((await envoyerPhoto('', f, 'publication', v(`pub-alt-${i}`) || null)).id);
+      for (const [i, c] of medias.photos().entries()) {
+        st.textContent = `Envoi de la photo ${i + 1} sur ${medias.photos().length}…`;
+        corps.photos.push((await envoyerPhoto('', c.fichier, 'publication', c.alt.trim() || null)).id);
       }
-      if (video.files.length) {
+      if (medias.video()) {
         st.textContent = 'Envoi de la vidéo…';
-        corps.video = (await envoyerFichier('', video.files[0], 'video')).id;
+        corps.video = (await envoyerFichier('', medias.video(), 'video')).id;
         corps.video_accessible = true;
       }
       return api('publications', 'POST', corps);
@@ -1119,34 +1161,21 @@ CHARGEURS['onglet-territoire-actualites'] = async function actusTerritoire(p) {
     cibles.append(elt('label', { class: 'option' }, elt('input', { type: 'checkbox', name: 'cible', value: c.id }), elt('span', { texte: c.nom })));
   }
   // Mêmes médias qu’une commune (décision 0041) : photos décrites, vidéo sous engagement.
-  const photos = elt('input', { id: 'pt-photos', name: 'pt-photos', type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true });
-  const descriptions = elt('div', {});
-  const video = elt('input', { id: 'pt-video', name: 'pt-video', type: 'file', accept: 'video/mp4' });
-  const engagement = elt('label', { class: 'option', for: 'pt-engagement', hidden: true },
-    elt('input', { id: 'pt-engagement', type: 'checkbox' }),
-    elt('span', { texte: 'Je m’engage : la vidéo porte des sous-titres incrustés et tout l’essentiel y est dit à l’oral.' }));
+  const medias = choixMedias('pt');
   const form = elt('form', { id: 'publier-territoire', novalidate: true },
     champ('pt-type', 'Type', choixListe('pt-type', TYPES, 'actualite')),
     champ('pt-titre', 'Titre', entree('pt-titre', { maxlength: 200 })),
     champ('pt-corps', 'Texte', zoneTexte('pt-corps', { maxlength: 20000 })),
-    champ('pt-photos', 'Photos (10 au plus)', photos, 'Compressées dans le navigateur avant l’envoi. La première sert de couverture.'),
-    descriptions,
-    champ('pt-video', 'Courte vidéo (facultative, MP4, 50 Mo au plus)', video, 'Jamais lue automatiquement.'),
-    engagement,
+    ...medias.champs,
     cibles,
-    interrupteur('pt-notifier', 'Envoyer une notification aux abonnés « Intercommunalité »', false),
+    // Cochée par défaut (porteur, 19 décembre 2026) : une publication prévient ses abonnés.
+    interrupteur('pt-notifier', 'Envoyer une notification aux abonnés « Intercommunalité »', true),
     elt('button', { type: 'submit' }, 'Publier'));
-  photos.addEventListener('change', () => {
-    descriptions.replaceChildren(...[...photos.files].slice(0, 10).map((f, i) => champ(`pt-alt-${i}`, `Description de la photo ${i + 1} (${f.name})`,
-      entree(`pt-alt-${i}`, { maxlength: 300 }), i ? null : 'Ce que montre la photo, en une phrase. Vide si elle est décorative.')));
-  });
-  video.addEventListener('change', () => { engagement.hidden = !video.files.length; });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const v = (id) => document.getElementById(id).value.trim();
     if (!v('pt-titre') || !v('pt-corps')) { st.textContent = 'Indiquez un titre et un texte.'; return; }
-    if (photos.files.length > 10) { st.textContent = '10 photos au plus.'; return; }
-    if (video.files.length && !document.getElementById('pt-engagement').checked) {
+    if (medias.video() && !medias.engagee()) {
       st.textContent = 'Cochez l’engagement d’accessibilité pour publier une vidéo.'; document.getElementById('pt-engagement').focus(); return;
     }
     const corps = {
@@ -1157,13 +1186,13 @@ CHARGEURS['onglet-territoire-actualites'] = async function actusTerritoire(p) {
     agir(st, (r) => bilanNotification('Publication de l’intercommunalité enregistrée.', r, corps.notifier), async () => {
       const { envoyerPhoto, envoyerFichier } = await import('./compression.js');
       corps.photos = [];
-      for (const [i, f] of [...photos.files].entries()) {
-        st.textContent = `Envoi de la photo ${i + 1} sur ${photos.files.length}…`;
-        corps.photos.push((await envoyerPhoto('', f, 'publication', v(`pt-alt-${i}`) || null, undefined, 'territoire/fichiers')).id);
+      for (const [i, c] of medias.photos().entries()) {
+        st.textContent = `Envoi de la photo ${i + 1} sur ${medias.photos().length}…`;
+        corps.photos.push((await envoyerPhoto('', c.fichier, 'publication', c.alt.trim() || null, undefined, 'territoire/fichiers')).id);
       }
-      if (video.files.length) {
+      if (medias.video()) {
         st.textContent = 'Envoi de la vidéo…';
-        corps.video = (await envoyerFichier('', video.files[0], 'video', null, 'territoire/fichiers')).id;
+        corps.video = (await envoyerFichier('', medias.video(), 'video', null, 'territoire/fichiers')).id;
         corps.video_accessible = true;
       }
       return api('territoire/publications', 'POST', corps);

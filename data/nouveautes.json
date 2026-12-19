@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.59",
+    "date": "2026-12-19",
+    "points": [
+      "Console : les onglets sont rangés par ordre d’importance — Actualités en premier, le paramétrage à la fin.",
+      "Publier : les photos choisies s’affichent en vignettes et se retirent d’un bouton ; la vidéo aussi.",
+      "Publier : « Envoyer une notification aux abonnés » est cochée par défaut, et la console dit exactement ce qu’est devenue la notification (envoyée, refusée et pourquoi, ou aucun abonné).",
+      "Notifications envoyées en priorité haute : elles arrivent plus vite sur un téléphone en veille."
+    ]
+  },
+  {
     "version": "0.58",
     "date": "2026-12-19",
     "points": [

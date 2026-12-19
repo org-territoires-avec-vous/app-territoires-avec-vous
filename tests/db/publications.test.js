@@ -26,7 +26,9 @@ const ADMINS = {
 
 // Service push simulé : enregistre les envois ; un endpoint « expire » répond 410.
 const envois = [];
+let refuser = false; // le service push refuse tout (clé VAPID rejetée…)
 const envoyerPush = async (a, charge) => {
+  if (refuser) throw Object.assign(new Error('Received unexpected response code'), { statusCode: 403, body: 'BadJwtToken' });
   if (a.endpoint.includes('expire')) throw Object.assign(new Error('Gone'), { statusCode: 410 });
   envois.push({ endpoint: a.endpoint, id: charge.id });
 };
@@ -136,7 +138,7 @@ test('abonnements : séparés, validés, et rattachés à une seule commune', op
 test('notification de A : abonnés « Ma commune » de A seulement ; 410 ⇒ echec_le, sans suppression', opts, async () => {
   envois.length = 0;
   const p = await admin('A', '/api/admin/publications', { titre: 'Alerte voirie', corps: 'X', notifier: true });
-  assert.deepEqual(p.corps.notification, { envoyes: 1, expires: 1, erreurs: 0 });
+  assert.deepEqual(p.corps.notification, { abonnes: 2, envoyes: 1, expires: 1, erreurs: 0 });
   assert.deepEqual(envois.map((e) => e.endpoint), ['https://push.essai.invalid/a-commune']);
   const expire = await enSuperAdmin(url, (c) => c.query(`SELECT echec_le FROM push_abonnement WHERE endpoint LIKE '%a-expire'`).then((r) => r.rows));
   assert.equal(expire.length, 1, 'abonnement conservé');
@@ -145,6 +147,19 @@ test('notification de A : abonnés « Ma commune » de A seulement ; 410 ⇒ ech
   await habitant('a', 'api/push/abonnement', { endpoint: 'https://push.essai.invalid/a-expire', keys: { p256dh: 'BCle', auth: 'auth' }, ma_commune: true, mon_territoire: true });
   const re = await enSuperAdmin(url, (c) => c.query(`SELECT echec_le FROM push_abonnement WHERE endpoint LIKE '%a-expire'`).then((r) => r.rows[0]));
   assert.equal(re.echec_le, null);
+});
+
+// Un refus du service push n’est pas « aucun abonné » : la console doit le dire,
+// avec la raison (signalé en recette, 19 décembre 2026).
+test('service push qui refuse : abonnés comptés, refus et raison rendus', opts, async () => {
+  refuser = true;
+  try {
+    const p = await admin('A', '/api/admin/publications', { titre: 'Refus', corps: 'X', notifier: true });
+    assert.equal(p.corps.notification.envoyes, 0);
+    assert.ok(p.corps.notification.abonnes >= 1);
+    assert.equal(p.corps.notification.erreurs, p.corps.notification.abonnes);
+    assert.equal(p.corps.notification.raison, 'HTTP 403 BadJwtToken');
+  } finally { refuser = false; }
 });
 
 test('canal du territoire : onglet distinct, ciblage, relais, abonnés « Mon territoire »', opts, async () => {
