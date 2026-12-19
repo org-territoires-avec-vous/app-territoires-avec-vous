@@ -310,6 +310,7 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 - Recette : la base refuse tout territoire ou commune non fictif ; amorçage par `RECETTE_SIREN`, `RECETTE_COMMUNES`, `RECETTE_ADMIN_TERRITOIRE` (`lib/recette.js`) ; e-mails au journal sans SMTP.
 - `render.yaml` (recette), `deploy/docker-compose.yml` (local) ; procédure : `docs/deploiement.md`.
 - Sauvegarde (décision 0059) : `scripts/sauvegarder.js` (contexte super-admin + comptes réels dans la même image), `scripts/comparer-restauration.js`, `scripts/verifier-restauration.sql` ; recette copiée, restaurée et vérifiée chaque nuit (`sauvegarde-recette.yml`, secrets `RECETTE_DATABASE_URL` et `SAUVEGARDE_PHRASE`). Restauration réelle à la demande (décision 0064) : `scripts/restaurer.js` (une transaction, base vide ou non) et workflow `restauration-recette.yml` (saisie `RESTAURER`, copie de sécurité d’abord). ⛔ `pg_dump` seul échoue (RLS forcée), `--enable-row-security` sans contexte copie des tables vides.
+- Jeu de démonstration de la recette : `scripts/donnees-demo.js` (actualités, manifestations, signalements, idées des deux premières communes ouvertes, publications de l’intercommunalité), lancé par le workflow `donnees-demo-recette.yml` (Actions → Run workflow, `ajouter` ou `retirer`). Refuse toute base autre que la recette ; rejouable (identifiants déterministes) ; `retirer` ne supprime que ses lignes.
 
 ### Contrôle d’apostrophe
 
