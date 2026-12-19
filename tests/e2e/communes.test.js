@@ -71,7 +71,8 @@ test('changer de commune, suivre une voisine, lire ses actualités', opts, async
   const page = await contexte.newPage();
   await page.goto(`${base}/voisine-a/`);
   const bouton = page.getByRole('link', { name: 'Changer de commune' });
-  assert.ok((await bouton.boundingBox()).height >= 44);
+  // Moins haut à la demande du porteur (19 décembre 2026) ; cible ≥ 24 px (WCAG 2.5.8).
+  assert.ok((await bouton.boundingBox()).height >= 24);
   await bouton.click();
   const zone = page.locator('#communes');
   await zone.getByRole('heading', { name: 'Communes de Val fictif' }).waitFor();
