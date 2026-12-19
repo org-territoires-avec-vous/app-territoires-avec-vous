@@ -438,9 +438,6 @@ const ACTIONS = { 'idee.suite': 'Idée : suite donnée', 'signalement.categories
   'mel.corriger': 'Réponse de MEL corrigée', 'mel.valider': 'Réponse de MEL validée', 'mel.supprimer': 'Question à MEL supprimée',
   'annuaire.masquer': 'Fiche de l’annuaire masquée', 'annuaire.afficher': 'Fiche de l’annuaire affichée de nouveau', 'annuaire.page': 'Page des associations modifiée',
   'annuaire.lire': 'Annuaire relu', 'arrivee.faq': 'FAQ d’arrivée', 'arrivee.valider': 'Étape d’arrivée validée', 'arrivee.terminer': 'Arrivée terminée' };
-const chiffre = (valeur, libelle, precision) => elt('li', {},
-  elt('span', { class: 'valeur', texte: String(valeur) }), elt('span', { class: 'libelle', texte: libelle }),
-  precision ? elt('span', { class: 'precision', texte: precision }) : null);
 const versOnglet = (id, texte) => bouton(texte, () => ouvrir(document.getElementById(`tab-${id}`), true), { class: 'secondaire' });
 const bloc = (titre, ...contenu) => elt('section', { class: 'bloc' }, elt('h3', { texte: titre }), ...contenu);
 
@@ -457,29 +454,29 @@ CHARGEURS['onglet-tableau'] = async function tableau(p) {
     t.idees.sans_statut ? [`${t.idees.sans_statut} idée${t.idees.sans_statut > 1 ? 's' : ''} sans réponse`, 'idees'] : null,
     t.mel.a_relire ? [`${t.mel.a_relire} question${t.mel.a_relire > 1 ? 's' : ''} à MEL à relire`, 'mel'] : null,
   ].filter(Boolean);
-  const maxEcran = Math.max(1, ...t.ecrans.map((e) => e.ouvertures));
   const autres = t.signalements.autres_communes;
+  // Même présentation que l’intercommunalité (porteur, 19 décembre 2026) :
+  // phrase-titre, grandes tuiles illustrées, ce qui attend la mairie juste après.
+  const evol = tendance(t.visites.mois, t.visites.precedent);
   remplir(p, elt('h2', { texte: 'Vue générale' }),
+    elt('p', { class: 'chapeau' }, elt('strong', { texte: `${pluriel(t.visites.mois, 'visite', 'visites')} ces 30 derniers jours` }),
+      ` · ${pluriel(t.visites.aujourdhui, 'visite', 'visites')} aujourd’hui${evol ? ` · ${evol}` : ''}`),
     elt('div', { class: 'tableau-grille' },
-      elt('section', { class: 'bloc large' }, elt('h3', { texte: 'Fréquentation' }),
-        elt('ul', { class: 'chiffres' },
-          chiffre(t.visites.aujourdhui, 'visites aujourd’hui'), chiffre(t.visites.semaine, 'visites sur 7 jours'), chiffre(t.visites.mois, 'visites sur 30 jours'),
-          chiffre(t.installations, 'installations de l’application'), chiffre(t.abonnes, 'abonnés aux notifications')),
+      elt('section', { class: 'bloc large' }, elt('h3', { texte: 'L’essentiel du mois' }),
+        elt('ul', { class: 'chiffres illustres' },
+          tuileChiffre('👀', t.visites.mois, 'visites sur 30 jours', `${nombreFr(t.visites.semaine)} sur 7 jours`),
+          tuileChiffre('📲', t.installations, 'installations de l’application', t.population ? `${String(Math.round((t.installations / t.population) * 1000) / 10).replace('.', ',')} pour 100 habitants` : null),
+          tuileChiffre('🔔', t.abonnes, 'abonnés aux notifications'),
+          tuileChiffre('🚨', t.signalements.mois, 'signalements reçus', autres ? `dont ${nombreFr(autres)} depuis une autre commune` : `${nombreFr(t.signalements.en_cours)} en cours`),
+          tuileChiffre('💡', t.idees.total, 'idées déposées', pluriel(t.idees.votes, 'soutien', 'soutiens')),
+          tuileChiffre('👩‍💼', t.mel.semaine, 'questions à MEL (7 jours)'),
+          tuileChiffre('📣', t.publications.mois, 'actualités publiées')),
         elt('div', { class: 'carte' }, elt('p', { class: 'meta', texte: 'Visites par jour, 30 derniers jours (une visite = un appareil, une fois par jour).' }), barres)),
       bloc('À traiter',
         aFaire.length ? elt('ul', { class: 'lignes' }, ...aFaire.map(([texte, onglet]) => elt('li', { class: 'a-faire' }, elt('span', { class: 'titre', texte }), versOnglet(onglet, 'Ouvrir'))))
           : vide('Rien en attente : tout est traité.')),
-      bloc('Activité sur 30 jours',
-        elt('ul', { class: 'chiffres' },
-          chiffre(t.signalements.mois, 'signalements reçus', autres ? `dont ${autres} depuis l’application d’une autre commune` : null),
-          chiffre(t.signalements.en_cours, 'signalements en cours'),
-          chiffre(t.idees.total, 'idées déposées'), chiffre(t.idees.votes, 'soutiens aux idées'),
-          chiffre(t.mel.semaine, 'questions à MEL (7 jours)'), chiffre(t.publications.mois, 'actualités publiées'))),
       bloc('Écrans les plus ouverts (30 jours)',
-        t.ecrans.length ? elt('ol', { class: 'carte palmares' }, ...t.ecrans.map((e) => elt('li', {},
-          elt('span', { class: 'nom', texte: ECRANS[e.ecran] ?? e.ecran }),
-          elt('span', { class: 'jauge', 'aria-hidden': 'true' }, elt('span', { style: `width:${Math.max(2, Math.round((e.ouvertures / maxEcran) * 100))}%` })),
-          elt('span', { class: 'nombre', texte: `${e.ouvertures} ouverture${e.ouvertures > 1 ? 's' : ''}` }))))
+        t.ecrans.length ? palmares(t.ecrans.map((e) => ({ nom: ECRANS[e.ecran] ?? e.ecran, n: e.ouvertures })), (l) => l.n, (n) => pluriel(n, 'ouverture', 'ouvertures'))
           : vide('Aucune ouverture d’écran enregistrée pour l’instant.')),
       bloc('Dernières actions de l’équipe',
         t.activite.length ? elt('ul', { class: 'carte journal' }, ...t.activite.map((a) => elt('li', {},
@@ -539,7 +536,7 @@ function vueGeneraleTerritoire(p, t, { plateforme = false } = {}) {
         elt('ul', { class: 'chiffres illustres' },
           tuileChiffre('👀', x.visites, 'visites sur 30 jours', evol),
           tuileChiffre('📲', x.installations, 'installations de l’application', x.population ? `${String(Math.round((x.installations / x.population) * 1000) / 10).replace('.', ',')} pour 100 habitants` : null),
-          tuileChiffre('🔔', x.abonnes, 'abonnés aux notifications de leur commune', `${nombreFr(x.abonnes_territoire)} aux actualités de l’intercommunalité`),
+          tuileChiffre('🔔', x.abonnes, 'abonnés aux notifications', `${nombreFr(x.abonnes_territoire)} à l’intercommunalité`),
           tuileChiffre('🚨', x.signalements, 'signalements reçus', x.attente ? `${nombreFr(x.attente)} en attente depuis plus de 7 jours` : 'aucun en attente depuis plus de 7 jours'),
           tuileChiffre('💡', x.idees, 'idées déposées'),
           tuileChiffre('👩‍💼', x.mel, 'questions posées à MEL'),

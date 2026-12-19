@@ -59,12 +59,16 @@ export const ROUTES_IDEES = [
                                    count(*) FILTER (WHERE traitee IS NULL)::int AS a_relire FROM mel_question`);
       const publications = await un(`SELECT count(*)::int AS mois FROM publication
                                       WHERE canal = 'commune' AND statut = 'publiee' AND publie_le > now() - interval '30 days'`);
+      // Les 30 jours d’avant, pour la tendance (comme la vue de l’intercommunalité).
+      const precedent = (await un(`SELECT coalesce(sum(valeur), 0)::int AS n FROM statistique_jour WHERE cle = 'visite'
+        AND jour BETWEEN (now() AT TIME ZONE 'Europe/Paris')::date - 59 AND (now() AT TIME ZONE 'Europe/Paris')::date - 30`)).n;
+      const population = (await un('SELECT population FROM commune'))?.population ?? null;
       const installations = (await un('SELECT nombre FROM commune_installation'))?.nombre ?? 0;
       const abonnes = (await un('SELECT app.abonnes_commune() AS n')).n;
       const activite = (await q.query('SELECT action, role, intervention, le FROM journal_admin ORDER BY le DESC LIMIT 10')).rows;
       const somme = (n) => jours.slice(-n).reduce((t, j) => t + j.visites, 0);
       return {
-        visites: { aujourdhui: somme(1), semaine: somme(7), mois: somme(30), jours },
+        visites: { aujourdhui: somme(1), semaine: somme(7), mois: somme(30), precedent, jours }, population,
         ecrans, signalements, idees, mel, publications, installations, abonnes, activite,
       };
     },

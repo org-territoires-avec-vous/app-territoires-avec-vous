@@ -110,6 +110,7 @@
   /* Vue générale : cartes de chiffres, comme MAT, resserrées ; deux colonnes au bureau. */
   .console .tableau-grille { display: grid; gap: 1.25rem 1.5rem; align-items: start; }
   @media (min-width: 60rem) { .console .tableau-grille { grid-template-columns: 1fr 1fr; } .console .tableau-grille .large { grid-column: 1 / -1; } }
+  .console .tableau-grille > * { min-width: 0; }
   .console .tableau-grille > .bloc > h3 { margin-top: 0; }
   .console .tableau-grille .carte { margin: 0; }
   .console .chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.5rem; list-style: none; padding: 0; margin: 0 0 0.75rem; }
@@ -134,11 +135,20 @@
   .console .vignettes img, .console .vignettes video { width: 7rem; height: 5rem; object-fit: cover; border-radius: 0.5rem; border: 1px solid var(--border); display: block; }
   .console .chapeau { font-size: 1rem; margin: 0 0 1rem; }
   .console .chiffres.illustres { grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); }
+  /* Téléphone (porteur, 19 décembre 2026) : deux tuiles par ligne, compactes. */
+  @media (max-width: 36rem) {
+    .console .chiffres.illustres { grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+    .console .chiffres.illustres > li { padding: 0.5rem 0.625rem; column-gap: 0.375rem; }
+    .console .chiffres.illustres .icone { font-size: 1.5rem; }
+    .console .chiffres.illustres .valeur { font-size: 1.5rem; }
+    .console .chiffres.illustres .libelle { font-size: 0.8125rem; }
+    .console .chiffres.illustres .precision { font-size: 0.75rem; }
+  }
   .console .chiffres.illustres > li { display: grid; grid-template-columns: auto 1fr; column-gap: 0.625rem; align-items: center; padding: 0.75rem 0.875rem; }
   .console .chiffres.illustres .icone { font-size: 2rem; line-height: 1; }
   .console .chiffres.illustres .valeur { font-size: 1.875rem; }
   .console .chiffres.illustres .libelle, .console .chiffres.illustres .precision { grid-column: 1 / -1; }
-  .console .defilement { overflow-x: auto; }
+  .console .defilement { overflow-x: auto; max-width: 100%; }
   .console table.detail { width: 100%; border-collapse: collapse; background: var(--card); font-size: 0.875rem; }
   .console table.detail caption { text-align: left; color: var(--muted); font-weight: 700; padding: 0 0 0.375rem; }
   .console table.detail th, .console table.detail td { padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }

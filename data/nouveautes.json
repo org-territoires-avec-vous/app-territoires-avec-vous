@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.62",
+    "date": "2026-12-19",
+    "points": [
+      "Vue générale : sur téléphone, plus rien ne déborde en largeur ; tuiles compactes, deux par ligne, et le tableau défile dans son cadre.",
+      "La Vue générale de chaque commune prend la même présentation que celle de l’intercommunalité : grandes tuiles illustrées et tendance du mois."
+    ]
+  },
+  {
     "version": "0.61",
     "date": "2026-12-19",
     "points": [
