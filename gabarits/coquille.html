@@ -70,6 +70,15 @@
   /* Toutes les tuiles à la même hauteur, quel que soit leur texte (porteur, 19 décembre 2026) : 6 rem couvre quatre lignes (titre et sous-titre sur deux lignes, écran de 375 px), sans rien couper. */
   .tuile { display: flex; align-items: center; gap: 9px; height: 100%; min-height: 6rem; box-sizing: border-box; padding: 14px 10px; border-radius: 18px; background: var(--tuile-fond); box-shadow: var(--ombre); border: 1px solid rgb(0 0 0 / 0.06); color: inherit; text-decoration: none; overflow-wrap: break-word; }
   /* Pastille « non lues » de la tuile Actualités (MAT : .notif-badge). */
+  /* Notifications : interrupteurs en tête de l’écran Actualités et dans le bloc de l’accueil. */
+  .notif-barre { margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border-radius: 0.75rem; background: var(--tuile-fond); box-shadow: var(--ombre); }
+  .notif-barre .notif-titre { margin: 0; font-weight: 800; font-size: 0.82rem; }
+  .notif-choix { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+  .notif-interrupteur { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-size: 0.82rem; font-weight: 700; }
+  .notif-barre .aide, #notifications .aide { margin: 0; font-size: 0.75rem; }
+  .proposer-notifs { text-align: center; }
+  .proposer-notifs .bouton-principal { display: block; width: 100%; min-height: 3.25rem; border: 0; border-radius: 14px; background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); font-size: 1.05rem; font-weight: 900; cursor: pointer; }
+  .proposer-notifs .lien-discret { min-height: 2.75rem; border: 0; background: none; color: var(--texte-doux); font-size: 0.82rem; text-decoration: underline; cursor: pointer; }
   .tuile-icone:has(.pastille-non-lues) { position: relative; }
   .pastille-non-lues { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: #b91c1c; color: #ffffff; font-size: 0.75rem; font-weight: 900; line-height: 20px; text-align: center; box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); }
   .tuile-icone { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; font-size: 22px; background: color-mix(in srgb, var(--principale, #1f4d36) 14%, var(--tuile-fond)); }
@@ -896,6 +905,15 @@
 <section class="urg-bloc" data-plateforme="ios"><h3>iPhone, iPad</h3><ol><li>Touchez le bouton <strong>Partager</strong> dans Safari.</li><li>Faites défiler puis touchez <strong>Sur l’écran d’accueil</strong>.</li><li>Confirmez avec <strong>Ajouter</strong>.</li></ol></section>
 <section class="urg-bloc" data-plateforme="android"><h3>Android</h3><ol><li>Ouvrez le menu du navigateur.</li><li>Touchez <strong>Ajouter à l’écran d’accueil</strong> ou <strong>Installer l’application</strong>.</li><li>Confirmez l’installation.</li></ol></section>
 <section class="urg-bloc" data-plateforme="pc"><h3>Ordinateur</h3><ol><li>Dans <strong>Chrome</strong> ou <strong>Edge</strong>, cliquez sur l’icône d’installation dans la barre d’adresse.</li><li>Ou ouvrez le menu du navigateur puis cliquez sur <strong>Installer l’application</strong>.</li><li>Validez pour ajouter {{nom_court}} sur le bureau.</li></ol><p class="urg-detail"><strong>Firefox</strong> ne propose généralement pas l’installation.</p></section>
+</div>
+</dialog>
+<dialog id="proposer-notifs" class="panneau" aria-labelledby="titre-proposer-notifs" aria-describedby="detail-proposer-notifs">
+<div class="panneau-entete"><span class="panneau-icone" aria-hidden="true">🔔</span><h2 id="titre-proposer-notifs">{{nom_court}} est installée !</h2><button type="button" class="fermer panneau-fermer" aria-label="Fermer">✕</button></div>
+<div class="panneau-corps proposer-notifs">
+<button type="button" class="bouton-principal" data-action="activer"><span aria-hidden="true">🔔 </span>Activer les alertes</button>
+<p id="detail-proposer-notifs">Recevez les actualités de la commune et de l’intercommunalité directement sur votre téléphone. Vous pourrez changer d’avis depuis l’écran Actualités.</p>
+<button type="button" class="lien-discret" data-action="plus-tard">Plus tard</button>
+<p role="status" class="aide"></p>
 </div>
 </dialog>
 <dialog id="personnalisation" class="panneau" aria-labelledby="titre-personnalisation">
