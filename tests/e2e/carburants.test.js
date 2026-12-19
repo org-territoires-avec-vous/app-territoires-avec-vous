@@ -68,7 +68,9 @@ before(async () => {
   // Enseignes OpenStreetMap (fixture) : 99100001 E.Leclerc, 99100005 Intermarché ;
   // 99100002 (TotalEnergies) est nommée par l’intercommunalité, son nom passe avant.
   assert.equal((await tacheEnseignes(pool, { fetch: async () => ({ ok: true, status: 200, json: async () => overpass() }) })).etat, 'ok');
-  serveur = construireApp({ pool, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerPush: null,
+  // Commune du point (bandeau « Vous êtes à … », décision 0075) : aucune ici,
+  // jamais geo.api.gouv.fr depuis les tests.
+  serveur = construireApp({ pool, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerPush: null, trouverCommune: async () => null,
     authentifier: async (req) => (req.originalUrl.startsWith('/pompiere-a/admin') || req.originalUrl.startsWith('/pompiere-a/api/admin') ? TERRITOIRE : null) }).listen(0);
   base = `http://localhost:${serveur.address().port}`;
   navigateur = await chromium.launch();
@@ -188,11 +190,22 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     // Position refusée (PERMISSION_DENIED) : retour à la mairie, annoncé. Le
     // refus est simulé : sans permission, Chromium sans écran laisse la
     // demande en attente au lieu de la refuser.
+    // La position de la visite est gardée en mémoire de la page (décision
+    // 0075) : un nouveau « Autour de moi » la réutilise sans redemander ; un
+    // rechargement l’efface, et le refus suivant se voit.
+    await zone.getByRole('button', { name: 'Autour de la mairie' }).click();
+    await zone.getByText(/^3 stations à 15 km de la mairie/).waitFor();
     await page.evaluate(() => {
       navigator.geolocation.getCurrentPosition = (_ok, ko) => ko({ code: 1, message: 'User denied Geolocation' });
     });
-    await zone.getByRole('button', { name: 'Autour de la mairie' }).click();
+    await zone.getByRole('button', { name: 'Autour de moi' }).click();
+    await zone.getByText(/^1 station à 15 km de vous au plus/).waitFor();
+    await page.reload();
+    await page.goto(`${base}/pompiere-a/#carburants`);
     await zone.getByText(/^3 stations à 15 km de la mairie/).waitFor();
+    await page.evaluate(() => {
+      navigator.geolocation.getCurrentPosition = (_ok, ko) => ko({ code: 1, message: 'User denied Geolocation' });
+    });
     await zone.getByRole('button', { name: 'Autour de moi' }).click();
     await zone.getByText(/^Position indisponible : stations autour de la mairie\./).waitFor();
 

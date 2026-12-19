@@ -50,6 +50,18 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     }
   };
 
+  // « Autour de moi » (décisions 0058 et 0075) : la position arrive arrondie à
+  // deux décimales, dans le corps d’un POST, et n’est qu’un paramètre de
+  // lecture — jamais enregistrée ni journalisée. Une limite par adresse IP et
+  // par commune, commune à tous les écrans.
+  const limiteAutour = creerLimite({ max: 120, fenetreMs: 3600_000 });
+  const autourDeMoi = (nom, lire) => router.post(`/api/${nom}/autour`, avecCommune((q, req, a) => {
+    if (!limiteAutour(`${nom}|${req.ip}|${a.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+    const position = positionArrondie(req.body?.latitude, req.body?.longitude);
+    if (!position) return { statut: 400, corps: { erreur: 'position invalide' } };
+    return lire(q, a, position);
+  }));
+
   // Les photos : adresses publiques des médias publics (la RLS cache les privés).
   async function photos(q, lignes) {
     const ids = [...new Set(lignes.flatMap((l) => [...l.photos, ...(l.video_media ? [l.video_media] : [])]))];
@@ -113,15 +125,19 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
 
   // Services intercommunaux (T26, décision 0057) : ceux qui s’affichent dans
   // la commune de l’adresse, avec la distance de chaque lieu depuis la mairie.
-  router.get('/api/services', avecCommune(async (q, _req, a) => {
-    const { rows } = await q.query('SELECT * FROM app.services_territoire()');
+  // « Autour de moi » (décision 0075) : la distance de chaque lieu depuis le point.
+  async function services(q, a, position) {
+    const { rows } = await q.query('SELECT * FROM app.services_territoire($1, $2)', [position?.latitude ?? null, position?.longitude ?? null]);
     const { rows: [t] } = await q.query('SELECT nom FROM territoire WHERE id = $1', [a.territoire_id]);
     return {
       territoire: t?.nom ?? null,
+      autour: position ? 'moi' : 'mairie',
       categories: CATEGORIES_SERVICE,
       services: rows.map((s) => ({ ...s, lieux: s.lieux.map((l) => ({ ...l, distance_km: l.distance_km === null ? null : Number(l.distance_km) })) })),
     };
-  }));
+  }
+  router.get('/api/services', avecCommune((q, _req, a) => services(q, a, null)));
+  autourDeMoi('services', services);
 
   // Conseil municipal (T32, décision 0070) : les élus de la commune de l’adresse,
   // dans l’ordre (maire, adjoints, délégués, conseillers), et les commissions.
@@ -193,29 +209,35 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   // Marchés du territoire (T27, décision 0057) : ceux de toutes les communes
   // servies, avec leurs passages des sept jours à venir, comptés en dates de
   // calendrier de Paris (lib/marches.js) ; une date annulée reste, marquée.
-  router.get('/api/marches', avecCommune(async (q, _req, a) => {
-    const { rows } = await q.query('SELECT * FROM app.marches_territoire()');
+  // « Autour de moi » (décision 0075) : distances depuis le point, même rayon.
+  async function marches(q, a, position) {
+    const { rows } = await q.query('SELECT * FROM app.marches_territoire($1, $2)', [position?.latitude ?? null, position?.longitude ?? null]);
     const { rows: [t] } = await q.query('SELECT nom FROM territoire WHERE id = $1', [a.territoire_id]);
     const { rows: [p] } = await q.query('SELECT rayon_evenements_km FROM commune_preference WHERE commune_id = $1', [a.commune_id]);
     const aujourdhui = dateParis();
     return {
       territoire: t?.nom ?? null,
+      autour: position ? 'moi' : 'mairie',
       rayon_km: p?.rayon_evenements_km ?? 15,
       aujourdhui,
       marches: rows.map(({ distance_km: d, ...m }) => ({
         ...m, ici: m.commune_id === a.commune_id, distance_km: d === null ? null : Number(d), passages: passages(m, aujourdhui),
       })),
     };
-  }));
+  }
+  router.get('/api/marches', avecCommune((q, _req, a) => marches(q, a, null)));
+  autourDeMoi('marches', marches);
 
   // Sorties autour de nous (décision 0072) : dans le rayon de la mairie, les
   // manifestations de l’agenda du territoire (distance entre mairies, comme
   // « Autour de nous ») et les événements des agendas OpenAgenda suivis par
   // l’intercommunalité (distance au lieu de l’événement). Un même événement
   // ne s’affiche qu’une fois : l’agenda du territoire passe devant.
-  router.get('/api/sorties', avecCommune(async (q, _req, a) => {
-    const { rows: agenda } = await q.query('SELECT * FROM app.agenda_territoire()');
-    const { rows: ext } = await q.query('SELECT * FROM app.sorties_autour()');
+  // « Autour de moi » (décision 0075) : le rayon de la mairie, mesuré depuis le point.
+  async function sorties(q, a, position) {
+    const p = [position?.latitude ?? null, position?.longitude ?? null];
+    const { rows: agenda } = await q.query('SELECT * FROM app.agenda_territoire($1, $2)', p);
+    const { rows: ext } = await q.query('SELECT * FROM app.sorties_autour($1, $2)', p);
     const { rows: agendas } = await q.query('SELECT * FROM app.sorties_agendas()');
     const { rows: [c] } = await q.query(
       `SELECT c.nom, c.latitude IS NOT NULL AS situee, coalesce(p.rayon_evenements_km, 15) AS rayon, t.nom AS territoire
@@ -225,7 +247,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     const maintenant = new Date();
     const territoire = agenda
       .filter((e) => e.debut && new Date(e.fin ?? e.debut) >= maintenant)
-      .filter((e) => e.canal === 'territoire' || e.commune_id === a.commune_id || (e.distance_km !== null && Number(e.distance_km) <= rayon))
+      .filter((e) => e.canal === 'territoire' || (!position && e.commune_id === a.commune_id) || (e.distance_km !== null && Number(e.distance_km) <= rayon))
       .map((e) => ({
         source: e.canal === 'territoire' ? 'territoire' : 'commune', titre: e.titre, debut: e.debut, fin: e.fin, lieu: e.lieu,
         commune: e.canal === 'territoire' ? (c?.territoire ?? null) : e.commune, ici: e.commune_id === a.commune_id,
@@ -240,13 +262,16 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     gardes.sort((x, y) => new Date(x.debut) - new Date(y.debut));
     return {
       commune: c?.nom ?? null,
+      autour: position ? 'moi' : 'mairie',
       mairie_situee: Boolean(c?.situee),
       rayon_km: rayon,
       agendas: agendas.map((x) => ({ nom: x.nom, lu_le: x.lu_le, en_panne: Boolean(x.echec_le && (!x.lu_le || x.echec_le > x.lu_le)) })),
       doublons: ecartes,
       evenements: gardes.slice(0, 200).map(({ cle, uid, ...e }) => e),
     };
-  }));
+  }
+  router.get('/api/sorties', avecCommune((q, _req, a) => sorties(q, a, null)));
+  autourDeMoi('sorties', sorties);
 
   // Carburants (T29, décision 0058) : les stations dans le rayon de la mairie
   // (le réglage de l’agenda), ou autour d’une position envoyée par
@@ -450,8 +475,10 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   // Déchetteries du territoire (T16) : la plus proche de la mairie d’abord (la
   // page met en tête celle de l’habitant, sinon celle de la mairie),
   // « ouverte » ou « fermée » à l’heure de Paris.
-  router.get('/api/dechetteries', avecCommune(async (q, _req, a) => {
-    const { rows: [c] } = await q.query('SELECT latitude::float8 AS latitude, longitude::float8 AS longitude FROM commune WHERE id = $1', [a.commune_id]);
+  // « Autour de moi » (décision 0075) : les sites du territoire, du plus proche du point au plus loin.
+  async function dechetteries(q, a, position) {
+    const { rows: [mairie] } = await q.query('SELECT latitude::float8 AS latitude, longitude::float8 AS longitude FROM commune WHERE id = $1', [a.commune_id]);
+    const c = position ?? mairie;
     const maintenant = new Date();
     const aujourdhui = heureDeParis(maintenant).date;
     const sites = (await lireSites(q)).filter((s) => s.actif)
@@ -459,8 +486,10 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     // Celle choisie par la mairie (décision 0047) ; null = la plus proche.
     const { rows: [pref] } = await q.query('SELECT dechetterie_defaut FROM commune_preference WHERE commune_id = $1', [a.commune_id]);
     const defaut = sites.some((s) => s.id === pref?.dechetterie_defaut) ? pref.dechetterie_defaut : null;
-    return { calcule_le: maintenant.toISOString(), defaut, dechetteries: ordonner(sites, c) };
-  }));
+    return { calcule_le: maintenant.toISOString(), autour: position ? 'moi' : 'mairie', defaut, dechetteries: ordonner(sites, c) };
+  }
+  router.get('/api/dechetteries', avecCommune((q, _req, a) => dechetteries(q, a, null)));
+  autourDeMoi('dechetteries', dechetteries);
 
   // Urbanisme (T17) : zone au point demandé (la mairie par défaut), document
   // officiel, contact de la mairie ; règles de la zone si l’équipe les a saisies.
@@ -522,6 +551,41 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
       if (e instanceof RefusFichier) return { statut: e.statut, corps: { erreur: e.message } };
       throw e;
     }
+  }));
+
+  // Bandeau « Vous êtes à … » (décision 0075) : la commune du point, demandée
+  // par le serveur à geo.api.gouv.fr comme pour un signalement, puis ce qui est
+  // autour du point — départs, marchés, déchetteries, stations —, lu par les
+  // mêmes fonctions que les écrans : l’accueil compose ses lignes avec les
+  // règles de l’écran (une seule règle, jamais deux qui divergent). Dans la
+  // commune de l’adresse : rien (pas de bandeau). Panne : 503, pas de bandeau.
+  // Rien n’est enregistré, ni la position ni la commune trouvée.
+  router.post('/api/autour', avecCommune(async (q, req, a) => {
+    if (!limiteGeo(`autour|${req.ip}|${a.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+    const position = positionArrondie(req.body?.latitude, req.body?.longitude);
+    if (!position) return { statut: 400, corps: { erreur: 'position invalide' } };
+    let point;
+    try { point = await trouverCommune(position.latitude, position.longitude); } catch (e) {
+      console.error(`commune du point : ${e.message}`);
+      return { statut: 503, corps: { erreur: 'indisponible' } };
+    }
+    if (!point) return { commune: null };
+    const { rows: [c] } = await q.query('SELECT id, nom, servie FROM app.commune_du_point($1)', [point.code_insee]);
+    if (c?.id === a.commune_id) return { meme_commune: true };
+    const { rows: [d] } = c?.servie
+      ? await q.query('SELECT hote, chemin FROM app.communes_du_territoire() WHERE id = $1', [c.id])
+      : { rows: [] };
+    const t = await transports(q, a, position);
+    const demain = new Date(`${t.aujourdhui}T12:00:00Z`); demain.setUTCDate(demain.getUTCDate() + 1);
+    const jours = new Set([t.aujourdhui, demain.toISOString().slice(0, 10)]);
+    return {
+      meme_commune: false,
+      commune: { nom: c?.nom ?? point.nom, territoire: Boolean(c), servie: Boolean(c?.servie), lien: d ? { hote: d.hote, chemin: d.chemin } : null },
+      transports: { ...t, arrets: t.arrets.map((x) => ({ ...x, departs: x.departs.filter((y) => jours.has(y.jour)) })) },
+      marches: await marches(q, a, position),
+      dechetteries: await dechetteries(q, a, position),
+      carburants: await carburants(q, a, position),
+    };
   }));
 
   // Commune d’un point (décision 0056) : demandée par le serveur à

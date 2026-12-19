@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.54",
+    "date": "2026-12-19",
+    "points": [
+      "« Autour de moi » sur les écrans Déchets, Marchés, Événements et Services du territoire : les distances se comptent depuis l’endroit où vous êtes, pas depuis la mairie.",
+      "Votre position n’est demandée qu’une fois par visite, jamais enregistrée.",
+      "Dans une autre commune du territoire, l’accueil affiche « Vous êtes à … » : prochains départs, marché du jour, déchetterie et carburant les plus proches, et un lien vers l’application de cette commune."
+    ]
+  },
+  {
     "version": "0.53",
     "date": "2026-12-18",
     "points": [

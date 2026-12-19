@@ -77,7 +77,7 @@ before(async () => {
   ]);
   const t = await tacheTempsReel(pool, { fetch: async () => ({ ok: true, status: 200, headers: new Headers(), arrayBuffer: async () => rt }) });
   assert.equal(t.flux.find((f) => f.flux === 'essai-trains-rt').etat, 'ok');
-  serveur = construireApp({ pool, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerPush: null,
+  serveur = construireApp({ pool, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerPush: null, trouverCommune: async () => null,
     authentifier: async (req) => (req.originalUrl.startsWith('/voyageuse-a/admin') || req.originalUrl.startsWith('/voyageuse-a/api/admin') ? MAIRIE : null) }).listen(0);
   base = `http://localhost:${serveur.address().port}`;
   navigateur = await chromium.launch();
@@ -165,7 +165,12 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     await mesurer(page);
     await zone.getByRole('button', { name: 'Autour de la mairie' }).click();
     await zone.getByText('À 0,1 km de la mairie, à vol d’oiseau').first().waitFor();
-    // Position refusée : retour à la mairie, en le disant.
+    // Position refusée : retour à la mairie, en le disant. La position de la
+    // visite est gardée en mémoire de la page (décision 0075) : un rechargement
+    // l’efface, et le refus suivant se voit.
+    await page.reload();
+    await page.goto(`${base}/voyageuse-a/#transports`);
+    await zone.getByRole('heading', { name: 'Bus et trains', level: 2 }).waitFor();
     await page.evaluate(() => { navigator.geolocation.getCurrentPosition = (_ok, ko) => ko({ code: 1, message: 'refus' }); });
     await zone.getByRole('button', { name: 'Autour de moi' }).click();
     await zone.getByText('Position indisponible : arrêts autour de la mairie.').waitFor();
