@@ -127,6 +127,9 @@ test('« J’aime » comme MAT : compteur, état retenu sur l’appareil', opts,
   assert.ok((await bouton.boundingBox()).height >= 24);
   await bouton.click();
   await page.waitForFunction(() => document.querySelector('#actualites .jaime[aria-pressed="true"] .jaime-compte')?.textContent === '1');
+  // Le compteur est peint avant l’envoi ; l’appareil ne retient le « J’aime » qu’à la
+  // réponse du serveur (bouton réactivé). Recharger avant, c’est perdre ce qui se vérifie.
+  await page.waitForFunction(() => !document.querySelector('#actualites .jaime[aria-pressed="true"]')?.disabled);
   await page.reload();
   const apres = page.locator('#actualites article', { hasText: 'Fête du village' }).getByRole('button', { name: 'J’aime · 1' });
   await apres.waitFor({ state: 'attached' });
