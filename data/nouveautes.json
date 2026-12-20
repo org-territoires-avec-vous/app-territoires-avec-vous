@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.73",
+    "date": "2026-12-20",
+    "points": [
+      "Accueil : l’encart « Vous êtes à … » est retiré. « Autour de moi » reste disponible dans les écrans Déchets, Marchés, Événements, Services, Carburants et Transports."
+    ]
+  },
+  {
     "version": "0.72",
     "date": "2026-12-20",
     "points": [

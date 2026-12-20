@@ -37,3 +37,4 @@
   - **Commune du point mesurée sur la position arrondie** (≈ 1 km) : à la limite de deux communes, la voisine peut être annoncée. Choix assumé : la position exacte ne quitte pas le téléphone, et le bandeau n’engage rien (le signalement, lui, garde sa liste « Signalement pour », décision 0056).
   - **Écart avec la proposition** : le mode « Autour de moi » de l’écran Marchés est un troisième filtre de l’onglet du territoire (« Tout le territoire », « Autour de nous », « Autour de moi »), pas une paire mairie / moi : « Autour de nous » y tenait déjà le rôle de la mairie.
   - E2E : les tests qui accordent une position injectent `trouverCommune` ; aucun n’appelle `geo.api.gouv.fr` (décision 0048 de MAT : la CI n’est pas un habitant). `tests/e2e/carburants.test.js` simule le refus **après un rechargement** : avant, la position de la visite est réutilisée sans redemander.
+- **Remplacé (affichage)** : l’encart est retiré de l’accueil, décision 0080.

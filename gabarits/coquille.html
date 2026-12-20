@@ -459,15 +459,6 @@
   .bandeau { border-left: 0; border-radius: 18px; padding: 12px 16px; box-shadow: 0 2px 12px rgb(26 61 43 / 0.08); border: 1px solid rgb(0 0 0 / 0.06); }
   .bandeau h2 { margin: 0 0 4px; font-size: 0.8rem; letter-spacing: 0.04em; color: var(--texte-doux); }
   .bandeau ul { margin: 0; padding-left: 1.1rem; font-weight: 700; }
-  /* Bandeau « Vous êtes à … » (décision 0075) : une ligne par service, croix de 44 px. */
-  .autour-ici .autour-entete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .autour-ici .autour-entete h2 { margin: 0; }
-  .autour-ici .autour-fermer { flex: none; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--texte-page); font-size: 1rem; }
-  .autour-ici ul.autour-lignes { list-style: none; padding: 0; margin: 4px 0; font-weight: 600; }
-  .autour-ici ul.autour-lignes li { padding: 4px 0; }
-  .autour-ici .autour-lien { margin: 4px 0; }
-  .autour-ici .autour-lien a { display: inline-flex; align-items: center; min-height: 24px; font-weight: 800; color: var(--texte-page); }
-  .autour-ici .aide { margin: 4px 0 0; }
   /* Tuiles : relief au toucher et au survol (jamais sous « Réduire les animations »). */
   .tuile { transition: transform 0.15s ease, box-shadow 0.15s ease; }
   .tuile:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgb(26 61 43 / 0.14); }
@@ -870,7 +861,6 @@
 {{bureau_entete}}
 <main id="contenu">
 <div class="accueil">
-<section id="autour-ici" class="bandeau autour-ici" aria-labelledby="autour-ici-titre" hidden></section>
 {{grille}}
 {{bureau}}
 </div>
