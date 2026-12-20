@@ -1,4 +1,4 @@
-# Territoires Avec Vous
+# Territoire Avec Vous
 
 Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Conception : `docs/` ; règles : `CLAUDE.md`.
 

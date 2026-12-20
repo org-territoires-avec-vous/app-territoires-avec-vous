@@ -10,5 +10,5 @@ const pool = creerPool();
 // Tâches planifiées (publications programmées, agendas iCal, MEL) : sûres à plusieurs instances.
 demarrerTaches(pool, { envoyerPush: creerEnvoyeurPush(), envoyerMail: creerEnvoyeur() });
 construireApp({ pool }).listen(port, () => {
-  console.log(`Territoires Avec Vous à l’écoute sur le port ${port}`);
+  console.log(`Territoire Avec Vous à l’écoute sur le port ${port}`);
 });

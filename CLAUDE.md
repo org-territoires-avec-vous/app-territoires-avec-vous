@@ -1,4 +1,4 @@
-# Instructions pour Claude Code — Territoires Avec Vous
+# Instructions pour Claude Code — Territoire Avec Vous
 
 Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier territoire : CC des Terres du Val de Loire (25 communes).
 
@@ -77,6 +77,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Conseil municipal : trombinoscope (fonction, délégation, photo **avec accord exigé par la base**, vignette tirée dans le navigateur), commissions et représentations dans la fiche de l’élu, liste de départ du RNE à la demande ; ni âge, ni profession, ni mandats | `docs/decisions/0070-…` puis `db/migrations/0050_conseil_municipal.sql`, `lib/conseil.js` et `tests/db/conseil.test.js` |
 | Fenêtre « Urgences » au format de MAT, écarts (numéros locaux, erreurs de MAT non reprises) | `docs/decisions/0046-…` puis `lib/pages.js` (`urgencesHtml`) |
 | Tailles (polices, boutons, tuiles, pied de page) recopiées de MAT ; seuils mesurés : texte ≥ 12 px, cibles ≥ 24 px | `docs/decisions/0045-…` puis `gabarits/coquille.html` |
+| Film de présentation aux maires (`film/`) : la page est le film, tout mouvement fonction de `t` (⛔ aucune animation CSS), rendu Playwright → ffmpeg par tuyau, table des scènes, aucune affirmation sans source | `film/README.md` |
 | Formulaire d’arrivée : étapes obligatoires lues en base, passage « active », calendrier J-30 → J+30, kit QR / affiche / article | `docs/decisions/0030-…` puis `README.md` (T20) |
 
 Règle d’or : vérifier qu’une fonctionnalité n’existe pas déjà (code, doc, MAT) avant de la construire.
