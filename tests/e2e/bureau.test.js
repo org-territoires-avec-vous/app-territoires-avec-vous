@@ -73,10 +73,15 @@ async function ouvrir(chemin, largeur) {
   const page = await contexte.newPage();
   await page.goto(base + chemin);
   await page.waitForLoadState('networkidle');
-  for (const nom of ['Agenda', 'Signalement citoyen']) await page.getByRole('heading', { name: nom, exact: true, level: 2, includeHidden: true }).waitFor({ state: 'attached' });
   return { page, contexte };
 }
-const ouvrirEcran = async (page, ancre) => { await page.evaluate((a) => { location.hash = a; }, ancre); await page.locator(`#${ancre}`).waitFor(); };
+// Un écran se remplit à sa première ouverture (décision 0083) : attendre son titre, puis la fin des « Chargement… ».
+const ouvrirEcran = async (page, ancre) => {
+  await page.evaluate((a) => { location.hash = a; }, ancre);
+  await page.locator(`#${ancre} h2`).first().waitFor();
+  await page.waitForFunction((a) => !document.getElementById(a).textContent.includes('Chargement…'), ancre);
+  await page.waitForLoadState('networkidle');
+};
 
 async function mesurer(page, ou) {
   await page.evaluate(readFileSync(AXE, 'utf8'));

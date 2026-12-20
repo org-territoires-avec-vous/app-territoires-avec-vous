@@ -7,6 +7,13 @@
 <link rel="manifest" href="{{base}}manifest.webmanifest">
 <link rel="icon" href="{{base}}icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{{base}}icone.png">
+<!-- Décision 0083 : la coquille et ses imports demandés ensemble, sans attendre de lire coquille.js
+     (garder en phase avec les `import` de public/coquille.js). -->
+<link rel="modulepreload" href="{{base}}coquille.js">
+<link rel="modulepreload" href="{{base}}essentiel.js">
+<link rel="modulepreload" href="{{base}}fete-du-jour.js">
+<link rel="modulepreload" href="{{base}}carburants.js">
+<link rel="modulepreload" href="{{base}}transports.js">
 {{meta_couleur}}
 {{variables}}
 <style>

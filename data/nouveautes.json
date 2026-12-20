@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.75",
+    "date": "2026-12-20",
+    "points": [
+      "L’accueil s’affiche plus vite : chaque écran (Déchets, Météo, Agenda, MEL…) ne se charge plus qu’au moment où vous l’ouvrez."
+    ]
+  },
+  {
     "version": "0.74",
     "date": "2026-12-20",
     "points": [

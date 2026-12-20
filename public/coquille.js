@@ -1391,7 +1391,9 @@ async function signaler() {
     choix = choixParBoutons('sig-categorie', 'Catégorie', liste.map((c) => ({ valeur: c.id, libelle: c.libelle, icone: c.icone })), 'cat-btn');
     choisirSignalement = (l) => choix.choisirLibelle(l);
     zoneChoix.replaceChildren(choix.noeud);
-    return garder ? choix.choisirLibelle(garder) : null;
+    // Catégorie touchée sur le bureau avant que l’écran soit rempli (décision 0083).
+    const attente = signalementEnAttente; signalementEnAttente = null;
+    return garder || attente ? choix.choisirLibelle(garder ?? attente) : null;
   };
   poserCategories(categories);
   const selectCommune = el('select', { id: 'sig-commune', name: 'commune' },
@@ -2095,6 +2097,7 @@ async function carteAgenda(maintenant) {
 // requête de plus). Une source en panne s’affiche « indisponible », une liste
 // vide le dit : jamais une valeur par défaut.
 let choisirSignalement = null;
+let signalementEnAttente = null;
 const vide = (texte) => el('p', { class: 'd-vide', texte });
 function remplacer(id, ...enfants) { const n = document.getElementById(id); if (n) n.replaceChildren(...enfants); return n; }
 const jourCourt = (d) => new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', timeZone: 'Europe/Paris' }).format(new Date(d)).replace('.', '');
@@ -2145,7 +2148,7 @@ async function bureauSignalement() {
   if (!r?.categories?.length) return;
   remplacer('d-signal', ...r.categories.slice(0, 4).map((c) => {
     const a = el('a', { href: '#signaler' }, ...(c.icone ? [el('span', { 'aria-hidden': 'true', texte: `${c.icone} ` })] : []), c.libelle);
-    a.addEventListener('click', () => setTimeout(() => choisirSignalement?.(c.libelle), 0));
+    a.addEventListener('click', () => { if (choisirSignalement) setTimeout(() => choisirSignalement(c.libelle), 0); else signalementEnAttente = c.libelle; });
     return a;
   }));
 }
@@ -2594,10 +2597,47 @@ function guideArrivee() {
   majEtat();
 }
 
+// Démarrage (décision 0083, comme MAT ADR-0041) : seul ce que l’accueil montre
+// se charge à l’ouverture. Un écran fermé se remplit à sa première ouverture :
+// lancer ses ~20 lectures d’emblée retardait d’autant les cartes de l’accueil
+// (requêtes en concurrence sur le serveur), et Leaflet, la météo détaillée…
+// étaient téléchargés sans qu’on aille jamais les voir.
+// ⛔ Les actualités restent au démarrage : elles posent la pastille de la tuile.
+const ECRANS_A_LA_DEMANDE = [[communes, '#communes'], [services, '#services'], [associations, '#associations'],
+  [entreprises, '#entreprises'], [conseil, '#conseil'], [marches, '#marches'], [sorties, '#sorties'],
+  [carburants, '#carburants'], [transports, '#transports'], [agenda, '#agenda'], [mel, '#mel'], [meteo, '#meteo'],
+  [dechets, '#dechets'], [urbanismeAccueil, '#urbanisme-infos'], [signaler, '#signaler'], [idees, '#idees']];
+function aLaDemande(f, selecteur) {
+  // Zone hors d’un écran (ou introuvable) : rien à attendre.
+  const ecran = $(selecteur)?.closest('.ecran');
+  if (!ecran || ecran.classList.contains('ouvert')) { f().catch(() => {}); return; }
+  const ouvrir = (e) => {
+    if (e.detail !== ecran.id) return;
+    document.removeEventListener('tav:ecran', ouvrir);
+    // L’écran s’est ouvert vide : nom et focus, que ecrans() tire du h2, se posent une fois rempli.
+    f().catch(() => {}).finally(() => {
+      const titre = ecran.querySelector('h2');
+      if (!titre || !ecran.classList.contains('ouvert')) return;
+      ecran.setAttribute('aria-label', titre.textContent.trim());
+      if (!ecran.contains(document.activeElement)) { titre.tabIndex = -1; titre.focus({ preventScroll: true }); }
+    });
+  };
+  document.addEventListener('tav:ecran', ouvrir);
+}
+// Les cartes du bureau sont masquées sous 1024 px : ne les lire qu’à cette largeur (une fois).
+function bureauSiLarge() {
+  const large = window.matchMedia?.('(min-width: 1024px)');
+  if (!large || large.matches) { bureau().catch(() => {}); return; }
+  const passer = () => { if (!large.matches) return; large.removeEventListener('change', passer); bureau().catch(() => {}); };
+  large.addEventListener('change', passer);
+}
+
 // Une panne d’une partie n’empêche pas les autres (chacune attrape la sienne).
 ecrans();
 fenetres();
 bandeauInstallation();
 suivreLecture();
 guideArrivee();
-for (const f of [installation, essentiel, bureau, actualites, communes, services, associations, entreprises, conseil, marches, sorties, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
+for (const f of [installation, essentiel, actualites, frequentation, notifications]) f().catch(() => {});
+bureauSiLarge();
+for (const [f, selecteur] of ECRANS_A_LA_DEMANDE) aLaDemande(f, selecteur);
