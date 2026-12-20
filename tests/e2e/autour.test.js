@@ -26,7 +26,11 @@ const T = uid(8551); const A = uid(8561); const B = uid(8562);
 const EST = { latitude: 47.9412, longitude: 1.9389 };
 const OUEST = { latitude: 47.8012, longitude: 1.7034 };
 const TOUS_LES_JOURS = [1, 2, 3, 4, 5, 6, 7].map((jour) => ({ jour, ouverture: '00:00', fermeture: '23:59' }));
-const trouverCommune = async (lat) => (lat > 47.9 ? { code_insee: '99886', nom: 'Bourg Est' } : { code_insee: '99885', nom: 'Bourg Ouest' });
+const LOIN = { latitude: 46.0, longitude: 1.0 };
+const trouverCommune = async (lat) => (lat < 47 ? { code_insee: '99889', nom: 'Bourg Lointain' }
+  : lat > 47.9 ? { code_insee: '99886', nom: 'Bourg Est' } : { code_insee: '99885', nom: 'Bourg Ouest' });
+// Annuaire simulé (décision 0077) : l’adresse de la mairie de Bourg Lointain.
+const sourcesFiche = { ...sourcesHorsLigne, annuaire: async (c) => (c.code_insee === '99889' ? { champs: { email: 'mairie@bourg-lointain.invalid' } } : sourcesHorsLigne.annuaire(c)) };
 
 let pool; let serveur; let navigateur; let base;
 async function nettoyer(c) {
@@ -60,7 +64,7 @@ before(async () => {
                      ($1, 'Déchetterie de l’Est', 'Route de l’Est', 47.96, 1.96, $2, $2, '04-01', '10-01')`, [T, JSON.stringify(TOUS_LES_JOURS)]);
   });
   pool = creerPool(url);
-  serveur = construireApp({ pool, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerPush: null, trouverCommune }).listen(0);
+  serveur = construireApp({ pool, sourcesFiche, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerPush: null, trouverCommune }).listen(0);
   base = `http://localhost:${serveur.address().port}`;
   navigateur = await chromium.launch();
 });
@@ -205,5 +209,31 @@ test('refus de la position ⇒ la mairie, annoncé ; dans la commune de l’adre
   await services.getByText('Position indisponible : distances depuis la mairie.').waitFor();
   assert.equal(await services.getByRole('button', { name: 'Autour de la mairie' }).getAttribute('aria-pressed'), 'true');
   assert.match(await services.innerText(), /Antenne de l’Ouest, à 0,\d km de la mairie/);
+  await contexte.close();
+});
+
+test('hors du territoire : la commune n’a pas son application, invitation à écrire à sa mairie', opts, async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 390, height: 900 }, geolocation: LOIN, permissions: ['geolocation'] });
+  await couperReseauExterne(contexte);
+  const page = await contexte.newPage();
+  await page.goto(`${base}/autour-o/#dechets`);
+  const dechets = page.locator('#dechets');
+  await dechets.getByRole('button', { name: 'Autour de moi' }).click();
+  await dechets.getByRole('button', { name: 'Autour de moi', pressed: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.body.dataset.ecran);
+  const bandeau = page.locator('#autour-ici');
+  await bandeau.getByRole('heading', { name: 'Vous êtes à Bourg Lointain', level: 2 }).waitFor();
+  const b = await bandeau.innerText();
+  assert.match(b, /Bourg Lointain n’a pas encore son application\. Celle-ci est celle de Bourg Ouest\./);
+  assert.doesNotMatch(b, /🏭/, 'déchetterie du territoire à plus de 100 km : pas de ligne');
+  assert.doesNotMatch(b, /arrondie à 1 km/, 'aucune distance affichée : pas de mention des distances');
+  const href = await bandeau.getByRole('link', { name: 'Proposer l’application à la mairie de Bourg Lointain' }).getAttribute('href');
+  const mail = new URL(href);
+  assert.equal(mail.protocol, 'mailto:');
+  assert.equal(mail.pathname, 'mairie@bourg-lointain.invalid');
+  assert.equal(mail.searchParams.get('subject'), 'Une application pour Bourg Lointain ?');
+  assert.match(mail.searchParams.get('body'), /l’application de Bourg Ouest[\s\S]*Bourg Lointain pourrait-elle avoir la sienne \? Tout est expliqué ici : https:\/\/mairie-mezieres\.github\.io\/mat-communes\/proposer\.html/);
+  await mesurer(page);
   await contexte.close();
 });
