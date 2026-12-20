@@ -78,7 +78,9 @@ await page.route('**/*', (r) => {
 const erreurs = [];
 page.on('pageerror', (e) => erreurs.push(e.message));
 
-await page.goto(`${url}?format=${format}&rendu=1`);
+// --variante=cinema+impact : un essai de mise en scène (voir film/README.md)
+const VARIANTE = args.variante || '';
+await page.goto(`${url}?format=${format}&rendu=1&variante=${encodeURIComponent(VARIANTE)}`);
 await page.waitForFunction(() => window.filmPret === true, null, { timeout: 30000 });
 
 // 1. Garde-fous : un film qui ne bouge pas ne se voit qu’à la relecture du MP4.
@@ -114,7 +116,7 @@ if (defauts.length) {
 const de = +(args.de || 0);
 const a = Math.min(+(args.a || controle.duree), controle.duree);
 const extrait = de > 0 || a < controle.duree;
-const nom = F.fichier + (extrait ? `-extrait-${de}-${a}` : '');
+const nom = F.fichier + (VARIANTE ? `-${VARIANTE}` : '') + (extrait ? `-extrait-${de}-${a}` : '');
 const mp4 = join(sortieDir, nom + '.mp4');
 const total = Math.round((a - de) * FPS);
 console.log(`Film : ${controle.duree} s · format ${format} ${F.w}×${F.h} · ${FPS} i/s · crf ${CRF} · ${total} images → ${mp4}`);
@@ -150,7 +152,7 @@ if (!extrait) {
   const tAffiche = args.affiche != null ? +args.affiche : controle.duree - 0.5;
   await page.evaluate((x) => window.filmSeek(x), tAffiche);
   await page.evaluate(() => { document.getElementById('barre').style.display = 'none'; });
-  const jpg = join(sortieDir, F.fichier + '-affiche.jpg');
+  const jpg = join(sortieDir, nom + '-affiche.jpg');
   await page.screenshot({ type: 'jpeg', quality: 90, path: jpg });
   console.log(`Affiche : ${jpg} (t = ${tAffiche} s)`);
 }
