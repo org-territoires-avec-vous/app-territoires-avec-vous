@@ -67,14 +67,13 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 | `DATABASE_MIGRATOR_URL` | Rôle propriétaire, migrations seulement |
 | `MIGRER_AU_DEMARRAGE`, `DATABASE_APP_PASSWORD`, `SUPER_ADMIN_EMAIL` | Démarrage de l’image (décision 0032) : préparation de la base par le rôle propriétaire, mot de passe de `tav_app` (`DATABASE_URL` en est déduite si vide), super-admin |
 | `RECETTE_SIREN`, `RECETTE_COMMUNES`, `RECETTE_ADMIN_TERRITOIRE` | Recette seulement : territoire fictif importé, communes ouvertes, admin du territoire |
-| `TRUST_PROXY` | Proxy devant le serveur : vide = local (Caddy) ; `true`, nombre de sauts ou adresses (Render : `true`) |
+| `TRUST_PROXY` | Proxy devant le serveur : vide = local (Caddy) ; `true`, nombre de sauts ou adresses (Render, Scaleway : `true`). **Obligatoire en production** (`loopback` derrière Caddy) : sans elle, tous les habitants partagent l’adresse IP du proxy, donc une seule limite de débit (décision 0080) |
 | `REDIS_URL` | Facultatif |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Fichiers |
 | `S3_CORS_ORIGINES` | Adresses autorisées à envoyer des fichiers, en plus de `PLATFORM_ADMIN_HOST` (règle CORS posée au démarrage) |
 | `MISTRAL_API_KEY`, `MISTRAL_MODEL`, `MISTRAL_BUDGET_MENSUEL_EUR`, `MISTRAL_PRIX_ENTREE_EUR`, `MISTRAL_PRIX_SORTIE_EUR` | MEL (sans l’un d’eux, MEL répond sans IA : FAQ et arbre) |
 | `SMTP_URL`, `MAIL_FROM` | E-mails |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Notifications |
-| `SESSION_SECRET`, `LINK_SIGNING_SECRET` | Sessions, liens signés |
 | `PLATFORM_ADMIN_HOST` | Domaine de la console plateforme |
 | `APP_ENV` | `recette` ou `production` |
 | `ANNUAIRE_API_URL`, `GPU_API_URL` | Facultatives : autre adresse de l’Annuaire de l’administration ou du Géoportail de l’Urbanisme (vide = adresse officielle) |

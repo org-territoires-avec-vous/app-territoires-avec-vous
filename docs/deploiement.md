@@ -78,6 +78,65 @@ Le workflow fait une **copie de sécurité** de la base avant d’y toucher (art
 
 Restaurer une base de production en recette est refusé au démarrage (données non fictives).
 
-## Production
+## Production (Scaleway, décisions 0053 et 0080)
 
-Hébergeur : **Scaleway**, tout en un (décision 0053 : produits, dimensionnement, coût, variables). Sauvegardes : celles de la base managée. Domaines : non tranchés (`docs/risques-et-questions.md`). Même image, `APP_ENV=production`.
+Même image, `APP_ENV=production`. Répétée en local le 20 décembre 2026 (base neuve, configuration complète mais fictive) : ce qui suit en est tiré.
+
+### 1. Avant de commencer (porteur)
+
+- Domaine de la plateforme (console) et sous-domaine de chaque commune ; accès à leur zone DNS.
+- Plafond de domaines personnalisés par conteneur confirmé par Scaleway (décision 0053).
+- Domaine d’envoi des e-mails : SPF, DKIM et DMARC posés **avant** le premier envoi (TEM les exige).
+- Registre RGPD, mentions légales et contrat de sous-traitance avec chaque commune signés.
+
+### 2. Ressources (région `fr-par`)
+
+1. **Managed Database PostgreSQL 16** (DB-DEV-S), sauvegardes automatiques activées. Créer `tav_migrator` (propriétaire de la base) ; `tav_app` est créé au démarrage (`DATABASE_APP_PASSWORD`), sinon `scripts/ci-roles.sql` une fois.
+2. **Object Storage** : un compartiment privé ; clé d’API limitée à ce compartiment, **avec** le droit de modifier sa règle CORS (posée au démarrage).
+3. **Transactional Email** : domaine d’envoi vérifié, identifiants SMTP.
+4. **Container Registry** privé : y pousser l’image (`docker build -t … . && docker push …`).
+5. **Serverless Container** : 0,5 vCPU, 1 Go, port `3000`, **instances minimales = 1** (les tâches planifiées tournent dans le processus : à 0, plus de publications ni de supervision).
+
+### 3. Variables du conteneur
+
+| Variable | Valeur |
+| --- | --- |
+| `APP_ENV` | `production` |
+| `TRUST_PROXY` | `true` (derrière le proxy de Scaleway). **Obligatoire** : absente, tous les habitants partagent l’adresse du proxy et donc la même limite de débit |
+| `PLATFORM_ADMIN_HOST` | hôte de la console, sans `https://` |
+| `DATABASE_MIGRATOR_URL`, `DATABASE_APP_PASSWORD` | ou `DATABASE_URL` si `tav_app` existe déjà. ⚠️ Connexion TLS à la base non répétée (pas de base Scaleway en local) : la vérifier au premier démarrage |
+| `SUPER_ADMIN_EMAIL` | premier super-admin |
+| `SMTP_URL`, `MAIL_FROM` | TEM (`smtps://…:465`) ; `MAIL_FROM` sur le domaine vérifié |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | `npx web-push generate-vapid-keys` **une seule fois** : changer de clés désabonne tous les habitants |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `https://s3.fr-par.scw.cloud`, `fr-par`, … |
+| `HEBERGEUR_NOM`, `HEBERGEUR_ADRESSE` | mentions légales |
+| `SUPERVISION_EMAIL` | destinataire du mail quotidien et des alertes |
+| `MISTRAL_API_KEY`, `MISTRAL_BUDGET_MENSUEL_EUR`, `MISTRAL_PRIX_ENTREE_EUR`, `MISTRAL_PRIX_SORTIE_EUR` | sans clé, MEL répond par FAQ et arbre seulement |
+| `METEOFRANCE_VIGILANCE_URL`, `OPENAGENDA_API_KEY` | facultatifs (vigilance, agendas) |
+
+⛔ `RECETTE_SIREN` et `RECETTE_COMMUNES` sont **refusées** en production. Au démarrage, `lib/config-production.js` contrôle tout cela : une variable obligatoire absente **arrête** le service, avec la liste de ce qui manque (sans jamais afficher de valeur) ; une facultative produit un avertissement. Constat de la répétition : sans `SMTP_URL`, la demande de connexion répondait « envoyé » et le code n’allait nulle part.
+
+### 4. Premier démarrage
+
+1. Journaux attendus : migrations, `environnement : production`, **aucun** amorçage fictif, règle CORS posée.
+2. `https://<console>/sante` → `ok` ; en-têtes `Strict-Transport-Security` et `Content-Security-Policy` présents (décision 0078).
+3. `https://<console>/connexion` avec `SUPER_ADMIN_EMAIL` : le code arrive par e-mail (vérifier qu’il n’est pas en indésirables : SPF/DKIM).
+4. Console du super-admin → ouvrir le territoire (SIREN), puis les communes.
+
+### 5. Domaine d’une commune
+
+1. DNS de la commune : `CNAME` du sous-domaine vers l’hôte du conteneur (un enregistrement `CAA` éventuel doit autoriser Let’s Encrypt).
+2. Scaleway → conteneur → **Domaines personnalisés** → ajouter l’hôte (certificat délivré automatiquement).
+3. Rattacher l’hôte à la commune, depuis un poste qui atteint la base :
+
+   ```sh
+   PLATFORM_ADMIN_HOST=<console> DATABASE_URL=… node scripts/ajouter-domaine.js <hôte> <slug-commune> <e-mail du super-admin>
+   ```
+
+   Le script refuse un hôte invalide, l’hôte de la console, un hôte déjà pris par une autre commune ou qui porte des adresses provisoires ; il écrit au journal d’administration ; rejouer ne change rien.
+4. **Redémarrer** le service : la règle CORS du stockage inclut alors l’hôte (sinon les envois de photos échouent depuis ce domaine). L’hôte répond au plus tard une minute après (cache de résolution).
+
+### 6. Ensuite
+
+- Restauration testée **avant** d’ouvrir aux habitants : `scripts/sauvegarder.js` puis `scripts/restaurer.js` vers une base jetable, comptes comparés (décision 0059).
+- Render (recette) passe sur `develop` ; `main` = production. Mettre à jour la règle de fusion de `CLAUDE.md` le même jour.

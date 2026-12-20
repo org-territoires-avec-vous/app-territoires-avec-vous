@@ -4,11 +4,20 @@
 //      (rôle tav_app, migrations, environnement, super-admin) ;
 //   2. DATABASE_URL absente : déduite de DATABASE_MIGRATOR_URL et DATABASE_APP_PASSWORD ;
 //   3. recette : amorçage (territoire fictif, adresses, admin du territoire, déchetteries) ;
-//   4. stockage : règle CORS du bucket (envoi des fichiers depuis le navigateur) ;
+//   4. stockage : règle CORS du bucket (envoi des fichiers depuis le navigateur),
+//      pour l’adresse de la plateforme et chaque domaine propre en base ;
 //   5. le serveur.
+// En production, une configuration incomplète refuse de démarrer (décision 0080).
 import { preparerBase, urlApplicative } from '../db/preparer.js';
+import { verifierConfigProduction } from '../lib/config-production.js';
 
 const env = process.env;
+const { erreurs, avertissements } = verifierConfigProduction(env);
+for (const a of avertissements) console.warn(`configuration : ${a}`);
+if (erreurs.length) {
+  console.error(`production : configuration incomplète, démarrage refusé\n  ${erreurs.join('\n  ')}`);
+  process.exit(1);
+}
 if (!env.DATABASE_URL && env.DATABASE_MIGRATOR_URL && env.DATABASE_APP_PASSWORD) {
   env.DATABASE_URL = urlApplicative(env.DATABASE_MIGRATOR_URL, env.DATABASE_APP_PASSWORD);
 }
@@ -51,7 +60,21 @@ if (recette) {
 // navigateur refuse l’envoi des fichiers). Un échec n’empêche pas de démarrer.
 const { configS3, creerStockage, originesCors } = await import('../lib/s3.js');
 const s3 = configS3(env);
-const origines = originesCors(env);
+// Domaines propres des communes (app.commune.fr) : sans eux dans la règle, le
+// navigateur refuse l’envoi d’une photo depuis l’adresse réelle des habitants.
+let propres = [];
+if (s3 && env.DATABASE_URL) {
+  const { creerPool, withContext } = await import('../db/contexte.js');
+  const pool = creerPool();
+  try {
+    propres = await withContext(pool, { role: 'super_admin' }, (q) => q.query("SELECT DISTINCT hote FROM domaine WHERE type = 'propre'").then((r) => r.rows.map((x) => x.hote)));
+  } catch (e) {
+    console.error(`stockage : domaines propres non lus (${e.message})`);
+  } finally {
+    await pool.fermer();
+  }
+}
+const origines = originesCors({ ...env, S3_CORS_ORIGINES: [env.S3_CORS_ORIGINES, ...propres].filter(Boolean).join(',') });
 if (s3 && origines.length) {
   try {
     await creerStockage(s3).configurerCors(origines);
