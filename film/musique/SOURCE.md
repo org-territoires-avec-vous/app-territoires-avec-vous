@@ -46,6 +46,6 @@ Fournie par le porteur le 19 décembre 2026. 23,3 s, aucune métadonnée.
 | Licence | **libre de droits**, selon le porteur (20 décembre 2026) — garder la preuve (source du téléchargement, conditions) avec le fichier |
 
 ```bash
-# film de 43,7 s : deux passages (0–23 s, puis 0,8–23 s), la fin naturelle tombe sur le logo
-node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --fin=23.0 --reprise=0.8 --fondu=1.5 --entree=0.05 --sortie=0.3
+# film de 62,1 s : trois passages (0–23 s, puis 1,95–23 s × 2), la fin naturelle tombe sur le logo
+node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --fin=23.0 --reprise=1.95 --fondu=1.5 --entree=0.05 --sortie=0.3
 ```

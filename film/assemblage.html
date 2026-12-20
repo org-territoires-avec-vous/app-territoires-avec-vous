@@ -50,6 +50,15 @@ svg.plein{position:absolute;inset:0;width:1080px;height:1920px}
 .carte-info .pastille i{display:block;width:26px;height:26px;border-radius:50%;border:6px solid #fff}
 .carte-info .c1{font-size:25px;font-weight:700;color:#55627f;line-height:1.1}
 .carte-info .c2{font-size:33px;font-weight:900;color:#13285f;line-height:1.15}
+/* 8 : les fonctions */
+#fonctions{position:absolute;inset:0;pointer-events:none}
+#f-sur{position:absolute;left:0;right:0;top:120px;text-align:center;font-size:36px;font-weight:800;color:#c9d6f2;letter-spacing:1px}
+#f-titre{position:absolute;left:0;right:0;top:175px;text-align:center;font-size:96px;font-weight:900;color:#b7d433;line-height:1}
+.fct{position:absolute;width:465px;height:196px;background:#fff;border-radius:28px;display:flex;align-items:center;
+  gap:18px;padding:0 22px;box-shadow:0 10px 30px rgba(0,0,0,.35);border-left:12px solid #b7d433}
+.fct .i{font-size:64px;line-height:1;flex:none}
+.fct b{display:block;font-size:34px;font-weight:900;color:#13285f;line-height:1.08}
+.fct span.d{display:block;font-size:24px;font-weight:700;color:#55627f;line-height:1.2;margin-top:6px}
 #barre{position:absolute;left:0;bottom:0;height:8px;width:0;background:linear-gradient(90deg,#1593d8,#4fae2c,#b7d433);z-index:9}
 </style>
 </head>
@@ -66,6 +75,7 @@ svg.plein{position:absolute;inset:0;width:1080px;height:1920px}
   <div class="legende" id="tun">Un seul territoire.</div>
   <div class="legende" id="ici"></div>
   <div class="legende" id="suit">Tout le territoire,<br>dans votre poche.</div>
+  <div id="fonctions"><div id="f-sur">Tout ce qu’il y a dedans</div><div id="f-titre"></div></div>
   <div id="tel"><div class="tete">Mézières-lez-Cléry</div></div>
   <div id="barre"></div>
 </div>
@@ -73,7 +83,7 @@ svg.plein{position:absolute;inset:0;width:1080px;height:1920px}
 <script>
 'use strict';
 /* =====================================================================
-   TABLE DES SCÈNES — 43,7 s. Les scènes 1-4 et 8 étaient calées sur
+   TABLE DES SCÈNES — 62,1 s. Les scènes 1-4 et 8 étaient calées sur
    s4-guitar.mp3 (23,3 s) ; la marche (5-7) a allongé le film : la piste est
    bouclée par ajouter-musique.js (voir musique/SOURCE.md).
    ===================================================================== */
@@ -85,7 +95,8 @@ const SCENES = [
   { n: 5, d: 2.5, nom: 'Plongée sur Mézières-lez-Cléry, le téléphone monte' },
   { n: 6, d: 14.4, nom: 'La marche vers Beauce la Romaine : chaque commune envoie son flux' },
   { n: 7, d: 3.5, nom: 'Les 25 communes, toutes reliées' },
-  { n: 8, d: 7.5, nom: 'Le logo' },
+  { n: 8, d: 18.4, nom: 'Tout ce qu’il y a dedans : quatre vagues de fonctions' },
+  { n: 9, d: 7.5, nom: 'Le logo' },
 ];
 const GEO = { '9x16': { w: 1080, h: 1920 } };
 const PARAMS = new URLSearchParams(location.search);
@@ -374,7 +385,7 @@ let MAT = null, ORIG = [540, 900];
 function basculer(t, cam) {
   const k5 = eio(lin(t, T(5), T(5) + 1.8));
   const k7 = eio(lin(t, T(7), T(7) + 1.4));
-  const k8 = eio(lin(t, T(8), T(8) + 0.8));
+  const k8 = eio(lin(t, T(9), T(9) + 0.8));
   const angle = 52 * k5 * (1 - 0.55 * k7) * (1 - k8);
   ORIG = [540, cam.cy];
   plan.style.transformOrigin = `${ORIG[0]}px ${ORIG[1]}px`;
@@ -529,7 +540,7 @@ function scenesMarche(t, cam) {
   });
 
   // le téléphone, qui s’illumine quand un flux l’atteint
-  const yTel = 1920 - 620 * p(t, T(5) + 0.6, 0.8) + 760 * eio(lin(t, T(8), T(8) + 0.7));
+  const yTel = 1920 - 620 * p(t, T(5) + 0.6, 0.8) + 760 * eio(lin(t, T(9), T(9) + 0.7));
   tel.style.top = yTel + 'px';
   let eclatTel = 0;
   ETAPES.forEach((e, k) => {
@@ -580,6 +591,103 @@ function scenesMarche(t, cam) {
 }
 
 /* =====================================================================
+   8 — TOUT CE QU’IL Y A DEDANS. Quatre vagues ; les fonctions jaillissent du
+   téléphone, se posent, puis s’envolent pour laisser place à la suivante.
+   ⛔ Uniquement des fonctions FUSIONNÉES dans le dépôt (décision citée pour
+   chacune, voir README) : rien de « bientôt » ici, rien de chiffré.
+   ===================================================================== */
+const VAGUES = [
+  ['Au quotidien', [
+    ['📰', 'Actualités', 'Commune et intercommunalité, avec notifications'],
+    ['📅', 'Agenda', 'Toutes les manifestations du territoire'],
+    ['🎉', 'Événements', 'Les sorties autour de nous'],
+    ['🧺', 'Marchés', 'Ceux du territoire, jour par jour'],
+    ['🌦️', 'Météo et alertes', 'Vigilance, crues, risques'],
+    ['💧', 'Eau', 'Pluie, cours d’eau, nappe, restrictions'],
+    ['♻️', 'Déchets', 'Ma déchetterie, ouverte ou fermée'],
+    ['🚨', 'Urgences', 'Les numéros utiles'],
+  ]],
+  ['Se déplacer', [
+    ['🚌', 'Bus et trains', 'Horaires des données ouvertes'],
+    ['⚠️', 'Info trafic', 'Retards et suppressions en direct'],
+    ['⛽', 'Carburants', 'Les prix autour de vous, datés'],
+    ['📍', 'Autour de moi', 'Position jamais enregistrée'],
+    ['🗺️', 'Mon village en 3D', 'Le bâti et le zonage'],
+    ['🏘️', 'Urbanisme', 'La zone du PLU, au point'],
+  ]],
+  ['Vivre ensemble', [
+    ['📢', 'Signaler', 'Partout sur le territoire, avec photo'],
+    ['💡', 'Boîte à idées', 'Les habitants proposent'],
+    ['💬', 'MEL', 'Répond aux questions, jour et nuit'],
+    ['👥', 'Conseil municipal', 'Les élus et leurs commissions'],
+    ['🤝', 'Associations', 'Celles de la commune'],
+    ['🏪', 'Entreprises', 'Commerces, artisans, services'],
+    ['🏡', 'Je viens d’emménager', 'Le guide des nouveaux habitants'],
+    ['👓', 'Personnalisation', 'Contraste, lecture vocale…'],
+  ]],
+  ['Pour la mairie', [
+    ['✍️', 'Publier', 'Photos, vidéo, notification'],
+    ['📊', 'Vue générale', 'Visites, installations, activité'],
+    ['📨', 'Transmettre', 'Un signalement à l’intercommunalité'],
+    ['🧩', 'Mutualiser', 'Services, marchés, questions partagés'],
+    ['🔐', 'Espace élus', 'Un code, sans mot de passe'],
+    ['📲', 'Installable', 'Avec l’icône de la commune'],
+    ['💻', 'Version bureau', 'Sur ordinateur aussi'],
+  ]],
+];
+const DUREE_VAGUE = SCENES[7].d / VAGUES.length;
+const fonctions = $('fonctions');
+const CARTES_F = [];
+VAGUES.forEach(([, liste], v) => {
+  liste.forEach(([i, l, d], k) => {
+    const e = document.createElement('div');
+    e.className = 'fct';
+    e.innerHTML = '<span class="i"></span><span><b></b><span class="d"></span></span>';
+    e.querySelector('.i').textContent = i;
+    e.querySelector('b').textContent = l;
+    e.querySelector('.d').textContent = d;
+    fonctions.appendChild(e);
+    // deux colonnes, centrées verticalement entre le titre et le téléphone
+    const lignes = Math.ceil(liste.length / 2);
+    const y0 = 330 + (4 - lignes) * 108;
+    CARTES_F.push({ e, v, k, x: k % 2 ? 555 : 60, y: y0 + Math.floor(k / 2) * 216, n: liste.length });
+  });
+});
+function sceneFonctions(t) {
+  const t8 = t - T(8);
+  const dans = t8 >= 0 && t < T(9);
+  fonctions.style.opacity = dans ? 1 : 0;
+  if (!dans) return;
+  const v = Math.min(VAGUES.length - 1, Math.floor(t8 / DUREE_VAGUE));
+  const tv = t8 - v * DUREE_VAGUE;                     // temps dans la vague
+  const titre = $('f-titre');
+  titre.textContent = VAGUES[v][0];
+  const kt = p(tv, 0.05, 0.4) * (1 - lin(tv, DUREE_VAGUE - 0.45, DUREE_VAGUE - 0.15));
+  titre.style.opacity = kt;
+  titre.style.transform = `scale(${1.5 - 0.5 * eob(lin(tv, 0.05, 0.5))})`;
+  $('f-sur').style.opacity = p(t8, 0, 0.5) * (1 - lin(t, T(9) - 0.4, T(9)));
+  const src = [540 - 232, 1330];                       // le haut de l’écran du téléphone
+  CARTES_F.forEach((C) => {
+    if (C.v !== v) { C.e.style.opacity = 0; return; }
+    const a = 0.3 + C.k * 0.15;
+    const k = lin(tv, a, a + 0.6);
+    const e = eob(k);
+    const qx = (src[0] + C.x) / 2 + (C.x > 300 ? 120 : -120), qy = Math.min(src[1], C.y) - 260;
+    const u = eo(k);
+    const x = (1 - u) * (1 - u) * src[0] + 2 * u * (1 - u) * qx + u * u * C.x;
+    const y = (1 - u) * (1 - u) * src[1] + 2 * u * (1 - u) * qy + u * u * C.y;
+    // départ : chacune s’envole vers le haut, en cascade
+    const s0 = DUREE_VAGUE - 0.75 + C.k * 0.04;
+    const ks = eio(lin(tv, s0, s0 + 0.45));
+    const atterri = tv >= a + 0.6 ? Math.pow(1 - lin(tv, a + 0.6, a + 1.0), 2) : 0;
+    C.e.style.opacity = (k > 0 ? Math.min(1, k * 3) : 0) * (1 - ks);
+    C.e.style.transform = `translate(${x}px,${y - 700 * ks}px) rotate(${(1 - e) * (C.x > 300 ? 18 : -18)}deg) scale(${0.25 + 0.75 * e})`;
+    C.e.style.left = '0px'; C.e.style.top = '0px';
+    C.e.style.boxShadow = `0 10px 30px rgba(0,0,0,.35), 0 0 ${60 * atterri}px ${12 * atterri}px rgba(183,212,51,${0.9 * atterri})`;
+  });
+}
+
+/* =====================================================================
    filmSeek(t) — une fonction pure de t.
    ===================================================================== */
 window.filmSeek = function (t) {
@@ -623,16 +731,17 @@ window.filmSeek = function (t) {
 
   // la carte : secousse pendant l’assemblage, puis elle se retire pour le logo
   const [sx, sy] = secousse(t);
-  const kSortie = eio(lin(t, T(8), T(8) + 0.6));
+  const kSortie = eio(lin(t, T(9), T(9) + 0.6));
   plateau.setAttribute('transform', `translate(${cam.cx - cam.z * ECH * cam.fx},${cam.cy - cam.z * ECH * cam.fy}) scale(${cam.z * ECH})`);
   scenesMarche(t, cam);
+  sceneFonctions(t);
   const sc = 1 - 0.75 * kSortie;
   carte.setAttribute('transform', `translate(${sx + 540 * (1 - sc)},${sy + 900 * (1 - sc) - 500 * kSortie}) scale(${sc})`);
-  carte.style.opacity = 1 - kSortie;
+  carte.style.opacity = (1 - kSortie) * (1 - 0.8 * eio(lin(t, T(8), T(8) + 0.6)));
 
   // 5 : le blanc du logo s’ouvre depuis le centre de la carte, puis le logo se dessine
-  fond.setAttribute('r', 2300 * eio(lin(t, T(8) + 0.1, T(8) + 1.0)));
-  logo(t - T(8) - 0.7);
+  fond.setAttribute('r', 2300 * eio(lin(t, T(9) + 0.1, T(9) + 1.0)));
+  logo(t - T(9) - 0.7);
 
   // légendes
   const verrouillees = VERROU.filter((L) => L <= t).length;
