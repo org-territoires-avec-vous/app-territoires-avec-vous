@@ -1019,10 +1019,47 @@ async function transports() {
     if (r.d) ({ d, hors } = r);
     avis = ''; mode('mairie'); afficher();
   });
+  const nomArret = (a) => (a.train ? `Gare de ${a.nom}` : a.nom);
+  // « Voir la carte » (porteur, 20 décembre 2026), comme les carburants : la
+  // carte double la liste, elle ne la remplace pas, et suit le mode choisi.
+  const fond = el('div', { class: 'carte-signalements carte-stations', role: 'region', 'aria-label': 'Carte des arrêts', hidden: true });
+  fond.id = 'carte-arrets';
+  const boutonCarte = el('button', { type: 'button', class: 'cat-btn', 'aria-expanded': 'false', 'aria-controls': 'carte-arrets' },
+    el('span', { 'aria-hidden': 'true', texte: '🗺️ ' }), 'Voir la carte');
+  let carteArrets = null;
+  const dessinerCarte = async () => {
+    carteArrets?.remove(); carteArrets = null;
+    if (fond.hidden) return;
+    const depuis = d.autour === 'moi' ? 'de vous' : 'de la mairie';
+    const vues = d.arrets.map((a) => {
+      const lignes = [...new Set(a.departs.map(libelleLigne))].sort((x, y) => x.localeCompare(y, 'fr'));
+      return {
+        station: a,
+        titre: nomArret(a),
+        etiquette: `${a.train ? '🚆' : '🚌'} ${nomArret(a)}`,
+        detail: [lignes.length ? `Lignes : ${lignes.join(', ')}` : 'Aucun départ dans les 7 prochains jours',
+          a.distance_km === null ? '' : `à ${distanceFr(a.distance_km)} ${depuis}, à vol d’oiseau`].filter(Boolean).join(' — '),
+      };
+    });
+    const centre = d.centre ? { ...d.centre, libelle: d.autour === 'moi' ? 'Vous (position arrondie)' : 'La mairie' } : null;
+    try {
+      const { dessinerCarteStations } = await import('./carte-signalements.js');
+      carteArrets = await dessinerCarteStations(fond, vues, centre);
+      if (!carteArrets) fond.replaceChildren(el('p', { class: 'aide', texte: 'Aucun arrêt à placer sur la carte : leur position n’est pas connue.' }));
+    } catch {
+      fond.replaceChildren(el('p', { class: 'aide', texte: 'Carte indisponible pour le moment (hors ligne ?). La liste ci-dessous reste à jour.' }));
+    }
+  };
+  boutonCarte.addEventListener('click', () => {
+    fond.hidden = !fond.hidden;
+    boutonCarte.setAttribute('aria-expanded', String(!fond.hidden));
+    boutonCarte.lastChild.textContent = fond.hidden ? 'Voir la carte' : 'Masquer la carte';
+    dessinerCarte();
+  });
   const afficher = () => {
     etat.textContent = avis;
+    dessinerCarte();
     const ici = maintenantParis();
-    const nomArret = (a) => (a.train ? `Gare de ${a.nom}` : a.nom);
     const depuis = d.autour === 'moi' ? 'de vous' : 'de la mairie';
     const distance = (a) => (a.distance_km === null ? '' : `À ${distanceFr(a.distance_km)} ${depuis}, à vol d’oiseau`);
     const blocs = [];
@@ -1088,7 +1125,8 @@ async function transports() {
     }
     contenu.replaceChildren(...blocs);
   };
-  zone.replaceChildren(titre, el('div', { class: 'filtres' }, groupeFiltre('transports', 'Où chercher', mairie, moi)), etat, contenu);
+  zone.replaceChildren(titre, el('div', { class: 'filtres' }, groupeFiltre('transports', 'Où chercher', mairie, moi)),
+    ...(d.arrets.length ? [el('div', { class: 'choix-boutons' }, boutonCarte)] : []), etat, fond, contenu);
   afficher();
 }
 

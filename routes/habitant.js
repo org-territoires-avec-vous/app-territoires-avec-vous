@@ -328,7 +328,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     const { rows: arrets } = await q.query('SELECT source, id, nom, train, distance_km, latitude, longitude FROM app.transports_arrets($1, $2) WHERE affiche', p);
     const { rows: departs } = await q.query('SELECT * FROM app.transports_departs($1, $2, $3, $4)', [aujourdhui, fin.toISOString().slice(0, 10), ...p]);
     const { rows: sources } = await q.query('SELECT * FROM app.transports_sources()');
-    const { rows: [c] } = await q.query('SELECT nom, latitude IS NOT NULL AS situee FROM commune WHERE id = $1', [a.commune_id]);
+    const { rows: [c] } = await q.query('SELECT nom, latitude AS lat, longitude AS lon, latitude IS NOT NULL AS situee FROM commune WHERE id = $1', [a.commune_id]);
     // Info trafic (décision 0063) : l’état de chaque flux (lu quand, frais ou
     // non) et ses alertes qui touchent un arrêt affiché.
     const { rows: trafic } = await q.query('SELECT * FROM app.transports_trafic($1, $2)', p);
@@ -346,12 +346,17 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
       commune: c?.nom ?? null,
       autour: position ? 'moi' : 'mairie',
       mairie_situee: Boolean(c?.situee),
+      // « Voir la carte » (porteur, 20 décembre 2026) : le point autour duquel
+      // on cherche (la mairie, ou la position déjà arrondie, jamais écrite).
+      centre: position ?? (c?.situee ? { latitude: Number(c.lat), longitude: Number(c.lon) } : null),
       aujourdhui,
       sources: sources.filter((s) => utiles.has(s.id)),
       trafic: { flux: [...flux.values()], alertes: [...alertes.values()] },
+      // Coordonnées toujours jointes : la carte place l’arrêt, et « Autour de
+      // moi » recalcule la distance exacte sur le téléphone.
       arrets: arrets.map(({ latitude, longitude, ...x }) => ({
         ...x, distance_km: x.distance_km === null ? null : Number(x.distance_km),
-        ...(position ? { latitude: latitude === null ? null : Number(latitude), longitude: longitude === null ? null : Number(longitude) } : {}),
+        latitude: latitude === null ? null : Number(latitude), longitude: longitude === null ? null : Number(longitude),
         departs: departs.filter((d) => d.source === x.source && d.arret_id === x.id)
           .map(({ source: _s, arret_id: _a, trajet: _t, route: _r, retard_min, etat, ...d }) => ({
             ...d, ...(retard_min !== null || etat ? { retard_min, etat } : {}),
