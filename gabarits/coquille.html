@@ -730,6 +730,8 @@
     .d-mel-name { font-size: 0.82rem; font-weight: 900; color: var(--d-titre); margin: 0; }
     .d-mel-online { font-size: 0.75rem; font-weight: 700; color: #097552; margin-left: 6px; }
     :root[data-theme="sombre"] .d-mel-online { color: #34d399; }
+    /* Thème bleu (par défaut, décision 0078) : la brume bleutée fait tomber #097552 sous 4,5:1. */
+    :root[data-theme="bleu"] .d-mel-online { color: #065f46; }
     .d-mel-sub { font-size: 0.75rem; color: var(--texte-doux); margin: 1px 0 0; }
     .d-mel-cta-btn { display: flex; align-items: center; justify-content: center; margin: 0 16px; background: linear-gradient(135deg, var(--d-fonce), var(--d-feuille)); color: #ffffff; border-radius: 12px; padding: 13px; font-size: 0.88rem; font-weight: 900; text-decoration: none; letter-spacing: 0.02em; }
     /* Signalement rapide : les catégories de la commune (lues en base). */
@@ -772,14 +774,63 @@
     footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px; padding: 5px 32px; margin-top: 0; }
     footer ul { margin: 0; justify-content: flex-end; }
   }
+  /* Écran d’ouverture (décision 0078, repris de MAT v4.132) : icône de la commune sur
+     carte blanche, fond de la couleur d’entête (bleu par défaut), halos « aurora » en
+     dégradés radiaux (pas de filter:blur, coûteux au chargement) ; seuls transform et
+     opacity bougent ; une fois par visite ; immobile sans animations. Ne capte aucun clic. */
+  .lancement { display: none; }
+  .js .lancement { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; overflow: hidden; pointer-events: none;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000), var(--entete, #2d6a4f)); color: #ffffff; transition: opacity 0.35s ease, visibility 0.35s ease; }
+  .js.sans-lancement .lancement, .lancement.fini { opacity: 0; visibility: hidden; }
+  .lancement-aurora { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; opacity: 0; animation: lancementAuroraIn 0.9s ease-out forwards, lancementAuroraDerive 7s ease-in-out infinite alternate; }
+  .lancement-aurora.a1 { left: -30vmax; top: -25vmax; background: radial-gradient(circle, rgb(56 160 255 / 0.55), rgb(56 160 255 / 0) 65%); }
+  .lancement-aurora.a2 { right: -32vmax; top: 20%; background: radial-gradient(circle, rgb(25 195 195 / 0.45), rgb(25 195 195 / 0) 65%); animation-delay: 0.1s, -2.5s; }
+  .lancement-aurora.a3 { left: -15vmax; bottom: -35vmax; background: radial-gradient(circle, rgb(110 200 120 / 0.35), rgb(110 200 120 / 0) 65%); animation-delay: 0.2s, -5s; }
+  .lancement-carte { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 20px; text-align: center; }
+  .lancement-icone { position: relative; width: 112px; height: 112px; border-radius: 28px; background: #ffffff; overflow: hidden; box-shadow: 0 10px 30px rgb(0 0 0 / 0.28); opacity: 0; animation: lancementApparition 0.7s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+  .lancement-icone img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .lancement-icone::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, rgb(255 255 255 / 0) 30%, rgb(140 200 255 / 0.75) 50%, rgb(255 255 255 / 0) 70%); transform: translateX(-150%); animation: lancementReflet 0.55s 0.5s ease-in-out forwards; }
+  .lancement-titre { font-family: 'Grape Nuts', cursive; font-size: 2rem; line-height: 1.1; opacity: 0; animation: lancementMontee 0.5s 0.45s ease-out forwards; }
+  @keyframes lancementApparition { from { opacity: 0; transform: scale(0.82); } to { opacity: 1; transform: none; } }
+  @keyframes lancementReflet { to { transform: translateX(150%); } }
+  @keyframes lancementMontee { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes lancementAuroraIn { to { opacity: 1; } }
+  @keyframes lancementAuroraDerive { from { transform: translate(0, 0) scale(1); } to { transform: translate(6vmax, -5vmax) scale(1.15); } }
+  @media (prefers-reduced-motion: reduce) {
+    .lancement-aurora, .lancement-icone, .lancement-titre { animation: none; opacity: 1; }
+    .lancement-icone::after { display: none; }
+  }
+  :root[data-animations="non"] :is(.lancement-aurora, .lancement-icone, .lancement-titre) { animation: none; opacity: 1; }
+  :root[data-animations="non"] .lancement-icone::after { display: none; }
 </style>
 <script>
   /* Personnalisation de l’habitant (décision 0031), appliquée avant l’affichage : aucun éclair de mauvais thème. */
   document.documentElement.classList.add('js');
+  /* Thème par défaut : bleu (demande du porteur, 20 décembre 2026, décision 0078) ;
+     « commune » rend la couleur de la commune. Garder en phase avec DEFAUTS_PERSO (public/coquille.js). */
+  document.documentElement.dataset.theme = 'bleu';
+  /* Écran d’ouverture une fois par visite (décision 0078) : déjà vu dans cet onglet ⇒ masqué avant l’affichage. */
+  try { if (sessionStorage.getItem('tav_lancement_vu')) document.documentElement.classList.add('sans-lancement'); else sessionStorage.setItem('tav_lancement_vu', '1'); } catch (e) { /* stockage indisponible : écran affiché */ }
   try { const p = JSON.parse(localStorage.getItem('tav_personnalisation') || '{}'); for (const k of ['theme', 'taille', 'animations', 'contraste', 'daltonien', 'cibles', 'interligne', 'lecture', 'entete', 'encarts']) if (p[k]) document.documentElement.dataset[k] = p[k]; } catch (e) { /* préférences indisponibles : réglages du téléphone */ }
 </script>
 </head>
 <body>
+<div id="lancement" class="lancement" aria-hidden="true">
+<span class="lancement-aurora a1"></span><span class="lancement-aurora a2"></span><span class="lancement-aurora a3"></span>
+<div class="lancement-carte">
+<div class="lancement-icone"><img src="{{base}}icone.png" alt="" width="512" height="512"></div>
+<p class="lancement-titre">{{nom_app}}</p>
+</div>
+</div>
+<script>
+  /* Retiré dès la page chargée, au plus tôt 1 s après l’ouverture (animation finie). */
+  (function () {
+    var s = document.getElementById('lancement'), t0 = Date.now();
+    if (!s || document.documentElement.classList.contains('sans-lancement')) { if (s) s.remove(); return; }
+    function fin() { setTimeout(function () { s.classList.add('fini'); setTimeout(function () { s.remove(); }, 400); }, Math.max(0, 1000 - (Date.now() - t0))); }
+    if (document.readyState === 'complete') fin(); else window.addEventListener('load', fin);
+  })();
+</script>
 <aside id="bandeau-installation" aria-label="Installer l’application" hidden>
 <span class="ib-ico" aria-hidden="true">📲</span>
 <div class="ib-t"><p class="ib-title" id="ib-titre">Installez {{nom_court}} sur votre téléphone !</p><p class="ib-sub" id="ib-sous-titre">Accès rapide · Fonctionne hors ligne</p></div>
@@ -943,7 +994,7 @@
 <label class="option"><span class="option-texte"><span class="option-titre"><span aria-hidden="true">↕️ </span>Espacement des lignes</span><span class="option-detail">Texte plus aéré, plus facile à lire</span></span><input type="checkbox" role="switch" name="interligne" value="large"><span class="interrupteur" aria-hidden="true"></span></label>
 <label class="option" id="option-lecture"><span class="option-texte"><span class="option-titre"><span aria-hidden="true">🔊 </span>Lecture vocale</span><span class="option-detail">Un bouton « Écouter » sur les actualités et les réponses de MEL</span></span><input type="checkbox" role="switch" name="lecture" value="oui"><span class="interrupteur" aria-hidden="true"></span></label>
 <fieldset class="choix"><legend><span aria-hidden="true">🎨 </span>Thème de couleur</legend>
-<label><input type="radio" name="theme" value=""><span aria-hidden="true">🏘️</span><span class="visually-hidden">Couleur de la commune</span></label>
+<label><input type="radio" name="theme" value="commune"><span aria-hidden="true">🏘️</span><span class="visually-hidden">Couleur de la commune</span></label>
 <label><input type="radio" name="theme" value="bleu"><span aria-hidden="true">🌊</span><span class="visually-hidden">Bleu</span></label>
 <label><input type="radio" name="theme" value="sombre"><span aria-hidden="true">🌙</span><span class="visually-hidden">Sombre</span></label>
 </fieldset>

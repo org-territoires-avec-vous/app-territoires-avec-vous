@@ -104,6 +104,9 @@ function identite(c) {
   };
 }
 
+// Bleu de l’entête du thème par défaut (`:root[data-theme="bleu"]`, gabarits/coquille.html).
+export const FOND_LANCEMENT = '#1f5c99';
+
 export function manifest(c, base) {
   const id = identite(c);
   return {
@@ -124,7 +127,10 @@ export function manifest(c, base) {
       { src: `${base}icone.svg`, sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
     ],
     ...(id.couleur && { theme_color: id.couleur }),
-    ...(id.fond && { background_color: id.fond }),
+    // Écran de lancement du téléphone : l’icône de la commune sur le bleu du
+    // thème par défaut (décision 0078). Le fond de page de la palette (blanc)
+    // laissait une icône à fond blanc sur du blanc.
+    background_color: FOND_LANCEMENT,
   };
 }
 

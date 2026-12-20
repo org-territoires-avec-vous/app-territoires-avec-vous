@@ -203,7 +203,8 @@ test('Personnalisation : thème sombre et grand texte retenus sur l’appareil ;
     assert.deepEqual(v2.violations.map((v) => v.id), [], 'contraste élevé et daltonien');
     await q.getByRole('button', { name: 'Personnalisation' }).click();
     await f.getByRole('button', { name: 'Réinitialiser' }).click();
-    assert.deepEqual(await q.evaluate(() => Object.keys(document.documentElement.dataset)), [], 'tout réinitialisé');
+    // Tout réinitialisé : il ne reste que le thème par défaut (bleu, décision 0078).
+    assert.deepEqual(await q.evaluate(() => ({ ...document.documentElement.dataset })), { theme: 'bleu' }, 'tout réinitialisé');
     assert.equal(await q.locator('.cartes').isVisible(), true);
     await cx.close();
   }
