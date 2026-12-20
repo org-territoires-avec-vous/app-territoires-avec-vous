@@ -156,9 +156,12 @@ node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --fin=
 | 4 | 3,3 s | Les couleurs se fondent en un dégradé, les frontières s’effacent | « Un seul territoire. » |
 | 5 | 2,5 s | Plongée sur Mézières-lez-Cléry ; le téléphone (l’application de Mézières) monte | « Mézières-lez-Cléry », carte « Ma commune » |
 | 6 | 14,4 s | Le marcheur sillonne : Mézières → Cléry-Saint-André → Dry → Meung-sur-Loire → Huisseau-sur-Mauves → Coulmiers → Charsonville → Beauce la Romaine. Chaque commune traversée s’allume et envoie un flux de particules vers le téléphone | le nom de la commune ; une carte par commune (voir ci-dessous) |
-| 7 | 3,5 s | Plan large : les 25 communes s’allument en vague et envoient toutes leur flux | « Tout le territoire, dans votre poche. » (**à valider par le porteur**) |
+| 7 | 3,5 s | Plan large : les 25 communes se soulèvent en vague et envoient toutes leur flux | « Tout le territoire, dans votre poche. » (validée par le porteur le 20 décembre 2026) |
 | 8 | 7,5 s | Le logo se dessine | — |
 
+- **Mise en scène de la marche (plan « drone »)** : la carte se couche en 3D (`perspective` + `rotateX` posés par `filmSeek` sur `#plan`, jamais de transition) ; la commune où l’on entre se **soulève** (tranches empilées = flancs), lance une onde de choc et un faisceau de lumière, et son flux part en comètes vers le téléphone, qui s’illumine à l’arrivée ; une épingle de localisation marque la position, une traînée lumineuse le chemin parcouru.
+- ⚠️ Ce qui est dans l’air (épingle, faisceaux, flux) se place en relisant la **matrice appliquée par le navigateur** (`DOMMatrix` de `getComputedStyle(#plan).transform`) : refaire la perspective à la main divergerait du rendu.
+- ⚠️ `#sol{overflow:visible}` : basculée, la carte déborde de son SVG, qui la coupait net.
 - **Trajet** : chaque étape est **limitrophe** de la précédente — `passage()` lève une erreur si deux communes ne se touchent pas sur les contours.
 - **Cartes du téléphone : uniquement des fonctions qui existent**, sans aucun contenu (ni fête, ni date) : Ma commune, Agenda du territoire et Autour de nous (décision 0054), Commune suivie et Changer de commune (0037), Météo et vigilance (0024, 0043), Déchetteries (0025), Intercommunalité (0037).
 - ⛔ **L’application ne localise pas l’habitant** (aucune adresse ni position demandée) : le film ne dit jamais « vous êtes ici » ; il montre que l’information de chaque commune arrive dans la même application. Montrer une localisation serait annoncer une fonction qui n’existe pas.

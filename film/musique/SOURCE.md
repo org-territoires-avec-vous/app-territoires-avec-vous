@@ -43,7 +43,7 @@ Fournie par le porteur le 19 décembre 2026. 23,3 s, aucune métadonnée.
 | | |
 | --- | --- |
 | Titre, auteur | **à renseigner** |
-| Source, licence, preuve | **à renseigner** — ⛔ pas de diffusion sans elles |
+| Licence | **libre de droits**, selon le porteur (20 décembre 2026) — garder la preuve (source du téléchargement, conditions) avec le fichier |
 
 ```bash
 # film de 43,7 s : deux passages (0–23 s, puis 0,8–23 s), la fin naturelle tombe sur le logo
