@@ -2470,6 +2470,13 @@ function fenetres() {
   const appliquer = (nom, valeur) => {
     const v = valeur || DEFAUTS_PERSO[nom];
     if (v) racine.dataset[nom] = v; else delete racine.dataset[nom];
+    if (nom === 'theme') barreDuTelephone(v);
+  };
+  // Barre du téléphone accordée au thème (décision 0079) ; même règle que le script de tête.
+  const barreDuTelephone = (theme) => {
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (!m) return;
+    m.content = theme === 'commune' && m.dataset.commune ? m.dataset.commune : theme === 'sombre' ? '#121212' : '#1f5c99';
   };
   const afficher = () => {
     const perso = lirePerso();
