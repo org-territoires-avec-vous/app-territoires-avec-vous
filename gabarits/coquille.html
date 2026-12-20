@@ -812,6 +812,8 @@
   /* Écran d’ouverture une fois par visite (décision 0079) : déjà vu dans cet onglet ⇒ masqué avant l’affichage. */
   try { if (sessionStorage.getItem('tav_lancement_vu')) document.documentElement.classList.add('sans-lancement'); else sessionStorage.setItem('tav_lancement_vu', '1'); } catch (e) { /* stockage indisponible : écran affiché */ }
   try { const p = JSON.parse(localStorage.getItem('tav_personnalisation') || '{}'); for (const k of ['theme', 'taille', 'animations', 'contraste', 'daltonien', 'cibles', 'interligne', 'lecture', 'entete', 'encarts']) if (p[k]) document.documentElement.dataset[k] = p[k]; } catch (e) { /* préférences indisponibles : réglages du téléphone */ }
+  /* Barre du téléphone accordée au thème (décision 0079) ; même règle dans public/coquille.js (barreDuTelephone). */
+  (function () { var m = document.querySelector('meta[name="theme-color"]'), t = document.documentElement.dataset.theme; if (!m) return; if (t === 'commune' && m.dataset.commune) m.content = m.dataset.commune; else if (t === 'sombre') m.content = '#121212'; })();
 </script>
 </head>
 <body>

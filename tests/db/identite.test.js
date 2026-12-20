@@ -118,7 +118,8 @@ test('nom, logo, photo et couleurs dans la PWA et le manifest, sans redéploieme
   const m = JSON.parse((await appeler(port, { hote: HOTE, chemin: '/identite-a/manifest.webmanifest' })).corps);
   assert.equal(m.name, 'Identité A Avec Toi');
   assert.equal(m.short_name, 'Identité A');
-  assert.equal(m.theme_color, '#0f766e');
+  assert.equal(m.theme_color, '#1f5c99', 'barre du téléphone : thème bleu par défaut (décision 0079)');
+  assert.ok(page.corps.includes('<meta name="theme-color" content="#1f5c99" data-commune="#0f766e">'), 'couleur de la commune en réserve');
   assert.deepEqual(m.icons[0], { src: '/identite-a/icone.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, 'PNG d’abord (iPhone, Android)');
   assert.deepEqual(m.icons[1], { src: '/identite-a/logo', type: 'image/png', purpose: 'any' }, 'logo sans icône : proposé en plus');
   const generique = await appeler(port, { hote: HOTE, chemin: '/identite-a/icone.png' });
@@ -133,7 +134,7 @@ test('nom, logo, photo et couleurs dans la PWA et le manifest, sans redéploieme
   assert.equal((await mettre('A', { ...VALIDE, nom_app: 'Nouveau nom', palette: 'bordeaux', logo_media: null })).status, 200);
   const m2 = JSON.parse((await appeler(port, { hote: HOTE, chemin: '/identite-a/manifest.webmanifest' })).corps);
   assert.equal(m2.name, 'Nouveau nom');
-  assert.equal(m2.theme_color, '#9f1239');
+  assert.equal(m2.theme_color, '#1f5c99');
   assert.deepEqual(m2.icons.map((i) => i.src), ['/identite-a/icone.png', '/identite-a/icone.svg'], 'plus de logo : les icônes de la plateforme seules');
   assert.equal((await appeler(port, { hote: HOTE, chemin: '/identite-a/logo' })).status, 404);
   // Photo retirée : le bandeau du bureau prend la couleur de la commune, aucune image inventée.

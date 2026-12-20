@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.72",
+    "date": "2026-12-20",
+    "points": [
+      "Au lancement, tout est bleu : plus d’écran blanc avant l’animation (sur Android, réinstallez l’application pour en profiter tout de suite).",
+      "La barre du haut du téléphone prend la couleur du thème choisi."
+    ]
+  },
+  {
     "version": "0.71",
     "date": "2026-12-20",
     "points": [

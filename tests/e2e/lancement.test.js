@@ -52,11 +52,15 @@ async function ouvrir(perso, options = {}) {
   return { page, contexte };
 }
 
-test('sans choix : thème bleu, jamais écrit dans le téléphone, case « Bleu » cochée', opts, async () => {
+test('sans choix : thème bleu, jamais écrit dans le téléphone, case « Bleu » cochée, barre du téléphone bleue', opts, async () => {
   const { page, contexte } = await ouvrir();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'bleu');
   assert.equal(await page.evaluate(() => localStorage.getItem('tav_personnalisation')), null, 'le défaut ne s’enregistre pas');
   assert.ok(await page.locator('#personnalisation input[name="theme"][value="bleu"]').isChecked());
+  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#1f5c99', 'barre du téléphone bleue');
+  await page.evaluate(() => document.getElementById('ouvrir-personnalisation')?.click());
+  await page.locator('#personnalisation input[name="theme"][value="sombre"]').check({ force: true });
+  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#121212', 'barre accordée au thème choisi');
   await contexte.close();
 });
 

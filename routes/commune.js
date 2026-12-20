@@ -126,10 +126,10 @@ export function manifest(c, base) {
       ...(c.logo_cle && !c.icone_cle ? [{ src: `${base}logo`, type: c.logo_type, purpose: 'any' }] : []),
       { src: `${base}icone.svg`, sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
     ],
-    ...(id.couleur && { theme_color: id.couleur }),
-    // Écran de lancement du téléphone : l’icône de la commune sur le bleu du
-    // thème par défaut (décision 0079). Le fond de page de la palette (blanc)
-    // laissait une icône à fond blanc sur du blanc.
+    // Écran de lancement du téléphone et ses barres : le bleu du thème par
+    // défaut (décision 0079). Le fond de page de la palette (blanc) laissait une
+    // icône à fond blanc sur du blanc, sous une barre de la couleur de la commune.
+    theme_color: FOND_LANCEMENT,
     background_color: FOND_LANCEMENT,
   };
 }
@@ -188,7 +188,9 @@ export function coquille(c, base, { urlPublique = null } = {}) {
     .replace('{{horaires_mairie}}', horairesJson(c.fiche))
     .replace('{{urgences}}', urgencesHtml(c.fiche, c.departement))
     .replace('{{pied}}', piedHtml(base))
-    .replace('{{meta_couleur}}', id.couleur ? `<meta name="theme-color" content="${id.couleur}">` : '');
+    // Barre du téléphone : bleu du thème par défaut ; la couleur de la commune
+    // (data-commune) ne sert que si l’habitant choisit son thème (décision 0079).
+    .replace('{{meta_couleur}}', `<meta name="theme-color" content="${FOND_LANCEMENT}"${id.couleur ? ` data-commune="${id.couleur}"` : ''}>`);
 }
 
 // Page obligatoire (BF-45) : plan du site, mentions légales, données
