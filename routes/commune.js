@@ -4,6 +4,7 @@
 // en contexte « public » de cette commune (la RLS ne laisse voir qu’elle).
 // Rien d’inventé : sans identité saisie, le nom est « [Commune] Avec Toi » et
 // la couleur est absente du manifest (pas de couleur par défaut).
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withContext } from '../db/contexte.js';
@@ -48,6 +49,37 @@ const STATIQUES = {
   'polices/grapenuts-latin-ext.woff2': { type: 'font/woff2', corps: readFileSync(join(RACINE, 'public', 'polices', 'grapenuts-400-latin-ext.woff2')) },
   'polices/nunito-latin-ext.woff2': { type: 'font/woff2', corps: readFileSync(join(RACINE, 'public', 'polices', 'nunito-variable-latin-ext.woff2')) },
 };
+// Fichiers versionnés par leur contenu (décision 0084) : `nom?v=<empreinte>`
+// se garde un an dans le téléphone (immutable) ; une seconde ouverture ne
+// redemande plus rien au serveur, comme MAT (?v= + service worker) mais sans
+// numéro à incrémenter à la main. Les références (gabarit, `import` et chemins
+// entre fichiers) sont réécrites au démarrage ; l’empreinte d’un fichier porte
+// sur son corps RÉÉCRIT, donc change quand un fichier qu’il cite change.
+// ⛔ sw.js garde une adresse fixe : un service worker ne se renomme pas.
+const VERSIONNES = Object.keys(STATIQUES).filter((n) => n !== 'sw.js');
+const ORIGINAUX = Object.fromEntries(VERSIONNES.map((n) => [n, STATIQUES[n].corps]));
+const echapperRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const NOMS_RE = VERSIONNES.map(echapperRe).sort((a, b) => b.length - a.length).join('|');
+// Dans un script : '<nom>', './<nom>' (guillemets simples ou doubles) et `${…}<nom>` (fin de gabarit de chaîne).
+const REF_JS = new RegExp(`(['"](?:\\./)?|\\})(${NOMS_RE})(?=['"\`])`, 'g');
+export const VERSIONS = {};
+function reecrireJs(texte) {
+  return texte.replace(REF_JS, (tout, avant, nom) => (VERSIONS[nom] ? `${avant}${nom}?v=${VERSIONS[nom]}` : tout));
+}
+// Point fixe : les citations forment un graphe sans cycle de quelques fichiers.
+for (let tour = 0; tour < 10; tour += 1) {
+  let change = false;
+  for (const nom of VERSIONNES) {
+    const corps = STATIQUES[nom].type.startsWith('text/javascript') ? Buffer.from(reecrireJs(ORIGINAUX[nom].toString('utf8'))) : ORIGINAUX[nom];
+    const v = createHash('sha256').update(corps).digest('hex').slice(0, 12);
+    STATIQUES[nom] = { ...STATIQUES[nom], corps, v };
+    if (VERSIONS[nom] !== v) { VERSIONS[nom] = v; change = true; }
+  }
+  if (!change) break;
+}
+const versionnerGabarit = (g) => g.replace(new RegExp(`\\{\\{base\\}\\}(${NOMS_RE})(?=["')\\s>])`, 'g'), (_t, nom) => `{{base}}${nom}?v=${VERSIONS[nom]}`);
+const COQUILLE_VERSIONNEE = versionnerGabarit(COQUILLE);
+const INFORMATION_VERSIONNEE = versionnerGabarit(INFORMATION);
 const MESSAGES = JSON.parse(readFileSync(join(RACINE, 'i18n', 'fr.json'), 'utf8'));
 // Notes de version de la plateforme (« vX · Nouveautés » de l’entête, comme MAT).
 const NOUVEAUTES = JSON.parse(readFileSync(join(RACINE, 'data', 'nouveautes.json'), 'utf8'));
@@ -160,7 +192,7 @@ export function coquille(c, base, { urlPublique = null } = {}) {
     ? `<img class="${classe}" src="${echapper(urlPublique(cle))}" alt="${echapper(alt ?? '')}">` : '');
   const url = (cle) => (cle && urlPublique ? urlPublique(cle) : null);
   const tuiles = (c.tuiles ?? []).map((t) => ({ ...t, image_url: url(t.image_cle) }));
-  return COQUILLE
+  return COQUILLE_VERSIONNEE
     .replaceAll('{{nom_app}}', echapper(id.nom))
     .replaceAll('{{nom_court}}', echapper(id.nomCourt))
     .replaceAll('{{commune}}', echapper(c.nom))
@@ -197,7 +229,7 @@ export function coquille(c, base, { urlPublique = null } = {}) {
 // personnelles, déclaration d’accessibilité.
 export function pageInformation(nom, c, base) {
   const id = identite(c);
-  return INFORMATION
+  return INFORMATION_VERSIONNEE
     .replaceAll('{{titre}}', echapper(P[nom].titre))
     .replaceAll('{{nom_app}}', echapper(id.nom))
     .replaceAll('{{base}}', echapper(base))
@@ -280,7 +312,9 @@ export function routesCommune(obtenirPool, { stockage = null } = {}) {
     router.get(`/${nom}`, (req, res) => {
       if (!req.adresse?.commune_id) return introuvable(res);
       res.type(f.type);
-      if (nom === 'sw.js') res.set('Cache-Control', 'no-cache');
+      // Bonne empreinte : immuable. Sans empreinte ou périmée (copie d’accueil gardée
+      // par le service worker) : le contenu actuel, revalidé à chaque fois.
+      res.set('Cache-Control', f.v && req.query.v === f.v ? 'public, max-age=31536000, immutable' : 'no-cache');
       res.send(f.corps);
     });
   }

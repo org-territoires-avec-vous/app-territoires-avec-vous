@@ -94,3 +94,33 @@ test('bureau : cartes lues au-delà de 1024 px seulement, et quand la fenêtre s
   await lue;
   await contexte.close();
 });
+
+// Décision 0084 : fichiers versionnés par leur contenu, gardés dans le téléphone.
+test('fichiers versionnés par leur contenu : gardés un an, sauf sans la bonne empreinte et sw.js', opts, async () => {
+  // ⚠️ Playwright désactive le cache HTTP dès qu’une route est interceptée (couperReseauExterne,
+  // obligatoire) : on vérifie donc ce qui le garantit — chaque fichier demandé porte son
+  // empreinte, et cette adresse est servie « immutable ».
+  const contexte = await navigateur.newContext({ viewport: { width: 375, height: 800 } });
+  await couperReseauExterne(contexte);
+  const recus = [];
+  const noter = (req) => { if (/\.(js|css|woff2)(\?|$)/.test(req.url)) recus.push(req.url); };
+  serveur.on('request', noter);
+  const page = await contexte.newPage();
+  await page.goto(`${base}/demarra/`);
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => { location.hash = 'meteo'; });
+  await page.locator('#meteo h2').first().waitFor();
+  await page.waitForLoadState('networkidle');
+  serveur.off('request', noter);
+  for (const f of ['coquille.js', 'essentiel.js', 'carburants.js', 'polices/nunito-latin.woff2', 'meteo-mat.js', 'meteo-mat.css']) {
+    assert.ok(recus.some((u) => u.startsWith(`/demarra/${f}?v=`) && /\?v=[0-9a-f]{12}$/.test(u)), `${f} versionné`);
+  }
+  assert.deepEqual(recus.filter((u) => !u.includes('?v=') && !u.endsWith('/sw.js')), [], 'aucun fichier sans empreinte');
+  const v = recus.find((u) => u.includes('coquille.js?v=')).split('?v=')[1];
+  const entete = async (chemin) => (await fetch(`${base}/demarra/${chemin}`)).headers.get('cache-control');
+  assert.equal(await entete(`coquille.js?v=${v}`), 'public, max-age=31536000, immutable');
+  assert.equal(await entete('coquille.js?v=000000000000'), 'no-cache', 'empreinte périmée : revalidé');
+  assert.equal(await entete('coquille.js'), 'no-cache');
+  assert.equal(await entete(`sw.js?v=${v}`), 'no-cache', 'service worker jamais figé');
+  await contexte.close();
+});
