@@ -189,17 +189,17 @@
         {
           "donnee": "Comptes des administrateurs (nom, e-mail)",
           "finalite": "Gestion des accès",
-          "conservation": "Durée du mandat ou de la fonction"
+          "conservation": "Durée du mandat ou de la fonction ; journal de leurs actions : 1 an"
         },
         {
           "donnee": "Signalements (texte, photo, lieu ; contact facultatif)",
           "finalite": "Traitement par la mairie",
-          "conservation": "1 an après clôture"
+          "conservation": "1 an après sa clôture (résolu ou rejeté), photo comprise"
         },
         {
           "donnee": "Abonnements aux notifications (identifiant de l’appareil, commune)",
           "finalite": "Envoi des notifications",
-          "conservation": "Jusqu’au désabonnement"
+          "conservation": "Jusqu’au désabonnement ; un abonnement devenu invalide est effacé après 30 jours"
         },
         {
           "donnee": "Questions posées à MEL",
@@ -209,7 +209,7 @@
         {
           "donnee": "Sondages, boîte à idées",
           "finalite": "Consultation des habitants",
-          "conservation": "1 an après clôture"
+          "conservation": "1 an après la réponse de la mairie (retenue ou non retenue)"
         }
       ],
       "signalements_destinataires": "Un signalement est reçu par la mairie de la commune où il est fait. S’il relève de l’intercommunalité, la mairie peut le transmettre à {territoire} : la catégorie, la description, la photo, le lieu et la date lui sont envoyés, jamais vos coordonnées ni votre lien de suivi.",

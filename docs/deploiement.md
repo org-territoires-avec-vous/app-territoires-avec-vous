@@ -78,7 +78,7 @@ Le workflow fait une **copie de sécurité** de la base avant d’y toucher (art
 
 Restaurer une base de production en recette est refusé au démarrage (données non fictives).
 
-## Production (Scaleway, décisions 0053 et 0080)
+## Production (Scaleway, décisions 0053 et 0081)
 
 Même image, `APP_ENV=production`. Répétée en local le 20 décembre 2026 (base neuve, configuration complète mais fictive) : ce qui suit en est tiré.
 

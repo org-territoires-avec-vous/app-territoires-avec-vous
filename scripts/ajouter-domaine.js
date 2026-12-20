@@ -1,4 +1,4 @@
-// Enregistre le domaine propre d’une commune (décision 0080) :
+// Enregistre le domaine propre d’une commune (décision 0081) :
 //   DATABASE_URL=… node scripts/ajouter-domaine.js <hôte> <commune> <e-mail du super-admin>
 //   ex. node scripts/ajouter-domaine.js app.meung-sur-loire.fr meung-sur-loire moi@exemple.fr
 // <commune> : l’identifiant d’adresse de la commune (son « slug »).

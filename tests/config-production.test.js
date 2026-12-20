@@ -1,4 +1,4 @@
-// Contrôle de la configuration de production au démarrage (décision 0080).
+// Contrôle de la configuration de production au démarrage (décision 0081).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { verifierConfigProduction } from '../lib/config-production.js';

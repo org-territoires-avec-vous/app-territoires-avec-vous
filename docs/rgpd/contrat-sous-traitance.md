@@ -72,5 +72,5 @@ Mesures en place dans le code au [date de signature] (référence : dépôt `app
 - **Habitants** : aucun compte ; aucune adresse IP enregistrée (limites de débit sur empreinte salée) ; position arrondie et jamais enregistrée pour « Autour de moi » ; photos de signalement privées, servies par lien temporaire.
 - **Sauvegardes** : sauvegardes automatiques de la base managée ; copie logique testée par restauration complète, comparée table par table (décisions 0059, 0064).
 - **Secrets** : uniquement en variables d’environnement, jamais dans le code ; recherche automatique de secrets à chaque modification.
-- **Configuration** : le service refuse de démarrer en production si un réglage de sécurité manque (décision 0080).
+- **Configuration** : le service refuse de démarrer en production si un réglage de sécurité manque (décision 0081).
 - **Hébergement** : en France, chez un hébergeur soumis au droit européen.
