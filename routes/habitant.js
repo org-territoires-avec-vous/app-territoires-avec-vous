@@ -7,6 +7,7 @@ import { creerLimite } from '../lib/limite.js';
 import { prefixeCommune, demanderEnvoi, RefusFichier } from '../lib/fichiers.js';
 import { contextePublic, creerSignalement, lireCible, lireSignalement, suivre } from '../lib/signalements.js';
 import { communeAuPoint } from '../lib/geo.js';
+import { creerInvitation } from '../lib/invitation.js';
 import { creerEnvironnement } from '../lib/environnement.js';
 import { etatSite, heureDeParis, ordonner } from '../lib/dechetteries.js';
 import { lireSites } from './dechetteries.js';
@@ -27,7 +28,7 @@ const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu,
 const B64URL = /^[A-Za-z0-9_-]{1,200}={0,2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function routesHabitant(obtenirPool, { stockage = null, clePush = null, envoyerMail = null, limiteSignalements = { max: 10, fenetreMs: 3600_000 }, sourcesEnvironnement = null, sourcesFiche = null, ia = null, limiteMel = { max: 20, fenetreMs: 3600_000 }, trouverCommune = communeAuPoint } = {}) {
+export function routesHabitant(obtenirPool, { stockage = null, clePush = null, envoyerMail = null, limiteSignalements = { max: 10, fenetreMs: 3600_000 }, sourcesEnvironnement = null, sourcesFiche = null, ia = null, limiteMel = { max: 20, fenetreMs: 3600_000 }, trouverCommune = communeAuPoint, invitation = creerInvitation({ sourcesFiche }) } = {}) {
   const router = Router();
   const environnement = sourcesEnvironnement ? creerEnvironnement(sourcesEnvironnement) : null;
   const limite = creerLimite(limiteSignalements);
@@ -575,12 +576,18 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     const { rows: [d] } = c?.servie
       ? await q.query('SELECT hote, chemin FROM app.communes_du_territoire() WHERE id = $1', [c.id])
       : { rows: [] };
+    // Hors du territoire (décision 0077) : inviter à écrire à sa mairie.
+    let invite = null;
+    if (!c) {
+      const { rows: [ici] } = await q.query('SELECT nom FROM commune WHERE id = app.commune()');
+      invite = await invitation(point.code_insee, ici?.nom);
+    }
     const t = await transports(q, a, position);
     const demain = new Date(`${t.aujourdhui}T12:00:00Z`); demain.setUTCDate(demain.getUTCDate() + 1);
     const jours = new Set([t.aujourdhui, demain.toISOString().slice(0, 10)]);
     return {
       meme_commune: false,
-      commune: { nom: c?.nom ?? point.nom, territoire: Boolean(c), servie: Boolean(c?.servie), lien: d ? { hote: d.hote, chemin: d.chemin } : null },
+      commune: { nom: c?.nom ?? point.nom, territoire: Boolean(c), servie: Boolean(c?.servie), lien: d ? { hote: d.hote, chemin: d.chemin } : null, ...(invite && { invitation: invite }) },
       transports: { ...t, arrets: t.arrets.map((x) => ({ ...x, departs: x.departs.filter((y) => jours.has(y.jour)) })) },
       marches: await marches(q, a, position),
       dechetteries: await dechetteries(q, a, position),

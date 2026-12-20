@@ -40,6 +40,17 @@ async function trouverCommune(lat, lon) {
   return null;
 }
 
+// Annuaire simulé (décision 0077) : seule la mairie de Bourg Lointain a une adresse.
+const annuaireAppels = [];
+const sourcesFiche = {
+  ...sourcesHorsLigne,
+  annuaire: async (c) => {
+    annuaireAppels.push(c.code_insee);
+    if (c.code_insee === '99878') return { champs: { email: 'mairie@bourg-lointain.invalid' } };
+    throw new Error('hors ligne');
+  },
+};
+
 let pool; let serveur; let port;
 
 async function enProprietaire(fn) {
@@ -93,7 +104,7 @@ before(async () => {
     [T, g.id, `${jourDemain}|concert de l est`, demain.toISOString()]);
   });
   pool = creerPool(url);
-  serveur = construireApp({ pool, hotePlateforme: '127.0.0.1', sourcesFiche: sourcesHorsLigne, trouverCommune }).listen(0);
+  serveur = construireApp({ pool, hotePlateforme: '127.0.0.1', sourcesFiche, trouverCommune }).listen(0);
   port = serveur.address().port;
 });
 
@@ -209,10 +220,27 @@ test('bandeau : commune non servie, hors territoire, hors de toute commune, pann
   const endormi = await bandeau({ latitude: 47.5, longitude: 1.8 });
   assert.deepEqual(endormi.corps.commune, { nom: 'Bourg Endormi', territoire: true, servie: false, lien: null });
   const loin = await bandeau({ latitude: 46.0, longitude: 1.0 });
-  assert.deepEqual(loin.corps.commune, { nom: 'Bourg Lointain', territoire: false, servie: false, lien: null }, 'une commune d’un autre territoire : nommée par la source, sans lien');
+  assert.deepEqual(loin.corps.commune, {
+    nom: 'Bourg Lointain', territoire: false, servie: false, lien: null,
+    invitation: { courriel: 'mairie@bourg-lointain.invalid', page: 'https://mairie-mezieres.github.io/mat-communes/proposer.html', depuis: 'Bourg Ouest' },
+  }, 'une commune d’un autre territoire : nommée par la source, sans lien, avec l’invitation à écrire à sa mairie');
+  assert.equal(endormi.corps.commune.invitation, undefined, 'une commune du territoire n’a pas d’invitation');
   assert.deepEqual((await bandeau({ latitude: 30, longitude: -30 })).corps, { commune: null });
   const panne = await bandeau({ latitude: 44.0, longitude: 1.0 });
   assert.equal(panne.status, 503);
+});
+
+test('invitation hors territoire : l’Annuaire lu une fois par commune ; sans adresse, pas de courriel', opts, async () => {
+  annuaireAppels.length = 0;
+  await bandeau({ latitude: 46.0, longitude: 1.0 });
+  assert.deepEqual(annuaireAppels, [], 'adresse déjà en mémoire : l’Annuaire n’est pas relu');
+  const { creerInvitation } = await import('../../lib/invitation.js');
+  const inviter = creerInvitation({ sourcesFiche: sourcesHorsLigne, page: 'http://pas-en-https.invalid' });
+  assert.deepEqual(await inviter('99999', 'Bourg Ouest'), { courriel: null, page: null, depuis: 'Bourg Ouest' }, 'panne ⇒ pas de courriel ; page hors https ⇒ pas de lien');
+  const lent = creerInvitation({ sourcesFiche: { annuaire: () => new Promise(() => {}) } });
+  const t0 = Date.now();
+  assert.equal((await lent('99999')).courriel, null);
+  assert.ok(Date.now() - t0 < 7_000, 'un Annuaire muet ne retient pas le bandeau');
 });
 
 test('la position n’est enregistrée nulle part (ni brute, ni arrondie)', opts, async () => {

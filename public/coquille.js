@@ -1127,7 +1127,11 @@ function lignesAutour(r, p) {
       lignes.push(['marches', '🧺', `${x.nom} (${x.commune}), aujourd’hui de ${heureMarche(x.heure_debut)} à ${heureMarche(x.heure_fin)}, à ${kmFr(x.distance_km)}${y.annule ? ` — annulé ce jour-là : ${y.motif}` : ''}`]);
     }
   }
-  const d = r.dechetteries?.dechetteries?.find((x) => x.distance_km !== null);
+  // Hors du territoire (décision 0077), la déchetterie la plus proche peut être
+  // à des dizaines de kilomètres : au-delà du rayon de la mairie, pas de ligne.
+  const horsTerritoire = r.commune && !r.commune.territoire;
+  const d = r.dechetteries?.dechetteries?.find((x) => x.distance_km !== null
+    && !(horsTerritoire && x.distance_km > (r.marches?.rayon_km ?? 15)));
   if (d) {
     const e = d.etat; const maintenant = minutesHeure(ici.heure);
     const enCours = e.aujourdhui.find((x) => minutesHeure(x.ouverture) <= maintenant && maintenant < minutesHeure(x.fermeture));
@@ -1149,6 +1153,29 @@ function lignesAutour(r, p) {
   }
   return lignes;
 }
+// Hors du territoire (décision 0077) : l’habitant écrit lui-même à sa mairie,
+// depuis sa messagerie. Sans adresse lue dans l’Annuaire, pas de bouton ; sans
+// page d’arrivée, le mail part sans lien. Rien n’est envoyé par le serveur.
+function invitationMairie(nom, invite) {
+  const courriel = /^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(invite.courriel ?? '') ? invite.courriel : null;
+  const depuis = invite.depuis ? `celle de ${invite.depuis}` : 'celle d’une commune voisine';
+  const bloc = [el('p', { class: 'aide', texte: `${nom} n’a pas encore son application. Celle-ci est ${depuis}.` })];
+  if (courriel) {
+    const corps = [
+      'Bonjour,',
+      '',
+      `J’ai découvert l’application de ${invite.depuis ?? 'une commune voisine'} : actualités, agenda, signalements, déchetteries, transports, démarches… D’autres communes peuvent la reprendre.`,
+      '',
+      `${nom} pourrait-elle avoir la sienne ?${invite.page ? ` Tout est expliqué ici : ${invite.page}` : ''}`,
+      '',
+      'Merci,',
+    ].join('\n');
+    const href = `mailto:${courriel}?subject=${encodeURIComponent(`Une application pour ${nom} ?`)}&body=${encodeURIComponent(corps)}`;
+    bloc.push(el('p', { class: 'autour-lien' }, el('a', { href }, el('span', { 'aria-hidden': 'true', texte: '✉️ ' }), `Proposer l’application à la mairie de ${nom}`)));
+  }
+  return el('div', { class: 'autour-invitation' }, ...bloc);
+}
+
 let autourFerme = null;
 function autourIci() {
   const zone = $('#autour-ici');
@@ -1160,7 +1187,8 @@ function autourIci() {
     try { r = await lireAutour('', p); } catch { r = null; }
     if (p !== positionVisite) return; // une position plus récente est arrivée entre-temps
     const lignes = r && !r.meme_commune && r.commune ? lignesAutour(r, p) : [];
-    if (!lignes.length) { zone.hidden = true; zone.replaceChildren(); return; }
+    const invite = r?.commune && !r.commune.territoire ? r.commune.invitation : null;
+    if (!lignes.length && !invite) { zone.hidden = true; zone.replaceChildren(); return; }
     const nom = r.commune.nom;
     const fermer = el('button', { type: 'button', class: 'autour-fermer', 'aria-label': `Fermer le bandeau « Vous êtes à ${nom} »` }, el('span', { 'aria-hidden': 'true', texte: '✕' }));
     fermer.addEventListener('click', () => {
@@ -1171,13 +1199,14 @@ function autourIci() {
     const versCommune = lien
       ? el('p', { class: 'autour-lien' }, el('a', { href: lien.hote === location.hostname ? lien.chemin : `https://${lien.hote}${lien.chemin}` },
         el('span', { 'aria-hidden': 'true', texte: '↗️ ' }), `Ouvrir l’application de ${nom}`))
-      : r.commune.territoire && !r.commune.servie ? el('p', { class: 'aide', texte: `${nom} n’a pas encore son application.` }) : '';
+      : r.commune.territoire && !r.commune.servie ? el('p', { class: 'aide', texte: `${nom} n’a pas encore son application.` })
+        : invite ? invitationMairie(nom, invite) : '';
     const bureau = window.matchMedia?.('(min-width: 1024px)').matches;
     zone.replaceChildren(
       el('div', { class: 'autour-entete' }, el('h2', { id: 'autour-ici-titre' }, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), `Vous êtes à ${nom}`), fermer),
-      el('ul', { class: 'autour-lignes' }, ...lignes.map(([cle, picto, texte]) => el('li', { 'data-ligne': cle }, el('span', { 'aria-hidden': 'true', texte: `${picto} ` }), texte))),
+      lignes.length ? el('ul', { class: 'autour-lignes' }, ...lignes.map(([cle, picto, texte]) => el('li', { 'data-ligne': cle }, el('span', { 'aria-hidden': 'true', texte: `${picto} ` }), texte))) : '',
       versCommune,
-      el('p', { class: 'aide', texte: `Distances à vol d’oiseau depuis votre position, arrondie à 1 km et jamais enregistrée.${bureau ? ' Sur un ordinateur, la position est souvent estimée par votre appareil.' : ''}` }));
+      lignes.length ? el('p', { class: 'aide', texte: `Distances à vol d’oiseau depuis votre position, arrondie à 1 km et jamais enregistrée.${bureau ? ' Sur un ordinateur, la position est souvent estimée par votre appareil.' : ''}` }) : '');
     zone.hidden = false;
   });
   return Promise.resolve();
