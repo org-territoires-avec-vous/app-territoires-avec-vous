@@ -36,7 +36,11 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 // 16 Mo (au-delà, WhatsApp refuse l’envoi).
 const PAGES = {
   presentation: { '16x9': { w: 1920, h: 1080, crf: 18, plafondMo: null, fichier: 'tav-presentation-16x9' } },
-  assemblage: { '9x16': { w: 1080, h: 1920, crf: 22, plafondMo: 16, fichier: 'tav-assemblage-9x16' } },
+  assemblage: {
+    '9x16': { w: 1080, h: 1920, crf: 22, plafondMo: 16, fichier: 'tav-assemblage-9x16' },
+    // ordinateur et projection : pas de plafond d’envoi, crf plus bas
+    '16x9': { w: 1920, h: 1080, crf: 20, plafondMo: null, fichier: 'tav-assemblage-16x9' },
+  },
 };
 const nomPage = args.page || 'presentation';
 const FORMATS = PAGES[nomPage];
