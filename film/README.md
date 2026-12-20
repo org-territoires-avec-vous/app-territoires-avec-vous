@@ -134,9 +134,9 @@ pastilles ne sont pas des blasons, et les cartes d’agenda n’ont pas de titre
 titre inventé sous le nom d’une vraie commune se lirait comme une annonce : leçon
 du film de MAT, ADR-0050 de `app-mezieres`).
 
-## Second film : l’assemblage (`assemblage.html`, vertical 9:16, 23,3 s)
+## Second film : l’assemblage (`assemblage.html`, vertical 9:16, 43,7 s)
 
-Les 25 communes arrivent une à une et s’emboîtent jusqu’à former le territoire, puis le logo se dessine. Même architecture que le premier film (page = film, `filmSeek(t)` pur, aucune animation CSS).
+Les 25 communes arrivent une à une et s’emboîtent jusqu’à former le territoire ; un habitant part de Mézières-lez-Cléry et chemine jusqu’à Beauce la Romaine, chaque commune traversée envoyant son flux vers l’application ; puis le logo se dessine. Même architecture que le premier film (page = film, `filmSeek(t)` pur, aucune animation CSS).
 
 ```bash
 # 1. contours (une fois) : DEUX fichiers, la CCTVL est à cheval sur le Loiret et le Loir-et-Cher
@@ -145,7 +145,7 @@ node film/communes-svg.js communes-45.geojson communes-41.geojson   # → film/d
 node film/integrer-police.js
 node film/planche.js --page=assemblage 1 3 7 12.4 16 23         # images fixes de contrôle
 node film/rendre-video.js --page=assemblage                      # → sortie/tav-assemblage-9x16.mp4 (crf 22, plafond 16 Mo)
-node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --entree=0.05 --sortie=0.3
+node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --fin=23.0 --reprise=0.8 --fondu=1.5 --entree=0.05 --sortie=0.3
 ```
 
 | # | Durée | Ce qu’on voit | Ce qu’on lit |
@@ -154,8 +154,15 @@ node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --entr
 | 2 | 8,0 s | Les 24 autres, de plus en plus vite | le nom de la dernière, le compteur |
 | 3 | 2,3 s | Une onde de lumière ouest → est | « 25 communes » |
 | 4 | 3,3 s | Les couleurs se fondent en un dégradé, les frontières s’effacent | « Un seul territoire. » |
-| 5 | 7,5 s | Le logo se dessine | — |
+| 5 | 2,5 s | Plongée sur Mézières-lez-Cléry ; le téléphone (l’application de Mézières) monte | « Mézières-lez-Cléry », carte « Ma commune » |
+| 6 | 14,4 s | Le marcheur sillonne : Mézières → Cléry-Saint-André → Dry → Meung-sur-Loire → Huisseau-sur-Mauves → Coulmiers → Charsonville → Beauce la Romaine. Chaque commune traversée s’allume et envoie un flux de particules vers le téléphone | le nom de la commune ; une carte par commune (voir ci-dessous) |
+| 7 | 3,5 s | Plan large : les 25 communes s’allument en vague et envoient toutes leur flux | « Tout le territoire, dans votre poche. » (**à valider par le porteur**) |
+| 8 | 7,5 s | Le logo se dessine | — |
+
+- **Trajet** : chaque étape est **limitrophe** de la précédente — `passage()` lève une erreur si deux communes ne se touchent pas sur les contours.
+- **Cartes du téléphone : uniquement des fonctions qui existent**, sans aucun contenu (ni fête, ni date) : Ma commune, Agenda du territoire et Autour de nous (décision 0054), Commune suivie et Changer de commune (0037), Météo et vigilance (0024, 0043), Déchetteries (0025), Intercommunalité (0037).
+- ⛔ **L’application ne localise pas l’habitant** (aucune adresse ni position demandée) : le film ne dit jamais « vous êtes ici » ; il montre que l’information de chaque commune arrive dans la même application. Montrer une localisation serait annoncer une fonction qui n’existe pas.
 
 - Les **contours ne se retouchent pas à la main** : ce sont ceux de l’IGN, chaque maire connaît les siens. Loiret : `geo.api.gouv.fr` (fichier fourni par le porteur) ; Loir-et-Cher : `gregoiredavid/france-geojson` (d’après IGN ADMIN EXPRESS, licence ouverte Etalab), `geo.api.gouv.fr` étant injoignable depuis l’environnement de dev.
 - ⚠️ Le marqueur d’injection est `const DONNEES = /*COMMUNES*/…/*FIN*/` : un marqueur nu a d’abord été écrit dans le commentaire d’en-tête, qui le cite.
-- La durée (23,3 s) est celle de `s4-guitar.mp3` : la piste ne boucle pas, d’où des fondus quasi nuls pour ne pas manger son attaque.
+- Les scènes 1-4 étaient calées sur `s4-guitar.mp3` (23,3 s). Avec la marche, la piste joue deux fois : 0–23 s puis 0,8–23 s, raccord en fondu de 1,5 s à 21,5 s ; sa fin naturelle tombe sur le logo. Fondus d’entrée et de sortie quasi nuls pour garder l’attaque et la chute.

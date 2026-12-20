@@ -46,5 +46,6 @@ Fournie par le porteur le 19 décembre 2026. 23,3 s, aucune métadonnée.
 | Source, licence, preuve | **à renseigner** — ⛔ pas de diffusion sans elles |
 
 ```bash
-node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --entree=0.05 --sortie=0.3
+# film de 43,7 s : deux passages (0–23 s, puis 0,8–23 s), la fin naturelle tombe sur le logo
+node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --fin=23.0 --reprise=0.8 --fondu=1.5 --entree=0.05 --sortie=0.3
 ```

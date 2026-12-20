@@ -33,6 +33,21 @@ svg.plein{position:absolute;inset:0;width:1080px;height:1920px}
 #compteur span{color:#c9d6f2;font-size:40px}
 #t25{top:250px;font-size:104px;color:#b7d433}
 #tun{top:1500px;font-size:84px}
+#ici{top:250px;font-size:84px;letter-spacing:-1px}
+#suit{top:200px;font-size:92px;color:#b7d433}
+/* le téléphone : l’application de Mézières-lez-Cléry, qui reçoit le territoire */
+#tel{position:absolute;left:230px;top:1920px;width:620px;height:900px;background:#f7f3ea;
+  border:14px solid #13285f;border-radius:64px;overflow:hidden;z-index:5;
+  box-shadow:0 0 80px rgba(183,212,51,.35)}
+#tel .tete{height:118px;background:#13285f;color:#fff;font-weight:900;font-size:36px;
+  display:flex;align-items:flex-end;justify-content:center;padding-bottom:22px}
+.carte-info{position:absolute;left:22px;right:22px;height:118px;background:#fff;border-radius:24px;
+  box-shadow:0 6px 18px rgba(19,40,95,.18);display:flex;align-items:center;gap:20px;padding:0 22px}
+.carte-info .pastille{flex:none;width:66px;height:66px;border-radius:20px;display:flex;
+  align-items:center;justify-content:center}
+.carte-info .pastille i{display:block;width:26px;height:26px;border-radius:50%;border:6px solid #fff}
+.carte-info .c1{font-size:25px;font-weight:700;color:#55627f;line-height:1.1}
+.carte-info .c2{font-size:33px;font-weight:900;color:#13285f;line-height:1.15}
 #barre{position:absolute;left:0;bottom:0;height:8px;width:0;background:linear-gradient(90deg,#1593d8,#4fae2c,#b7d433);z-index:9}
 </style>
 </head>
@@ -43,22 +58,28 @@ svg.plein{position:absolute;inset:0;width:1080px;height:1920px}
   <div class="legende" id="compteur"></div>
   <div class="legende" id="t25">25 communes</div>
   <div class="legende" id="tun">Un seul territoire.</div>
+  <div class="legende" id="ici"></div>
+  <div class="legende" id="suit">Tout le territoire,<br>dans votre poche.</div>
+  <div id="tel"><div class="tete">Mézières-lez-Cléry</div></div>
   <div id="barre"></div>
 </div>
 
 <script>
 'use strict';
 /* =====================================================================
-   TABLE DES SCÈNES — la somme (23,3 s) est calée sur la piste s4-guitar.mp3
-   (23,3 s) : le dernier accord tombe sur le logo terminé. Rallonger une
-   scène, c’est décaler ce calage : vérifier la musique en même temps.
+   TABLE DES SCÈNES — 43,7 s. Les scènes 1-4 et 8 étaient calées sur
+   s4-guitar.mp3 (23,3 s) ; la marche (5-7) a allongé le film : la piste est
+   bouclée par ajouter-musique.js (voir musique/SOURCE.md).
    ===================================================================== */
 const SCENES = [
   { n: 1, d: 2.2, nom: 'La première pièce' },
   { n: 2, d: 8.0, nom: 'Les 24 autres, de plus en plus vite' },
   { n: 3, d: 2.3, nom: 'L’onde : 25 communes' },
   { n: 4, d: 3.3, nom: 'Les frontières s’effacent : un seul territoire' },
-  { n: 5, d: 7.5, nom: 'Le logo' },
+  { n: 5, d: 2.5, nom: 'Plongée sur Mézières-lez-Cléry, le téléphone monte' },
+  { n: 6, d: 14.4, nom: 'La marche vers Beauce la Romaine : chaque commune envoie son flux' },
+  { n: 7, d: 3.5, nom: 'Les 25 communes, toutes reliées' },
+  { n: 8, d: 7.5, nom: 'Le logo' },
 ];
 const GEO = { '9x16': { w: 1080, h: 1920 } };
 const PARAMS = new URLSearchParams(location.search);
@@ -110,6 +131,7 @@ const ECH = 960 / W;                                  // la carte prend 960 px d
 const OX = 60, OY = 900 - (H * ECH) / 2;              // centrée sur y = 900
 const carte = svg('g', {}, s);
 const plateau = svg('g', { transform: `translate(${OX},${OY}) scale(${ECH})` }, carte);
+// (la transformation du plateau est recalculée par la caméra, voir camera(t))
 
 // Ordre d’arrivée : celui de la liste du porteur (alphabétique), Baccon en premier.
 // Instants de verrouillage : la 1re seule (scène 1), puis 24 dont les écarts
@@ -238,6 +260,191 @@ const logo = (function () {
 })();
 
 /* =====================================================================
+   5-7 : LA MARCHE. De Mézières-lez-Cléry à Beauce la Romaine, en sillonnant :
+   chaque étape est une commune LIMITROPHE de la précédente (vérifié sur les
+   contours, voir README). En entrant dans une commune, celle-ci s’allume et
+   envoie un flux vers le téléphone, où une carte apparaît.
+   ⛔ Les cartes ne nomment que des fonctions qui EXISTENT (décisions 0024, 0025,
+   0037, 0043, 0054) et aucun contenu : pas de fête, pas de date inventée.
+   ⛔ L’application ne localise pas l’habitant : le film ne dit pas « vous êtes
+   ici », il montre que l’information de chaque commune est dans la même app.
+   ===================================================================== */
+const ETAPES = [
+  ['Mézières-lez-Cléry', 'Ma commune', '#1d4ed8'],
+  ['Cléry-Saint-André', 'Agenda du territoire', '#0f766e'],
+  ['Dry', 'Commune suivie', '#6d28d9'],
+  ['Meung-sur-Loire', 'Changer de commune', '#c2410c'],
+  ['Huisseau-sur-Mauves', 'Autour de nous', '#047857'],
+  ['Coulmiers', 'Météo et vigilance', '#0369a1'],
+  ['Charsonville', 'Déchetteries', '#4d7c0f'],
+  ['Beauce la Romaine', 'Intercommunalité', '#9f1239'],
+].map(([nom, libelle, couleur]) => {
+  const c = DONNEES.communes.find((x) => x.nom === nom);
+  if (!c) throw new Error('étape absente des contours : ' + nom);
+  return { nom, libelle, couleur, c, i: DONNEES.communes.indexOf(c) };
+});
+// points de la commune (pour trouver le passage d’une frontière)
+const pointsDe = (c) => (c.d.match(/-?[\d.]+,-?[\d.]+/g) || []).map((q) => q.split(',').map(Number));
+// le passage : le point de la frontière commune le plus proche du milieu des deux centres
+function passage(a, b) {
+  const A = pointsDe(a), B = pointsDe(b);
+  const mx = (a.cx + b.cx) / 2, my = (a.cy + b.cy) / 2;
+  let best = null, bd = Infinity;
+  for (const [x, y] of A) {
+    if (!B.some(([u, v]) => Math.hypot(x - u, y - v) < 3)) continue;
+    const dd = Math.hypot(x - mx, y - my);
+    if (dd < bd) { bd = dd; best = [x, y]; }
+  }
+  if (!best) throw new Error(`${a.nom} et ${b.nom} ne se touchent pas`);
+  return best;
+}
+const JALONS = [];   // centre, passage, centre, passage… ; on note l’indice de chaque passage
+ETAPES.forEach((e, k) => {
+  if (k) { e.jalon = JALONS.length; JALONS.push(passage(ETAPES[k - 1].c, e.c)); }
+  JALONS.push([e.c.cx, e.c.cy]);
+});
+// courbe de Catmull-Rom → Bézier : la marche serpente au lieu de tracer des angles
+const segs = [];
+for (let k = 0; k < JALONS.length - 1; k++) {
+  const p0 = JALONS[Math.max(0, k - 1)], p1 = JALONS[k], p2 = JALONS[k + 1], p3 = JALONS[Math.min(JALONS.length - 1, k + 2)];
+  segs.push(`C${p1[0] + (p2[0] - p0[0]) / 6},${p1[1] + (p2[1] - p0[1]) / 6} ${p2[0] - (p3[0] - p1[0]) / 6},${p2[1] - (p3[1] - p1[1]) / 6} ${p2[0]},${p2[1]}`);
+}
+const dChemin = `M${JALONS[0][0]},${JALONS[0][1]}` + segs.join('');
+const chemin = svg('path', { d: dChemin, fill: 'none', stroke: '#b7d433', 'stroke-width': 7,
+  'stroke-linecap': 'round', opacity: 0 }, plateau);
+// ⚠️ pas de vector-effect="non-scaling-stroke" : les pointillés de trace() se
+// compteraient alors en pixels écran, et des bouts du chemin À VENIR s’affichaient.
+// L’épaisseur est donc recalculée selon le zoom (scenesMarche).
+// longueur jusqu’à chaque jalon (un chemin partiel par jalon, mesuré une fois)
+const LONG = [0];
+for (let k = 1; k < JALONS.length; k++) {
+  const tmp = svg('path', { d: `M${JALONS[0][0]},${JALONS[0][1]}` + segs.slice(0, k).join('') }, defs);
+  LONG.push(tmp.getTotalLength());
+}
+const LTOT = LONG[LONG.length - 1];
+const MARCHE_A = () => T(6) + 0.3, MARCHE_B = () => T(6) + SCENES[5].d - 0.9;
+const kMarche = (t) => lin(t, MARCHE_A(), MARCHE_B());          // vitesse constante : on chemine
+function marche(t) { const q = chemin.getPointAtLength(LTOT * kMarche(t)); return [q.x, q.y]; }
+// instant d’entrée dans chaque commune = passage de sa frontière
+ETAPES.forEach((e, k) => {
+  e.A = k ? mix(MARCHE_A(), MARCHE_B(), LONG[e.jalon] / LTOT) : T(5) + 1.5;
+});
+
+/* la caméra : plan large → plongée sur le marcheur (qu’elle suit avec un peu de
+   retard, moyenne de trois instants) → plan large pour la scène 7 */
+function camera(t) {
+  const large = { z: 1, fx: W / 2, fy: H / 2, cx: 540, cy: 900 };
+  const m = [0, 0.3, 0.6].map((d) => marche(t - d));
+  const pres = { z: 2.3, fx: (m[0][0] + m[1][0] + m[2][0]) / 3, fy: (m[0][1] + m[1][1] + m[2][1]) / 3, cx: 540, cy: 760 };
+  const fin = { z: 1, fx: W / 2, fy: H / 2, cx: 540, cy: 790 };
+  const melange = (a, b, k) => ({ z: mix(a.z, b.z, k), fx: mix(a.fx, b.fx, k), fy: mix(a.fy, b.fy, k), cx: mix(a.cx, b.cx, k), cy: mix(a.cy, b.cy, k) });
+  if (t < T(7)) return melange(large, pres, eio(lin(t, T(5), T(5) + 1.6)));
+  return melange(pres, fin, eio(lin(t, T(7), T(7) + 1.4)));
+}
+const ecran = (cam, x, y) => [cam.cx + cam.z * ECH * (x - cam.fx), cam.cy + cam.z * ECH * (y - cam.fy)];
+
+// le marcheur : un pictogramme, jambes et bras qui balancent quand il avance
+const flux = svg('g', {}, s);
+const marcheur = svg('g', {}, s);
+const ondesM = [0, 1, 2].map(() => svg('circle', { r: 0, fill: 'none', stroke: '#b7d433', 'stroke-width': 4 }, marcheur));
+const corps = svg('g', {}, marcheur);
+svg('circle', { cx: 0, cy: -78, r: 13, fill: '#fff' }, corps);
+const membre = (d) => svg('path', { d, stroke: '#fff', 'stroke-width': 10, 'stroke-linecap': 'round', fill: 'none' }, corps);
+membre('M0,-62 L0,-30');
+const jambes = [membre(''), membre('')], bras = [membre(''), membre('')];
+
+// les flux : 25 (un par commune), 12 particules chacun, sur une courbe vers le téléphone
+const N_PART = 12;
+const FLUX = DONNEES.communes.map((c) => {
+  const g = svg('g', { opacity: 0 }, flux);
+  const fil = svg('path', { fill: 'none', stroke: '#8cc63f', 'stroke-width': 3, opacity: 0.35 }, g);
+  const parts = Array.from({ length: N_PART }, () => svg('circle', { r: 7, fill: '#dff0a0' }, g));
+  return { c, g, fil, parts };
+});
+
+// les cartes du téléphone : la plus récente en haut, les autres glissent dessous
+const tel = $('tel');
+ETAPES.forEach((e) => {
+  const d = document.createElement('div');
+  d.className = 'carte-info';
+  d.innerHTML = `<div class="pastille" style="background:${e.couleur}"><i></i></div><div><div class="c1"></div><div class="c2"></div></div>`;
+  d.querySelector('.c1').textContent = e.nom;
+  d.querySelector('.c2').textContent = e.libelle;
+  tel.appendChild(d);
+  e.el = d;
+});
+
+function scenesMarche(t, cam) {
+  // le marcheur
+  const [mx, my] = marche(t);
+  const [ex, ey] = ecran(cam, mx, my);
+  const vis = p(t, T(5) + 1.0, 0.5) * (1 - lin(t, T(7) + 1.6, T(7) + 2.2));
+  marcheur.style.opacity = vis;
+  marcheur.setAttribute('transform', `translate(${ex},${ey}) scale(1.5)`);
+  const avance = t > MARCHE_A() && t < MARCHE_B() ? 1 : 0;
+  const ph = Math.sin(t * 9) * 0.5 * avance;
+  [ph, -ph].forEach((a, k) => {
+    jambes[k].setAttribute('d', `M0,-30 L${Math.sin(a) * 30},${-30 + Math.cos(a) * 30}`);
+    bras[k].setAttribute('d', `M0,-56 L${-Math.sin(a) * 24},${-56 + Math.cos(a) * 24}`);
+  });
+  ondesM.forEach((o, k) => {
+    const u = ((t * 0.8 + k / 3) % 1);
+    o.setAttribute('r', 10 + 70 * u);
+    o.setAttribute('opacity', 0.7 * (1 - u));
+  });
+  chemin.setAttribute('opacity', 0.9 * (1 - lin(t, T(7) + 1.0, T(7) + 1.8)));
+  chemin.setAttribute('stroke-width', 7 / (cam.z * ECH));
+  trace(chemin, kMarche(t));
+
+  // le téléphone
+  const yTel = 1920 - 620 * p(t, T(5) + 0.6, 0.8) + 760 * eio(lin(t, T(8), T(8) + 0.7));
+  tel.style.top = yTel + 'px';
+  ETAPES.forEach((e, k) => {
+    const kk = p(t, e.A, 0.35);
+    let rang = 0;
+    for (let j = k + 1; j < ETAPES.length; j++) rang += eio(lin(t, ETAPES[j].A, ETAPES[j].A + 0.4));
+    e.el.style.top = (138 + 136 * rang) + 'px';
+    e.el.style.opacity = kk;
+    e.el.style.transform = `translateX(${(1 - kk) * 120}px) scale(${1 + 0.06 * Math.pow(1 - lin(t, e.A + 0.35, e.A + 0.6), 2) * (kk >= 1 ? 1 : 0)})`;
+  });
+
+  // les flux : fort à l’entrée dans la commune, puis un filet qui reste ;
+  // scène 7 : les 25 à la fois, en vague d’ouest en est
+  const dx = 540, dy = yTel + 30;
+  FLUX.forEach((F) => {
+    const e = ETAPES.find((x) => x.c === F.c);
+    let I = 0;
+    if (e) I = Math.max(Math.sin(Math.PI * lin(t, e.A - 0.2, e.A + 1.6)), t > e.A + 0.7 ? 0.3 : 0);
+    const w = T(7) + 0.4 + 1.0 * (F.c.cx / W);
+    I = Math.max(I, p(t, w, 0.4));
+    I *= 1 - lin(t, T(8) - 0.2, T(8) + 0.4);
+    F.g.setAttribute('opacity', I);
+    if (I <= 0) return;
+    const [sx, sy] = ecran(cam, F.c.cx, F.c.cy);
+    const qx = (sx + dx) / 2 + (sx < dx ? -160 : 160), qy = Math.min(sy, dy) - 140;
+    F.fil.setAttribute('d', `M${sx},${sy} Q${qx},${qy} ${dx},${dy}`);
+    F.parts.forEach((pt, j) => {
+      const u = ((t * 0.9 + j / N_PART) % 1);
+      const x = (1 - u) * (1 - u) * sx + 2 * u * (1 - u) * qx + u * u * dx;
+      const y = (1 - u) * (1 - u) * sy + 2 * u * (1 - u) * qy + u * u * dy;
+      pt.setAttribute('cx', x); pt.setAttribute('cy', y);
+      pt.setAttribute('opacity', Math.sin(Math.PI * u));
+    });
+  });
+
+  // légendes : la commune où l’on est, puis la phrase de la scène 7
+  const ici = $('ici');
+  let cour = 0;
+  ETAPES.forEach((e, k) => { if (t >= e.A) cour = k; });
+  ici.textContent = ETAPES[cour].nom;
+  ici.style.opacity = p(t, T(5) + 1.2, 0.4) * (1 - lin(t, T(7), T(7) + 0.3));
+  ici.style.transform = `scale(${1 + 0.2 * Math.pow(1 - lin(t, ETAPES[cour].A, ETAPES[cour].A + 0.25), 2)})`;
+  const ks = p(t, T(7) + 0.8, 0.5) * (1 - lin(t, T(8), T(8) + 0.3));
+  $('suit').style.opacity = ks;
+  $('suit').style.transform = `translateY(${(1 - ks) * 30}px)`;
+}
+
+/* =====================================================================
    filmSeek(t) — une fonction pure de t.
    ===================================================================== */
 window.filmSeek = function (t) {
@@ -262,20 +469,30 @@ window.filmSeek = function (t) {
     P.eclat.setAttribute('opacity', Math.max(flash, onde));
     // 4 : les couleurs convergent vers un seul dégradé, les frontières s’effacent
     const u = eio(lin(t, T(4) + 0.1, T(4) + 1.6));
-    P.forme.setAttribute('fill', rgb(P.couleur, P.finale, u));
+    // 5-7 : le territoire s’assombrit, les communes traversées se rallument,
+    // puis toutes en vague (scène 7)
+    const et = ETAPES.find((x) => x.c === P.c);
+    const ral = Math.max(et ? p(t, et.A, 0.5) : 0, p(t, T(7) + 0.4 + 1.0 * (cx / W), 0.4));
+    const sombre = 0.55 * eio(lin(t, T(5), T(5) + 1.2)) * (1 - ral);
+    const base = rgb(P.couleur, P.finale, u);
+    P.forme.setAttribute('fill', sombre > 0 ? rgb(base.match(/\d+/g).map(Number), hex('#0d1c45'), sombre) : base);
+    if (et && t >= et.A) P.eclat.setAttribute("opacity", Math.max(+P.eclat.getAttribute("opacity"), 0.6 * Math.pow(1 - lin(t, et.A, et.A + 0.6), 2)));
     P.forme.setAttribute('stroke-width', (3 / ECH) * (1 - u));
   });
 
   // la carte : secousse pendant l’assemblage, puis elle se retire pour le logo
   const [sx, sy] = secousse(t);
-  const kSortie = eio(lin(t, T(5), T(5) + 0.9));
+  const kSortie = eio(lin(t, T(8), T(8) + 0.9));
+  const cam = camera(t);
+  plateau.setAttribute('transform', `translate(${cam.cx - cam.z * ECH * cam.fx},${cam.cy - cam.z * ECH * cam.fy}) scale(${cam.z * ECH})`);
+  scenesMarche(t, cam);
   const sc = 1 - 0.75 * kSortie;
   carte.setAttribute('transform', `translate(${sx + 540 * (1 - sc)},${sy + 900 * (1 - sc) - 500 * kSortie}) scale(${sc})`);
   carte.style.opacity = 1 - kSortie;
 
   // 5 : le blanc du logo s’ouvre depuis le centre de la carte, puis le logo se dessine
-  fond.setAttribute('r', 2300 * eio(lin(t, T(5) + 0.1, T(5) + 1.0)));
-  logo(t - T(5) - 0.7);
+  fond.setAttribute('r', 2300 * eio(lin(t, T(8) + 0.1, T(8) + 1.0)));
+  logo(t - T(8) - 0.7);
 
   // légendes
   const verrouillees = VERROU.filter((L) => L <= t).length;
