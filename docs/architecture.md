@@ -92,7 +92,7 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 - Contenus du canal « Territoire » : `commune_id` nul, `canal = 'territoire'`, visibles dans les communes ciblées (BF-06).
 - Statistiques : agrégats par jour et par commune, mis à jour par buffer mémoire et upsert toutes les 5 min (pattern MAT), sans identifiant d’appareil conservé.
 - RGPD : **chaque commune est responsable de traitement** de ses données ; l’exploitant est sous-traitant.
-- Rétentions RGPD appliquées par une tâche quotidienne (questions MEL 30 j, signalements 1 an après clôture).
+- Rétentions RGPD : seules les questions MEL (30 j) et les traces techniques (limites de débit, codes de vérification) sont purgées. Signalements, idées, abonnements expirés, sessions et journal des admins **ne le sont pas encore** : voir `docs/rgpd/README.md` §2.
 
 ## 6. Fichiers
 
