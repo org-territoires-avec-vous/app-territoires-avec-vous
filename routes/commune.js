@@ -128,7 +128,7 @@ export function manifest(c, base) {
     ],
     ...(id.couleur && { theme_color: id.couleur }),
     // Écran de lancement du téléphone : l’icône de la commune sur le bleu du
-    // thème par défaut (décision 0078). Le fond de page de la palette (blanc)
+    // thème par défaut (décision 0079). Le fond de page de la palette (blanc)
     // laissait une icône à fond blanc sur du blanc.
     background_color: FOND_LANCEMENT,
   };

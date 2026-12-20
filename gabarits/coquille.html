@@ -730,7 +730,7 @@
     .d-mel-name { font-size: 0.82rem; font-weight: 900; color: var(--d-titre); margin: 0; }
     .d-mel-online { font-size: 0.75rem; font-weight: 700; color: #097552; margin-left: 6px; }
     :root[data-theme="sombre"] .d-mel-online { color: #34d399; }
-    /* Thème bleu (par défaut, décision 0078) : la brume bleutée fait tomber #097552 sous 4,5:1. */
+    /* Thème bleu (par défaut, décision 0079) : la brume bleutée fait tomber #097552 sous 4,5:1. */
     :root[data-theme="bleu"] .d-mel-online { color: #065f46; }
     .d-mel-sub { font-size: 0.75rem; color: var(--texte-doux); margin: 1px 0 0; }
     .d-mel-cta-btn { display: flex; align-items: center; justify-content: center; margin: 0 16px; background: linear-gradient(135deg, var(--d-fonce), var(--d-feuille)); color: #ffffff; border-radius: 12px; padding: 13px; font-size: 0.88rem; font-weight: 900; text-decoration: none; letter-spacing: 0.02em; }
@@ -774,7 +774,7 @@
     footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px; padding: 5px 32px; margin-top: 0; }
     footer ul { margin: 0; justify-content: flex-end; }
   }
-  /* Écran d’ouverture (décision 0078, repris de MAT v4.132) : icône de la commune sur
+  /* Écran d’ouverture (décision 0079, repris de MAT v4.132) : icône de la commune sur
      carte blanche, fond de la couleur d’entête (bleu par défaut), halos « aurora » en
      dégradés radiaux (pas de filter:blur, coûteux au chargement) ; seuls transform et
      opacity bougent ; une fois par visite ; immobile sans animations. Ne capte aucun clic. */
@@ -806,10 +806,10 @@
 <script>
   /* Personnalisation de l’habitant (décision 0031), appliquée avant l’affichage : aucun éclair de mauvais thème. */
   document.documentElement.classList.add('js');
-  /* Thème par défaut : bleu (demande du porteur, 20 décembre 2026, décision 0078) ;
+  /* Thème par défaut : bleu (demande du porteur, 20 décembre 2026, décision 0079) ;
      « commune » rend la couleur de la commune. Garder en phase avec DEFAUTS_PERSO (public/coquille.js). */
   document.documentElement.dataset.theme = 'bleu';
-  /* Écran d’ouverture une fois par visite (décision 0078) : déjà vu dans cet onglet ⇒ masqué avant l’affichage. */
+  /* Écran d’ouverture une fois par visite (décision 0079) : déjà vu dans cet onglet ⇒ masqué avant l’affichage. */
   try { if (sessionStorage.getItem('tav_lancement_vu')) document.documentElement.classList.add('sans-lancement'); else sessionStorage.setItem('tav_lancement_vu', '1'); } catch (e) { /* stockage indisponible : écran affiché */ }
   try { const p = JSON.parse(localStorage.getItem('tav_personnalisation') || '{}'); for (const k of ['theme', 'taille', 'animations', 'contraste', 'daltonien', 'cibles', 'interligne', 'lecture', 'entete', 'encarts']) if (p[k]) document.documentElement.dataset[k] = p[k]; } catch (e) { /* préférences indisponibles : réglages du téléphone */ }
 </script>

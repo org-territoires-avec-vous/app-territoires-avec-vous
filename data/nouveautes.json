@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.71",
+    "date": "2026-12-20",
+    "points": [
+      "Ouverture plus rapide : l’accueil est gardé sur votre téléphone. Si le réseau tarde, il s’affiche tout de suite et se met à jour pour la fois suivante."
+    ]
+  },
+  {
     "version": "0.70",
     "date": "2026-12-20",
     "points": [
