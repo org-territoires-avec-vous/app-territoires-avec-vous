@@ -1,0 +1,195 @@
+// Jeu de démonstration de la RECETTE (demande du porteur, 19 décembre 2026) :
+// actualités, manifestations, signalements et idées dans les communes ouvertes,
+// et publications de l’intercommunalité, pour voir l’application « habitée ».
+//
+//   DATABASE_MIGRATOR_URL=… node scripts/donnees-demo.js [ajouter|retirer]
+//
+// ⛔ Refuse toute base qui n’est pas la recette (app.environnement()).
+// Rejouable : chaque ligne a un identifiant DÉTERMINISTE (« demo:<clé> »),
+// insérée avec ON CONFLICT DO NOTHING ; « retirer » supprime exactement ces
+// lignes, rien d’autre. Les dates sont relatives au jour du passage.
+// Contenu générique et fictif : aucun nom de personne, aucun contact.
+// Photos des actualités : rattachées par le service au démarrage suivant
+// (lui seul a les clés du stockage, lib/demo.js) ; le workflow le redémarre.
+import { createHash, randomBytes } from 'node:crypto';
+import { creerPool, withContext } from '../db/contexte.js';
+import { idDemo, communesDemo, PHOTOS_DEMO } from '../lib/demo.js';
+
+const action = process.argv[2] ?? 'ajouter';
+const url = process.env.DATABASE_MIGRATOR_URL;
+if (!url || !['ajouter', 'retirer'].includes(action)) {
+  console.error('usage : DATABASE_MIGRATOR_URL=… node scripts/donnees-demo.js [ajouter|retirer]');
+  process.exit(2);
+}
+
+const JOUR = 86_400_000;
+const ilYa = (j, h = 10) => new Date(Date.now() - j * JOUR + (h - 10) * 3_600_000);
+const dans = (j, h) => { const d = new Date(Date.now() + j * JOUR); d.setUTCHours(h - 1, 0, 0, 0); return d; };
+
+// ---------------------------------------------------------------------------
+// Contenus : deux jeux de commune (A, B) et un jeu d’intercommunalité.
+// ---------------------------------------------------------------------------
+const ACTUS = {
+  A: [
+    ['Travaux de réfection de la rue principale', 'Les travaux de réfection de la chaussée de la rue principale débuteront lundi pour trois semaines. La circulation sera alternée par feux tricolores entre 8 h et 17 h. Merci de votre compréhension.', 2],
+    ['Fermeture exceptionnelle de la mairie', 'Le secrétariat de mairie sera exceptionnellement fermé le vendredi 26 décembre. Pour toute urgence, contactez l’élu d’astreinte au numéro affiché sur la porte de la mairie.', 4],
+    ['Distribution des colis de Noël aux aînés', 'Les membres du CCAS distribueront les colis de Noël aux habitants de plus de 70 ans samedi matin. Si vous êtes absent, votre colis vous attendra en mairie jusqu’au 10 janvier.', 9],
+    ['Collecte des sapins après les fêtes', 'Un point de collecte des sapins naturels sera ouvert sur le parking de la salle polyvalente du 2 au 16 janvier. Les sapins doivent être déposés sans décoration, sans sac ni pied.', 15],
+  ],
+  B: [
+    ['Nouveaux horaires de l’agence postale communale', 'À compter du 5 janvier, l’agence postale communale vous accueille du mardi au samedi de 9 h à 12 h. Les colis en instance restent disponibles pendant quinze jours.', 1],
+    ['Élagage le long des voies communales', 'Une campagne d’élagage aura lieu la semaine prochaine sur les chemins ruraux. Des ralentissements sont à prévoir. Les riverains sont invités à ne pas stationner sur les accotements.', 6],
+    ['Inscriptions sur les listes électorales', 'Pensez à vérifier votre inscription sur les listes électorales. Les nouveaux habitants peuvent s’inscrire en mairie ou en ligne sur service-public.fr.', 12],
+  ],
+  T: [
+    ['Nouveau calendrier de collecte des déchets 2027', 'Le calendrier de collecte 2027 est disponible. Les jours de passage changent dans plusieurs communes à partir du 1er janvier : consultez l’écran Déchets de votre application pour connaître les vôtres.', 3],
+    ['Horaires d’hiver des déchetteries', 'Les déchetteries du territoire passent aux horaires d’hiver. Pensez à vérifier les jours et heures d’ouverture de votre déchetterie avant de vous déplacer.', 8],
+    ['Le réseau des médiathèques fête ses dix ans', 'Animations, lectures et ateliers sont proposés tout au long du mois de janvier dans les médiathèques du réseau intercommunal. Programme complet à l’accueil de chaque médiathèque.', 14],
+  ],
+};
+
+const EVENEMENTS = {
+  A: [
+    ['Vœux du maire', 'Le maire et le conseil municipal vous convient à la cérémonie des vœux, suivie du verre de l’amitié.', 'Salle polyvalente', 14, 18, 20],
+    ['Repas des aînés', 'Le traditionnel repas offert aux aînés de la commune. Inscription en mairie avant le 10 janvier.', 'Salle polyvalente', 24, 12, 17],
+    ['Marché de producteurs', 'Fruits, légumes, fromages et produits locaux sur la place de l’église.', 'Place de l’église', 6, 9, 13],
+  ],
+  B: [
+    ['Galette des rois du comité des fêtes', 'Le comité des fêtes partage la galette avec tous les habitants. Entrée libre.', 'Salle des fêtes', 17, 15, 18],
+    ['Concert de la chorale', 'Concert de Noël de la chorale intercommunale, au profit d’une association locale.', 'Église', 3, 20, 22],
+  ],
+  T: [
+    ['Forum de l’emploi et de la formation', 'Entreprises du territoire, organismes de formation et conseillers emploi réunis pour une journée de rencontres.', 'Gymnase intercommunal', 28, 9, 17],
+    ['Atelier compostage', 'Apprenez à composter vos déchets de cuisine et de jardin. Un composteur est offert aux participants inscrits.', 'Jardin pédagogique', 20, 14, 16],
+  ],
+};
+
+// [catégorie (ordre MAT : 1 Voirie … 6 Bâtiment), description, statut, il y a (jours), réponse de la mairie]
+const SIGNALEMENTS = {
+  A: [
+    [1, 'Nid-de-poule dangereux devant l’arrêt de car, côté école.', 'recu', 1, null],
+    [2, 'Le lampadaire au bout de l’impasse ne s’allume plus depuis une semaine.', 'en_cours', 5, 'Merci pour votre signalement. L’intervention de l’entreprise d’éclairage est programmée la semaine prochaine.'],
+    [3, 'Dépôt sauvage de gravats derrière le terrain de sport.', 'resolu', 12, 'Les gravats ont été enlevés par les agents techniques. Merci de votre vigilance.'],
+    [5, 'Branches cassées au-dessus du chemin piéton après le coup de vent.', 'recu', 0, null],
+    [4, 'Panneau « Stop » tourné vers le fossé au carrefour de la route de la gare.', 'rejete', 20, 'Ce carrefour relève de la route départementale : votre signalement a été transmis au Département.'],
+  ],
+  B: [
+    [1, 'Affaissement de la chaussée à l’entrée du lotissement.', 'en_cours', 3, 'Le service voirie est passé constater ; des travaux seront réalisés dès que la météo le permettra.'],
+    [6, 'Une gouttière de la salle des fêtes est décrochée et fuit sur l’entrée.', 'recu', 2, null],
+    [3, 'Poubelle publique pleine et renversée près de l’aire de jeux.', 'resolu', 9, 'La poubelle a été vidée et refixée.'],
+  ],
+};
+
+// [catégorie, texte, statut, commentaire de la mairie, votes, il y a (jours)]
+const IDEES = {
+  A: [
+    ['environnement', 'Installer des récupérateurs d’eau de pluie sur les bâtiments communaux pour arroser les massifs.', 'etude', 'Un chiffrage est en cours pour la mairie et l’école.', 14, 30],
+    ['voirie', 'Créer un cheminement piéton sécurisé entre le bourg et l’école.', 'retenue', 'Ce projet est inscrit au budget de l’an prochain.', 27, 45],
+    ['animations', 'Organiser une fête de la musique sur la place du village.', null, null, 9, 6],
+    ['enfance', 'Ajouter un jeu pour les plus petits à l’aire de jeux.', null, null, 5, 3],
+    ['services', 'Proposer une boîte à livres devant la mairie.', 'non_retenue', 'Une boîte à livres existe déjà à côté de la salle polyvalente.', 3, 60],
+  ],
+  B: [
+    ['environnement', 'Planter une haie champêtre le long du chemin de randonnée.', 'etude', 'Nous étudions une plantation avec l’aide du programme de l’intercommunalité.', 11, 20],
+    ['animations', 'Relancer un vide-greniers au printemps.', null, null, 18, 8],
+    ['application', 'Pouvoir recevoir une alerte quand la route est coupée pour travaux.', null, null, 7, 2],
+  ],
+};
+
+// ---------------------------------------------------------------------------
+
+const pool = creerPool(url);
+try {
+  const bilan = await withContext(pool, { role: 'super_admin' }, async (q) => {
+    const { rows: [{ env }] } = await q.query('SELECT app.environnement() AS env');
+    if (env !== 'recette') throw new Error(`base « ${env ?? 'sans environnement'} » : le jeu de démonstration ne va qu’en recette`);
+
+    const communes = await communesDemo(q);
+    if (!communes.length) throw new Error('aucune commune ouverte (active ou en arrivée) en recette');
+    const territoire = communes[0].territoire_id;
+    const jeux = communes.map((c) => ({ c, j: c.jeu }));
+
+    if (action === 'retirer') {
+      const ids = [];
+      for (const { j } of jeux) {
+        ACTUS[j].forEach((_, i) => ids.push(idDemo(`actu:${j}:${i}`)));
+        EVENEMENTS[j].forEach((_, i) => ids.push(idDemo(`evt:${j}:${i}`)));
+      }
+      ACTUS.T.forEach((_, i) => ids.push(idDemo(`actu:T:${i}`)));
+      EVENEMENTS.T.forEach((_, i) => ids.push(idDemo(`evt:T:${i}`)));
+      const sig = jeux.flatMap(({ j }) => SIGNALEMENTS[j].map((_, i) => idDemo(`sig:${j}:${i}`)));
+      const ide = jeux.flatMap(({ j }) => IDEES[j].map((_, i) => idDemo(`idee:${j}:${i}`)));
+      const p = await q.query('DELETE FROM publication WHERE id = ANY($1::uuid[])', [ids]);
+      const s = await q.query('DELETE FROM signalement WHERE id = ANY($1::uuid[])', [sig]);
+      const d = await q.query('DELETE FROM idee WHERE id = ANY($1::uuid[])', [ide]);
+      // Médias des photos (les objets restent au stockage : même clé au prochain ajout).
+      await q.query('DELETE FROM media WHERE id = ANY($1::uuid[])', [Object.keys(PHOTOS_DEMO).map((k) => idDemo(`media:${k}`))]);
+      return `retiré : ${p.rowCount} publication(s), ${s.rowCount} signalement(s), ${d.rowCount} idée(s)`;
+    }
+
+    let n = { pub: 0, sig: 0, idee: 0 };
+    const publier = async (cle, commune, type, [titre, corps, a, b, c, d]) => {
+      const evt = type === 'evenement';
+      const r = await q.query(
+        `INSERT INTO publication (id, territoire_id, commune_id, canal, type, titre, corps, debut, fin, lieu, statut, publie_le)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'publiee', $11) ON CONFLICT (id) DO NOTHING`,
+        [idDemo(cle), territoire, commune, commune ? 'commune' : 'territoire', type, titre, corps,
+          evt ? dans(b, c) : null, evt ? dans(b, d) : null, evt ? a : null, evt ? ilYa(2) : ilYa(a)],
+      );
+      n.pub += r.rowCount;
+    };
+
+    for (const { c, j } of jeux) {
+      for (const [i, x] of ACTUS[j].entries()) await publier(`actu:${j}:${i}`, c.id, 'actualite', x);
+      for (const [i, x] of EVENEMENTS[j].entries()) await publier(`evt:${j}:${i}`, c.id, 'evenement', x);
+
+      const { rows: cats } = await q.query('SELECT id, ordre FROM signalement_categorie WHERE commune_id = $1 ORDER BY ordre', [c.id]);
+      for (const [i, [ordre, description, statut, jours, reponse]] of SIGNALEMENTS[j].entries()) {
+        const cat = cats.find((k) => k.ordre === ordre) ?? cats[0];
+        if (!cat) break;
+        const id = idDemo(`sig:${j}:${i}`);
+        // Position : autour de la mairie, décalée de quelques centaines de mètres.
+        const lat = c.lat == null ? null : c.lat + ((i % 3) - 1) * 0.003 + 0.001 * i;
+        const lon = c.lon == null ? null : c.lon + (((i + 1) % 3) - 1) * 0.004;
+        const cree = ilYa(jours, 9 + i);
+        const clos = ['resolu', 'rejete'].includes(statut) ? ilYa(Math.max(jours - 2, 0)) : null;
+        const r = await q.query(
+          `INSERT INTO signalement (id, territoire_id, commune_id, categorie_id, description, latitude, longitude,
+                                    statut, suivi_jeton_hash, cree_le, clos_le)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (id) DO NOTHING`,
+          [id, territoire, c.id, cat.id, description, lat, lon, statut,
+            createHash('sha256').update(randomBytes(32)).digest(), cree, clos],
+        );
+        if (r.rowCount && statut !== 'recu') {
+          await q.query(
+            `INSERT INTO signalement_evenement (signalement_id, territoire_id, commune_id, statut, reponse, le)
+             VALUES ($1, $2, $3, $4, $5, $6)`,
+            [id, territoire, c.id, statut, reponse, clos ?? ilYa(Math.max(jours - 1, 0))],
+          );
+        }
+        n.sig += r.rowCount;
+      }
+
+      for (const [i, [categorie, texte, statut, commentaire, votes, jours]] of IDEES[j].entries()) {
+        const r = await q.query(
+          `INSERT INTO idee (id, territoire_id, commune_id, texte, categorie, statut, commentaire, votes, cree_le)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING`,
+          [idDemo(`idee:${j}:${i}`), territoire, c.id, texte, categorie, statut, commentaire, votes, ilYa(jours)],
+        );
+        n.idee += r.rowCount;
+      }
+    }
+    // Intercommunalité : sans cible, la publication vaut pour toutes les communes.
+    for (const [i, x] of ACTUS.T.entries()) await publier(`actu:T:${i}`, null, 'actualite', x);
+    for (const [i, x] of EVENEMENTS.T.entries()) await publier(`evt:T:${i}`, null, 'evenement', x);
+
+    return `ajouté dans ${communes.map((c) => c.nom).join(' et ')} + intercommunalité : `
+      + `${n.pub} publication(s), ${n.sig} signalement(s), ${n.idee} idée(s) (déjà présentes : ignorées)`;
+  });
+  console.log(`données de démonstration — ${bilan}`);
+} catch (e) {
+  console.error(`::error::données de démonstration : ${e.message}`);
+  process.exitCode = 1;
+} finally {
+  await pool.fermer();
+}

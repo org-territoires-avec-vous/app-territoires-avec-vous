@@ -144,6 +144,11 @@ export const TABLES = [
     ligne: (k) => ({ id: id(900, k), territoire_id: t(k), commune_id: c(k), question: 'Essai ?', reponse: 'Essai.', source: 'saisie' }),
   },
   {
+    // Propositions de partage de la FAQ (T28) : créées par la mairie, traitées par l’intercommunalité.
+    table: 'faq_proposition', portee: 'commune',
+    ligne: (k) => ({ id: id(1900, k), territoire_id: t(k), commune_id: c(k), faq_id: id(900, k), question: 'Essai ?', reponse: 'Essai.' }),
+  },
+  {
     table: 'arrivee_etape', portee: 'commune',
     ligne: (k) => ({ commune_id: c(k), territoire_id: t(k), etape: 'documents' }),
   },
@@ -186,6 +191,98 @@ export const TABLES = [
     table: 'dechetterie_fermeture', portee: 'territoire', lectureTerritoire: true,
     ligne: (k) => ({ id: uid(1400 + Number(k.slice(1))), dechetterie_id: uid(1300 + Number(k.slice(1))), territoire_id: TERRITOIRES[k].id, du: '2026-12-25', au: '2026-12-25', motif: 'Essai' }),
   },
+  {
+    // Services intercommunaux (T26) : écrits et lus par l’intercommunalité seule.
+    table: 'service_territoire', portee: 'territoire',
+    ligne: (k) => ({ id: uid(1600 + Number(k.slice(1))), territoire_id: TERRITOIRES[k].id, nom: `Service ${k}`, categorie: 'autre', description: 'Essai' }),
+  },
+  {
+    table: 'service_lieu', portee: 'territoire',
+    ligne: (k) => ({ id: uid(1700 + Number(k.slice(1))), service_id: uid(1600 + Number(k.slice(1))), territoire_id: TERRITOIRES[k].id, libelle: 'Essai', ordre: 1 }),
+  },
+  {
+    table: 'service_cible', portee: 'commune',
+    ligne: (k) => ({ service_id: uid(1600 + Number(COMMUNES[k].territoire.slice(1))), territoire_id: t(k), commune_id: c(k) }),
+  },
+  {
+    // Marchés (T27) : écrits par la mairie, lus par l’habitant par une fonction d’entrée.
+    table: 'marche', portee: 'commune',
+    ligne: (k) => ({ id: id(1800, k), territoire_id: t(k), commune_id: c(k), nom: `Marché ${k}`, lieu: 'Place', jours: [6], heure_debut: '08:00', heure_fin: '12:00' }),
+  },
+  {
+    table: 'marche_annulation', portee: 'commune',
+    ligne: (k) => ({ marche_id: id(1800, k), territoire_id: t(k), commune_id: c(k), date: '2030-01-05', motif: 'Essai' }),
+  },
+  {
+    // Carburants (T29) : le nom d’une station, saisi par l’intercommunalité pour
+    // son territoire (clé : territoire et identifiant de la station, pas d’id).
+    table: 'carburant_nom', portee: 'territoire',
+    ligne: (k) => ({ territoire_id: TERRITOIRES[k].id, station_id: '99000001', nom: `Station ${k}` }),
+    neuve: () => ({ station_id: '99009999' }),
+  },
+  {
+    // Sorties autour de nous (décision 0072) : les agendas suivis par
+    // l’intercommunalité, et leurs événements (écrits par la tâche seule).
+    table: 'sortie_agenda', portee: 'territoire',
+    ligne: (k) => ({ id: uid(2200 + Number(k.slice(1))), territoire_id: TERRITOIRES[k].id, agenda: `9900${k.slice(1)}`, nom: `Agenda ${k}` }),
+    neuve: () => ({ agenda: '99009999' }),
+  },
+  {
+    table: 'sortie', portee: 'territoire',
+    ligne: (k) => ({ territoire_id: TERRITOIRES[k].id, agenda_id: uid(2200 + Number(k.slice(1))), uid: `essai-${k}`, titre: 'Essai', cle: '2030-01-05|essai',
+      debut: '2030-01-05T10:00:00Z', latitude: 47.8, longitude: 1.7, lien: 'https://openagenda.com/agendas/1/events/1' }),
+    neuve: () => ({ uid: 'essai-neuve' }),
+  },
+  {
+    // Bus et trains (T30) : le choix d’affichage d’un arrêt, fait par la mairie
+    // pour SA commune (clé : commune, source, arrêt ; pas d’id).
+    table: 'transport_choix', portee: 'commune',
+    ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), source: 'remi', arret_id: `ESSAI:StopPlace:${k}`, affiche: true }),
+    neuve: () => ({ arret_id: 'ESSAI:StopPlace:neuve' }),
+  },
+  {
+    // Annuaire (T31) : fiches lues au site de la commune ou dans Sirene,
+    // écrites par l’import seul ; masques posés par la mairie.
+    table: 'annuaire_fiche', portee: 'commune',
+    ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), genre: 'association', cle: `nom:essai ${k.toLowerCase()}`, nom: `Essai ${k}`, source: 'site_commune' }),
+    neuve: () => ({ cle: 'nom:essai neuve' }),
+  },
+  {
+    table: 'annuaire_masque', portee: 'commune',
+    ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), genre: 'entreprise', cle: `siret:9900000000000${k.length}`, nom: `Essai ${k}`, motif: 'essai' }),
+    neuve: () => ({ cle: 'siret:99000000009999' }),
+  },
+  {
+    // T31, seconde partie : ce qu’un intéressé a ajouté, ses demandes (codes),
+    // le journal de ses gestes pour la mairie.
+    table: 'annuaire_complement', portee: 'commune',
+    ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), genre: 'association', cle: `nom:essai ${k.toLowerCase()}`, identifiant: 'W000000001', par_email: `asso-${k.toLowerCase()}@essai.invalid` }),
+    neuve: () => ({ cle: 'nom:essai neuve' }),
+  },
+  {
+    table: 'annuaire_demande', portee: 'commune',
+    ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), genre: 'association', cle: `nom:essai ${k.toLowerCase()}`, action: 'retirer', identifiant: 'W000000001',
+      destination: 'asso@essai.invalid', demande_hash: Buffer.from(`demande-${k}`), code_hash: Buffer.from('code'), expire_le: new Date(Date.now() + 900_000) }),
+    neuve: () => ({ demande_hash: Buffer.from('demande-neuve') }),
+  },
+  {
+    table: 'annuaire_evenement', portee: 'commune',
+    ligne: (k) => ({ territoire_id: t(k), commune_id: c(k), genre: 'association', cle: `nom:essai ${k.toLowerCase()}`, nom: `Essai ${k}`, action: 'completer', par_email: 'asso@essai.invalid' }),
+  },
+  {
+    // Conseil municipal (T32) : élus, commissions et membres, saisis par la mairie.
+    table: 'conseil_elu', portee: 'commune',
+    ligne: (k) => ({ id: id(2100, k), territoire_id: t(k), commune_id: c(k), prenom: 'Camille', nom: `Essai ${k}`, fonction: 'Maire', source: 'mairie' }),
+  },
+  {
+    table: 'conseil_commission', portee: 'commune',
+    ligne: (k) => ({ id: id(2110, k), territoire_id: t(k), commune_id: c(k), nom: `Finances ${k}` }),
+  },
+  {
+    table: 'conseil_membre', portee: 'commune',
+    ligne: (k) => ({ commission_id: id(2110, k), elu_id: id(2100, k), territoire_id: t(k), commune_id: c(k), role: 'president' }),
+    neuve: (k) => ({ role: 'membre', elu_id: id(2100, k), commission_id: id(2110, k) }),
+  },
 ];
 
 // Valeurs par défaut des descripteurs.
@@ -216,5 +313,6 @@ export function ligneNeuve(d, k, utilisateur = null) {
   const v = { ...d.ligne(k) };
   if (d.auteur) v[d.auteur] = utilisateur;
   if ('id' in v && d.table !== 'commune' && d.table !== 'territoire') v.id = uid(9999);
+  if (d.neuve) Object.assign(v, d.neuve(k));
   return v;
 }

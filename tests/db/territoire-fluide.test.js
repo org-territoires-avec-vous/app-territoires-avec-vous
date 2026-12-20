@@ -22,7 +22,7 @@ const ADMINS = {
   D: { utilisateur_id: U, role: 'admin_commune', territoire_id: T1, commune_id: D },
 };
 const envois = [];
-const envoyerPush = async (a, charge) => { envois.push({ endpoint: a.endpoint, id: charge.id }); };
+const envoyerPush = async (a, charge) => { envois.push({ endpoint: a.endpoint, id: charge.id, adresse: charge.adresse }); };
 let pool; let serveur; let port;
 
 async function nettoyer(c) {
@@ -113,6 +113,8 @@ test('abonnement : seules les communes du territoire sont suivies ; notification
   const p = await admin('B', '/api/admin/publications', { titre: 'Alerte de B', corps: 'X', notifier: true });
   assert.deepEqual(envois.map((e) => e.endpoint), ['https://push.essai.invalid/a-suit-b']);
   assert.equal(p.corps.notification.envoyes, 1);
+  // Touchée depuis A, la notification ouvre B (sa commune), pas A.
+  assert.deepEqual(envois[0].adresse, await enSuperAdmin(url, (c) => c.query(`SELECT hote, chemin FROM domaine WHERE commune_id = $1`, [B]).then((x) => x.rows[0])));
   // Désabonnement : plus aucune commune suivie.
   assert.equal((await habitant('a', 'api/push/desabonnement', { endpoint: 'https://push.essai.invalid/a-suit-b' })).status, 200);
   envois.length = 0;

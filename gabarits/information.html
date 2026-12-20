@@ -38,11 +38,23 @@
   caption { text-align: left; font-weight: 800; margin-bottom: 0.5rem; }
   th, td { border: 1px solid var(--bord); padding: 0.5rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; hyphens: auto; }
   thead th { background: color-mix(in srgb, var(--entete, #2d6a4f) 10%, var(--feuille)); }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Encart de l’auteur (mentions légales), tailles de la page « Partager » de MAT. */
+  .auteur { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .auteur img { flex: none; width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 2px solid #52b788; }
+  .auteur > div { flex: 1; min-width: 0; }
+  .auteur p { margin: 0; }
+  .auteur .auteur-nom { font-size: 1rem; font-weight: 900; }
+  .auteur .auteur-role { margin-top: 2px; font-size: 0.8rem; color: var(--texte-doux); line-height: 1.45; }
+  .auteur a.linkedin { display: inline-flex; align-items: center; gap: 6px; min-height: 2.75rem; line-height: 1.2; margin-top: 8px; padding: 0 14px; border-radius: 8px;
+    background: #0a66c2; color: #ffffff; font-size: 0.8rem; font-weight: 800; text-decoration: none; }
+  .auteur-contact { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid rgb(0 0 0 / 0.08); font-size: 0.8rem; color: var(--texte-doux); line-height: 1.55; }
   footer { margin-top: 1rem; padding: 0.5rem 1rem; background: color-mix(in srgb, var(--entete, #2d6a4f) 45%, #000000); color: #d8f3dc; }
   footer ul { list-style: none; margin: 0 auto; padding: 0; max-width: 64rem; display: flex; flex-wrap: wrap; gap: 0 1.25rem; justify-content: center; }
   footer a { display: inline-flex; align-items: center; color: #d8f3dc; font-size: 1rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
   footer a:hover, footer a:focus-visible { text-decoration: underline; }
   footer :focus-visible { outline-color: #ffffff; }
+  footer .elus { margin: 0.25rem 0 0; text-align: center; }
   :root[data-theme="bleu"] { --entete: #1f5c99; --lien: #1d4ed8; }
   :root[data-daltonien="oui"] { --entete: #1d4ed8; --lien: #1d4ed8; }
   :root[data-interligne="large"] :is(p, li, dd) { line-height: 1.9; }
@@ -58,6 +70,7 @@
 </style>
 <script>
   /* Personnalisation de l’habitant (décision 0031), appliquée avant l’affichage : aucun éclair de mauvais thème. */
+  document.documentElement.dataset.theme = 'bleu'; /* thème par défaut (décision 0079), comme l’accueil */
   try { const p = JSON.parse(localStorage.getItem('tav_personnalisation') || '{}'); for (const k of ['theme', 'taille', 'animations', 'contraste', 'daltonien', 'cibles', 'interligne', 'lecture', 'entete', 'encarts']) if (p[k]) document.documentElement.dataset[k] = p[k]; } catch (e) { /* préférences indisponibles : réglages du téléphone */ }
 </script>
 </head>

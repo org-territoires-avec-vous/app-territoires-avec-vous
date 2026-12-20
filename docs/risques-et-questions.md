@@ -17,7 +17,7 @@
 | Alertes de la comcom | **Aucune** pour l’instant : la comcom publie seulement dans sa rubrique « Terres du Val de Loire » ; à revoir plus tard |
 | Ordre des lancements | Meung-sur-Loire et Rozières-en-Beauce **lancées ensemble** |
 | Règles PLU | En base, saisies par le super-admin (décision 0013) |
-| REMI (transports) | Abandonné pour l’instant : trop de cas différents ; à réétudier plus tard |
+| REMI (transports) | Repris par les **données ouvertes** (GTFS Rémi et SNCF), jamais par les fiches (décision 0062) ; info trafic SNCF (décision 0063) ; Rémi en temps réel : flux à trouver, puis `scripts/tester-flux-rt.js` |
 | Second développeur | Arrive **après le projet**, pour la maintenance ; d’ici là, relecture de chaque PR par Claude |
 
 ## Risques
@@ -43,3 +43,5 @@
 
 1. ~~Hébergeur de production et fournisseur d’e-mails~~ : tranché (décision 0053). Restent à confirmer avant T21 : plafond de domaines par conteneur Scaleway, tarifs 2027. Open-Meteo : offre gratuite non commerciale retenue.
 2. **Domaines** : sous-domaine de chaque commune à créer et nom de domaine de Rozières-en-Beauce à réserver, avant tout lancement auprès des habitants (R4) ; nom commun de la plateforme reporté.
+3. ~~**Signalements relevant de l’intercommunalité**~~ : tranché (12 décembre 2026, décision 0056) : le signalement va à la mairie du lieu, qui le **transmet par e-mail** à l’intercommunalité si besoin (T25). Un vrai transfert dans la console de l’intercommunalité est écarté pour l’instant ; à revoir si l’usage le demande.
+4. **Ouverture à d’autres intercommunalités** : le mode est tranché (17 décembre 2026, décision 0073 : une installation par intercommunalité, code commun). Restent : **qui exploite** chaque installation (l’intercommunalité elle-même ou un exploitant commun), **qui maintient** le code commun et **comment c’est financé** (piste : association des utilisateurs, cotisation) — lié à R2.

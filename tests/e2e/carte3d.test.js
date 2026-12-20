@@ -2,6 +2,7 @@
 // l’ouverture de l’écran Urbanisme avec les paramètres de la commune ; fiche
 // d’une zone = règles saisies en base, rien d’inventé. Chromium réel, réseau
 // externe coupé : le zonage du Géoportail ne répond pas, la carte le dit.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -100,7 +101,7 @@ test('écran Urbanisme : la carte de MAT se monte, nomme la commune et le territ
     const r = await b.boundingBox();
     assert.ok(r.height >= 24, `bouton ${await b.innerText()} : ${r.height} px`);
   }
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document.querySelector('#carte3d'), { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => v.id), []);
   // Échap ferme le panneau et rend le focus au bouton.

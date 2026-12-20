@@ -1,20 +1,30 @@
 // Connexion des admins par lien e-mail (décision 0006, T07), relative à l’adresse.
 //
 //   GET  /connexion             formulaire (adresse e-mail)
-//   POST /connexion/demande     → même réponse que l’adresse soit connue ou non ;
-//                                 429 au-delà de 5 demandes par heure et par
-//                                 adresse e-mail (ou 30 par IP)
+//   POST /connexion/demande     → même réponse que l’adresse soit connue ou non
+//                                 (la page de saisie du code) ; 429 au-delà de
+//                                 5 demandes par heure et par adresse e-mail
+//                                 (ou 30 par IP)
+//   POST /connexion/code        code à 6 chiffres du mail, saisi dans la page
+//                               de la demande (décision 0061) : la session
+//                               s’ouvre dans CE navigateur ; 5 essais au plus
 //   GET  /connexion/lien?jeton  page de confirmation : un GET ne consomme RIEN
 //                               (les antivirus de messagerie ouvrent les liens)
 //   POST /connexion/lien        consomme le lien (15 min, usage unique, cette
 //                               adresse seulement) et ouvre la session
 //   POST /connexion/fin         révoque la session
-//   GET  /admin                 console (connecté) ou renvoi vers la connexion
+//   GET  /admin                 console (connecté) ou renvoi vers la connexion ;
+//                               ?console=commune|territoire choisit la console
+//                               sur l’adresse d’une commune (décision 0061) ;
+//                               le super-admin y entre en contrôle (décision 0071)
+import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import express, { Router } from 'express';
 import { avantContexte } from '../db/contexte.js';
-import { COOKIE, cookieSession, cookieEfface, empreinte, lireCookie, nouveauJeton } from '../lib/session.js';
+import {
+  COOKIE, CONSOLES, cookieConsole, cookieSession, cookieEfface, empreinte, lireCookie, nouveauJeton,
+} from '../lib/session.js';
 
 const RACINE = join(import.meta.dirname, '..');
 const PAGE = readFileSync(join(RACINE, 'gabarits', 'page.html'), 'utf8');
@@ -22,15 +32,18 @@ const M = JSON.parse(readFileSync(join(RACINE, 'i18n', 'fr.json'), 'utf8')).conn
 const SCRIPT_CONSOLE = readFileSync(join(RACINE, 'public', 'console.js'));
 const SCRIPT_GESTION = readFileSync(join(RACINE, 'public', 'gestion.js'));
 const ONGLETS = {
-  admin_commune: ['tableau', 'actualites', 'signalements', 'idees', 'mairie', 'apparence', 'mel'].map((id) => [id, M.onglets[id]]),
-  admin_territoire: ['communes', 'territoire-actualites', 'dechetteries'].map((id) => [id, M.onglets[id]]),
-  super_admin: ['anomalies', 'supervision', 'territoires', 'plu'].map((id) => [id, M.onglets[id]]),
+  // Par ordre d’importance (porteur, 19 décembre 2026 : des élus qui y viennent
+  // souvent pour publier) : le quotidien d’abord, le paramétrage — fait une
+  // fois — à la fin (« Mise en service » est ajoutée après).
+  admin_commune: ['actualites', 'signalements', 'idees', 'tableau', 'mel', 'conseil', 'marches', 'annuaire', 'transports', 'mairie', 'apparence'].map((id) => [id, M.onglets[id]]),
+  admin_territoire: ['territoire-actualites', 'territoire-tableau', 'services', 'sorties', 'territoire-mel', 'carburants', 'dechetteries', 'communes'].map((id) => [id, M.onglets[id]]),
+  super_admin: ['plateforme-tableau', 'anomalies', 'supervision', 'territoires', 'mairies', 'plu'].map((id) => [id, M.onglets[id]]),
 };
 
 // Icônes des onglets, comme l’administration de MAT (décoratives : CSS, texte de remplacement vide).
 const ICONES = {
-  tableau: '📊', actualites: '🔔', signalements: '🚨', idees: '💡', mairie: '🏛️', apparence: '🎨', mel: '👩‍💼', arrivee: '🧭', anomalie: '🪲',
-  communes: '🏘️', 'territoire-actualites': '📣', dechetteries: '♻️', anomalies: '🪲', supervision: '🧪', territoires: '🗺️', plu: '🏘️',
+  tableau: '📊', 'territoire-tableau': '📊', 'plateforme-tableau': '📊', actualites: '🔔', signalements: '🚨', idees: '💡', mairie: '🏛️', apparence: '🎨', mel: '👩‍💼', arrivee: '🧭', anomalie: '🪲',
+  communes: '🏘️', 'territoire-actualites': '📣', services: '🏢', 'territoire-mel': '👩‍💼', marches: '🧺', carburants: '⛽', sorties: '🎭', transports: '🚌', annuaire: '🤝', conseil: '🏛️', dechetteries: '♻️', anomalies: '🪲', supervision: '🧪', territoires: '🗺️', mairies: '🔍', plu: '🏘️',
 };
 
 // Bouton d’anomalie (T19, BF-50) : dans chaque espace admin. La capture
@@ -64,7 +77,45 @@ const formulaireEmail = (base) => `<form method="post" action="${echapper(base)}
 <button type="submit">${echapper(M.demander)}</button>
 </form>`;
 
-export function routesConnexion(obtenirPool, { envoyerMail, limites = { email: 5, ip: 30 } }) {
+// Saisie du code : la page de la demande porte son jeton (champ caché) ; le
+// code ne vaut qu’avec lui, donc que dans ce navigateur.
+const formulaireCode = (base, demande, erreur = '') => `${erreur}<form method="post" action="${echapper(base)}connexion/code">
+<input type="hidden" name="demande" value="${echapper(demande)}">
+<label for="code">${echapper(M.code_libelle)}</label>
+<input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required>
+<button type="submit">${echapper(M.code_valider)}</button>
+</form>
+<p class="aide">${echapper(M.code_aide)}</p>`;
+
+// Les consoles de l’admin (décision 0061) : celles de cette adresse s’ouvrent
+// sans nouvelle connexion ; une autre adresse demande de s’y connecter une fois.
+function consoles(req, rows, hotePlateforme) {
+  const a = req.adresse;
+  const ici = req.admin;
+  const proto = req.protocol;
+  const liste = [];
+  for (const r of rows) {
+    if (r.role === 'super_admin') {
+      if (a.plateforme) liste.push({ libelle: M.console_plateforme, href: `${a.base}admin`, actuelle: ici.role === 'super_admin' });
+      else if (hotePlateforme) liste.push({ libelle: M.console_plateforme, href: `${proto}://${hotePlateforme}/admin` });
+      continue;
+    }
+    const choix = r.role === 'admin_commune' ? 'commune' : 'territoire';
+    const libelle = (r.role === 'admin_commune' ? M.console_commune : M.console_territoire).replace('{nom}', r.nom ?? '');
+    const iciMeme = !a.plateforme && r.territoire_id === a.territoire_id
+      && (r.role === 'admin_territoire' || r.commune_id === a.commune_id);
+    if (iciMeme) {
+      liste.push({ libelle, href: `${a.base}admin?console=${choix}`, actuelle: ici.role === r.role });
+    } else if (r.hote) {
+      liste.push({ libelle, href: `${proto}://${r.hote}${r.chemin}admin${choix === 'territoire' ? '?console=territoire' : ''}` });
+    }
+  }
+  if (liste.length < 2) return '';
+  const items = liste.map((c) => `<li><a href="${echapper(c.href)}"${c.actuelle ? ' aria-current="page"' : ''}>${echapper(c.libelle)}</a></li>`).join('');
+  return `<nav class="consoles" aria-label="${echapper(M.consoles_titre)}"><p>${echapper(M.consoles_titre)}</p><ul>${items}</ul></nav>`;
+}
+
+export function routesConnexion(obtenirPool, { envoyerMail, hotePlateforme = null, limites = { email: 5, ip: 30 } }) {
   const router = Router();
   const formulaire = express.urlencoded({ extended: false, limit: '2kb' });
 
@@ -75,20 +126,47 @@ export function routesConnexion(obtenirPool, { envoyerMail, limites = { email: 5
       const a = req.adresse;
       const email = String(req.body?.email ?? '').trim().toLowerCase();
       const jeton = nouveauJeton();
+      // Jeton de la demande et code : tirés pour toute demande, connue ou non,
+      // pour que la page rendue ne trahisse rien.
+      const demande = nouveauJeton();
+      const code = String(randomInt(0, 1e6)).padStart(6, '0');
       const decision = EMAIL.test(email)
         ? await avantContexte(obtenirPool(), (q) => q.query(
-          'SELECT app.demander_lien($1, $2, $3, $4, $5, $6, $7, $8, $9) AS d',
-          [email, req.ip, a.cle, a.territoire_id, a.commune_id, a.plateforme, empreinte(jeton), limites.email, limites.ip],
+          'SELECT app.demander_lien($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) AS d',
+          [email, req.ip, a.cle, a.territoire_id, a.commune_id, a.plateforme, empreinte(jeton), limites.email, limites.ip,
+            empreinte(demande), code],
         ).then((r) => r.rows[0].d))
         : 'rien';
       if (decision === 'limite') return page(res, 429, M.titre, `<p role="alert">${echapper(M.limite)}</p>`);
       if (decision === 'envoyer') {
         const lien = `${req.protocol}://${req.get('host')}${a.base}connexion/lien?jeton=${jeton}`;
         // Pas d’attente : le temps de réponse ne doit pas trahir une adresse connue.
-        envoyerMail({ a: email, sujet: M.mail_sujet, texte: M.mail_texte.replace('{lien}', lien) })
+        const codeLisible = `${code.slice(0, 3)} ${code.slice(3)}`;
+        envoyerMail({ a: email, sujet: M.mail_sujet.replace('{code}', codeLisible), texte: M.mail_texte.replace('{lien}', lien).replace('{code}', codeLisible) })
           .catch((e) => console.error(`connexion : envoi du lien impossible (${e.message})`));
       }
-      page(res, 202, M.titre, `<p role="status">${echapper(M.envoye)}</p>`);
+      page(res, 202, M.titre, `<p role="status">${echapper(M.envoye)}</p>
+${formulaireCode(a.base, demande)}`);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  router.post('/connexion/code', formulaire, async (req, res, next) => {
+    try {
+      const a = req.adresse;
+      const demande = String(req.body?.demande ?? '');
+      const code = String(req.body?.code ?? '').replace(/\s/g, '');
+      const session = nouveauJeton();
+      const u = demande && demande.length <= 100 && /^[0-9]{6}$/.test(code)
+        ? await avantContexte(obtenirPool(), (q) => q.query('SELECT app.consommer_code($1, $2, $3, $4) AS u',
+          [empreinte(demande), code, a.cle, empreinte(session)]).then((r) => r.rows[0].u))
+        : null;
+      if (!u) {
+        return page(res, 400, M.titre, formulaireCode(a.base, demande.slice(0, 100), `<p role="alert">${echapper(M.code_invalide)}</p>`)
+          + `\n<a href="${echapper(a.base)}connexion">${echapper(M.nouveau_lien)}</a>`);
+      }
+      res.set('Set-Cookie', cookieSession(session, a.base)).redirect(303, `${a.base}admin`);
     } catch (e) {
       next(e);
     }
@@ -133,16 +211,32 @@ export function routesConnexion(obtenirPool, { envoyerMail, limites = { email: 5
     }
   });
 
-  router.get('/admin', (req, res) => {
+  router.get('/admin', async (req, res, next) => {
     const base = req.adresse.base;
+    const choix = String(req.query.console ?? '');
+    if (!req.adresse.plateforme && Object.hasOwn(CONSOLES, choix)) {
+      // Le choix est retenu même avant connexion : le lien « console de
+      // l’intercommunalité » mène à la bonne console une fois connecté.
+      return res.set('Set-Cookie', cookieConsole(choix, base)).redirect(303, `${base}admin`);
+    }
     if (!req.admin) return res.redirect(303, `${base}connexion`);
     const a = req.admin;
+    let mesConsoles = '';
+    try {
+      const jeton = lireCookie(req, COOKIE);
+      const { rows } = await avantContexte(obtenirPool(), (q) => q.query(
+        'SELECT role, territoire_id, commune_id, nom, hote, chemin FROM app.mes_consoles($1, $2)', [empreinte(jeton), req.adresse.cle]));
+      mesConsoles = consoles(req, rows, hotePlateforme);
+    } catch (e) {
+      return next(e);
+    }
     // Onglets selon le rôle (décision 0036) ; le serveur et la base revérifient tout.
     const liste = [
       ...(ONGLETS[a.role] ?? []),
       ...(a.role === 'admin_commune' ? [['arrivee', M.onglets.arrivee, '<section id="arrivee" aria-labelledby="arrivee-titre"></section>']] : []),
-      // Le super-admin reçoit les anomalies : il ne s’en envoie pas (onglet « Anomalies »).
-      ...(a.role === 'super_admin' ? [] : [['anomalie', M.onglets.anomalie, formulaireAnomalie(a)]]),
+      // Le super-admin reçoit les anomalies : il ne s’en envoie pas (onglet « Anomalies »),
+      // pas même depuis la console d’une commune (décision 0071).
+      ...(a.role === 'super_admin' || a.controle ? [] : [['anomalie', M.onglets.anomalie, formulaireAnomalie(a)]]),
     ];
     const onglets = liste.map(([id, libelle], i) => `<button type="button" role="tab" id="tab-${id}" aria-controls="onglet-${id}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ''}${ICONES[id] ? ` data-icone="${ICONES[id]}"` : ''}>${echapper(libelle)}</button>`).join('');
     const panneaux = liste.map(([id, , contenu], i) => `<section id="onglet-${id}" role="tabpanel" aria-labelledby="tab-${id}"${i ? ' hidden' : ''}>${contenu ?? `<p>${echapper(M.chargement)}</p>`}</section>`).join('\n');
@@ -150,7 +244,9 @@ export function routesConnexion(obtenirPool, { envoyerMail, limites = { email: 5
 <div class="barre"><p class="role">${echapper(M.roles[a.role] ?? a.role)}</p>
 <div class="actions"><a href="${echapper(base)}">${echapper(M.voir_application)}</a>
 <form method="post" action="${echapper(base)}connexion/fin"><button type="submit" class="secondaire">${echapper(M.deconnexion)}</button></form></div>
-${M.roles_aide[a.role] ? `<p class="aide">${echapper(M.roles_aide[a.role])}</p>` : ''}</div>
+${a.controle ? `<p class="controle" role="note">${echapper(M.controle_aide)}</p>`
+    : M.roles_aide[a.role] ? `<p class="aide">${echapper(M.roles_aide[a.role])}</p>` : ''}
+${mesConsoles}</div>
 <div role="tablist" aria-label="${echapper(M.onglets.titre)}">${onglets}</div>
 ${panneaux}
 </div>

@@ -1,6 +1,7 @@
 // E2E (T20) : le parcours d’arrivée dans la console, du premier écran à
 // l’activation, puis le kit de lancement. axe sans violation, cibles ≥ 24 px.
 // Chromium réel, réseau externe coupé, session simulée.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -64,7 +65,7 @@ test('parcours d’arrivée dans la console, jusqu’à l’activation et au kit
   assert.match(await zone.innerText(), /Statut : en arrivée/);
   assert.match(await zone.innerText(), /Étapes obligatoires restantes : 5/);
 
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => v.id), []);
   const petites = await page.evaluate(() => [...document.querySelectorAll('button, input, select, textarea, a')]

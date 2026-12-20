@@ -1,6 +1,7 @@
 // E2E (T14) : l’habitant signale sans compte depuis l’accueil, puis retrouve
 // son signalement et son statut au rechargement (jeton gardé sur l’appareil).
 // axe-core sans violation, cibles ≥ 24 px. Chromium réel, réseau externe coupé.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -60,7 +61,7 @@ test('signaler sans compte, puis suivre son signalement', opts, async () => {
   await page.goto(`${base}/signale-a/#signaler`);
   await page.getByRole('group', { name: 'Catégorie' }).waitFor();
 
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target).join()}`), []);
   const petites = await page.locator('#signaler').evaluate((z) => [...z.querySelectorAll('button, select, textarea, input[type="text"], input[type="file"]')]
@@ -71,7 +72,7 @@ test('signaler sans compte, puis suivre son signalement', opts, async () => {
   assert.match(await page.locator('#signaler').innerText(), /Choisissez une catégorie/);
   await page.getByRole('group', { name: 'Catégorie' }).getByRole('button', { name: 'Voirie' }).click();
   await page.getByLabel('Description').fill('Nid-de-poule rue des Écoles');
-  await page.getByLabel(/^Contact/).fill('habitant@essai.invalid');
+  await page.getByRole('textbox', { name: /^Contact/ }).fill('habitant@essai.invalid');
   await page.getByRole('button', { name: 'Envoyer le signalement' }).click();
   await page.getByText('Signalement envoyé').waitFor();
   assert.equal(mails.length, 1);
@@ -79,6 +80,6 @@ test('signaler sans compte, puis suivre son signalement', opts, async () => {
 
   await page.reload();
   await page.getByText('Mes signalements').waitFor();
-  assert.match(await page.locator('#signaler').innerText(), /Voirie : Reçu/);
+  assert.match(await page.locator('#signaler').innerText(), /Voirie à Signale A : Reçu/);
   await contexte.close();
 });

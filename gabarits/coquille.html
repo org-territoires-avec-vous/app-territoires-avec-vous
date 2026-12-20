@@ -46,7 +46,7 @@
   .bandeau { border-left: 0.375rem solid var(--principale, #1f4d36); padding: 0.25rem 1rem; margin-top: 1rem; background: var(--tuile-fond); border-radius: 0 0.75rem 0.75rem 0; }
   [role="tablist"] { display: flex; gap: 0.5rem; flex-wrap: wrap; }
   button { font: inherit; font-size: 0.78rem; min-height: 24px; min-width: 24px; padding: 8px 14px; border-radius: 12px; border: 2px solid var(--principale, #1f4d36); background: transparent; color: inherit; cursor: pointer; font-weight: 700; }
-  [role="tab"][aria-selected="true"], #notifications button { background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); }
+  [role="tab"][aria-selected="true"] { background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); }
   :focus-visible { outline: 3px solid var(--texte-page); outline-offset: 2px; }
   /* Cases à cocher de MAT : carré arrondi, bord vert sauge, coche blanche sur
      vert feuille. La zone à toucher (≥ 44 px) est le libellé qui l’entoure. */
@@ -67,7 +67,24 @@
      pastille d’icône, libellé et sous-titre). */
   .rubrique > h2 { margin: 0; padding: 9px 2px 6px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; line-height: 1.2; color: var(--texte-doux); }
   .tuiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-  .tuile { display: flex; align-items: center; gap: 9px; height: 100%; box-sizing: border-box; padding: 14px 10px; border-radius: 18px; background: var(--tuile-fond); box-shadow: var(--ombre); border: 1px solid rgb(0 0 0 / 0.06); color: inherit; text-decoration: none; overflow-wrap: break-word; }
+  /* Toutes les tuiles à la même hauteur, quel que soit leur texte (porteur, 19 décembre 2026), et compactes (porteur, même jour : 6 rem, c’était trop haut) :
+     rembourrage de 10 px et 5,3 rem couvrent le texte le plus long (titre et sous-titre sur deux lignes) dès 360 px, sans rien couper. */
+  .tuile { display: flex; align-items: center; gap: 9px; height: 100%; min-height: 5.3rem; box-sizing: border-box; padding: 10px 10px; border-radius: 18px; background: var(--tuile-fond); box-shadow: var(--ombre); border: 1px solid rgb(0 0 0 / 0.06); color: inherit; text-decoration: none; overflow-wrap: break-word; }
+  /* Pastille « non lues » de la tuile Actualités (MAT : .notif-badge). */
+  /* Notifications : interrupteurs en tête de l’écran Actualités et dans le bloc de l’accueil. */
+  .notif-barre { margin: 0 0 0.75rem; padding: 0.375rem 0.75rem; border-radius: 0.75rem; background: var(--tuile-fond); box-shadow: var(--ombre); }
+  .notif-ligne { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+  .notif-texte { margin: 0; font-weight: 800; font-size: 0.82rem; }
+  .notif-ligne button { flex: none; min-height: 2.25rem; padding: 0 1rem; border: 0; border-radius: 999px; background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); font-weight: 800; font-size: 0.82rem; cursor: pointer; }
+  .notif-barre .aide { margin: 0; font-size: 0.75rem; }
+  .perso-notifs { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+  .perso-notifs h3 { margin: 4px 0 0; font-size: 0.84rem; font-weight: 800; }
+  .perso-notifs p { margin: 0; }
+  .proposer-notifs { text-align: center; }
+  .proposer-notifs .bouton-principal { display: block; width: 100%; min-height: 3.25rem; border: 0; border-radius: 14px; background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); font-size: 1.05rem; font-weight: 900; cursor: pointer; }
+  .proposer-notifs .lien-discret { min-height: 2.75rem; border: 0; background: none; color: var(--texte-doux); font-size: 0.82rem; text-decoration: underline; cursor: pointer; }
+  .tuile-icone:has(.pastille-non-lues) { position: relative; }
+  .pastille-non-lues { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: #b91c1c; color: #ffffff; font-size: 0.75rem; font-weight: 900; line-height: 20px; text-align: center; box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); }
   .tuile-icone { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; font-size: 22px; background: color-mix(in srgb, var(--principale, #1f4d36) 14%, var(--tuile-fond)); }
   .tuile-libelle { display: block; font-size: 0.82rem; font-weight: 800; line-height: 1.2; }
   .tuile-sous-titre { display: block; margin-top: 1px; font-size: 0.75rem; font-weight: 600; color: var(--texte-doux); line-height: 1.25; }
@@ -86,6 +103,10 @@
      à l’accueil » le rend. Sans JavaScript, tout reste affiché. */
   .js .ecran { display: none; }
   .js .ecran.ouvert { display: block; }
+  /* Écran ouvert avant ses données (serveur qui se réveille) : jamais une page blanche. */
+  .js .ecran.ouvert:empty::before { content: 'Chargement…'; display: block; padding: 4.5rem 0 2rem; font-weight: 800; color: var(--texte-doux); }
+  .publication.visee { outline: 3px solid var(--principale, #1f4d36); outline-offset: 2px; }
+  .evenement-photo { display: block; width: 100%; max-height: 12rem; object-fit: cover; border-radius: 0.75rem; margin: 0.375rem 0; }
   .js body[data-ecran] .accueil { display: none; }
   .retour { display: none; margin: 1rem 0 0.5rem; }
   .js body[data-ecran] .retour { display: block; }
@@ -104,21 +125,10 @@
   footer a { display: inline-flex; align-items: center; padding: 4px 0; color: #d8f3dc; font-size: 0.75rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
   footer a:hover, footer a:focus-visible { text-decoration: underline; }
   footer :focus-visible { outline-color: #ffffff; }
+  footer .elus { margin: 0; }
   dt { font-weight: 700; }
   dd { margin: 0 0 0.5rem; }
   #mairie a { display: inline-block; padding: 4px 0; color: inherit; }
-  /* Bureau (T23, décision 0029) : la même page. Bandeau sur toute la largeur,
-     cartes de l’essentiel sur une ligne, rubriques en trois colonnes CSS
-     équilibrées par le navigateur (ordre de lecture inchangé). */
-  @media (min-width: 1024px) {
-    .bandeau-haut { padding: 1.5rem 2rem 2rem; }
-    .entete { padding: 1.5rem 2rem 2rem; }
-    .entete-haut, .entete .essentiel { max-width: 72rem; margin-inline: auto; }
-    main { box-sizing: border-box; max-width: 76rem; padding: 0 2rem 2rem; }
-    .rubriques { columns: 3; column-gap: 2rem; }
-    .rubrique { break-inside: avoid; padding-top: 0.1px; }
-    .ecran, .retour { max-width: 48rem; margin-inline: auto; }
-  }
 
   /* L’essentiel (décision 0031, repris de MAT) : quatre cartes (mairie, météo,
      déchets, prochaine manifestation), urgences et personnalisation, sur un
@@ -138,13 +148,16 @@
   .carte-meteo { background: linear-gradient(135deg, #1d4ed8, #2563eb); }
   .carte-dechets { background: linear-gradient(135deg, #166534, #15803d); }
   .carte-agenda { background: linear-gradient(135deg, #9a3412, #b45309); }
+  /* Bus et carburant côte à côte, comme les bandeaux de MAT (.bus-half, .fuel-strip) — décision 0062. */
+  .carte-bus { background: linear-gradient(135deg, #1e3a8a, #1e40af); }
+  .carte-carburant { background: linear-gradient(135deg, #78350f, #92400e); }
   .carte-titre { font-weight: 900; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; line-height: 1.2; }
   .carte-picto { position: absolute; bottom: 0.5rem; right: 0.6rem; font-size: 1.15rem; line-height: 1; }
   .carte-principal { font-size: 0.86rem; font-weight: 900; line-height: 1.15; }
   .carte-detail { font-size: 0.75rem; line-height: 1.25; padding-right: 1.75rem; }
   .outils { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-  .outils button { min-height: 44px; padding: 10px 12px; font-size: 0.75rem; font-weight: 900; color: #ffffff; border: 1.5px solid rgb(255 255 255 / 0.3); border-radius: 0.75rem; background: color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000); box-shadow: 0 2px 12px rgb(0 0 0 / 0.16); }
-  .outils .bouton-communes { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; min-height: 44px; font-size: 0.75rem; font-weight: 900; color: #ffffff; text-decoration: none; border: 1.5px solid rgb(255 255 255 / 0.3); border-radius: 0.75rem; background: color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000); }
+  .outils button { min-height: 34px; padding: 6px 12px; font-size: 0.75rem; font-weight: 900; color: #ffffff; border: 1.5px solid rgb(255 255 255 / 0.3); border-radius: 0.75rem; background: color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000); box-shadow: 0 2px 12px rgb(0 0 0 / 0.16); }
+  .outils .bouton-communes { box-sizing: border-box; grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; min-height: 34px; padding: 6px 12px; font-size: 0.75rem; font-weight: 900; color: #ffffff; text-decoration: none; border: 1.5px solid rgb(255 255 255 / 0.3); border-radius: 0.75rem; background: color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000); }
   /* Communes du territoire et communes suivies (décision 0037). */
   ul.communes { list-style: none; padding: 0; margin: 1rem 0; }
   ul.communes li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.5rem 0; border-bottom: 1px solid #d0d0d0; }
@@ -153,6 +166,7 @@
   ul.communes label.suivre { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
   ul.communes input, .option-notif input { width: 1.5rem; height: 1.5rem; }
   .publication .source { font-weight: 800; margin: 0; }
+  .marche-source a { display: inline-flex; align-items: center; min-height: 24px; }
   /* Logo d’un lien externe, photos et vidéo des actualités (décision 0041). */
   .tuile-logo { background: #ffffff; overflow: hidden; }
   .tuile-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -164,6 +178,9 @@
   /* Carte des signalements et boîte à idées (décision 0040). */
   .carte-signalements { height: 20rem; border-radius: 0.875rem; border: 1px solid #767676; overflow: hidden; margin: 0.75rem 0; }
   .leaflet-container { font: inherit; font-size: 1rem; }
+  .carte-stations { height: 22rem; }
+  /* Leaflet place le marqueur par son transform en ligne : le centrage passe par translate, qui s’y ajoute. */
+  .etiquette-prix { translate: -50% -50%; background: #ffffff; color: #1a3d2b; border: 2px solid #1a3d2b; border-radius: 0.5rem; padding: 0.125rem 0.375rem; font-weight: 900; font-size: 0.8125rem; line-height: 1.3; white-space: nowrap; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); }
   .leaflet-popup-content { font-size: 1rem; }
   .leaflet-control-zoom a { width: 2.75rem !important; height: 2.75rem !important; line-height: 2.75rem !important; }
   .leaflet-control-attribution { font-size: 1rem !important; }
@@ -172,6 +189,9 @@
   .legende-carte li { display: flex; align-items: center; gap: 0.5rem; }
   .pastille-carte { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid #ffffff; box-shadow: 0 0 0 1px #4a4a4a; }
   #idees button[type="submit"] { background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); }
+  .publication .jaime { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 10px 14px; border-radius: 11px; border: 1.5px solid var(--carte-bord); background: var(--page); color: var(--carte-texte); font: inherit; font-size: 0.76rem; font-weight: 900; cursor: pointer; }
+  .publication .jaime[aria-pressed="true"] { background: #fde68a; color: #7c2d12; border-color: #f59e0b; }
+  .publication .jaime-compte { font-size: 0.75rem; }
   .idee .soutien[aria-pressed="true"] { background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); opacity: 1; cursor: default; }
   .statut-idee { display: inline-block; margin: 0.25rem 0; padding: 0 0.75rem; border-radius: 999px; font-weight: 800; background: #e7e5e4; color: #1c1917; }
   .statut-idee.statut-retenue { background: #d1fae5; color: #064e3b; }
@@ -200,6 +220,11 @@
   #dechets details.site-replie p { margin: 0 0 6px; }
   .libelle-choix { font-size: 0.78rem; font-weight: 800; margin: 0 0 6px; }
   .choix-boutons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.5rem; }
+  /* Filtres groupés (carburants, bus et trains, agenda) : une carte, un titre par groupe, un filet entre les groupes. */
+  .filtres { margin: 0 0 1rem; padding: 12px 14px; border: 1px solid var(--carte-bord); border-radius: 14px; background: var(--tuile-fond); color: var(--texte-page); }
+  .filtres .filtre + .filtre { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--carte-bord); }
+  .filtres .choix-boutons { margin: 0; }
+  .filtres .libelle-choix { text-transform: uppercase; letter-spacing: 0.05em; }
   .cat-btn { background: #ffffff; color: #5a7065; border: 2px solid rgb(0 0 0 / 0.5); white-space: nowrap; }
   /* Écart avec MAT (décision 0050) : la bordure du tri actif passe de #52b788 (2,47:1, sous le seuil
      RGAA 3.3) à #2d6a4f ; fond et texte de MAT inchangés. */
@@ -232,6 +257,26 @@
   .panneau-icone { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px; font-size: 20px; background: rgb(255 255 255 / 0.2); }
   .panneau-fermer { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / 0.18); color: #ffffff; font-size: 0.95rem; }
   .panneau-corps { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  /* Conseil municipal (T32, décision 0070), le trombinoscope de MAT : grille de 3,
+     vignette carrée cadrée en haut, fonction sur un bandeau OPAQUE (sur une photo,
+     le contraste ne se mesure pas), texte à 12 px au moins (décision 0045). */
+  .trombi-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0 0 4px; list-style: none; }
+  .trombi-grille li { margin: 0; }
+  .trombi-elu { display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: 100%; min-height: 0; padding: 0; border: 0; background: none; color: var(--texte-page); font: inherit; text-align: center; cursor: pointer; }
+  .trombi-cadre { position: relative; display: block; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--carte-fond); box-shadow: 0 3px 10px rgb(0 0 0 / 0.12); }
+  .trombi-cadre img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .trombi-initiales { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.6rem; font-weight: 900; color: #ffffff; background: color-mix(in srgb, var(--entete, #2d6a4f) 70%, #000000); }
+  .trombi-fonction { display: block; padding: 3px 4px; font-size: 0.75rem; font-weight: 900; line-height: 1.2; color: #ffffff; background: color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000); border-radius: 8px; overflow-wrap: anywhere; }
+  .trombi-fonction.maire { background: #7d5a00; }
+  .trombi-nom { display: block; font-size: 0.75rem; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+  .trombi-nom span { display: block; font-weight: 700; color: var(--texte-doux); }
+  .trombi-elu:hover .trombi-cadre { transform: scale(0.97); }
+  @media (prefers-reduced-motion: no-preference) { .trombi-cadre { transition: transform 0.18s ease; } }
+  #fiche-elu .fiche-elu-photo { display: block; width: 100%; height: 250px; object-fit: contain; background: #1a1a1a; border-radius: 14px; }
+  #fiche-elu .fiche-elu-nom { margin: 4px 0 0; font-size: 1rem; font-weight: 900; }
+  #fiche-elu .fiche-elu-fonction { margin: 0; font-size: 0.8rem; font-weight: 800; color: var(--texte-doux); }
+  #fiche-elu .fiche-elu-delegation { margin: 0; font-size: 0.8rem; }
+  #fiche-elu .urg-bloc ul { margin: 0; padding-left: 18px; font-size: 0.8rem; line-height: 1.5; }
   .urg-bloc { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--carte-bord); background: var(--tuile-fond); }
   .urg-bloc h3 { margin: 0 0 8px; font-size: 0.75rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; color: var(--texte-doux); }
   .urg-urgences { padding: 14px; border-radius: 16px; border-color: rgb(255 255 255 / 0.12); background: #991b1b linear-gradient(135deg, #7f1d1d, #b91c1c); box-shadow: 0 10px 24px rgb(127 29 29 / 0.22); }
@@ -319,10 +364,10 @@
   .ecran > h2:first-child::before, .ecran > :first-child > h2:first-child::before { content: var(--ecran-picto, "✨") / ""; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; font-size: 22px;
     background: rgb(255 255 255 / 0.18); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25), 0 4px 12px rgb(0 0 0 / 0.18); }
   .ecran > h2:first-child::after, .ecran > :first-child > h2:first-child::after { content: ""; position: absolute; z-index: -1; right: -30px; bottom: -60px; width: 160px; height: 160px; border-radius: 50%; background: rgb(255 255 255 / 0.07); }
-  #actualites { --ecran-picto: "🔔"; } #agenda { --ecran-picto: "📅"; } #communes { --ecran-picto: "📍"; } #mairie { --ecran-picto: "🏛️"; }
+  #actualites { --ecran-picto: "🔔"; } #agenda { --ecran-picto: "📅"; } #communes { --ecran-picto: "📍"; } #services { --ecran-picto: "🏢"; } #marches { --ecran-picto: "🧺"; } #sorties { --ecran-picto: "🎭"; } #carburants { --ecran-picto: "⛽"; } #transports { --ecran-picto: "🚌"; } #mairie { --ecran-picto: "🏛️"; }
   #signaler { --ecran-picto: "🚨"; } #mel { --ecran-picto: "👩‍💼"; } #participer, #idees { --ecran-picto: "💡"; } #meteo { --ecran-picto: "🌤️"; }
   #dechets { --ecran-picto: "♻️"; } #urbanisme { --ecran-picto: "🏘️"; } #nouveautes { --ecran-picto: "🆕"; } #bienvenue { --ecran-picto: "📦"; }
-  #documents { --ecran-picto: "📁"; } #sondages { --ecran-picto: "📊"; } #associations { --ecran-picto: "🤝"; } #entreprises { --ecran-picto: "🛠️"; }
+  #documents { --ecran-picto: "📁"; } #sondages { --ecran-picto: "📊"; } #associations { --ecran-picto: "🤝"; } #entreprises { --ecran-picto: "🛠️"; } #conseil { --ecran-picto: "🏛️"; }
   /* Cartes blanches sur le corps de l’écran (MAT : .card, .contact-card). */
   .ecran .publication, .ecran .bloc-env, .ecran .fiche-carte { margin: 0 0 12px; padding: 14px 16px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 18px; background: var(--tuile-fond); box-shadow: 0 2px 12px rgb(26 61 43 / 0.08); }
   .ecran .publication h3, .ecran .bloc-env h3, .ecran .fiche-carte h3 { font-size: 0.95rem; margin-bottom: 4px; }
@@ -346,6 +391,55 @@
   .mairie-statut { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 14px 16px; border-radius: 18px; background: var(--tuile-fond); box-shadow: 0 2px 12px rgb(26 61 43 / 0.08); border: 1px solid rgb(0 0 0 / 0.06); }
   .mairie-statut[hidden] { display: none; }
   .mairie-statut .detail { font-size: 0.85rem; font-weight: 700; }
+  /* Services du territoire (T26) : contacts sur leur ligne, cibles de 32 px au moins. */
+  .service .lieux { list-style: none; margin: 0 0 8px; padding: 0; }
+  .service .contacts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; }
+  .service .contacts a { display: inline-flex; align-items: center; min-height: 32px; font-weight: 800; }
+  .lien-source a { display: inline-flex; align-items: center; min-height: 32px; font-weight: 800; }
+  details.secteur-annuaire { margin: 0 0 10px; padding: 0 14px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 14px; background: var(--tuile-fond); box-shadow: 0 2px 8px rgb(26 61 43 / 0.06); }
+  details.secteur-annuaire > summary { min-height: 52px; display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+  details.secteur-annuaire > summary::-webkit-details-marker { display: none; }
+  details.secteur-annuaire > summary::after { content: "▸"; margin-left: 4px; font-weight: 900; }
+  details.secteur-annuaire[open] > summary::after { content: "▾"; }
+  details.secteur-annuaire[open] { padding-bottom: 12px; }
+  details.secteur-annuaire h3 { flex: 1; margin: 0; font-size: 1rem; font-weight: 900; }
+  .secteur-icone { font-size: 1.4rem; line-height: 1; }
+  .secteur-nombre { font-size: 0.78rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--page); color: var(--texte-page); white-space: nowrap; }
+  .activite-annuaire { margin: 0 0 6px; font-size: 0.8rem; font-weight: 800; }
+  .recherche-annuaire label { display: block; font-weight: 800; margin-bottom: 4px; }
+  .recherche-annuaire input { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 0.88rem; padding: 10px 13px; border: 1.5px solid #767676; border-radius: 12px; background: inherit; color: inherit; }
+  .interesse { margin-top: 8px; }
+  .interesse summary { display: flex; align-items: center; min-height: 32px; font-weight: 800; cursor: pointer; }
+  .interesse label { display: block; font-weight: 800; margin-bottom: 4px; }
+  .interesse fieldset label { display: inline; }
+  .interesse fieldset { border: 0; padding: 0; margin: 8px 0; }
+  .interesse fieldset p { display: flex; align-items: center; min-height: 32px; margin: 0; }
+  .interesse input[type=radio] { width: 24px; height: 24px; margin: 0 6px 0 0; }
+  .interesse input:not([type=radio]), .interesse textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 0.88rem; padding: 10px 13px; border: 1.5px solid #767676; border-radius: 12px; background: inherit; color: inherit; }
+  .interesse button { min-height: 40px; font: inherit; font-weight: 800; padding: 8px 16px; border-radius: 12px; border: 0; background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); cursor: pointer; }
+  .marche .annulation { font-weight: 800; }
+  .marche .annulation::before { content: "⚠️ " / ""; }
+  .station .prix-carburant { font-size: 1.1rem; font-weight: 900; }
+  /* Relevé ancien grisé, comme MAT (--fuel-tiede / --fuel-froid) ; l’âge reste écrit en toutes lettres. */
+  .station.tiede { background: #ecedea; } .station.froid { background: #dfe0dc; }
+  :root[data-theme="sombre"] .station.tiede { background: #2e3541; } :root[data-theme="sombre"] .station.froid { background: #3b424d; }
+  /* Bus et trains (décision 0062), planning repris de MAT (.remi-day-card, .remi-stop-box, .remi-line). */
+  .transport-departs { list-style: none; margin: 0; padding: 0; }
+  .transport-departs li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 6px 0; border-top: 1px dashed rgb(0 0 0 / 0.12); }
+  .transport-departs li:first-child { border-top: 0; }
+  .transport-departs .direction { font-weight: 700; }
+  .transport-departs .heures { font-weight: 900; }
+  /* Info trafic (décision 0063) : en toutes lettres, couleur du texte de la page
+     (contraste assuré dans tous les thèmes) ; le filet ne fait que le rappeler. */
+  .transport-departs .trafic { flex-basis: 100%; font-size: 0.8rem; font-weight: 800; padding-left: 8px; border-left: 4px solid #c2410c; }
+  .transport-departs .trafic.supprime { border-left-color: #b91c1c; }
+  .transport-alerte { border-left: 6px solid #c2410c; }
+  .transport-alerte h4 { margin: 0 0 4px; font-size: 0.9rem; font-weight: 900; }
+  .transport-jour.aujourdhui { box-shadow: 0 0 0 2px var(--principale, #1f4d36), 0 2px 12px rgb(26 61 43 / 0.08); }
+  .transport-jour h3 { text-transform: none; }
+  .transport-jour h4 { margin: 10px 0 2px; font-size: 0.82rem; font-weight: 900; }
+  #sorties .evenement-corps a { display: inline-flex; align-items: center; min-height: 32px; font-weight: 800; }
+  #transports a { display: inline-flex; align-items: center; min-height: 32px; font-weight: 800; }
   .actions-rapides { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; }
   #mairie .action { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px; border-radius: 18px; text-decoration: none; font-size: 0.8rem; font-weight: 900; color: var(--sur-principale, #ffffff);
     background: linear-gradient(135deg, color-mix(in srgb, var(--principale, #1f4d36) 75%, #000000), var(--principale, #1f4d36)); box-shadow: 0 6px 16px color-mix(in srgb, var(--principale, #1f4d36) 35%, transparent); }
@@ -365,6 +459,15 @@
   .bandeau { border-left: 0; border-radius: 18px; padding: 12px 16px; box-shadow: 0 2px 12px rgb(26 61 43 / 0.08); border: 1px solid rgb(0 0 0 / 0.06); }
   .bandeau h2 { margin: 0 0 4px; font-size: 0.8rem; letter-spacing: 0.04em; color: var(--texte-doux); }
   .bandeau ul { margin: 0; padding-left: 1.1rem; font-weight: 700; }
+  /* Bandeau « Vous êtes à … » (décision 0075) : une ligne par service, croix de 44 px. */
+  .autour-ici .autour-entete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .autour-ici .autour-entete h2 { margin: 0; }
+  .autour-ici .autour-fermer { flex: none; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--texte-page); font-size: 1rem; }
+  .autour-ici ul.autour-lignes { list-style: none; padding: 0; margin: 4px 0; font-weight: 600; }
+  .autour-ici ul.autour-lignes li { padding: 4px 0; }
+  .autour-ici .autour-lien { margin: 4px 0; }
+  .autour-ici .autour-lien a { display: inline-flex; align-items: center; min-height: 24px; font-weight: 800; color: var(--texte-page); }
+  .autour-ici .aide { margin: 4px 0 0; }
   /* Tuiles : relief au toucher et au survol (jamais sous « Réduire les animations »). */
   .tuile { transition: transform 0.15s ease, box-shadow 0.15s ease; }
   .tuile:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgb(26 61 43 / 0.14); }
@@ -400,16 +503,36 @@
   .mel-accueil::before { content: "👩‍💼" / ""; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; font-size: 24px; background: color-mix(in srgb, var(--entete, #2d6a4f) 12%, var(--tuile-fond)); }
   .mel-accueil p { margin: 0; padding: 10px 14px; border-radius: 4px 16px 16px 16px; background: color-mix(in srgb, var(--entete, #2d6a4f) 8%, var(--tuile-fond)); border: 1px solid color-mix(in srgb, var(--entete, #2d6a4f) 30%, transparent); }
   .ecran .mel-reponse { border: 1px solid color-mix(in srgb, var(--entete, #2d6a4f) 30%, transparent); border-left: 0.375rem solid var(--principale, #1f4d36); border-radius: 4px 16px 16px 16px; padding: 10px 14px; margin-top: 12px; }
-  #mel > h3 { margin: 18px 0 8px; }
-  #mel > ul { list-style: none; padding: 0; margin: 0; }
-  #mel > ul > li > details { margin: 0 0 8px; padding: 0 14px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 14px; background: var(--tuile-fond); box-shadow: 0 2px 8px rgb(26 61 43 / 0.06); }
+  /* Catégories de MEL (décision 0065) : tailles de l’arbre de MAT (css/mat.css, « MEL — Arbre de décision »), plancher 12 px. */
+  .mel-tree-title { margin: 0 0 12px; font-size: 0.82rem; font-weight: 800; color: var(--texte-page); }
+  .mel-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
+  #mel .mel-cat-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 15px 10px; min-height: 96px; border-radius: 16px; border: 2px solid color-mix(in srgb, var(--texte-doux) 60%, var(--tuile-fond)); background: var(--tuile-fond); color: var(--texte-page); font-size: 0.76rem; font-weight: 800; text-align: center; line-height: 1.2; box-shadow: 0 4px 14px rgb(26 61 43 / 0.06); }
+  #mel .mel-cat-btn:hover { border-color: var(--principale, #1f4d36); transform: translateY(-1px); }
+  .mel-cat-btn .ico { font-size: 1.5rem; }
+  .mel-sub { display: flex; flex-direction: column; gap: 7px; margin: 0 0 12px; }
+  .mel-sub[hidden] { display: none; }
+  .mel-sub-hdr { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 4px; border-radius: 12px; background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); }
+  .mel-sub-hdr h3 { flex: 1; margin: 0; font-size: 0.82rem; font-weight: 700; }
+  #mel .mel-sub-back { flex: none; padding: 4px 9px; border: none; border-radius: 6px; background: rgb(0 0 0 / 0.25); color: var(--sur-principale, #ffffff); font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+  #mel .mel-q-btn { display: flex; align-items: center; gap: 9px; width: 100%; padding: 12px 13px; border-radius: 13px; border: 1.5px solid color-mix(in srgb, var(--texte-doux) 60%, var(--tuile-fond)); background: var(--tuile-fond); color: var(--texte-page); font-size: 0.83rem; font-weight: 600; text-align: left; box-shadow: 0 2px 8px rgb(26 61 43 / 0.05); }
+  #mel .mel-q-btn:hover { border-color: var(--principale, #1f4d36); transform: translateY(-1px); }
+  .mel-q-btn .q-ico { flex: none; font-size: 1.05rem; }
+  #mel .mel-q-btn.mel-autre { border-style: dashed; color: var(--texte-doux); }
+  .mel-direct-answer { margin-top: 4px; padding: 13px 14px; border-radius: 11px; border-left: 3px solid var(--principale, #1f4d36); background: color-mix(in srgb, var(--entete, #2d6a4f) 8%, var(--tuile-fond)); font-size: 0.84rem; line-height: 1.6; }
+  .mel-direct-answer .da-label { display: block; margin-bottom: 6px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--texte-page); }
+  .ecran .mel-direct-answer .mel-reponse { margin: 0; padding: 0; border: none; white-space: pre-line; }
+  #mel .mel-open-chat-btn { width: 100%; margin-top: 10px; padding: 11px; border: none; border-radius: 9px; background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); font-size: 0.84rem; font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) { #mel :is(.mel-cat-btn, .mel-q-btn):hover { transform: none; } }
+  #mel .mel-niveau1 > h3 { margin: 18px 0 8px; }
+  #mel .mel-niveau1 > ul { list-style: none; padding: 0; margin: 0; }
+  #mel .mel-niveau1 > ul > li > details { margin: 0 0 8px; padding: 0 14px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 14px; background: var(--tuile-fond); box-shadow: 0 2px 8px rgb(26 61 43 / 0.06); }
   #mel details summary { min-height: 44px; display: flex; align-items: center; font-weight: 800; cursor: pointer; }
   #mel details ul { padding-left: 16px; }
   ul.communes { display: grid; gap: 8px; }
   ul.communes li { padding: 8px 14px; border: 1px solid rgb(0 0 0 / 0.06); border-radius: 16px; background: var(--tuile-fond); box-shadow: 0 2px 10px rgb(26 61 43 / 0.07); }
   ul.communes li[aria-current] { border: 2px solid var(--principale, #1f4d36); }
   ul.communes li .nom::before { content: "📍" / ""; margin-right: 8px; }
-  :root[data-contraste="eleve"] :is(.mel-carte, #mel > ul > li > details, #dechets details.site-replie, ul.communes li, .etat-vide) { border: 2px solid var(--texte-page); }
+  :root[data-contraste="eleve"] :is(.mel-carte, #mel .mel-niveau1 > ul > li > details, #mel .mel-cat-btn, #mel .mel-q-btn, #dechets details.site-replie, details.secteur-annuaire, ul.communes li, .etat-vide) { border: 2px solid var(--texte-page); }
   /* Écrans en panneau plein écran, comme MAT (.ov / .panel, décision 0052) : voile
      sur la page, panneau qui monte du bas (520 px au plus, centré), en-tête collant,
      croix de fermeture (le lien « Retour à l’accueil », nom accessible inchangé).
@@ -437,30 +560,35 @@
   :root[data-contraste="eleve"] .tuile-libelle { font-weight: 900; }
   :root[data-contraste="eleve"] .tuile-mel { background: var(--tuile-fond); color: var(--texte-page); }
   :root[data-contraste="eleve"] .tuile-mel .tuile-libelle, :root[data-contraste="eleve"] .tuile-mel .tuile-sous-titre { color: var(--texte-page); }
-  :root[data-cibles="grandes"] .tuile { min-height: 5.5rem; padding: 1.125rem 0.875rem; }
+  :root[data-cibles="grandes"] .tuile { min-height: 6.5rem; padding: 1.125rem 0.875rem; }
   :root[data-cibles="grandes"] .tuile-icone { width: 3.25rem; height: 3.25rem; font-size: 1.75rem; }
   :root[data-cibles="grandes"] button, :root[data-cibles="grandes"] .retour a { min-height: 3.5rem; }
   :root[data-interligne="large"] p, :root[data-interligne="large"] li, :root[data-interligne="large"] dd, :root[data-interligne="large"] .tuile-sous-titre { line-height: 1.9; }
   :root[data-entete="masque"] .entete-haut { display: none; }
   :root[data-encarts="masques"] .cartes { display: none; }
   :root[data-encarts="masques"] .outils { margin-top: 0; }
-  #personnalisation { width: 36rem; }
-  .apercu { padding: 0.75rem 1rem; border-radius: 0.75rem; border: 1px solid var(--carte-bord); }
-  .option { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.75rem; line-height: 1.4; padding: 0.75rem 1rem; margin: 0 0 0.625rem; border: 1px solid var(--carte-bord); border-radius: 0.875rem; cursor: pointer; }
+  /* Au format de MAT (#ov-accessibilite, .acc-option) : panneau crème, réglages en
+     cartes blanches bordées, aperçu teinté — et non plus blanc sur blanc. */
+  .apercu { margin: 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--principale, #1f4d36) 12%, var(--tuile-fond)); color: var(--texte-page); font-size: 0.84rem; line-height: 1.6; }
+  .perso-note { margin: 0 0 6px; font-size: 0.75rem; color: var(--texte-doux); }
+  #personnalisation form { display: flex; flex-direction: column; gap: 10px; }
+  .option { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.75rem; line-height: 1.4; padding: 14px 16px; margin: 0; border: 1px solid rgb(0 0 0 / 0.07); border-radius: 14px; background: var(--tuile-fond); color: var(--texte-page); box-shadow: 0 2px 8px rgb(26 61 43 / 0.05); cursor: pointer; }
   .option-texte { display: flex; flex-direction: column; }
-  .option-titre { font-weight: 800; }
-  .option-detail { color: inherit; opacity: 0.9; }
+  .option-titre { font-size: 0.84rem; font-weight: 800; }
+  .option-detail { margin-top: 2px; font-size: 0.75rem; color: var(--texte-doux); }
   .option input, .choix input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .interrupteur { flex: none; position: relative; width: 3.25rem; height: 1.875rem; border-radius: 999px; background: #767676; transition: background 0.2s; }
   .interrupteur::after { content: ''; position: absolute; top: 0.1875rem; left: 0.1875rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #ffffff; transition: transform 0.2s; }
   .option input:checked ~ .interrupteur { background: var(--principale, #1f4d36); }
   .option input:checked ~ .interrupteur::after { transform: translateX(1.375rem); }
-  .option:has(input:focus-visible), .choix label:has(input:focus-visible) { outline: 3px solid var(--carte-texte); outline-offset: 2px; }
-  .choix { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; border-radius: 0.875rem; }
-  .choix legend { float: left; width: 100%; margin-bottom: 0.5rem; }
-  .choix label { position: relative; display: inline-grid; place-items: center; min-width: 3.25rem; min-height: 2.75rem; line-height: 1; padding: 0 0.75rem; border: 2px solid var(--carte-bord); border-radius: 0.75rem; font-weight: 900; font-size: 1.125rem; cursor: pointer; }
+  .option:has(input:focus-visible), .choix label:has(input:focus-visible) { outline: 3px solid var(--texte-page); outline-offset: 2px; }
+  .choix { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 14px 16px; border: 1px solid rgb(0 0 0 / 0.07); border-radius: 14px; background: var(--tuile-fond); color: var(--texte-page); box-shadow: 0 2px 8px rgb(26 61 43 / 0.05); }
+  .choix legend { float: left; width: 100%; margin-bottom: 0.5rem; padding: 0; font-size: 0.84rem; font-weight: 800; }
+  .choix label { position: relative; display: inline-grid; place-items: center; min-width: 3.25rem; min-height: 2.75rem; line-height: 1; padding: 0 0.75rem; border: 2px solid var(--carte-bord); border-radius: 10px; background: var(--page); color: var(--texte-page); font-weight: 800; font-size: 1rem; cursor: pointer; }
   .choix label:has(input:checked) { background: var(--principale, #1f4d36); border-color: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); }
-  .actions { display: flex; justify-content: space-between; gap: 0.75rem; }
+  .actions { display: flex; justify-content: center; gap: 0.75rem; margin: 6px 0 0; }
+  :root[data-theme="sombre"] :is(.option, #personnalisation .choix) { border-color: rgb(255 255 255 / 0.12); }
+  :root[data-contraste="eleve"] :is(.option, #personnalisation .choix) { border: 2px solid var(--texte-page); }
   .ecouter { margin-top: 0.5rem; }
   /* Guide « Je viens d’emménager » (MAT) : check-list cochable, gardée sur le téléphone. */
   .guide-entete { padding: 0.875rem 1rem; border-radius: 0.875rem; background: color-mix(in srgb, var(--principale, #1f4d36) 10%, var(--tuile-fond)); }
@@ -483,14 +611,228 @@
   .puce { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.875rem; border-radius: 999px; border: 1px solid var(--principale, #1f4d36); color: inherit; font-weight: 800; text-decoration: none; }
   .guide-pied { margin-top: 1.5rem; text-align: center; }
   @media (min-width: 1024px) { .cartes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  /* ── Version bureau (≥ 1024 px), recopiée de MAT (css/mat-desktop.css) —
+     décision 0074. Les blocs .d-* n’existent qu’au bureau ; l’entête et les
+     tuiles du téléphone, eux, disparaissent au-dessus de 1024 px (MAT masque
+     .header et .content). Écarts avec MAT, tous deux voulus :
+     • les couleurs : le vert de Mézières (--forest, --leaf, --mist) devient la
+       couleur de la commune (palette fermée, décision 0011) ;
+     • le plancher de texte de 12 px (décision 0045) : MAT descend à 9 px au
+       bureau (.58rem), on remonte tout ce qui passait dessous à .75rem. */
+  .d-entete, .d-main-grid, .d-rando-banner { display: none; }
+  :root { --d-fonce: color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000); --d-feuille: var(--entete, #2d6a4f);
+    --d-brume: color-mix(in srgb, var(--entete, #2d6a4f) 16%, #ffffff); --d-bord: color-mix(in srgb, var(--entete, #2d6a4f) 12%, #ffffff);
+    --d-titre: var(--d-fonce); --d-carte: #ffffff; --d-ligne: #f0f0f0; }
+  :root[data-theme="sombre"] { --d-titre: #f1f5f9; --d-carte: #1e293b; --d-brume: #2d3748; --d-bord: rgb(255 255 255 / 0.08); --d-ligne: rgb(255 255 255 / 0.08); }
+  :root[data-contraste="eleve"] { --d-bord: var(--texte-page); --d-titre: var(--texte-page); }
+  /* Bordure d’un bouton : ≥ 1,5:1 sur la barre (décision 0050), dans chaque thème. */
+  :root { --d-bouton-bord: color-mix(in srgb, var(--entete, #2d6a4f) 60%, #ffffff); }
+  :root[data-theme="sombre"] { --d-bouton-bord: rgb(255 255 255 / 0.4); }
+  :root[data-contraste="eleve"] { --d-bouton-bord: var(--texte-page); }
+  @media (min-width: 1024px) {
+    .entete, .accueil > .rubriques { display: none; }
+    main { max-width: none; padding: 0 0 1rem; }
+    .accueil > .bandeau { max-width: 1400px; margin-inline: auto; box-sizing: border-box; }
+    .d-entete { display: block; }
+    /* NAV — collante, comme MAT. */
+    .d-nav { position: sticky; top: 0; z-index: 100; background: var(--d-carte); border-bottom: 2px solid var(--d-bord); box-shadow: 0 2px 8px rgb(26 61 43 / 0.08); padding: 0 32px; }
+    .d-nav-inner { display: flex; align-items: center; justify-content: space-between; max-width: 1400px; margin: 0 auto; min-height: 70px; padding: 6px 0; gap: 12px; }
+    .d-nav-logo { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .d-nav-img { width: 34px; height: 34px; border-radius: 8px; object-fit: contain; }
+    .d-nav-title { font-size: 0.95rem; font-weight: 900; color: var(--d-titre); }
+    .d-nav-links { display: flex; gap: 2px; flex-wrap: wrap; }
+    .d-nav-links a, .d-btn-primary, .d-btn-sec, .d-nav-urgence, .d-nav-acc, .d-signal-grid a, .d-bouton-plein, .d-mel-cta-btn, .d-suivi-btn, .d-mairie-actions a { gap: 5px; }
+    .d-nav-links a { color: var(--d-titre); font-size: 0.85rem; font-weight: 800; padding: 8px 12px; border-radius: 10px; text-decoration: none; display: inline-flex; align-items: center; }
+    .d-nav-links a:hover { background: var(--d-brume); }
+    .d-nav-tools { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    /* Urgences : le dégradé rouge du téléphone (blanc sur #b91c1c → 6,4:1). */
+    .d-nav-urgence, .d-nav-acc { display: inline-flex; align-items: center; }
+    .d-nav-urgence { background: linear-gradient(135deg, #b91c1c, #dc2626); border: none; border-radius: 10px; padding: 8px 14px; font-size: 0.75rem; font-weight: 900; color: #ffffff; box-shadow: 0 3px 10px rgb(185 28 28 / 0.4); }
+    .d-nav-acc { background: var(--d-brume); border: 1px solid var(--d-bouton-bord); border-radius: 10px; padding: 7px 12px; font-size: 0.75rem; font-weight: 800; color: var(--d-titre); }
+    /* HERO. ⛔ CONTRASTE (RGAA 3.2), repris de MAT : le fond déclaré n’est jamais
+       vu (la photo le recouvre) ; c’est la couleur du PIRE cas réel — le voile
+       à 0,78 sur un pixel blanc assombri par le filtre — pour que les contrôles
+       mesurent la vérité. Le voile est calculé pour ce pire cas, pas pour la
+       photo du jour : la mairie peut en changer à tout moment. Ne pas alléger. */
+    .d-hero { display: block; position: relative; height: 340px; overflow: hidden; color: #ffffff; background: color-mix(in srgb, var(--d-fonce) 78%, #d1d1d1); }
+    .d-hero-sans-photo { background: linear-gradient(160deg, var(--d-fonce) 0%, var(--d-feuille) 100%); }
+    .d-hero-bg { position: absolute; inset: 0; }
+    .d-hero-bg img { width: 100%; height: 100%; object-fit: cover; object-position: center 35%; filter: brightness(0.82); }
+    .d-hero-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--d-fonce) 78%, transparent) 0%, color-mix(in srgb, var(--d-fonce) 78%, transparent) 46%, color-mix(in srgb, var(--d-fonce) 30%, transparent) 74%, color-mix(in srgb, var(--d-fonce) 10%, transparent) 100%); }
+    .d-hero-inner { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 0 32px; height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 32px; }
+    .d-hero-text { flex: 1; max-width: 560px; }
+    .d-hero-badge { display: inline-flex; align-items: center; gap: 6px; background: rgb(0 0 0 / 0.18); border: 1px solid rgb(255 255 255 / 0.25); border-radius: 20px; padding: 5px 12px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 14px; }
+    .d-hero-title { font-family: Georgia, 'Times New Roman', serif; font-size: 2.6rem; font-weight: 700; margin: 0 0 12px; line-height: 1.1; text-shadow: 0 2px 12px rgb(0 0 0 / 0.3); }
+    .d-hero-title em { font-style: italic; color: #a7f3d0; }
+    .d-hero-desc { font-size: 0.88rem; line-height: 1.6; margin: 0 0 20px; }
+    .d-hero-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+    .d-btn-primary, .d-btn-sec { display: inline-flex; align-items: center; border-radius: 12px; padding: 11px 20px; font-size: 0.84rem; font-weight: 800; text-decoration: none; color: #ffffff; }
+    .d-btn-primary { background: linear-gradient(135deg, var(--d-feuille), var(--d-fonce)); box-shadow: 0 4px 14px rgb(26 61 43 / 0.4); }
+    .d-btn-sec { background: rgb(0 0 0 / 0.25); border: 1px solid rgb(255 255 255 / 0.35); }
+    /* Carte météo : à droite, là où le voile s’éclaircit. ⛔ Écart avec MAT
+       (blanc à 18 % sur la photo) : son fond est sombre et assez couvrant pour
+       que le blanc reste lisible sur la photo la plus claire. */
+    .d-meteo-card { flex-shrink: 0; width: 220px; display: block; box-sizing: border-box; background: color-mix(in srgb, var(--d-fonce) 72%, transparent); backdrop-filter: blur(10px); border: 2px solid rgb(255 255 255 / 0.4); border-radius: 18px; padding: 16px; color: #ffffff; text-decoration: none; box-shadow: 0 4px 18px rgb(0 0 0 / 0.2); }
+    .d-meteo-label { font-size: 0.75rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .d-meteo-click-hint { text-transform: none; letter-spacing: 0; font-weight: 700; }
+    .d-meteo-ico { display: block; font-size: 2.2rem; line-height: 1; margin-bottom: 6px; }
+    .d-meteo-temp { display: block; font-size: 2.4rem; font-weight: 900; line-height: 1; margin-bottom: 4px; }
+    .d-meteo-desc { display: block; font-size: 0.78rem; }
+    .d-meteo-temp.indispo { font-size: 1.1rem; }
+    .d-meteo-row { display: flex; justify-content: space-between; font-size: 0.75rem; padding: 5px 0 0; margin-top: 8px; border-top: 1px solid rgb(255 255 255 / 0.2); }
+    .d-meteo-row[hidden] { display: none; }
+    /* TROIS COLONNES (MAT) : sans fond, donc ce qu’on voit d’une colonne est la
+       hauteur de son contenu — l’écart se mesure (tests/e2e/bureau.test.js). */
+    .d-main-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; max-width: 1400px; margin: 24px auto; padding: 0 32px; box-sizing: border-box; }
+    .d-col { min-width: 0; }
+    .d-col-titre { font-size: 0.75rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.09em; color: var(--texte-doux); background: var(--page); padding: 0 4px 8px; border-bottom: 2px solid var(--d-brume); margin: 0 0 14px; }
+    .d-card { background: var(--d-carte); border-radius: 18px; border: 1px solid var(--d-bord); overflow: hidden; margin-bottom: 16px; box-shadow: 0 2px 8px rgb(26 61 43 / 0.05); }
+    .d-card-hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--d-ligne); }
+    .d-card-hdr h3 { margin: 0; font-size: 0.82rem; font-weight: 900; color: var(--d-titre); }
+    /* ⛔ WCAG 2.5.8 (MAT) : la marge négative compense le padding, 24 px sans déplacer le libellé. */
+    .d-card-hdr a { color: var(--texte-doux); font-size: 0.75rem; font-weight: 800; padding: 5px 6px; margin: -5px -6px; text-decoration: none; }
+    .d-card-hdr a:hover { text-decoration: underline; }
+    .d-card-body { padding: 12px 16px; }
+    .d-loading, .d-vide { font-size: 0.75rem; color: var(--texte-doux); padding: 8px 0; margin: 0; text-align: center; }
+    .d-texte { font-size: 0.78rem; line-height: 1.5; margin: 0 0 10px; }
+    .d-bouton-plein { display: flex; align-items: center; justify-content: center; background: var(--d-fonce); color: #ffffff; border-radius: 10px; padding: 8px; font-size: 0.76rem; font-weight: 800; text-decoration: none; }
+    /* Mairie : tableau de données (RGAA 5.4 à 5.7, comme MAT). */
+    .d-horaires { width: 100%; border-collapse: collapse; font-size: 0.75rem; margin: 0 0 10px; }
+    .d-horaires th, .d-horaires td { padding: 5px 8px; text-align: left; }
+    .d-horaires th { font-weight: 700; color: var(--texte-doux); }
+    .d-horaires tr:nth-child(even) { background: color-mix(in srgb, var(--d-brume) 40%, var(--d-carte)); }
+    .d-horaires tr.aujourdhui { background: var(--d-brume); }
+    .d-horaires tr.aujourdhui th, .d-horaires tr.aujourdhui td { color: var(--d-titre); font-weight: 900; }
+    .d-mairie-actions { display: flex; gap: 8px; }
+    .d-mairie-actions a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; background: var(--d-fonce); color: #ffffff; text-decoration: none; border-radius: 10px; padding: 9px 8px; font-size: 0.75rem; font-weight: 800; }
+    /* Bus et trains. */
+    .d-bus-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--d-ligne); font-size: 0.78rem; }
+    .d-bus-item:last-child { border-bottom: none; }
+    .d-bus-stop { font-weight: 700; color: var(--d-titre); min-width: 64px; }
+    .d-bus-dir { flex: 1; color: var(--texte-doux); font-weight: 600; }
+    .d-bus-time { font-weight: 900; color: var(--d-titre); background: var(--d-brume); border-radius: 6px; padding: 2px 8px; font-size: 0.76rem; white-space: nowrap; }
+    .d-bus-soon { background: #fef3c7; color: #92400e; }
+    /* Déchets. */
+    .d-dechet-nom { font-size: 0.82rem; font-weight: 800; color: var(--d-titre); margin: 0 0 4px; }
+    .d-dechet-etat { font-size: 0.78rem; margin: 0; }
+    /* Cartes « guide » (Je viens d’emménager, Mon village en 3D). */
+    .d-guide-card { display: flex; align-items: center; gap: 14px; background: var(--d-carte); border: 1px solid var(--d-bord); border-left: 4px solid var(--d-feuille); border-radius: 18px; padding: 16px 18px; margin-bottom: 16px; color: inherit; text-decoration: none; box-shadow: 0 2px 8px rgb(26 61 43 / 0.05); }
+    .d-guide-card:hover { box-shadow: 0 6px 18px rgb(26 61 43 / 0.12); }
+    .d-guide-ico { font-size: 1.8rem; flex-shrink: 0; line-height: 1; }
+    .d-guide-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .d-guide-title { font-size: 0.92rem; font-weight: 900; color: var(--d-titre); line-height: 1.25; }
+    .d-guide-sub { font-size: 0.75rem; color: var(--texte-doux); line-height: 1.45; }
+    .d-guide-arrow { font-size: 1.1rem; font-weight: 900; color: var(--d-titre); flex-shrink: 0; }
+    /* MEL. */
+    .d-mel-cta-panel { background: var(--d-carte); border-radius: 18px; border: 1px solid var(--d-bord); overflow: hidden; padding: 0 0 16px; margin-bottom: 20px; box-shadow: 0 2px 8px rgb(26 61 43 / 0.05); }
+    .d-mel-hdr { display: flex; align-items: center; gap: 10px; padding: 14px 16px; margin-bottom: 12px; background: var(--d-brume); border-bottom: 1px solid var(--d-bord); }
+    .d-mel-img { width: 38px; height: 38px; display: grid; place-items: center; font-size: 1.6rem; border-radius: 10px; background: linear-gradient(135deg, #fff8e8, #ffe08a); }
+    .d-mel-name { font-size: 0.82rem; font-weight: 900; color: var(--d-titre); margin: 0; }
+    .d-mel-online { font-size: 0.75rem; font-weight: 700; color: #097552; margin-left: 6px; }
+    :root[data-theme="sombre"] .d-mel-online { color: #34d399; }
+    /* Thème bleu (par défaut, décision 0079) : la brume bleutée fait tomber #097552 sous 4,5:1. */
+    :root[data-theme="bleu"] .d-mel-online { color: #065f46; }
+    .d-mel-sub { font-size: 0.75rem; color: var(--texte-doux); margin: 1px 0 0; }
+    .d-mel-cta-btn { display: flex; align-items: center; justify-content: center; margin: 0 16px; background: linear-gradient(135deg, var(--d-fonce), var(--d-feuille)); color: #ffffff; border-radius: 12px; padding: 13px; font-size: 0.88rem; font-weight: 900; text-decoration: none; letter-spacing: 0.02em; }
+    /* Signalement rapide : les catégories de la commune (lues en base). */
+    .d-signal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 16px 0; }
+    .d-signal-grid a { display: flex; align-items: center; justify-content: center; text-align: center; background: var(--d-brume); border: 1px solid var(--d-bord); border-radius: 12px; padding: 12px 8px; font-size: 0.76rem; font-weight: 800; color: var(--d-titre); text-decoration: none; }
+    .d-signal-grid:empty { display: none; }
+    .d-suivi-btn { display: flex; justify-content: center; margin: 8px 16px 16px; padding: 7px 10px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; color: #1e40af; font-size: 0.75rem; text-decoration: none; }
+    :root[data-theme="sombre"] .d-suivi-btn { background: #1e293b; border-color: rgb(255 255 255 / 0.12); color: #93c5fd; }
+    /* Actualités. */
+    .d-actu-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--d-ligne); color: inherit; text-decoration: none; align-items: flex-start; }
+    .d-actu-item:last-child { border-bottom: none; }
+    .d-actu-img { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; flex-shrink: 0; background: var(--d-brume); }
+    .d-actu-body { flex: 1; min-width: 0; }
+    .d-actu-date { display: block; font-size: 0.75rem; color: var(--texte-doux); }
+    .d-actu-title { display: -webkit-box; font-size: 0.78rem; font-weight: 800; color: var(--d-titre); line-height: 1.3; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .d-actu-item:hover .d-actu-title { text-decoration: underline; }
+    .d-actu-excerpt { font-size: 0.75rem; color: var(--texte-doux); margin: 2px 0 0; line-height: 1.4; }
+    /* Prochain évènement. ⛔ Description plafonnée à trois lignes (ADR-0049 de
+       MAT : six paragraphes faisaient une carte plus haute qu’une colonne). */
+    .d-featured { display: block; background: linear-gradient(135deg, var(--d-fonce), var(--d-feuille)); border-radius: 18px; padding: 20px; color: #ffffff; text-decoration: none; position: relative; overflow: hidden; margin-bottom: 16px; }
+    .d-featured-badge { font-size: 0.75rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 10px; }
+    .d-featured-title { font-size: 1.1rem; font-weight: 900; line-height: 1.25; margin: 0 0 6px; }
+    .d-featured-meta, .d-featured-lieu { font-size: 0.75rem; margin: 0 0 8px; }
+    .d-featured-desc { font-size: 0.78rem; margin: 8px 0 0; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .d-featured-plus { font-size: 0.75rem; margin: 8px 0 0; }
+    /* Bandeau « Sorties locales » (MAT : .d-rando-banner, moitié « événements »). */
+    .d-rando-banner { display: block; background: linear-gradient(135deg, var(--d-fonce) 0%, var(--d-feuille) 60%, #4c1d95 100%); padding: 40px 32px; color: #ffffff; }
+    .d-rando-inner { max-width: 1400px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 32px; }
+    .d-events-left { flex: 1; min-width: 200px; }
+    .d-rando-badge { font-size: 0.75rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; margin: 0 0 10px; }
+    .d-rando-title { font-family: Georgia, 'Times New Roman', serif; font-size: 2rem; font-weight: 700; margin: 0 0 10px; line-height: 1.15; color: #ffffff; padding: 0; }
+    .d-rando-desc { font-size: 0.82rem; line-height: 1.6; margin: 0 0 20px; max-width: 40rem; }
+    .d-events-preview { width: 260px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0; }
+    .d-events-preview:empty { display: none; }
+    .d-event-card { background: rgb(0 0 0 / 0.28); border-radius: 12px; padding: 10px 12px; border: 1px solid rgb(255 255 255 / 0.2); }
+    .d-event-card-date { font-size: 0.75rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 4px; }
+    .d-event-card-title { font-size: 0.78rem; font-weight: 800; line-height: 1.3; margin: 0; }
+    .d-event-card-place { font-size: 0.75rem; margin: 2px 0 0; }
+    /* Pied de page : bande fine de MAT (.d-footer). */
+    footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px; padding: 5px 32px; margin-top: 0; }
+    footer ul { margin: 0; justify-content: flex-end; }
+  }
+  /* Écran d’ouverture (décision 0079, repris de MAT v4.132) : icône de la commune sur
+     carte blanche, fond de la couleur d’entête (bleu par défaut), halos « aurora » en
+     dégradés radiaux (pas de filter:blur, coûteux au chargement) ; seuls transform et
+     opacity bougent ; une fois par visite ; immobile sans animations. Ne capte aucun clic. */
+  .lancement { display: none; }
+  .js .lancement { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; overflow: hidden; pointer-events: none;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000), var(--entete, #2d6a4f)); color: #ffffff; transition: opacity 0.35s ease, visibility 0.35s ease; }
+  .js.sans-lancement .lancement, .lancement.fini { opacity: 0; visibility: hidden; }
+  .lancement-aurora { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; opacity: 0; animation: lancementAuroraIn 0.9s ease-out forwards, lancementAuroraDerive 7s ease-in-out infinite alternate; }
+  .lancement-aurora.a1 { left: -30vmax; top: -25vmax; background: radial-gradient(circle, rgb(56 160 255 / 0.55), rgb(56 160 255 / 0) 65%); }
+  .lancement-aurora.a2 { right: -32vmax; top: 20%; background: radial-gradient(circle, rgb(25 195 195 / 0.45), rgb(25 195 195 / 0) 65%); animation-delay: 0.1s, -2.5s; }
+  .lancement-aurora.a3 { left: -15vmax; bottom: -35vmax; background: radial-gradient(circle, rgb(110 200 120 / 0.35), rgb(110 200 120 / 0) 65%); animation-delay: 0.2s, -5s; }
+  .lancement-carte { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 20px; text-align: center; }
+  .lancement-icone { position: relative; width: 112px; height: 112px; border-radius: 28px; background: #ffffff; overflow: hidden; box-shadow: 0 10px 30px rgb(0 0 0 / 0.28); opacity: 0; animation: lancementApparition 0.7s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+  .lancement-icone img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .lancement-icone::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, rgb(255 255 255 / 0) 30%, rgb(140 200 255 / 0.75) 50%, rgb(255 255 255 / 0) 70%); transform: translateX(-150%); animation: lancementReflet 0.55s 0.5s ease-in-out forwards; }
+  .lancement-titre { font-family: 'Grape Nuts', cursive; font-size: 2rem; line-height: 1.1; opacity: 0; animation: lancementMontee 0.5s 0.45s ease-out forwards; }
+  @keyframes lancementApparition { from { opacity: 0; transform: scale(0.82); } to { opacity: 1; transform: none; } }
+  @keyframes lancementReflet { to { transform: translateX(150%); } }
+  @keyframes lancementMontee { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes lancementAuroraIn { to { opacity: 1; } }
+  @keyframes lancementAuroraDerive { from { transform: translate(0, 0) scale(1); } to { transform: translate(6vmax, -5vmax) scale(1.15); } }
+  @media (prefers-reduced-motion: reduce) {
+    .lancement-aurora, .lancement-icone, .lancement-titre { animation: none; opacity: 1; }
+    .lancement-icone::after { display: none; }
+  }
+  :root[data-animations="non"] :is(.lancement-aurora, .lancement-icone, .lancement-titre) { animation: none; opacity: 1; }
+  :root[data-animations="non"] .lancement-icone::after { display: none; }
 </style>
 <script>
   /* Personnalisation de l’habitant (décision 0031), appliquée avant l’affichage : aucun éclair de mauvais thème. */
   document.documentElement.classList.add('js');
+  /* Thème par défaut : bleu (demande du porteur, 20 décembre 2026, décision 0079) ;
+     « commune » rend la couleur de la commune. Garder en phase avec DEFAUTS_PERSO (public/coquille.js). */
+  document.documentElement.dataset.theme = 'bleu';
+  /* Écran d’ouverture une fois par visite (décision 0079) : déjà vu dans cet onglet ⇒ masqué avant l’affichage. */
+  try { if (sessionStorage.getItem('tav_lancement_vu')) document.documentElement.classList.add('sans-lancement'); else sessionStorage.setItem('tav_lancement_vu', '1'); } catch (e) { /* stockage indisponible : écran affiché */ }
   try { const p = JSON.parse(localStorage.getItem('tav_personnalisation') || '{}'); for (const k of ['theme', 'taille', 'animations', 'contraste', 'daltonien', 'cibles', 'interligne', 'lecture', 'entete', 'encarts']) if (p[k]) document.documentElement.dataset[k] = p[k]; } catch (e) { /* préférences indisponibles : réglages du téléphone */ }
+  /* Barre du téléphone accordée au thème (décision 0079) ; même règle dans public/coquille.js (barreDuTelephone). */
+  (function () { var m = document.querySelector('meta[name="theme-color"]'), t = document.documentElement.dataset.theme; if (!m) return; if (t === 'commune' && m.dataset.commune) m.content = m.dataset.commune; else if (t === 'sombre') m.content = '#121212'; })();
 </script>
 </head>
 <body>
+<div id="lancement" class="lancement" aria-hidden="true">
+<span class="lancement-aurora a1"></span><span class="lancement-aurora a2"></span><span class="lancement-aurora a3"></span>
+<div class="lancement-carte">
+<div class="lancement-icone"><img src="{{base}}icone.png" alt="" width="512" height="512"></div>
+<p class="lancement-titre">{{nom_app}}</p>
+</div>
+</div>
+<script>
+  /* Retiré dès la page chargée, au plus tôt 1 s après l’ouverture (animation finie). */
+  (function () {
+    var s = document.getElementById('lancement'), t0 = Date.now();
+    if (!s || document.documentElement.classList.contains('sans-lancement')) { if (s) s.remove(); return; }
+    function fin() { setTimeout(function () { s.classList.add('fini'); setTimeout(function () { s.remove(); }, 400); }, Math.max(0, 1000 - (Date.now() - t0))); }
+    if (document.readyState === 'complete') fin(); else window.addEventListener('load', fin);
+  })();
+</script>
 <aside id="bandeau-installation" aria-label="Installer l’application" hidden>
 <span class="ib-ico" aria-hidden="true">📲</span>
 <div class="ib-t"><p class="ib-title" id="ib-titre">Installez {{nom_court}} sur votre téléphone !</p><p class="ib-sub" id="ib-sous-titre">Accès rapide · Fonctionne hors ligne</p></div>
@@ -515,6 +857,8 @@
 <li><a class="carte carte-meteo" href="#meteo"><span class="carte-titre">Météo</span><span class="carte-principal" id="carte-meteo">Chargement…</span><span class="carte-detail" id="carte-meteo-detail"></span><span class="carte-picto" aria-hidden="true" id="carte-meteo-picto">🌡️</span></a></li>
 <li><a class="carte carte-dechets" href="#dechets"><span class="carte-titre">Déchets</span><span class="carte-principal" id="carte-dechets">Chargement…</span><span class="carte-detail" id="carte-dechets-detail"></span><span class="carte-picto" aria-hidden="true">♻️</span></a></li>
 <li><a class="carte carte-agenda" href="#agenda"><span class="carte-titre">Prochaine manifestation</span><span class="carte-principal" id="carte-agenda">Chargement…</span><span class="carte-detail" id="carte-agenda-detail"></span><span class="carte-picto" aria-hidden="true">📅</span></a></li>
+<li><a class="carte carte-bus" href="#transports"><span class="carte-titre">Bus et trains</span><span class="carte-principal" id="carte-bus">Chargement…</span><span class="carte-detail" id="carte-bus-detail"></span><span class="carte-picto" aria-hidden="true">🚌</span></a></li>
+<li><a class="carte carte-carburant" href="#carburants"><span class="carte-titre">Carburant</span><span class="carte-principal" id="carte-carburant">Chargement…</span><span class="carte-detail" id="carte-carburant-detail"></span><span class="carte-picto" aria-hidden="true">⛽</span></a></li>
 </ul>
 <div class="outils">
 <button type="button" class="bouton-urgences" id="ouvrir-urgences" aria-haspopup="dialog"><span aria-hidden="true">📞 </span>Urgences</button>
@@ -523,18 +867,26 @@
 </div>
 </section>
 </header>
+{{bureau_entete}}
 <main id="contenu">
 <div class="accueil">
-{{photo}}
-<section id="bandeau-territoire" class="bandeau" hidden></section>
+<section id="autour-ici" class="bandeau autour-ici" aria-labelledby="autour-ici-titre" hidden></section>
 {{grille}}
-<section id="notifications" hidden></section>
+{{bureau}}
 </div>
 <p class="retour"><a href="#" id="retour-accueil"><span aria-hidden="true">✕</span><span class="visually-hidden">{{retour}}</span></a></p>
 <div class="ecrans">
 <section id="actualites" class="ecran" aria-live="off"></section>
 <section id="agenda" class="ecran"></section>
 <section id="communes" class="ecran"></section>
+<section id="services" class="ecran"></section>
+<section id="associations" class="ecran"></section>
+<section id="entreprises" class="ecran"></section>
+<section id="conseil" class="ecran"></section>
+<section id="marches" class="ecran"></section>
+<section id="sorties" class="ecran"></section>
+<section id="carburants" class="ecran"></section>
+<section id="transports" class="ecran"></section>
 <section id="mairie" class="ecran">{{mairie}}</section>
 <section id="signaler" class="ecran"></section>
 <section id="mel" class="ecran"></section>
@@ -605,6 +957,10 @@
 {{urgences}}
 </div>
 </dialog>
+<dialog id="fiche-elu" class="panneau" aria-labelledby="fiche-elu-nom">
+<div class="panneau-entete"><span class="panneau-icone" aria-hidden="true">🏛️</span><h2 id="fiche-elu-titre">Conseil municipal</h2><button type="button" class="fermer panneau-fermer" aria-label="Fermer la fiche de l’élu">✕</button></div>
+<div class="panneau-corps"></div>
+</dialog>
 <dialog id="aide-installation" class="panneau" aria-labelledby="titre-installation">
 <div class="panneau-entete"><span class="panneau-icone" aria-hidden="true">📲</span><h2 id="titre-installation">Installer {{nom_court}}</h2><button type="button" class="fermer panneau-fermer" aria-label="Fermer">✕</button></div>
 <div class="panneau-corps">
@@ -613,10 +969,21 @@
 <section class="urg-bloc" data-plateforme="pc"><h3>Ordinateur</h3><ol><li>Dans <strong>Chrome</strong> ou <strong>Edge</strong>, cliquez sur l’icône d’installation dans la barre d’adresse.</li><li>Ou ouvrez le menu du navigateur puis cliquez sur <strong>Installer l’application</strong>.</li><li>Validez pour ajouter {{nom_court}} sur le bureau.</li></ol><p class="urg-detail"><strong>Firefox</strong> ne propose généralement pas l’installation.</p></section>
 </div>
 </dialog>
-<dialog id="personnalisation" aria-labelledby="titre-personnalisation">
-<h2 id="titre-personnalisation">Personnalisation</h2>
-<p>Ces réglages restent sur cet appareil.</p>
+<dialog id="proposer-notifs" class="panneau" aria-labelledby="titre-proposer-notifs" aria-describedby="detail-proposer-notifs">
+<div class="panneau-entete"><span class="panneau-icone" aria-hidden="true">🔔</span><h2 id="titre-proposer-notifs">{{nom_court}} est installée !</h2><button type="button" class="fermer panneau-fermer" aria-label="Fermer">✕</button></div>
+<div class="panneau-corps proposer-notifs">
+<button type="button" class="bouton-principal" data-action="activer"><span aria-hidden="true">🔔 </span>Activer les alertes</button>
+<p id="detail-proposer-notifs">Recevez les actualités de la commune et de l’intercommunalité directement sur votre téléphone. Vous pourrez changer d’avis dans « Personnalisation ».</p>
+<button type="button" class="lien-discret" data-action="plus-tard">Plus tard</button>
+<p role="status" class="aide"></p>
+</div>
+</dialog>
+<dialog id="personnalisation" class="panneau" aria-labelledby="titre-personnalisation">
+<div class="panneau-entete"><span class="panneau-icone" aria-hidden="true">♿</span><h2 id="titre-personnalisation">Personnalisation</h2><button type="button" class="fermer panneau-fermer" aria-label="Fermer">✕</button></div>
+<div class="panneau-corps">
 <p class="apercu" aria-hidden="true">Exemple de texte — <strong>{{nom_app}}</strong></p>
+<p class="perso-note">Ces réglages restent sur cet appareil.</p>
+<section id="notifications" class="perso-notifs" hidden></section>
 <form method="dialog">
 <fieldset class="choix"><legend><span aria-hidden="true">📏 </span>Taille du texte</legend>
 <label><input type="radio" name="taille" value=""><span aria-hidden="true">A</span><span class="visually-hidden">Normale</span></label>
@@ -629,15 +996,16 @@
 <label class="option"><span class="option-texte"><span class="option-titre"><span aria-hidden="true">↕️ </span>Espacement des lignes</span><span class="option-detail">Texte plus aéré, plus facile à lire</span></span><input type="checkbox" role="switch" name="interligne" value="large"><span class="interrupteur" aria-hidden="true"></span></label>
 <label class="option" id="option-lecture"><span class="option-texte"><span class="option-titre"><span aria-hidden="true">🔊 </span>Lecture vocale</span><span class="option-detail">Un bouton « Écouter » sur les actualités et les réponses de MEL</span></span><input type="checkbox" role="switch" name="lecture" value="oui"><span class="interrupteur" aria-hidden="true"></span></label>
 <fieldset class="choix"><legend><span aria-hidden="true">🎨 </span>Thème de couleur</legend>
-<label><input type="radio" name="theme" value=""><span aria-hidden="true">🏘️</span><span class="visually-hidden">Couleur de la commune</span></label>
+<label><input type="radio" name="theme" value="commune"><span aria-hidden="true">🏘️</span><span class="visually-hidden">Couleur de la commune</span></label>
 <label><input type="radio" name="theme" value="bleu"><span aria-hidden="true">🌊</span><span class="visually-hidden">Bleu</span></label>
 <label><input type="radio" name="theme" value="sombre"><span aria-hidden="true">🌙</span><span class="visually-hidden">Sombre</span></label>
 </fieldset>
 <label class="option"><span class="option-texte"><span class="option-titre"><span aria-hidden="true">📐 </span>Masquer l’en-tête</span><span class="option-detail">Retire la date, le titre et la version</span></span><input type="checkbox" role="switch" name="entete" value="masque"><span class="interrupteur" aria-hidden="true"></span></label>
 <label class="option"><span class="option-texte"><span class="option-titre"><span aria-hidden="true">🗺️ </span>Masquer les encarts</span><span class="option-detail">Retire les cartes Mairie, Météo, Déchets et Prochaine manifestation</span></span><input type="checkbox" role="switch" name="encarts" value="masques"><span class="interrupteur" aria-hidden="true"></span></label>
 <label class="option"><span class="option-texte"><span class="option-titre"><span aria-hidden="true">✨ </span>Animations du ciel</span><span class="option-detail">Météo et fêtes dans l’en-tête</span></span><input type="checkbox" role="switch" name="animations" value="non" data-inverse><span class="interrupteur" aria-hidden="true"></span></label>
-<p class="actions"><button type="button" id="reinitialiser">Réinitialiser</button><button type="submit">Fermer</button></p>
+<p class="actions"><button type="button" id="reinitialiser">Réinitialiser</button></p>
 </form>
+</div>
 </dialog>
 <script type="application/json" id="horaires-mairie">{{horaires_mairie}}</script>
 {{pied}}

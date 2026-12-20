@@ -11,6 +11,7 @@ test('annuaire : la mairie (pas la mairie déléguée), adresse physique, horair
   const { champs } = normaliserAnnuaire(ANNUAIRE);
   assert.equal(champs.adresse_mairie, '1 place de la Mairie, 99600 Fictive');
   assert.equal(champs.telephone, '01 00 00 00 01');
+  assert.equal(champs.site_internet, 'https://www.commune-fictive.invalid/');
   assert.equal(champs.email, 'mairie@essai.invalid');
   assert.deepEqual(champs.horaires, [
     { du: 'Lundi', au: 'Vendredi', plages: [{ debut: '08:30', fin: '12:00' }, { debut: '14:00', fin: '17:30' }], commentaire: null },
@@ -94,4 +95,11 @@ test('zone au point (T17) : adresse apicarto, partition gardée, réponse vide �
   assert.deepEqual(z, { code: 'UA', libelle: 'Zone urbaine ancienne', type: 'U', lien: 'https://essai.invalid/reglement-ua.pdf', partition: null });
   assert.equal(normaliserZone({ type: 'FeatureCollection', features: [] }), null);
   assert.throws(() => normaliserZone({}), /mal formée/);
+});
+
+test('RNE : une réponse sur plusieurs pages est refusée, jamais tronquée en silence', () => {
+  const ligne = { "Nom de l'élu": 'PETIT', "Prénom de l'élu": 'Léa', 'Libellé de la fonction': 'Maire' };
+  assert.throws(() => normaliserRne({ data: [ligne], links: { next: 'https://rne.essai.invalid/page/2' } }), /incomplète/);
+  assert.throws(() => normaliserRne({ data: [ligne], meta: { total: 29 } }), /incomplète/);
+  assert.equal(normaliserRne({ data: [ligne], links: { next: null }, meta: { total: 1 } }).champs.elus.length, 1);
 });

@@ -2,6 +2,7 @@
 // chaque manifestation dit sa commune et sa distance ; « Autour de nous »
 // filtre au rayon de la mairie et NOMME celles dont la distance est inconnue.
 // Rien d’un autre territoire ; axe sans violation, texte ≥ 12 px, cibles ≥ 24 px.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -33,7 +34,7 @@ before(async () => {
     await nettoyer(c);
     await c.query(`INSERT INTO territoire (id, siren, nom, fictif) VALUES ($1, '999000693', 'Val agenda', true), ($2, '999000694', 'Autre val agenda', true)
                    ON CONFLICT (id) DO NOTHING`, [T, T2]);
-    // B ≈ 7,5 km de A ; L ≈ 37 km (hors rayon de 20 km) ; E sans coordonnées.
+    // B ≈ 7,5 km de A ; L ≈ 37 km (hors rayon de 15 km) ; E sans coordonnées.
     await c.query(`INSERT INTO commune (id, territoire_id, code_insee, nom, slug, fictive, statut, latitude, longitude) VALUES
                      ($1, $6, '99696', 'Bourg A', 'bourg-a', true, 'active', 47.8, 1.8),
                      ($2, $6, '99697', 'Bourg B', 'bourg-b', true, 'active', 47.8, 1.9),
@@ -102,12 +103,12 @@ test('agenda : « Ma commune » puis tout le territoire, et « Autour de nous »
   assert.doesNotMatch(texte, /Bal de C/, 'autre territoire');
   assert.equal(await t.getByRole('button', { name: 'Tout le territoire' }).getAttribute('aria-pressed'), 'true');
   await mesurer(page, '#agenda');
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run('#agenda', { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), []);
 
-  // Autour de nous (20 km) : L sort (trop loin), E sort ET est nommée (distance inconnue).
-  await t.getByRole('button', { name: 'Autour de nous (20 km)' }).click();
+  // Autour de nous (15 km, rayon par défaut) : L sort (trop loin), E sort ET est nommée (distance inconnue).
+  await t.getByRole('button', { name: 'Autour de nous (15 km)' }).click();
   await t.getByText('3 manifestations à venir.', { exact: false }).waitFor();
   const autour = await t.innerText();
   assert.doesNotMatch(autour, /Fête de L/);

@@ -1,0 +1,107 @@
+[
+  {
+    "id": "beaugency-mardi",
+    "portee": { "epci": "200070183" },
+    "commune": "Beaugency",
+    "nom": "Marché du mardi",
+    "lieu": "Quartier Garambault",
+    "jours": [2],
+    "heure_debut": "08:00",
+    "heure_fin": "12:00",
+    "source": {
+      "libelle": "Office de tourisme des Terres du Val de Loire",
+      "url": "https://www.tourisme-terresduvaldeloire.fr/marches/",
+      "releve": "2026-12-13"
+    }
+  },
+  {
+    "id": "beaugency-mercredi",
+    "portee": { "epci": "200070183" },
+    "commune": "Beaugency",
+    "nom": "Marché du mercredi",
+    "lieu": "Place du Martroi",
+    "jours": [3],
+    "heure_debut": "07:00",
+    "heure_fin": "12:30",
+    "source": {
+      "libelle": "Office de tourisme des Terres du Val de Loire",
+      "url": "https://www.tourisme-terresduvaldeloire.fr/marches/",
+      "releve": "2026-12-13"
+    }
+  },
+  {
+    "id": "mareau-aux-pres-jeudi",
+    "portee": { "epci": "200070183" },
+    "commune": "Mareau-aux-Prés",
+    "nom": "Marché du jeudi",
+    "lieu": "Place de la Halle",
+    "jours": [4],
+    "heure_debut": "16:00",
+    "heure_fin": "19:00",
+    "source": {
+      "libelle": "Office de tourisme des Terres du Val de Loire",
+      "url": "https://www.tourisme-terresduvaldeloire.fr/marches/",
+      "releve": "2026-12-13"
+    }
+  },
+  {
+    "id": "ouzouer-le-marche-vendredi",
+    "portee": { "epci": "200070183" },
+    "commune": "Beauce la Romaine",
+    "nom": "Marché d’Ouzouer-le-Marché",
+    "lieu": "Ouzouer-le-Marché",
+    "jours": [5],
+    "heure_debut": "07:00",
+    "heure_fin": "12:30",
+    "source": {
+      "libelle": "Office de tourisme des Terres du Val de Loire",
+      "url": "https://www.tourisme-terresduvaldeloire.fr/marches/",
+      "releve": "2026-12-13"
+    }
+  },
+  {
+    "id": "beaugency-samedi",
+    "portee": { "epci": "200070183" },
+    "commune": "Beaugency",
+    "nom": "Marché du samedi",
+    "lieu": "Place du Martroi",
+    "jours": [6],
+    "heure_debut": "08:00",
+    "heure_fin": "13:00",
+    "source": {
+      "libelle": "Office de tourisme des Terres du Val de Loire",
+      "url": "https://www.tourisme-terresduvaldeloire.fr/marches/",
+      "releve": "2026-12-13"
+    }
+  },
+  {
+    "id": "clery-saint-andre-samedi",
+    "portee": { "epci": "200070183" },
+    "commune": "Cléry-Saint-André",
+    "nom": "Marché du samedi",
+    "lieu": "Parvis de la Basilique",
+    "jours": [6],
+    "heure_debut": "08:00",
+    "heure_fin": "12:30",
+    "source": {
+      "libelle": "Office de tourisme des Terres du Val de Loire",
+      "url": "https://www.tourisme-terresduvaldeloire.fr/marches/",
+      "releve": "2026-12-13"
+    }
+  },
+  {
+    "id": "meung-sur-loire-dimanche",
+    "portee": { "epci": "200070183" },
+    "commune": "Meung-sur-Loire",
+    "nom": "Marché du dimanche",
+    "lieu": "Place du Martroi",
+    "jours": [7],
+    "heure_debut": "08:00",
+    "heure_fin": "13:00",
+    "source": {
+      "libelle": "Office de tourisme des Terres du Val de Loire",
+      "url": "https://www.tourisme-terresduvaldeloire.fr/marches/",
+      "releve": "2026-12-13"
+    }
+  }
+]

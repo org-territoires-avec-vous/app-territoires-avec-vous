@@ -11,12 +11,18 @@ import { intervenir, journaliser } from '../lib/intervention.js';
 import { UUID } from '../lib/acces.js';
 import { interroger, ecrireFiche, presenterFiche } from '../lib/preremplissage.js';
 import { notifierPublication } from '../lib/push.js';
+import { prefixeTerritoire, demanderEnvoi, verifierEnvoi, RefusFichier, USAGES_TERRITOIRE } from '../lib/fichiers.js';
+import { lireMedias } from './publications.js';
+import { vueGenerale } from '../lib/vue-generale.js';
 
 const I = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'i18n', 'fr.json'), 'utf8')).invitation;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,253}\.[^\s@]+$/;
 const texte = (v, max) => (typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null);
 const contexteTerritoire = (a) => ({ role: 'admin_territoire', territoire: a.territoire_id, utilisateur: a.utilisateur_id });
 
+const SANS_STOCKAGE = { statut: 503, corps: { erreur: 'stockage des fichiers non configuré' } };
+const refusFichier = (e) => (e instanceof RefusFichier ? { statut: e.statut, corps: { erreur: e.message } } : Promise.reject(e));
+const HORS_USAGE = { statut: 400, corps: { erreur: `usage refusé pour l’intercommunalité (${USAGES_TERRITOIRE.join(', ')})` } };
 const ACTIVABLE = ['importee', 'suspendue'];
 
 // La commune, si elle est du territoire de l’admin (sinon null ⇒ 404).
@@ -29,6 +35,33 @@ function lireCommune(pool, admin, id) {
 const resume = ({ rapport }) => ({ sources: rapport.map((s) => ({ source: s.source, etat: s.etat })) });
 
 export const ROUTES_TERRITOIRE = [
+  {
+    // Adresse où les mairies transmettent les signalements qui relèvent de
+    // l’intercommunalité (T25). Vide : le bouton des mairies est grisé.
+    methode: 'get', chemin: '/api/admin/territoire/email-signalements',
+    roles: ['admin_territoire'],
+    traiter: (q, req) => q.query('SELECT email_signalements FROM territoire WHERE id = $1', [req.admin.territoire_id])
+      .then((r) => ({ email: r.rows[0]?.email_signalements ?? null })),
+  },
+  {
+    methode: 'put', chemin: '/api/admin/territoire/email-signalements',
+    roles: ['admin_territoire'],
+    executer: async (req, { pool }) => {
+      const v = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+      if (v && (!EMAIL.test(v) || v.length > 254)) return { statut: 400, corps: { erreur: 'adresse e-mail invalide' } };
+      return withContext(pool, contexteTerritoire(req.admin), async (q) => {
+        await q.query('SELECT app.regler_email_signalements($1)', [v]);
+        await journaliser(q, req.admin, null, { action: 'territoire.email_signalements', detail: { email: v || null } });
+        return { statut: 200, corps: { email: v || null } };
+      });
+    },
+  },
+  {
+    // Vue générale du territoire : les chiffres de chaque commune et leurs totaux.
+    methode: 'get', chemin: '/api/admin/territoire/tableau',
+    roles: ['admin_territoire'],
+    traiter: (q) => vueGenerale(q),
+  },
   {
     methode: 'get', chemin: '/api/admin/territoire/communes',
     roles: ['admin_territoire'],
@@ -127,8 +160,47 @@ export const ROUTES_TERRITOIRE = [
     },
   },
   {
+    // Photos et vidéo des actualités de l’intercommunalité (décision 0041) :
+    // même chemin que les communes (URL présignée, objet relu), rangées sous
+    // t/{siren}/territoire/, sans commune.
+    methode: 'post', chemin: '/api/admin/territoire/fichiers/envoi',
+    roles: ['admin_territoire'],
+    executer: async (req, { pool, stockage }) => {
+      if (!stockage) return SANS_STOCKAGE;
+      if (!USAGES_TERRITOIRE.includes(req.body.usage)) return HORS_USAGE;
+      const prefixe = await withContext(pool, contexteTerritoire(req.admin), (q) => prefixeTerritoire(q, req.admin.territoire_id));
+      try {
+        return { statut: 200, corps: demanderEnvoi(stockage, prefixe, req.body) };
+      } catch (e) { return refusFichier(e); }
+    },
+  },
+  {
+    methode: 'post', chemin: '/api/admin/territoire/fichiers/confirmer',
+    roles: ['admin_territoire'],
+    executer: async (req, { pool, stockage }) => {
+      if (!stockage) return SANS_STOCKAGE;
+      const ctx = contexteTerritoire(req.admin);
+      const prefixe = await withContext(pool, ctx, (q) => prefixeTerritoire(q, req.admin.territoire_id));
+      let f;
+      try {
+        f = await verifierEnvoi(stockage, prefixe, req.body.cle);
+      } catch (e) { return refusFichier(e); }
+      if (!USAGES_TERRITOIRE.includes(f.usage)) return HORS_USAGE;
+      const alt = typeof req.body.texte_alt === 'string' ? req.body.texte_alt.trim().slice(0, 300) || null : null;
+      return withContext(pool, ctx, async (q) => {
+        const { rows: [m] } = await q.query(
+          `INSERT INTO media (territoire_id, commune_id, cle_objet, type_mime, taille_octets, prive, texte_alt)
+           VALUES ($1, NULL, $2, $3, $4, $5, $6) ON CONFLICT (cle_objet) DO NOTHING RETURNING id`,
+          [req.admin.territoire_id, req.body.cle, f.type, f.taille, f.prive, alt],
+        );
+        return m ? { statut: 201, corps: { id: m.id, ...f } } : { statut: 409, corps: { erreur: 'déjà enregistré' } };
+      });
+    },
+  },
+  {
     // Publier dans le canal « Territoire » (BF-02, décision 0012) : toujours
     // canal territoire, jamais le fil d’une commune ; sans cible = toutes les communes.
+    // Photos et vidéo comme une commune (décision 0041) : médias de l’intercommunalité seulement.
     methode: 'post', chemin: '/api/admin/territoire/publications',
     roles: ['admin_territoire'],
     executer: async (req, { pool, envoyerPush }) => {
@@ -140,11 +212,28 @@ export const ROUTES_TERRITOIRE = [
       if (!titre || !corps || !type || !Array.isArray(communes) || communes.length > 100 || !communes.every((x) => UUID.test(x))) {
         return { statut: 400, corps: { erreur: 'titre, corps et communes (identifiants) attendus' } };
       }
+      const { photos, video, erreurs } = lireMedias(b);
+      // Date et lieu : un événement, ou une actualité « ajoutée aussi à l’agenda ».
+      const debut = b.debut ? new Date(b.debut) : null;
+      const lieu = typeof b.lieu === 'string' && b.lieu.trim() ? b.lieu.trim().slice(0, 300) : null;
+      const agenda = type === 'actualite' && b.agenda === true;
+      if (debut && Number.isNaN(debut.getTime())) erreurs.push('date illisible');
+      if ((type === 'evenement' || agenda) && !debut) erreurs.push(agenda ? 'une actualité ajoutée à l’agenda a une date' : 'un événement a une date de début');
+      if (erreurs.length) return { statut: 400, corps: { erreur: erreurs.join(' ; ') } };
       const r = await withContext(pool, contexteTerritoire(req.admin), async (q) => {
+        // Médias publics de l’intercommunalité (sans commune) : ni ceux d’une
+        // commune, ni une vidéo glissée parmi les photos.
+        const aLui = 'commune_id IS NULL AND territoire_id = $2 AND NOT prive';
+        if (photos.length && (await q.query(`SELECT 1 FROM media WHERE id = ANY($1) AND ${aLui} AND type_mime LIKE 'image/%'`, [photos, req.admin.territoire_id])).rowCount !== new Set(photos).size) {
+          throw Object.assign(new Error('photo ou vidéo inconnue ou privée'), { statut: 400 });
+        }
+        if (video && !(await q.query(`SELECT 1 FROM media WHERE id = $1 AND ${aLui} AND type_mime = 'video/mp4'`, [video, req.admin.territoire_id])).rowCount) {
+          throw Object.assign(new Error('photo ou vidéo inconnue ou privée'), { statut: 400 });
+        }
         const { rows: [p] } = await q.query(
-          `INSERT INTO publication (territoire_id, canal, type, titre, corps, statut, publie_le, notifier, auteur_id)
-           VALUES ($1, 'territoire', $2, $3, $4, 'publiee', now(), $5, $6) RETURNING id`,
-          [req.admin.territoire_id, type, titre, corps, b.notifier === true, req.admin.utilisateur_id],
+          `INSERT INTO publication (territoire_id, canal, type, titre, corps, statut, publie_le, notifier, auteur_id, photos, video_media, video_accessible, debut, lieu, agenda)
+           VALUES ($1, 'territoire', $2, $3, $4, 'publiee', now(), $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+          [req.admin.territoire_id, type, titre, corps, b.notifier === true, req.admin.utilisateur_id, photos, video, video !== null, debut, lieu, agenda],
         );
         if (communes.length) {
           const { rowCount } = await q.query('SELECT 1 FROM commune WHERE id = ANY($1)', [communes]);

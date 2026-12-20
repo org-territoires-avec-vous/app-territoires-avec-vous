@@ -26,7 +26,9 @@ const ADMINS = {
 
 // Service push simulé : enregistre les envois ; un endpoint « expire » répond 410.
 const envois = [];
+let refuser = false; // le service push refuse tout (clé VAPID rejetée…)
 const envoyerPush = async (a, charge) => {
+  if (refuser) throw Object.assign(new Error('Received unexpected response code'), { statusCode: 403, body: 'BadJwtToken' });
   if (a.endpoint.includes('expire')) throw Object.assign(new Error('Gone'), { statusCode: 410 });
   envois.push({ endpoint: a.endpoint, id: charge.id });
 };
@@ -38,6 +40,7 @@ let pool; let serveur; let port;
 async function nettoyer(c) {
   await c.query('DELETE FROM publication WHERE territoire_id = ANY($1)', [[T1, T2]]);
   await c.query('DELETE FROM push_abonnement WHERE territoire_id = ANY($1)', [[T1, T2]]);
+  await c.query('DELETE FROM statistique_jour WHERE territoire_id = ANY($1)', [[T1, T2]]);
   await c.query('DELETE FROM commune_preference WHERE territoire_id = ANY($1)', [[T1, T2]]);
   await c.query('DELETE FROM domaine WHERE territoire_id = ANY($1)', [[T1, T2]]);
 }
@@ -136,7 +139,7 @@ test('abonnements : séparés, validés, et rattachés à une seule commune', op
 test('notification de A : abonnés « Ma commune » de A seulement ; 410 ⇒ echec_le, sans suppression', opts, async () => {
   envois.length = 0;
   const p = await admin('A', '/api/admin/publications', { titre: 'Alerte voirie', corps: 'X', notifier: true });
-  assert.deepEqual(p.corps.notification, { envoyes: 1, expires: 1, erreurs: 0 });
+  assert.deepEqual(p.corps.notification, { abonnes: 2, envoyes: 1, expires: 1, erreurs: 0 });
   assert.deepEqual(envois.map((e) => e.endpoint), ['https://push.essai.invalid/a-commune']);
   const expire = await enSuperAdmin(url, (c) => c.query(`SELECT echec_le FROM push_abonnement WHERE endpoint LIKE '%a-expire'`).then((r) => r.rows));
   assert.equal(expire.length, 1, 'abonnement conservé');
@@ -145,6 +148,19 @@ test('notification de A : abonnés « Ma commune » de A seulement ; 410 ⇒ ech
   await habitant('a', 'api/push/abonnement', { endpoint: 'https://push.essai.invalid/a-expire', keys: { p256dh: 'BCle', auth: 'auth' }, ma_commune: true, mon_territoire: true });
   const re = await enSuperAdmin(url, (c) => c.query(`SELECT echec_le FROM push_abonnement WHERE endpoint LIKE '%a-expire'`).then((r) => r.rows[0]));
   assert.equal(re.echec_le, null);
+});
+
+// Un refus du service push n’est pas « aucun abonné » : la console doit le dire,
+// avec la raison (signalé en recette, 19 décembre 2026).
+test('service push qui refuse : abonnés comptés, refus et raison rendus', opts, async () => {
+  refuser = true;
+  try {
+    const p = await admin('A', '/api/admin/publications', { titre: 'Refus', corps: 'X', notifier: true });
+    assert.equal(p.corps.notification.envoyes, 0);
+    assert.ok(p.corps.notification.abonnes >= 1);
+    assert.equal(p.corps.notification.erreurs, p.corps.notification.abonnes);
+    assert.equal(p.corps.notification.raison, 'HTTP 403 BadJwtToken');
+  } finally { refuser = false; }
 });
 
 test('canal du territoire : onglet distinct, ciblage, relais, abonnés « Mon territoire »', opts, async () => {
@@ -243,4 +259,66 @@ test('agenda iCal : importé, visible, non modifiable ; une panne ne retire rien
   await importerAgendas(pool, { fetch: fetchAgenda });
   const titres = (await habitant('a', 'api/agenda')).corps.evenements.filter((e) => e.importe).map((e) => e.titre);
   assert.deepEqual(titres, ['Concert de Noël']);
+});
+
+test('« J’aime » : +1 / −1 sans descendre sous 0 ; ni brouillon, ni autre territoire', opts, async () => {
+  const p = await admin('A', '/api/admin/publications', { titre: 'À aimer', corps: 'X' });
+  const aimer = (commune, id, aime) => habitant(commune, `api/publications/${id}/jaime`, { aime });
+  assert.deepEqual((await aimer('a', p.corps.id, true)).corps, { jaime: 1 });
+  assert.deepEqual((await aimer('b', p.corps.id, true)).corps, { jaime: 2 }, 'même territoire : aimable depuis B');
+  assert.deepEqual((await aimer('a', p.corps.id, false)).corps, { jaime: 1 });
+  await aimer('a', p.corps.id, false);
+  assert.deepEqual((await aimer('a', p.corps.id, false)).corps, { jaime: 0 }, 'jamais sous 0');
+  assert.equal((await aimer('c', p.corps.id, true)).status, 404, 'autre territoire');
+  const brouillon = await admin('A', '/api/admin/publications', { titre: 'Brouillon aimé', corps: 'X', brouillon: true });
+  assert.equal((await aimer('a', brouillon.corps.id, true)).status, 404);
+  assert.equal((await habitant('a', `api/publications/${p.corps.id}/jaime`, { aime: 'oui' })).status, 400);
+  await aimer('a', p.corps.id, true);
+  assert.equal((await habitant('a', 'api/publications')).corps.publications.find((x) => x.id === p.corps.id).jaime, 1);
+});
+
+test('« Ajouter aussi à l’agenda » : décoché par défaut, daté, dans l’agenda et dans celui du territoire', opts, async () => {
+  const debut = new Date(Date.now() + 2 * 86400_000).toISOString();
+  const simple = await admin('A', '/api/admin/publications', { titre: 'Actu simple', corps: 'X', debut });
+  const datee = await admin('A', '/api/admin/publications', { titre: 'Actu à l’agenda', corps: 'X', debut, agenda: true });
+  assert.equal(datee.status, 201);
+  assert.equal((await admin('A', '/api/admin/publications', { titre: 'Sans date', corps: 'X', agenda: true })).status, 400);
+  const agenda = (await habitant('a', 'api/agenda')).corps.evenements.map((e) => e.id);
+  assert.ok(agenda.includes(datee.corps.id) && !agenda.includes(simple.corps.id));
+  assert.ok(ids(await habitant('a', 'api/publications')).includes(datee.corps.id), 'reste une actualité');
+  const t = await admin('T', '/api/admin/territoire/publications', { titre: 'Actu interco à l’agenda', corps: 'X', debut, lieu: 'Salle', agenda: true });
+  assert.equal(t.status, 201);
+  assert.equal((await admin('T', '/api/admin/territoire/publications', { titre: 'Interco sans date', corps: 'X', agenda: true })).status, 400);
+  const territoire = (await habitant('b', 'api/agenda/territoire')).corps.evenements.map((e) => e.id);
+  assert.ok(territoire.includes(datee.corps.id) && territoire.includes(t.corps.id) && !territoire.includes(simple.corps.id));
+});
+
+test('vue générale : l’intercommunalité voit ses communes et leurs abonnés, jamais ceux d’un autre territoire', opts, async () => {
+  const avant = (await admin('T', '/api/admin/territoire/tableau')).corps;
+  const avantA = avant.communes.find((x) => x.nom === 'Pub A');
+  await enSuperAdmin(url, async (c) => {
+    await c.query(`INSERT INTO push_abonnement (territoire_id, commune_id, endpoint, cle_p256dh, cle_auth, ma_commune, mon_territoire) VALUES
+                     ($1, $2, 'https://push.essai.invalid/vg-a1', 'p', 'a', true, true), ($1, $2, 'https://push.essai.invalid/vg-a2', 'p', 'a', false, true),
+                     ($3, $4, 'https://push.essai.invalid/vg-c1', 'p', 'a', true, true)`, [T1, A, T2, C]);
+    await c.query(`INSERT INTO statistique_jour (territoire_id, commune_id, jour, cle, valeur)
+                   VALUES ($1, $2, (now() AT TIME ZONE 'Europe/Paris')::date, 'visite', 5) ON CONFLICT DO NOTHING`, [T1, A]);
+  });
+  const r = await admin('T', '/api/admin/territoire/tableau');
+  assert.equal(r.status, 200);
+  const noms = r.corps.communes.map((x) => x.nom);
+  assert.ok(noms.includes('Pub A') && noms.includes('Pub B') && !noms.includes('Pub C'), 'ses communes seulement');
+  const a = r.corps.communes.find((x) => x.nom === 'Pub A');
+  assert.equal(a.abonnes - avantA.abonnes, 1);
+  assert.equal(a.abonnes_territoire - avantA.abonnes_territoire, 2);
+  assert.ok(a.visites >= 5);
+  assert.equal(r.corps.jours.length, 30);
+  assert.equal(r.corps.totaux.abonnes_territoire - avant.totaux.abonnes_territoire, 2, 'rien de C');
+  assert.equal((await admin('A', '/api/admin/territoire/tableau')).status, 403, 'pas pour une mairie');
+  assert.equal((await admin('T', '/api/admin/plateforme/tableau')).status, 403, 'pas la plateforme');
+  // Une mairie, directement en base, ne lit pas les abonnés par commune.
+  const n = await enSuperAdmin(url, async (c) => {
+    await poserContexte(c, { role: 'admin_commune', territoire: T1, commune: A });
+    return (await c.query('SELECT count(*)::int AS n FROM app.abonnes_par_commune()')).rows[0].n;
+  });
+  assert.equal(n, 0);
 });

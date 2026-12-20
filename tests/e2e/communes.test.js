@@ -1,6 +1,7 @@
 // E2E (décision 0037) : passer d’une commune à l’autre et suivre les
 // actualités d’autres communes du territoire. Rien d’un autre territoire ;
 // axe sans violation, texte ≥ 12 px, cibles ≥ 24 px.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -71,7 +72,8 @@ test('changer de commune, suivre une voisine, lire ses actualités', opts, async
   const page = await contexte.newPage();
   await page.goto(`${base}/voisine-a/`);
   const bouton = page.getByRole('link', { name: 'Changer de commune' });
-  assert.ok((await bouton.boundingBox()).height >= 44);
+  // Moins haut à la demande du porteur (19 décembre 2026) ; cible ≥ 24 px (WCAG 2.5.8).
+  assert.ok((await bouton.boundingBox()).height >= 24);
   await bouton.click();
   const zone = page.locator('#communes');
   await zone.getByRole('heading', { name: 'Communes de Val fictif' }).waitFor();
@@ -79,7 +81,7 @@ test('changer de commune, suivre une voisine, lire ses actualités', opts, async
   assert.equal(await zone.getByRole('link', { name: 'Voisine B' }).getAttribute('href'), '/voisine-b/');
   assert.equal(await zone.getByText('Lointaine C').count(), 0, 'autre territoire');
   await mesurer(page, '#communes');
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), []);
 
@@ -103,6 +105,6 @@ test('changer de commune, suivre une voisine, lire ses actualités', opts, async
   await page.goto(`${base}/voisine-a/#communes`);
   await page.locator('#communes').getByRole('link', { name: 'Voisine B' }).click();
   await page.waitForURL(`${base}/voisine-b/`);
-  assert.match(await page.locator('h1').innerText(), /Voisine B/);
+  assert.match(await page.locator('h1:visible').innerText(), /Voisine B/);
   await contexte.close();
 });

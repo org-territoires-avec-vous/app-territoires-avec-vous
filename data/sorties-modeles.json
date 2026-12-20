@@ -1,0 +1,23 @@
+[
+  {
+    "id": "orleans-metropole",
+    "portee": { "departement": "45" },
+    "agenda": "35710944",
+    "nom": "Orléans Métropole",
+    "origine": "Agenda lu par l’écran « Événements » de MAT (Mézières-lez-Cléry)"
+  },
+  {
+    "id": "val-de-loire",
+    "portee": { "departement": "45" },
+    "agenda": "6085217",
+    "nom": "Val de Loire",
+    "origine": "Agenda lu par l’écran « Événements » de MAT (Mézières-lez-Cléry)"
+  },
+  {
+    "id": "sportifs-loiret",
+    "portee": { "departement": "45" },
+    "agenda": "13827807",
+    "nom": "Événements sportifs du Loiret",
+    "origine": "Agenda lu par l’écran « Événements » de MAT (Mézières-lez-Cléry)"
+  }
+]

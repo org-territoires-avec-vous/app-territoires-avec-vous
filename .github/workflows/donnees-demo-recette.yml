@@ -1,0 +1,57 @@
+name: Données de démonstration (recette)
+
+# À la demande (porteur, 19 décembre 2026) : actualités, manifestations,
+# signalements et idées dans les deux premières communes ouvertes de la
+# recette, et publications de l’intercommunalité (scripts/donnees-demo.js).
+# Le script refuse toute base qui n’est pas la recette ; il est rejouable
+# (identifiants déterministes) et « retirer » ne supprime que ses lignes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: ajouter ou retirer le jeu de démonstration
+        type: choice
+        options: [ajouter, retirer]
+        default: ajouter
+
+permissions:
+  contents: read
+
+concurrency:
+  group: donnees-demo-recette
+  cancel-in-progress: false
+
+jobs:
+  donnees:
+    name: Jeu de démonstration
+    runs-on: ubuntu-latest
+    steps:
+      - name: Secret présent
+        env:
+          URL: ${{ secrets.RECETTE_DATABASE_URL }}
+        run: '[ -n "$URL" ] || { echo "::error::secret RECETTE_DATABASE_URL absent"; exit 1; }'
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev
+      - name: Écriture dans la base de recette
+        env:
+          DATABASE_MIGRATOR_URL: ${{ secrets.RECETTE_DATABASE_URL }}
+          ACTION: ${{ inputs.action }}
+        run: node scripts/donnees-demo.js "$ACTION"
+      - name: Redémarrage du service (photos des actualités)
+        # Les photos sont envoyées par le service au démarrage (lib/demo.js) :
+        # lui seul a les clés du stockage.
+        if: inputs.action == 'ajouter'
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$HOOK" ]; then
+            curl -sf -X POST "$HOOK" >/dev/null
+            echo "Service redémarré : photos rattachées au démarrage." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::RENDER_DEPLOY_HOOK absent : les photos seront rattachées au prochain démarrage du service."
+          fi

@@ -79,3 +79,31 @@ test('une photo de 8 Mo part à moins de 1 Mo', opts, async () => {
   assert.equal(Math.round((r.l / r.h) * 100), 133, 'proportions gardées');
   await contexte.close();
 });
+
+test('vignette d’un portrait d’élu (T32) : carré de 360 px pris en haut de la photo', opts, async () => {
+  const contexte = await navigateur.newContext();
+  await couperReseauExterne(contexte);
+  const page = await contexte.newPage();
+  await page.goto(base);
+  const r = await page.evaluate(async (b) => {
+    const { vignetteDepuis } = await import(`${b}compression.js`);
+    // Portrait 600 × 900 : haut rouge (le visage), bas bleu.
+    const toile = document.createElement('canvas');
+    toile.width = 600; toile.height = 900;
+    const ctx = toile.getContext('2d');
+    ctx.fillStyle = '#ff0000'; ctx.fillRect(0, 0, 600, 600);
+    ctx.fillStyle = '#0000ff'; ctx.fillRect(0, 600, 600, 300);
+    const photo = await new Promise((res) => { toile.toBlob(res, 'image/png'); });
+    const v = await vignetteDepuis(photo);
+    const bmp = await createImageBitmap(v);
+    const t = document.createElement('canvas'); t.width = bmp.width; t.height = bmp.height;
+    const c = t.getContext('2d'); c.drawImage(bmp, 0, 0);
+    const bas = c.getImageData(180, 350, 1, 1).data;
+    return { type: v.type, taille: v.size, l: bmp.width, h: bmp.height, bas: [bas[0], bas[2]] };
+  }, base);
+  assert.ok(['image/webp', 'image/jpeg'].includes(r.type));
+  assert.equal(r.l, 360); assert.equal(r.h, 360);
+  assert.ok(r.taille < 60_000, `${r.taille} octets`);
+  assert.ok(r.bas[0] > 200 && r.bas[1] < 60, 'le bas de la vignette est encore le haut du portrait');
+  await contexte.close();
+});

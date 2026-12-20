@@ -1,5 +1,398 @@
 [
   {
+    "version": "0.72",
+    "date": "2026-12-20",
+    "points": [
+      "Au lancement, tout est bleu : plus d’écran blanc avant l’animation (sur Android, réinstallez l’application pour en profiter tout de suite).",
+      "La barre du haut du téléphone prend la couleur du thème choisi."
+    ]
+  },
+  {
+    "version": "0.71",
+    "date": "2026-12-20",
+    "points": [
+      "Ouverture plus rapide : l’accueil est gardé sur votre téléphone. Si le réseau tarde, il s’affiche tout de suite et se met à jour pour la fois suivante."
+    ]
+  },
+  {
+    "version": "0.70",
+    "date": "2026-12-20",
+    "points": [
+      "L’application s’ouvre désormais en thème bleu. Vous préférez la couleur de votre commune ou le sombre ? Choisissez-le dans Personnalisation : votre choix est conservé.",
+      "Nouvel écran d’ouverture : l’icône de votre commune apparaît sur un fond bleu animé. Il reste immobile si vous avez coupé les animations."
+    ]
+  },
+  {
+    "version": "0.69",
+    "date": "2026-12-20",
+    "points": [
+      "Bandeau « Vous êtes à … » : hors de notre intercommunalité, il dit que la commune n’a pas encore son application et propose d’écrire à sa mairie, depuis votre messagerie."
+    ]
+  },
+  {
+    "version": "0.68",
+    "date": "2026-12-19",
+    "points": [
+      "Accueil : tuiles plus compactes (toujours toutes à la même hauteur)."
+    ]
+  },
+  {
+    "version": "0.67",
+    "date": "2026-12-19",
+    "points": [
+      "Accueil : boutons Urgences, Personnalisation et Changer de commune moins hauts.",
+      "Carburants et Bus et trains ne sont plus des tuiles : leur carte est déjà sur l’accueil. La console ne les propose plus à l’ajout."
+    ]
+  },
+  {
+    "version": "0.66",
+    "date": "2026-12-19",
+    "points": [
+      "Notification d’une commune suivie : la toucher ouvre l’actualité dans cette commune, et non dans la vôtre.",
+      "En passant d’une commune à l’autre, la proposition « Activer les alertes » ne s’affiche plus si vos notifications sont déjà actives ailleurs.",
+      "Activation des alertes à la première visite d’une commune : elle n’échoue plus (« Activation impossible »)."
+    ]
+  },
+  {
+    "version": "0.65",
+    "date": "2026-12-19",
+    "points": [
+      "Notifications (Android) : la petite icône de la barre d’état porte les trois premières lettres de la commune, découpées dans un rond — Meung et Mareau ne se confondent plus."
+    ]
+  },
+  {
+    "version": "0.64",
+    "date": "2026-12-19",
+    "points": [
+      "Toucher une notification ouvre l’actualité concernée, dans le bon onglet ; auparavant l’écran restait blanc et l’accueil bloqué sur « Chargement… ».",
+      "Un écran ouvert avant ses données affiche « Chargement… », jamais une page blanche ; si le serveur ne répond pas, les actualités le disent et proposent « Réessayer ».",
+      "Agenda : la photo de la publication est reprise."
+    ]
+  },
+  {
+    "version": "0.63",
+    "date": "2026-12-19",
+    "points": [
+      "Notifications : le contact de l’émetteur saisi sans « mailto: » faisait refuser tous les envois ; il est désormais complété automatiquement."
+    ]
+  },
+  {
+    "version": "0.62",
+    "date": "2026-12-19",
+    "points": [
+      "Vue générale : sur téléphone, plus rien ne déborde en largeur ; tuiles compactes, deux par ligne, et le tableau défile dans son cadre.",
+      "La Vue générale de chaque commune prend la même présentation que celle de l’intercommunalité : grandes tuiles illustrées et tendance du mois."
+    ]
+  },
+  {
+    "version": "0.61",
+    "date": "2026-12-19",
+    "points": [
+      "Console de l’intercommunalité : nouvel onglet « Vue générale » — visites, installations, abonnés, signalements, idées, questions à MEL et actualités de toutes les communes, en grandes tuiles illustrées, avec la tendance du mois, les visites par jour, le classement des communes et le détail commune par commune.",
+      "Console de la plateforme : la même vue générale, territoire par territoire, en premier onglet."
+    ]
+  },
+  {
+    "version": "0.60",
+    "date": "2026-12-19",
+    "points": [
+      "« ❤️ J’aime » sur les actualités, comme dans MAT : le compteur s’affiche, et votre téléphone retient ce que vous avez aimé.",
+      "Publier : « Ajouter aussi à l’agenda » (décochée par défaut) range une actualité datée dans l’agenda ; la date et le lieu n’apparaissent que lorsqu’ils servent."
+    ]
+  },
+  {
+    "version": "0.59",
+    "date": "2026-12-19",
+    "points": [
+      "Console : les onglets sont rangés par ordre d’importance — Actualités en premier, le paramétrage à la fin.",
+      "Publier : les photos choisies s’affichent en vignettes et se retirent d’un bouton ; la vidéo aussi.",
+      "Publier : « Envoyer une notification aux abonnés » est cochée par défaut, et la console dit exactement ce qu’est devenue la notification (envoyée, refusée et pourquoi, ou aucun abonné).",
+      "Notifications envoyées en priorité haute : elles arrivent plus vite sur un téléphone en veille."
+    ]
+  },
+  {
+    "version": "0.58",
+    "date": "2026-12-19",
+    "points": [
+      "Notifications : les réglages (ma commune, l’intercommunalité) passent dans « Personnalisation » ; le bloc en bas de l’accueil disparaît.",
+      "Actualités : une seule ligne « Être prévenu à chaque publication — Activer », affichée seulement tant que les notifications ne sont pas activées."
+    ]
+  },
+  {
+    "version": "0.57",
+    "date": "2026-12-19",
+    "points": [
+      "Actualités : deux interrupteurs en haut de l’écran pour être prévenu des publications de votre commune et de l’intercommunalité.",
+      "À la première ouverture de l’application installée, elle vous propose d’activer les alertes (une seule fois).",
+      "Les communes que vous suivez (« Changer de commune ») vous préviennent aussi de leurs publications dès que vos notifications sont activées."
+    ]
+  },
+  {
+    "version": "0.56",
+    "date": "2026-12-19",
+    "points": [
+      "Tuile Actualités : une pastille rouge compte les publications que vous n’avez pas encore vues ; elle s’efface quand vous ouvrez les actualités (et s’affiche aussi sur l’icône de l’application installée).",
+      "Notifications : le bloc d’abonnement de l’accueil dit clairement quand elles ne sont pas encore disponibles, au lieu de disparaître.",
+      "Console : après une publication, la mairie voit à combien d’abonnés la notification est partie, ou pourquoi elle n’est pas partie."
+    ]
+  },
+  {
+    "version": "0.55",
+    "date": "2026-12-19",
+    "points": [
+      "Accueil : toutes les tuiles ont la même hauteur ; « Contacter la mairie » tient sur deux lignes.",
+      "L’encart de l’intercommunalité disparaît de l’accueil : ses actualités restent dans l’onglet de l’intercommunalité des actualités."
+    ]
+  },
+  {
+    "version": "0.54",
+    "date": "2026-12-19",
+    "points": [
+      "« Autour de moi » sur les écrans Déchets, Marchés, Événements et Services du territoire : les distances se comptent depuis l’endroit où vous êtes, pas depuis la mairie.",
+      "Votre position n’est demandée qu’une fois par visite, jamais enregistrée.",
+      "Dans une autre commune du territoire, l’accueil affiche « Vous êtes à … » : prochains départs, marché du jour, déchetterie et carburant les plus proches, et un lien vers l’application de cette commune."
+    ]
+  },
+  {
+    "version": "0.53",
+    "date": "2026-12-18",
+    "points": [
+      "Les actualités de l’intercommunalité peuvent porter des photos et une courte vidéo, comme celles de votre commune."
+    ]
+  },
+  {
+    "version": "0.52",
+    "date": "2026-12-18",
+    "points": [
+      "Sur ordinateur, l’application prend la mise en page de MAT : un grand bandeau « Bienvenue à … » sur une photo de la commune, une barre des rubriques, et trois colonnes — la mairie au quotidien, vous aider et participer, actualités et agenda.",
+      "Votre mairie choisit la photo du bandeau ; sans photo, il prend la couleur de la commune."
+    ]
+  },
+  {
+    "version": "0.51",
+    "date": "2026-12-17",
+    "points": [
+      "Mentions légales : l’auteur de la plateforme est présenté en fin de page, avec son compte LinkedIn, comme dans la page « Partager » de MAT."
+    ]
+  },
+  {
+    "version": "0.50",
+    "date": "2026-12-17",
+    "points": [
+      "Événements : l’écran « Sorties autour de nous » de MAT (plan du site, ou tuile ajoutée par votre mairie) — les sorties dans le rayon de votre mairie, y compris hors du territoire, avec la distance de chacune.",
+      "Les manifestations de l’agenda du territoire y figurent aussi ; un même événement ne s’affiche qu’une fois."
+    ]
+  },
+  {
+    "version": "0.49",
+    "date": "2026-12-15",
+    "points": [
+      "Conseil municipal : le trombinoscope de vos élus, comme dans MAT — fonction, délégation et photo (avec l’accord de l’élu).",
+      "La fiche de chaque élu indique ses commissions et représentations ; l’écran est accessible depuis Ma mairie et le plan du site."
+    ]
+  },
+  {
+    "version": "0.48",
+    "date": "2026-12-14",
+    "points": [
+      "Météo : carte « 💧 Eau » comme dans MAT — cumul de pluie, humidité, hauteur du cours d’eau, niveau de la nappe, restrictions d’eau et vigilance crues, avec leurs pictogrammes.",
+      "Le cours d’eau et la nappe sont ceux de la station la plus proche de la mairie ; la mairie peut en choisir une autre, ou masquer la ligne, depuis la fiche mairie."
+    ]
+  },
+  {
+    "version": "0.47",
+    "date": "2026-12-14",
+    "points": [
+      "Carburants : les filtres sont rangés en trois blocs titrés — « Où chercher », « Carburant », « Trier par ».",
+      "Bus et trains : le choix « Autour de la mairie » / « Autour de moi » est rangé de même, sous le titre « Où chercher ».",
+      "Agenda, onglet du territoire : « Tout le territoire » / « Autour de nous » rangé de même, sous le titre « Où chercher »."
+    ]
+  },
+  {
+    "version": "0.46",
+    "date": "2026-12-14",
+    "points": [
+      "Bus et trains : bouton « Autour de moi » — arrêts de car à 2 km et gares autour de votre position (envoyée arrondie, jamais enregistrée).",
+      "Bus et trains : la SNCF est présentée comme « TER et Intercités »."
+    ]
+  },
+  {
+    "version": "0.45",
+    "date": "2026-12-14",
+    "points": [
+      "Entreprises et services : chaque secteur se replie, avec son pictogramme et son nombre de fiches ; une recherche ouvre les secteurs où elle trouve."
+    ]
+  },
+  {
+    "version": "0.44",
+    "date": "2026-12-14",
+    "points": [
+      "Entreprises et services : regroupées par grand secteur (commerces, artisanat, bâtiment, santé…), l’activité de chacune affichée sur sa fiche."
+    ]
+  },
+  {
+    "version": "0.43",
+    "date": "2026-12-13",
+    "points": [
+      "Associations : le bandeau des cookies du site de la commune n’est plus lu comme une liste d’associations.",
+      "Associations : les listes présentées en fiches (une carte par association) sont lues, sans jamais reprendre le nom du responsable ; la mairie peut effacer d’un geste une liste lue à tort."
+    ]
+  },
+  {
+    "version": "0.42",
+    "date": "2026-12-13",
+    "points": [
+      "Associations : une liste découpée en plusieurs pages sur le site de la commune est lue en entier ; changer l’adresse de la page retire ce qui avait été lu sur l’ancienne."
+    ]
+  },
+  {
+    "version": "0.41",
+    "date": "2026-12-13",
+    "points": [
+      "Associations et entreprises : chacune peut compléter sa fiche (présentation, téléphone, site) ou en demander le retrait, avec un code reçu par e-mail ; une association absente de la liste peut s’y ajouter."
+    ]
+  },
+  {
+    "version": "0.40",
+    "date": "2026-12-13",
+    "points": [
+      "Personnalisation : la fenêtre reprend celle de MAT — panneau crème, réglages en cartes blanches, aperçu teinté — au lieu d’un blanc sur blanc peu lisible."
+    ]
+  },
+  {
+    "version": "0.39",
+    "date": "2026-12-13",
+    "points": [
+      "Associations et entreprises : les associations telles que la mairie les présente sur le site de la commune, et les commerces, artisans et services de la commune d’après le répertoire Sirene ; MEL sait aussi y répondre."
+    ]
+  },
+  {
+    "version": "0.38",
+    "date": "2026-12-13",
+    "points": [
+      "Marchés : les marchés relevés par l’office de tourisme sont proposés à chaque mairie, qui les ajoute en un clic ; l’habitant voit d’où vient l’information et sa date."
+    ]
+  },
+  {
+    "version": "0.37",
+    "date": "2026-12-13",
+    "points": [
+      "Agenda : une mairie peut brancher un agenda OpenAgenda, par exemple celui de l’office de tourisme ; seules les manifestations de la commune sont reprises, sans doublon avec celles déjà annoncées."
+    ]
+  },
+  {
+    "version": "0.36",
+    "date": "2026-12-13",
+    "points": [
+      "MEL : comme dans MAT, les questions courantes se parcourent par catégorie (urbanisme, démarches, numérique…) ; la réponse s’affiche sans rien écrire, et « Autre question » permet toujours de demander librement."
+    ]
+  },
+  {
+    "version": "0.35",
+    "date": "2026-12-13",
+    "points": [
+      "Carburants : comme dans MAT, les relevés les plus récents passent en tête ; un prix plus ancien ne passe jamais devant un prix du jour, et sa carte est grisée."
+    ]
+  },
+  {
+    "version": "0.34",
+    "date": "2026-12-13",
+    "points": [
+      "Bus et trains : l’info trafic des trains SNCF — retards, trains supprimés et perturbations sur les lignes qui passent près de chez vous, mise à jour toutes les deux minutes."
+    ]
+  },
+  {
+    "version": "0.33",
+    "date": "2026-12-13",
+    "points": [
+      "Carburants : un bouton « Voir la carte » place les stations sur le Plan IGN, avec leur prix.",
+      "Le rayon « Autour de nous » passe de 20 à 15 km par défaut (agenda et carburants) ; chaque mairie peut toujours le régler."
+    ]
+  },
+  {
+    "version": "0.32",
+    "date": "2026-12-13",
+    "points": [
+      "Carburants : les stations portent leur enseigne (E.Leclerc, TotalEnergies…), lue dans OpenStreetMap par l’identifiant officiel de la station.",
+      "Élus : vous restez connecté un an dans votre navigateur, tant que vous ouvrez la console au moins une fois dans l’année.",
+      "Élus : la vue générale de la console est plus compacte, sur deux colonnes à l’ordinateur."
+    ]
+  },
+  {
+    "version": "0.31",
+    "date": "2026-12-13",
+    "points": [
+      "Mairies : les tuiles de base (Services du territoire, Carburants, Bus et trains…) sont toujours dans la liste de l’accueil ; décochez-les pour les masquer."
+    ]
+  },
+  {
+    "version": "0.30",
+    "date": "2026-12-13",
+    "points": [
+      "Nouvel écran « Bus et trains » : les prochains cars Rémi et trains près de chez vous, et le planning sur 7 jours, lus chaque jour dans les horaires publiés par la Région et la SNCF.",
+      "Sur l’accueil, le prochain bus et le carburant le moins cher, côte à côte."
+    ]
+  },
+  {
+    "version": "0.29",
+    "date": "2026-12-13",
+    "points": [
+      "Élus : un lien « Espace élus » en bas de l’application mène à votre console.",
+      "Élus : l’e-mail de connexion contient un code à 6 chiffres, à taper dans la page ouverte. Vous restez connecté 30 jours dans votre navigateur.",
+      "Élus : si vous administrez la commune et l’intercommunalité, passez de l’une à l’autre depuis « Vos consoles »."
+    ]
+  },
+  {
+    "version": "0.28",
+    "date": "2026-12-13",
+    "points": [
+      "MEL répond à de nouvelles questions courantes : clôture, abri de jardin, piscine, agrandissement, poules et ruches, aide au raccordement à la fibre, compteurs.",
+      "Votre intercommunalité peut ajouter à MEL les règles de votre territoire : horaires de bruit, fibre, déchetteries, assainissement, rénovation…"
+    ]
+  },
+  {
+    "version": "0.27",
+    "date": "2026-12-13",
+    "points": [
+      "Les tuiles « Marchés » et « Carburants » arrivent sur l’accueil."
+    ]
+  },
+  {
+    "version": "0.26",
+    "date": "2026-12-12",
+    "points": [
+      "Nouvel écran « Carburants » : les prix autour de la mairie ou autour de vous, avec la distance à vol d’oiseau et la date de chaque relevé."
+    ]
+  },
+  {
+    "version": "0.25",
+    "date": "2026-12-12",
+    "points": [
+      "Nouvel écran « Marchés » : les marchés de votre commune et du territoire, aujourd’hui, demain et cette semaine, avec la distance ; une date annulée reste affichée, avec son motif."
+    ]
+  },
+  {
+    "version": "0.24",
+    "date": "2026-12-12",
+    "points": [
+      "Nouvel écran « Services du territoire » : petite enfance, emploi, jeunesse… les services de l’intercommunalité, avec leurs lieux, la distance depuis la mairie et comment les contacter."
+    ]
+  },
+  {
+    "version": "0.23",
+    "date": "2026-12-12",
+    "points": [
+      "Quand votre signalement relève de l’intercommunalité, votre mairie le lui transmet et vous en êtes prévenu."
+    ]
+  },
+  {
+    "version": "0.22",
+    "date": "2026-12-12",
+    "points": [
+      "Signaler partout sur le territoire : choisissez la commune concernée, ou laissez le GPS la trouver ; le signalement arrive à la bonne mairie, et vous suivez sa réponse depuis votre application."
+    ]
+  },
+  {
     "version": "0.21",
     "date": "2026-12-07",
     "points": [

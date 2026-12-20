@@ -108,7 +108,9 @@ test('nom, logo, photo et couleurs dans la PWA et le manifest, sans redéploieme
   const page = await appeler(port, { hote: HOTE, chemin: '/identite-a/' });
   assert.match(page.corps, /<title>Identité A Avec Toi<\/title>/);
   assert.ok(page.corps.includes('src="https://s3.essai.invalid/b/t/999000961/c/99961/identite/logo.png" alt=""'));
-  assert.ok(page.corps.includes('alt="Le lavoir au printemps"'));
+  // Photo : fond du bandeau de la version bureau (décision 0074), décorative.
+  assert.ok(page.corps.includes('<div class="d-hero-bg" aria-hidden="true"><img src="https://s3.essai.invalid/b/t/999000961/c/99961/identite/photo.webp" alt=""></div>'));
+  assert.ok(page.corps.includes('<div class="d-hero">'));
   assert.ok(page.corps.includes('--principale: #0f766e;'));
   assert.ok(!page.corps.includes('prefers-color-scheme'), 'thème sombre seulement sur choix, comme MAT');
   assert.ok(page.corps.includes(':root[data-theme="sombre"] { --principale: #5eead4;'), 'thème sombre choisi par l’habitant');
@@ -116,7 +118,8 @@ test('nom, logo, photo et couleurs dans la PWA et le manifest, sans redéploieme
   const m = JSON.parse((await appeler(port, { hote: HOTE, chemin: '/identite-a/manifest.webmanifest' })).corps);
   assert.equal(m.name, 'Identité A Avec Toi');
   assert.equal(m.short_name, 'Identité A');
-  assert.equal(m.theme_color, '#0f766e');
+  assert.equal(m.theme_color, '#1f5c99', 'barre du téléphone : thème bleu par défaut (décision 0079)');
+  assert.ok(page.corps.includes('<meta name="theme-color" content="#1f5c99" data-commune="#0f766e">'), 'couleur de la commune en réserve');
   assert.deepEqual(m.icons[0], { src: '/identite-a/icone.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, 'PNG d’abord (iPhone, Android)');
   assert.deepEqual(m.icons[1], { src: '/identite-a/logo', type: 'image/png', purpose: 'any' }, 'logo sans icône : proposé en plus');
   const generique = await appeler(port, { hote: HOTE, chemin: '/identite-a/icone.png' });
@@ -131,9 +134,14 @@ test('nom, logo, photo et couleurs dans la PWA et le manifest, sans redéploieme
   assert.equal((await mettre('A', { ...VALIDE, nom_app: 'Nouveau nom', palette: 'bordeaux', logo_media: null })).status, 200);
   const m2 = JSON.parse((await appeler(port, { hote: HOTE, chemin: '/identite-a/manifest.webmanifest' })).corps);
   assert.equal(m2.name, 'Nouveau nom');
-  assert.equal(m2.theme_color, '#9f1239');
+  assert.equal(m2.theme_color, '#1f5c99');
   assert.deepEqual(m2.icons.map((i) => i.src), ['/identite-a/icone.png', '/identite-a/icone.svg'], 'plus de logo : les icônes de la plateforme seules');
   assert.equal((await appeler(port, { hote: HOTE, chemin: '/identite-a/logo' })).status, 404);
+  // Photo retirée : le bandeau du bureau prend la couleur de la commune, aucune image inventée.
+  assert.equal((await mettre('A', { ...VALIDE, nom_app: 'Nouveau nom', palette: 'bordeaux', logo_media: null, photo_media: null })).status, 200);
+  const sansPhoto = (await appeler(port, { hote: HOTE, chemin: '/identite-a/' })).corps;
+  assert.ok(sansPhoto.includes('class="d-hero d-hero-sans-photo"'));
+  assert.ok(!sansPhoto.includes('class="d-hero-bg"'));
 });
 
 test('cloisonnement : l’admin de B ne touche que l’identité de B', opts, async () => {

@@ -20,8 +20,8 @@ const ADMINS = {
   B: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: B },
 };
 // Rendu par rubriques (décision 0033) : l’ordre est celui des rubriques, puis celui de la grille.
-const DEFAUT = ['MEL', 'Je viens d’emménager', 'Mon village', 'Documents officiels', 'Actualités', 'Agenda', 'Vos idées', 'Sondage citoyen',
-  'Signalement', 'Contacter la mairie', 'Associations', 'Entreprises et services'];
+const DEFAUT = ['MEL', 'Je viens d’emménager', 'Mon village', 'Documents officiels', 'Actualités', 'Agenda', 'Marchés', 'Vos idées', 'Sondage citoyen',
+  'Signalement', 'Contacter la mairie', 'Associations', 'Entreprises et services', 'Services du territoire'];
 
 let pool; let serveur; let port;
 
@@ -74,12 +74,12 @@ const grilleDe = async (slug) => {
   return libelles(html.match(/<nav class="rubriques"[\s\S]*?<\/nav>/)[0]);
 };
 
-test('grille par défaut : les mêmes 12 tuiles dans les deux communes', opts, async () => {
+test('grille par défaut : les mêmes 14 tuiles dans les deux communes', opts, async () => {
   assert.deepEqual(await grilleDe('accueil-a'), DEFAUT);
   assert.deepEqual(await grilleDe('accueil-b'), DEFAUT);
   const r = await (await admin('A', 'GET')).json();
   assert.equal(r.personnalisee, false);
-  assert.equal(r.tuiles.length, 12);
+  assert.equal(r.tuiles.length, 14);
 });
 
 test('la mairie réordonne, masque et ajoute : l’habitant le voit, l’autre commune non', opts, async () => {
@@ -88,15 +88,44 @@ test('la mairie réordonne, masque et ajoute : l’habitant le voit, l’autre c
     { libelle: 'Bibliothèque', url: 'https://bibliotheque.essai.invalid/' },
   ] });
   assert.equal(r.status, 200);
-  assert.deepEqual(await grilleDe('accueil-a'), ['Actualités', 'Contacter la mairie', 'Bibliothèque'], 'rangées par rubrique');
+  // Les tuiles par défaut non envoyées sont remises, visibles, à la fin : la
+  // mairie les masque, elle ne les retire pas.
+  const vues = await grilleDe('accueil-a');
+  assert.ok(!vues.includes('Agenda'), 'tuile masquée');
+  assert.ok(vues.includes('Bibliothèque'));
+  assert.deepEqual([...vues].filter((l) => l !== 'Bibliothèque').sort(), DEFAUT.filter((l) => l !== 'Agenda').sort());
   assert.deepEqual(await grilleDe('accueil-b'), DEFAUT);
   const html = await (await habitant('/accueil-a/')).text();
   assert.match(html, /href="https:\/\/bibliotheque\.essai\.invalid\/" rel="noopener" target="_blank"/);
   // L’admin voit la tuile masquée, l’habitant non.
   const g = await (await admin('A', 'GET')).json();
-  assert.deepEqual(g.tuiles.map((t) => [t.libelle, t.visible]), [['Contacter la mairie', true], ['Actualités', true], ['Agenda', false], ['Bibliothèque', true]]);
+  assert.deepEqual(g.tuiles.slice(0, 4).map((t) => [t.libelle, t.visible]), [['Contacter la mairie', true], ['Actualités', true], ['Agenda', false], ['Bibliothèque', true]]);
+  assert.equal(g.tuiles.length, DEFAUT.length + 1);
   const journal = await enSuperAdmin(url, (c) => c.query(`SELECT count(*)::int AS n FROM journal_admin WHERE commune_id = $1 AND action = 'accueil.modifier'`, [A]).then((x) => x.rows[0].n));
   assert.ok(journal >= 1);
+});
+
+test('tuiles par défaut : toujours dans la grille, jamais proposées à l’ajout', opts, async () => {
+  // Grille enregistrée avant l’arrivée d’une tuile par défaut (cas des grilles
+  // pleines, que les migrations sautaient) : la console la montre quand même.
+  await enSuperAdmin(url, async (c) => {
+    await c.query('DELETE FROM tuile WHERE commune_id = $1', [B]);
+    await c.query(`INSERT INTO tuile (territoire_id, commune_id, module, zone, ordre, visible) VALUES ($1, $2, 'mairie', 'accueil', 1, true), ($1, $2, 'marches', 'accueil', 2, false), ($1, $2, 'carburants', 'accueil', 3, true)`, [T, B]);
+  });
+  const g = await (await admin('B', 'GET')).json();
+  // Une tuile « Carburants » d’avant la migration 0058 (déjà une carte de « L’essentiel ») reste lisible.
+  assert.equal(g.tuiles.length, DEFAUT.length + 1);
+  assert.deepEqual(g.tuiles.slice(0, 2).map((t) => [t.module, t.visible]), [['mairie', true], ['marches', false]], 'une tuile masquée le reste');
+  assert.ok(g.tuiles.some((t) => t.module === 'services' && t.visible));
+  // Ni les tuiles par défaut, ni les cartes de « L’essentiel » ne se proposent à l’ajout.
+  assert.deepEqual(g.modules.filter((m) => ['services', 'carburants', 'transports', 'marches', 'meteo', 'dechets'].includes(m.code)), []);
+  // L’enregistrement remet les tuiles par défaut manquantes, la masquée reste masquée.
+  assert.equal((await admin('B', 'PUT', { tuiles: [{ module: 'mairie' }, { module: 'marches', visible: false }] })).status, 200);
+  const ecrites = await enSuperAdmin(url, (c) => c.query(`SELECT module, visible FROM tuile WHERE commune_id = $1 AND zone = 'accueil'`, [B]).then((x) => x.rows));
+  assert.equal(ecrites.length, DEFAUT.length);
+  assert.ok(!ecrites.some((t) => ['carburants', 'transports'].includes(t.module)));
+  assert.deepEqual(ecrites.filter((t) => !t.visible).map((t) => t.module), ['marches']);
+  await enSuperAdmin(url, (c) => c.query('DELETE FROM tuile WHERE commune_id = $1', [B]));
 });
 
 test('grille refusée : module inconnu, doublon, lien non https, tout masqué', opts, async () => {
@@ -137,6 +166,13 @@ test('pages obligatoires : pied de page partout, rien d’inventé', opts, async
   assert.match(ml, /02 00 00 00 00/);
   assert.match(ml, /<dt>Adresse<\/dt><dd>Information indisponible pour l’instant\.<\/dd>/, 'adresse absente = indisponible');
   assert.match(ml, /Territoire Accueil/);
+  // Encart de l’auteur (comme la page « Partager » de MAT) : dernier bloc, lien LinkedIn annoncé, vignette servie.
+  assert.match(ml, /<h2>Auteur de la plateforme<\/h2>[\s\S]*href="https:\/\/www\.linkedin\.com\/in\/fabrice-auffret-166b7bb7\/" target="_blank" rel="noopener noreferrer">[\s\S]*Suivre sur LinkedIn<span class="visually-hidden"> \(nouvelle fenêtre\)<\/span><\/a>/);
+  assert.match(ml, /<img src="\/accueil-a\/auteur\.webp" alt=""/, 'vignette décorative : le nom la suit');
+  assert.ok(ml.indexOf('Auteur de la plateforme') > ml.indexOf('licence libre MIT'), 'l’encart vient en fin de page');
+  const vignette = await appeler(port, { hote: HOTE, chemin: '/accueil-a/auteur.webp' });
+  assert.equal(vignette.status, 200);
+  assert.match(vignette.headers['content-type'], /image\/webp/);
   const plan = await (await habitant('/accueil-a/plan-du-site')).text();
   assert.match(plan, /Contacter la mairie/);
   assert.doesNotMatch(plan, />Agenda</, 'une tuile masquée ne figure pas au plan');

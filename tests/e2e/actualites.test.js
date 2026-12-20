@@ -53,8 +53,8 @@ after(async () => {
   await enSuperAdmin(url, nettoyer);
 });
 
-async function ouvrir(chemin) {
-  const contexte = await navigateur.newContext();
+async function ouvrir(chemin, options = {}) {
+  const contexte = await navigateur.newContext(options);
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
   await page.goto(base + chemin);
@@ -87,12 +87,92 @@ test('deux onglets distincts, au nom du territoire, navigables au clavier', opts
   await contexte.close();
 });
 
-test('bandeau du territoire : affiché chez A, masqué chez B (choix de sa mairie)', opts, async () => {
+// Bandeau du territoire retiré de l’accueil (porteur, 19 décembre 2026) : les
+// publications de l’intercommunalité restent dans l’onglet des actualités.
+test('accueil : plus de bandeau du territoire', opts, async () => {
   const a = await ouvrir('/onglets-a/');
-  await a.page.locator('#bandeau-territoire:not([hidden])').waitFor();
-  assert.match(await a.page.locator('#bandeau-territoire').innerText(), /Territoire fictif E2E[\s\S]*Collecte des encombrants/);
+  await a.page.locator('.tuile').first().waitFor({ state: 'attached' });
+  assert.equal(await a.page.locator('#bandeau-territoire').count(), 0);
   await a.contexte.close();
-  const b = await ouvrir('/onglets-b/');
-  assert.ok(await b.page.locator('#bandeau-territoire').isHidden());
-  await b.contexte.close();
+});
+
+// Pastille « non lues » sur la tuile Actualités (comme MAT) : les publications
+// des deux onglets pas encore vues sur l’appareil ; ouvrir l’écran les marque vues.
+test('tuile Actualités : pastille des publications non lues, effacée à l’ouverture', opts, async () => {
+  const { page, contexte } = await ouvrir('/onglets-a/', { viewport: { width: 390, height: 844 } });
+  const tuile = page.locator('a.tuile[href$="#actualites"]');
+  const pastille = tuile.locator('.pastille-non-lues');
+  await pastille.waitFor();
+  assert.equal(await pastille.innerText(), '2');
+  assert.match(await tuile.innerText(), /2 actualités non lues/, 'le nombre est dit aux lecteurs d’écran');
+  const r = await pastille.boundingBox();
+  assert.ok(r.height >= 20 && parseFloat(await pastille.evaluate((x) => getComputedStyle(x).fontSize)) >= 12);
+  assert.equal(await pastille.evaluate((x) => getComputedStyle(x).position), 'absolute', 'posée sur l’icône, pas dans le flux');
+
+  await tuile.click();
+  await page.locator('#actualites.ouvert').waitFor();
+  await page.locator('#retour-accueil').click();
+  assert.equal(await pastille.count(), 0, 'vues dès l’ouverture de l’écran');
+  await page.reload();
+  await page.locator('#actualites').getByRole('tab', { name: 'Ma commune', includeHidden: true }).waitFor({ state: 'attached' });
+  assert.equal(await tuile.locator('.pastille-non-lues').count(), 0, 'mémorisé sur l’appareil');
+  await contexte.close();
+});
+
+test('« J’aime » comme MAT : compteur, état retenu sur l’appareil', opts, async () => {
+  const { page, contexte } = await ouvrir('/onglets-a/#actualites', { viewport: { width: 390, height: 844 } });
+  const bouton = page.locator('#actualites article', { hasText: 'Fête du village' }).getByRole('button', { name: /J’aime/ });
+  await bouton.waitFor();
+  assert.equal(await bouton.getAttribute('aria-pressed'), 'false');
+  assert.ok((await bouton.boundingBox()).height >= 24);
+  await bouton.click();
+  await page.waitForFunction(() => document.querySelector('#actualites .jaime[aria-pressed="true"] .jaime-compte')?.textContent === '1');
+  // Le compteur est peint avant l’envoi ; l’appareil ne retient le « J’aime » qu’à la
+  // réponse du serveur (bouton réactivé). Recharger avant, c’est perdre ce qui se vérifie.
+  await page.waitForFunction(() => !document.querySelector('#actualites .jaime[aria-pressed="true"]')?.disabled);
+  await page.reload();
+  const apres = page.locator('#actualites article', { hasText: 'Fête du village' }).getByRole('button', { name: 'J’aime · 1' });
+  await apres.waitFor({ state: 'attached' });
+  assert.equal(await apres.getAttribute('aria-pressed'), 'true', 'retenu sur l’appareil');
+  await apres.evaluate((b) => b.click());
+  await page.waitForFunction(() => document.querySelector('#actualites .jaime')?.getAttribute('aria-pressed') === 'false');
+  await contexte.close();
+});
+
+test('notification touchée : l’onglet de la publication est choisi et elle est amenée à l’écran', opts, async () => {
+  const id = await enSuperAdmin(url, (c) => c.query(`SELECT id FROM publication WHERE territoire_id = $1 AND titre = 'Collecte des encombrants'`, [T]).then((r) => r.rows[0].id));
+  const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 } });
+  await couperReseauExterne(contexte);
+  const page = await contexte.newPage();
+  // Serveur lent (Render qui se réveille) : l’écran dit qu’il charge, jamais une page blanche.
+  let liberer;
+  const attente = new Promise((r) => { liberer = r; });
+  await page.route('**/api/publications*', async (route) => { await attente; await route.continue(); });
+  const erreurs = [];
+  page.on('pageerror', (e) => erreurs.push(e.message));
+  await page.goto(`${base}/onglets-a/#publication-${id}`);
+  const ecran = page.locator('#actualites.ouvert');
+  await ecran.waitFor();
+  assert.equal(await ecran.evaluate((e) => getComputedStyle(e, '::before').content), '"Chargement…"');
+  liberer();
+  const article = page.locator(`#actualites article[data-publication="${id}"]`);
+  await article.waitFor();
+  assert.equal(await page.locator('#actualites [role="tab"][aria-selected="true"]').innerText(), 'Territoire fictif E2E', 'onglet de l’intercommunalité');
+  assert.ok(await article.isVisible());
+  assert.match(await article.getAttribute('class'), /visee/);
+  // Le reste de l’accueil s’est chargé : le démarrage n’a pas été interrompu.
+  assert.deepEqual(erreurs, []);
+  await contexte.close();
+});
+
+// Serveur sans clés VAPID : la section de « Personnalisation » le dit au lieu de disparaître, sinon
+// personne ne sait que les notifications existent.
+test('notifications non configurées : le bloc le dit', opts, async () => {
+  const { page, contexte } = await ouvrir('/onglets-a/', { viewport: { width: 390, height: 844 } });
+  await page.locator('#ouvrir-personnalisation').click();
+  const bloc = page.locator('#personnalisation #notifications');
+  await bloc.getByText('pas encore disponibles').waitFor();
+  assert.equal(await bloc.isVisible(), true);
+  assert.equal(await page.locator('#actualites .notif-barre').isHidden(), true, 'pas de rappel sans notifications possibles');
+  await contexte.close();
 });

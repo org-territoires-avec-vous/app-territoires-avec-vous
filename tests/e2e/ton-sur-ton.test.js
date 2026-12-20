@@ -16,9 +16,22 @@ import { couperReseauExterne } from './reseau.js';
 import { mesurerTonSurTon } from './mesure-contraste.js';
 import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { sourcesFictives } from '../fixtures/environnement.js';
+import { flux } from '../fixtures/carburants-flux.js';
+import { lireStation } from '../../lib/carburants.js';
+import { avantContexte } from '../../db/contexte.js';
+import pg from 'pg';
 
 const url = urlBase('DATABASE_URL');
+const urlProprietaire = urlBase('DATABASE_MIGRATOR_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
+// Stations fictives (T29) : l’écran Carburants est mesuré rempli. Écrites par
+// la fonction de la tâche, effacées par le propriétaire (seul à le pouvoir).
+const effacerStations = async () => {
+  if (!urlProprietaire) return;
+  const c = new pg.Client({ connectionString: urlProprietaire });
+  await c.connect();
+  try { await c.query(`DELETE FROM carburant_station WHERE departement IN ('99', '98')`); } finally { await c.end(); }
+};
 const T = uid(6401); const A = uid(6411); const B = uid(6412); const U = uid(6441);
 const ADMINS = {
   commune: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: A },
@@ -52,6 +65,8 @@ before(async () => {
     await c.query(`INSERT INTO dechetterie (territoire_id, nom, adresse, latitude, longitude, horaires_ete, horaires_hiver, bascule_ete, bascule_hiver, dechets_acceptes) VALUES ($1, 'Site', 'Route', 47.81, 1.79, '[]', '[]', '04-01', '10-01', '{Végétaux}')`, [T]);
   });
   pool = creerPool(url);
+  const quand = (min) => (min === null ? null : new Date(Date.now() + min * 60_000).toISOString());
+  await avantContexte(pool, (q) => q.query('SELECT app.carburants_importer($1, $2)', [['99'], JSON.stringify(flux(quand).map(lireStation).filter(Boolean))]));
   serveur = construireApp({
     pool, hotePlateforme: '127.0.0.1', sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesFictives({}), envoyerMail: async () => {}, envoyerPush: null,
     authentifier: async (req) => (req.hostname === '127.0.0.1' ? ADMINS.plateforme : req.originalUrl.startsWith('/contraste-b/') ? ADMINS.territoire : ADMINS.commune),
@@ -67,6 +82,7 @@ after(async () => {
   serveur?.close();
   await pool?.fermer();
   await enSuperAdmin(url, nettoyer);
+  await effacerStations();
 });
 
 const defauts = [];

@@ -8,17 +8,18 @@
 //   • recupererEpci(siren) : référentiel geo.api.gouv.fr ;
 //   • stockage : fichiers S3 (lib/s3.js), null si non configuré ;
 //   • envoyerPush(abonnement, charge) : Web Push VAPID (lib/push.js), null si non configuré ;
-//   • fetchAgenda : lecture des agendas iCal ;
+//   • fetchAgenda : lecture des agendas iCal et OpenAgenda ; cleOpenAgenda : clé de lecture d’OpenAgenda ;
 //   • sourcesFiche : sources du préremplissage de la fiche (lib/sources-fiche.js) ;
 //   • sourceDechetteries : import des déchetteries depuis Publidata (lib/publidata.js) ;
 //   • scannerSite : lecture du site de la commune pour proposer une FAQ (lib/scan-site.js) ;
+//   • fetchAnnuaire, lookupAnnuaire : lecture de l’annuaire (site communal, Sirene ; T31) — tests ;
 //   • sourcesEnvironnement : météo, vigilance, risques, eau (lib/environnement.js) ;
 //   • hotePlateforme : adresse de la console du super-admin (PLATFORM_ADMIN_HOST).
 import express from 'express';
 import { creerPool } from './db/contexte.js';
 import { identifier } from './lib/acces.js';
 import { resoudreAdresse } from './lib/adresse.js';
-import { authentifierSession } from './lib/session.js';
+import { authentifierSession, renouvelerSession } from './lib/session.js';
 import { creerEnvoyeur } from './lib/mail.js';
 import { creerResolveur } from './lib/resolution.js';
 import { recupererEpci as recupererEpciGeo } from './lib/geo.js';
@@ -35,6 +36,7 @@ import { routesAdmin } from './routes/admin.js';
 import { routesCommune, introuvable } from './routes/commune.js';
 import { routesConnexion } from './routes/connexion.js';
 import { routeTls } from './routes/tls.js';
+import { entetesSecurite } from './lib/securite.js';
 
 export function lireTrustProxy(v) {
   if (!v) return 'loopback';
@@ -55,12 +57,17 @@ export function construireApp({
   envoyerPush = creerEnvoyeurPush(),
   clePush = process.env.VAPID_PUBLIC_KEY || null,
   fetchAgenda = fetch,
+  cleOpenAgenda = process.env.OPENAGENDA_API_KEY || null,
+  fetchAnnuaire = null,
+  lookupAnnuaire = null,
+  limiteAnnuaire,
   hotePlateforme = process.env.PLATFORM_ADMIN_HOST || null,
   limitesConnexion,
   limiteSignalements,
   sourcesEnvironnement = creerSourcesEnvironnement(),
   ia = creerMistral(),
   limiteMel,
+  trouverCommune,
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -68,6 +75,8 @@ export function construireApp({
   // en-têtes. Chez un hébergeur à proxy externe (Render), TRUST_PROXY le dit
   // (« true », un nombre de sauts ou une liste d’adresses, syntaxe Express).
   app.set('trust proxy', lireTrustProxy(process.env.TRUST_PROXY));
+  // En-têtes de sécurité (décision 0078) : CSP, nosniff, cadre interdit, HSTS en HTTPS.
+  app.use(entetesSecurite({ stockage }));
   let poolCourant = pool;
   const obtenirPool = () => (poolCourant ??= creerPool());
   const resoudre = creerResolveur(obtenirPool);
@@ -82,10 +91,11 @@ export function construireApp({
   // Tout le reste : l’adresse (plateforme ou commune), retirée du chemin.
   app.use(resoudreAdresse(resoudre, { hotePlateforme }));
   app.use(identifier(authentifier ?? authentifierSession(obtenirPool)));
+  app.use(renouvelerSession);
   app.use(express.json({ limit: '100kb' }));
-  app.use(routesConnexion(obtenirPool, { envoyerMail, ...(limitesConnexion && { limites: limitesConnexion }) }));
-  app.use(routesAdmin(obtenirPool, { hotePlateforme, recupererEpci, envoyerMail, sourcesFiche, sourceDechetteries, scannerSite, stockage, envoyerPush, fetchAgenda }));
-  app.use(routesHabitant(obtenirPool, { stockage, clePush, envoyerMail, sourcesEnvironnement, sourcesFiche, ia, ...(limiteSignalements && { limiteSignalements }), ...(limiteMel && { limiteMel }) }));
+  app.use(routesConnexion(obtenirPool, { envoyerMail, hotePlateforme, ...(limitesConnexion && { limites: limitesConnexion }) }));
+  app.use(routesAdmin(obtenirPool, { hotePlateforme, recupererEpci, envoyerMail, sourcesFiche, sourceDechetteries, scannerSite, stockage, envoyerPush, fetchAgenda, cleOpenAgenda, fetchAnnuaire, sourcesEnvironnement, lookupAnnuaire, ...(limiteAnnuaire && { limiteAnnuaire }) }));
+  app.use(routesHabitant(obtenirPool, { stockage, clePush, envoyerMail, sourcesEnvironnement, sourcesFiche, ia, ...(limiteSignalements && { limiteSignalements }), ...(limiteMel && { limiteMel }), ...(trouverCommune && { trouverCommune }) }));
   app.use(routesCommune(obtenirPool, { stockage }));
   app.use((_req, res) => introuvable(res));
 

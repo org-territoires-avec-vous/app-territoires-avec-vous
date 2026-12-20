@@ -6,11 +6,19 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Router } from 'express';
-import { withContext } from '../db/contexte.js';
+import { avantContexte, withContext } from '../db/contexte.js';
 import { exigerRole, contexteAdmin, UUID } from '../lib/acces.js';
 import { importerEpci } from '../lib/referentiel.js';
 import { SIREN } from '../lib/geo.js';
 import { ROUTES_TERRITOIRE } from './territoire.js';
+import { ROUTES_SERVICES } from './services.js';
+import { ROUTES_MARCHES } from './marches.js';
+import { ROUTES_CARBURANTS } from './carburants.js';
+import { ROUTES_SORTIES } from './sorties.js';
+import { ROUTES_TRANSPORTS } from './transports.js';
+import { ROUTES_ANNUAIRE } from './annuaire.js';
+import { ROUTES_CONSEIL } from './conseil.js';
+import { ROUTES_MEL_TERRITOIRE } from './mel-territoire.js';
 import { ROUTES_PUBLICATIONS } from './publications.js';
 import { ROUTES_SIGNALEMENTS } from './signalements.js';
 import { ROUTES_DECHETTERIES } from './dechetteries.js';
@@ -19,8 +27,9 @@ import { ROUTES_MEL } from './mel.js';
 import { ROUTES_SUPERVISION } from './supervision.js';
 import { ROUTES_ARRIVEE } from './arrivee.js';
 import { lireRegle } from '../lib/urbanisme.js';
-import { ICONES_LIENS, grille, lireGrille, remplacerGrille } from '../lib/accueil.js';
+import { ICONES_LIENS, grille, grilleComplete, lireGrille, modulesParDefaut, remplacerGrille } from '../lib/accueil.js';
 import { journaliser } from '../lib/intervention.js';
+import { empreinte, nouveauJeton } from '../lib/session.js';
 import { presenterFiche, validerChamps, CHAMPS, lireSaisie, saisirFiche } from '../lib/preremplissage.js';
 import { prefixeCommune, demanderEnvoi, verifierEnvoi, RefusFichier } from '../lib/fichiers.js';
 
@@ -44,16 +53,21 @@ export const ROUTES_ADMIN = [
     traiter: async (q, req) => {
       const { rows: [s] } = await q.query(
         `SELECT s.id, s.commune_id, s.categorie_id, c.libelle AS categorie, s.description, s.statut, s.cree_le, s.clos_le,
-                s.photo_media, s.latitude, s.longitude, s.contact, s.push_abonnement IS NOT NULL AS notifiable
-           FROM signalement s JOIN signalement_categorie c ON c.id = s.categorie_id WHERE s.id = $1`,
+                s.photo_media, s.latitude, s.longitude, s.contact, s.push_abonnement IS NOT NULL AS notifiable,
+                CASE WHEN s.commune_origine_id <> s.commune_id THEN o.nom END AS origine
+           FROM signalement s JOIN signalement_categorie c ON c.id = s.categorie_id
+           LEFT JOIN commune o ON o.id = s.commune_origine_id WHERE s.id = $1`,
         [req.params.id],
       );
       // Historique complet pour la mairie (notes internes comprises : elles ne sortent pas d’ici).
       if (s) {
         s.evenements = (await q.query(
-          `SELECT statut, reponse, note_interne, auteur_id, le FROM signalement_evenement WHERE signalement_id = $1 ORDER BY le`,
+          `SELECT statut, reponse, note_interne, auteur_id, le, transmis_a FROM signalement_evenement WHERE signalement_id = $1 ORDER BY le`,
           [s.id],
         )).rows;
+        // Pour le bouton « Transmettre à … » (T25) : sans adresse, il est grisé.
+        const { rows: [t] } = await q.query('SELECT nom, email_signalements FROM territoire WHERE id = (SELECT territoire_id FROM signalement WHERE id = $1)', [s.id]);
+        s.intercommunalite = { nom: t?.nom ?? null, email: t?.email_signalements ?? null };
       }
       // Lecture d’un espace communal par l’admin du territoire : journalisée (BF-03).
       if (s && req.admin.role === 'admin_territoire') {
@@ -303,9 +317,10 @@ export const ROUTES_ADMIN = [
     methode: 'get', chemin: '/api/admin/accueil',
     roles: ['admin_commune'],
     traiter: async (q, req) => {
-      const g = await grille(q, req.admin.commune_id);
-      // Modules déjà présents ailleurs sur l’accueil (météo, déchets, « Je participe ») : non proposés.
-      const { rows: modules } = await q.query('SELECT code, libelle, icone FROM module WHERE ancre IS NOT NULL AND ajoutable ORDER BY ordre_defaut NULLS LAST, code');
+      const g = await grilleComplete(q, req.admin.commune_id);
+      // Proposés à l’ajout : ni les modules déjà ailleurs sur l’accueil (météo,
+      // déchets, « Je participe »), ni les tuiles par défaut, toujours dans la grille.
+      const { rows: modules } = await q.query('SELECT code, libelle, icone FROM module WHERE ancre IS NOT NULL AND ajoutable AND NOT par_defaut ORDER BY ordre_defaut NULLS LAST, code');
       return { ...g, modules, icones_liens: ICONES_LIENS };
     },
   },
@@ -315,7 +330,7 @@ export const ROUTES_ADMIN = [
     roles: ['admin_commune'],
     executer: async (req, { pool }) => withContext(pool, contexteAdmin(req.admin), async (q) => {
       const { rows } = await q.query('SELECT code FROM module WHERE ancre IS NOT NULL');
-      const g = lireGrille(req.body.tuiles, new Set(rows.map((r) => r.code)));
+      const g = lireGrille(req.body.tuiles, new Set(rows.map((r) => r.code)), await modulesParDefaut(q));
       if (g.erreur) return { statut: 400, corps: { erreur: g.erreur } };
       // Logo d’un lien : une image publique de la commune (la RLS cache les autres).
       const images = [...new Set(g.tuiles.map((t) => t.image_media).filter(Boolean))];
@@ -325,7 +340,7 @@ export const ROUTES_ADMIN = [
       }
       await remplacerGrille(q, req.admin, g.tuiles);
       await journaliser(q, req.admin, req.admin.commune_id, { action: 'accueil.modifier', detail: { tuiles: g.tuiles.length } });
-      return { statut: 200, corps: await grille(q, req.admin.commune_id) };
+      return { statut: 200, corps: await grilleComplete(q, req.admin.commune_id) };
     }),
   },
   {
@@ -339,6 +354,41 @@ export const ROUTES_ADMIN = [
            FROM commune c JOIN territoire t ON t.id = c.territoire_id ORDER BY t.nom, c.nom`,
       )).rows,
     }),
+  },
+  {
+    // Consoles des mairies (décision 0071) : chaque commune, son état de mise
+    // en place (adresse, admins, dernière connexion) et de quoi ouvrir sa console.
+    methode: 'get', chemin: '/api/admin/plateforme/mairies',
+    roles: ['super_admin'],
+    traiter: async (q) => ({
+      communes: (await q.query(
+        `SELECT c.id, c.nom, c.statut, t.nom AS territoire,
+                EXISTS (SELECT 1 FROM domaine d WHERE d.commune_id = c.id) AS adresse,
+                (SELECT coalesce(array_agg(u.email ORDER BY u.email), '{}') FROM role_attribution r JOIN utilisateur u ON u.id = r.utilisateur_id
+                  WHERE r.commune_id = c.id AND r.role = 'admin_commune' AND u.actif) AS admins,
+                (SELECT max(u.vu_le) FROM role_attribution r JOIN utilisateur u ON u.id = r.utilisateur_id
+                  WHERE r.commune_id = c.id AND r.role = 'admin_commune' AND u.actif) AS admin_vu_le
+           FROM commune c JOIN territoire t ON t.id = c.territoire_id ORDER BY t.nom, c.nom`,
+      )).rows,
+    }),
+  },
+  {
+    // Ouvrir la console d’une mairie depuis la plateforme : un lien de connexion
+    // (15 min, usage unique) à son adresse, sans e-mail — la session super-admin
+    // de la plateforme le prouve (app.passage_console). Journalisé.
+    methode: 'post', chemin: '/api/admin/plateforme/mairies/console',
+    roles: ['super_admin'],
+    executer: async (req, { pool }) => {
+      const commune = String(req.body.commune_id ?? '');
+      if (!UUID.test(commune)) return { statut: 400, corps: { erreur: 'commune attendue' } };
+      if (!req.adresse.plateforme || !req.jetonSession) return { statut: 403, corps: { erreur: 'depuis la plateforme seulement' } };
+      const jeton = nouveauJeton();
+      const d = await avantContexte(pool, (q) => q.query('SELECT hote, chemin FROM app.passage_console($1, $2, $3, $4)',
+        [empreinte(req.jetonSession), req.adresse.cle, commune, empreinte(jeton)]).then((r) => r.rows[0]));
+      if (!d) return { statut: 404, corps: { erreur: 'commune sans adresse servie' } };
+      await withContext(pool, contexteAdmin(req.admin), (q) => journaliser(q, req.admin, null, { action: 'mairie.console', cible: commune }));
+      return { statut: 200, corps: { url: `${req.protocol}://${d.hote}${d.chemin}connexion/lien?jeton=${jeton}` } };
+    },
   },
   {
     // Règles du PLU saisies pour une commune : la version en vigueur de chaque
@@ -388,6 +438,14 @@ export const ROUTES_ADMIN = [
   ...ROUTES_SUPERVISION,
   ...ROUTES_ARRIVEE,
   ...ROUTES_TERRITOIRE,
+  ...ROUTES_SERVICES,
+  ...ROUTES_MARCHES,
+  ...ROUTES_MEL_TERRITOIRE,
+  ...ROUTES_CARBURANTS,
+  ...ROUTES_SORTIES,
+  ...ROUTES_TRANSPORTS,
+  ...ROUTES_ANNUAIRE,
+  ...ROUTES_CONSEIL,
 ];
 
 // Deux formes de route : traiter(q, req) s’exécute dans le contexte RLS de

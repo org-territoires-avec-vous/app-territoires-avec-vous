@@ -1,0 +1,119 @@
+name: Sauvegarde de la recette
+
+# T21, décision 0059. Chaque nuit : copie de la base de recette (Render), puis
+# restauration COMPLÈTE dans une base jetable et vérification. Une sauvegarde
+# qui n’a jamais été restaurée n’est pas une sauvegarde.
+#   • RECETTE_DATABASE_URL : adresse EXTERNE de la base Render (propriétaire tav_migrator) ;
+#   • SAUVEGARDE_PHRASE : phrase de chiffrement de la copie gardée (14 jours).
+# Un secret absent fait ÉCHOUER le passage : « pas de sauvegarde » n’est pas vert.
+# Recette = données fictives (la base refuse le reste) ; la copie est chiffrée
+# quand même (adresses des admins). La production a les sauvegardes de sa base
+# managée (décision 0053).
+
+on:
+  schedule:
+    - cron: '47 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sauvegarde-recette
+  cancel-in-progress: false
+
+jobs:
+  sauvegarder-et-restaurer:
+    name: Sauvegarder puis restaurer
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: tav
+          POSTGRES_USER: postgres
+          # Conteneur jetable : base de restauration, détruite en fin de job.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      RESTAURE_URL: postgres://tav_migrator@localhost:5432/tav
+    steps:
+      - name: Secrets présents
+        env:
+          URL: ${{ secrets.RECETTE_DATABASE_URL }}
+          PHRASE: ${{ secrets.SAUVEGARDE_PHRASE }}
+        run: |
+          [ -n "$URL" ] || { echo "::error::secret RECETTE_DATABASE_URL absent : aucune sauvegarde"; exit 1; }
+          [ -n "$PHRASE" ] || { echo "::error::secret SAUVEGARDE_PHRASE absent : copie non chiffrable"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev
+      - name: Client PostgreSQL 16
+        # Préinstallé sur ubuntu-latest ; pg_dump doit être au moins de la version du serveur.
+        run: echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+      - name: Sauvegarde (contexte super-admin, comptes réels dans la même image)
+        env:
+          DATABASE_MIGRATOR_URL: ${{ secrets.RECETTE_DATABASE_URL }}
+        run: |
+          pg_dump --version | grep -Eq ' (1[6-9]|[2-9][0-9])\.' || { pg_dump --version; echo "::error::pg_dump 16 ou plus attendu"; exit 1; }
+          node scripts/sauvegarder.js tav.dump
+      - name: Chiffrement de la copie
+        env:
+          PHRASE: ${{ secrets.SAUVEGARDE_PHRASE }}
+        run: |
+          printf '%s' "$PHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 -o tav.dump.gpg tav.dump
+          rm tav.dump
+      - name: Restauration depuis la copie chiffrée (base jetable)
+        env:
+          PHRASE: ${{ secrets.SAUVEGARDE_PHRASE }}
+        run: |
+          psql -h localhost -U postgres -d tav -v ON_ERROR_STOP=1 \
+            -v mdp_migrator=ci -v mdp_app=ci -f scripts/ci-roles.sql
+          printf '%s' "$PHRASE" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
+            -d -o restaure.dump tav.dump.gpg
+          # Même chemin que la restauration réelle (décision 0064). Il retire aussi
+          # « SET transaction_timeout », écrit par le client 18 du runner et refusé
+          # par un serveur 16 (pg_restore -d direct échouait dessus).
+          DATABASE_MIGRATOR_URL="$RESTAURE_URL" node scripts/restaurer.js restaure.dump
+          rm restaure.dump
+      - name: Rien de perdu (comptes identiques, table par table)
+        env:
+          DATABASE_MIGRATOR_URL: ${{ env.RESTAURE_URL }}
+        run: node scripts/comparer-restauration.js tav.dump.lignes.json
+      - name: Base restaurée conforme (migrations, RLS, droits, fictif)
+        run: |
+          psql "$RESTAURE_URL" -q -v ON_ERROR_STOP=1 \
+            -v migrations="$(ls db/migrations/*.sql | wc -l)" -f scripts/verifier-restauration.sql
+      - name: L’application démarre sur la base restaurée et sert une commune
+        run: |
+          APP_ENV=recette MIGRER_AU_DEMARRAGE=1 DATABASE_MIGRATOR_URL="$RESTAURE_URL" \
+            DATABASE_URL=postgres://tav_app:ci@localhost:5432/tav PORT=3000 \
+            node scripts/demarrer.js > serveur.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:3000/sante >/dev/null && break; sleep 1; done
+          adresse=$(PGOPTIONS='-c app.role=super_admin' psql "$RESTAURE_URL" -Atc \
+            "SELECT d.hote || ' ' || d.chemin FROM domaine d JOIN commune c ON c.id = d.commune_id
+              WHERE c.statut IN ('active', 'en_arrivee') ORDER BY d.hote, d.chemin LIMIT 1")
+          # Seules les communes servies (lib/resolution.js, STATUTS_SERVIS) : une commune
+          # seulement importée a une adresse mais répond 404, et c’est voulu.
+          [ -n "$adresse" ] || { cat serveur.log; echo "::error::aucune commune servie dans la base restaurée"; exit 1; }
+          set -- $adresse
+          code=$(curl -s -o page.html -w '%{http_code}' -H "Host: $1" "localhost:3000$2")
+          cat serveur.log
+          [ "$code" = 200 ] || { echo "::error::page de la commune $1$2 : HTTP $code"; exit 1; }
+          echo "page de la commune servie : $1$2"
+      - name: Copie chiffrée gardée 14 jours
+        uses: actions/upload-artifact@v4
+        with:
+          name: sauvegarde-recette-${{ github.run_id }}
+          path: |
+            tav.dump.gpg
+            tav.dump.lignes.json
+          retention-days: 14
+          if-no-files-found: error

@@ -35,20 +35,22 @@ export async function compresser(fichier, { maxOctets = 1_000_000, maxCote = 160
 }
 
 // Envoi complet depuis la console : demande, envoi direct au stockage, confirmation.
-export async function envoyerPhoto(base, fichier, usage, texteAlt = null) {
-  return envoyerFichier(base, await compresser(fichier), usage, texteAlt);
+// `options` : celles de compresser (la photo de fond du bureau garde 2 400 px).
+// `espace` : « fichiers » (la commune) ou « territoire/fichiers » (l’intercommunalité).
+export async function envoyerPhoto(base, fichier, usage, texteAlt = null, options = undefined, espace = 'fichiers') {
+  return envoyerFichier(base, await compresser(fichier, options), usage, texteAlt, espace);
 }
 
 // Même chemin sans compression (vidéo MP4 : envoyée telle quelle, décision 0041).
-export async function envoyerFichier(base, blob, usage, texteAlt = null) {
+export async function envoyerFichier(base, blob, usage, texteAlt = null, espace = 'fichiers') {
   const json = (r) => r.json().then((corps) => { if (!r.ok) throw new Error(corps.erreur ?? `HTTP ${r.status}`); return corps; });
   const poster = (chemin, corps) => fetch(base + chemin, {
     method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps),
   }).then(json);
-  const d = await poster('api/admin/fichiers/envoi', { usage, type: blob.type, taille: blob.size });
+  const d = await poster(`api/admin/${espace}/envoi`, { usage, type: blob.type, taille: blob.size });
   const put = await fetch(d.url, { method: 'PUT', headers: d.en_tetes, body: blob });
   if (!put.ok) throw new Error(`envoi refusé par le stockage (HTTP ${put.status})`);
-  return poster('api/admin/fichiers/confirmer', { cle: d.cle, texte_alt: texteAlt });
+  return poster(`api/admin/${espace}/confirmer`, { cle: d.cle, texte_alt: texteAlt });
 }
 
 // Icône d’installation de la commune (décision 0048) : PNG carré 512 px, fond
@@ -66,6 +68,24 @@ export async function iconeDepuis(fichier, cote = 512) {
     const l = image.width * echelle; const h = image.height * echelle;
     ctx.drawImage(image, (cote - l) / 2, (cote - h) / 2, l, h);
     return await new Promise((resolve) => { toile.toBlob(resolve, 'image/png'); });
+  } finally {
+    image.close();
+  }
+}
+
+// Vignette d’un portrait d’élu (T32, comme MAT, ADR-0041) : carré de 360 px pris
+// en haut de la photo (là où est le visage), en WebP (JPEG à défaut). La grille
+// charge la vignette ; le portrait ne l’est qu’à l’ouverture d’une fiche.
+export async function vignetteDepuis(fichier, cote = 360) {
+  const image = await createImageBitmap(fichier, { imageOrientation: 'from-image' });
+  try {
+    const c = Math.min(image.width, image.height);
+    const toile = document.createElement('canvas');
+    toile.width = cote; toile.height = cote;
+    toile.getContext('2d').drawImage(image, (image.width - c) / 2, 0, c, c, 0, 0, cote, cote);
+    const enBlob = (type) => new Promise((resolve) => { toile.toBlob(resolve, type, 0.82); });
+    const webp = await enBlob('image/webp');
+    return webp?.type === 'image/webp' ? webp : enBlob('image/jpeg');
   } finally {
     image.close();
   }

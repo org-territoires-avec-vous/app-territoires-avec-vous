@@ -73,13 +73,14 @@ test('la commune est reconnue par son domaine propre comme par son chemin', opts
   for (const r of [propre, chemin]) {
     assert.equal(r.status, 200);
     assert.match(r.corps, /<h1>A &lt;Avec&gt; Toi<\/h1>/, 'nom échappé');
-    assert.match(r.corps, /<meta name="theme-color" content="#0b5d1e">/);
+    // Barre du téléphone : bleu du thème par défaut, couleur de la commune en réserve (décision 0079).
+    assert.match(r.corps, /<meta name="theme-color" content="#1f5c99" data-commune="#0b5d1e">/);
   }
   assert.match(propre.corps, /href="\/manifest\.webmanifest"/);
   assert.match(chemin.corps, /href="\/commune-a\/manifest\.webmanifest"/);
   const b = await get(PARTAGE, '/commune-b/');
   assert.match(b.corps, /<h1>Commune B Avec Toi<\/h1>/);
-  assert.doesNotMatch(b.corps, /theme-color/, 'pas de couleur inventée');
+  assert.match(b.corps, /<meta name="theme-color" content="#1f5c99">/, 'pas de couleur de commune inventée');
 });
 
 test('« /commune-a » sans barre finale : redirection vers l’adresse de la commune', opts, async () => {
@@ -91,15 +92,17 @@ test('« /commune-a » sans barre finale : redirection vers l’adresse de la co
 test('le manifest porte le nom, l’icône, la couleur ; sa portée est l’adresse', opts, async () => {
   const a = JSON.parse((await get(PARTAGE, '/commune-a/manifest.webmanifest')).corps);
   assert.deepEqual({ id: a.id, scope: a.scope, start_url: a.start_url, name: a.name, short_name: a.short_name, theme_color: a.theme_color },
-    { id: '/commune-a/', scope: '/commune-a/', start_url: '/commune-a/', name: 'A <Avec> Toi', short_name: 'A Avec Toi', theme_color: '#0b5d1e' });
+    { id: '/commune-a/', scope: '/commune-a/', start_url: '/commune-a/', name: 'A <Avec> Toi', short_name: 'A Avec Toi', theme_color: '#1f5c99' });
   assert.equal(a.icons[0].src, '/commune-a/icone.png');
   assert.equal((await get(PARTAGE, '/commune-a/icone.png')).status, 200);
   assert.equal((await get(PARTAGE, '/commune-a/icone.svg')).status, 200);
+  assert.equal((await get(PARTAGE, '/commune-a/badge.png')).status, 200, 'petite icône de notification de la commune');
+  assert.equal((await get(PARTAGE, '/inconnue/badge.png')).status, 404);
   const p = JSON.parse((await get(PROPRE, '/manifest.webmanifest')).corps);
   assert.equal(p.scope, '/');
   const b = JSON.parse((await get(PARTAGE, '/commune-b/manifest.webmanifest')).corps);
   assert.equal(b.name, 'Commune B Avec Toi');
-  assert.equal(b.theme_color, undefined);
+  assert.equal(b.theme_color, '#1f5c99', 'bleu du thème par défaut, quelle que soit la palette');
   assert.notEqual(a.id, b.id, 'deux applications distinctes sur la même adresse');
 });
 

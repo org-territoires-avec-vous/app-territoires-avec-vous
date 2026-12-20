@@ -3,6 +3,7 @@
 // mairie lui donne un statut et une réponse publique ; la carte montre le
 // signalement localisé ; la vue générale compte la visite. Une autre commune
 // ne voit rien de tout cela. axe sans violation, cibles ≥ 24 px.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -61,7 +62,7 @@ async function mesurer(page, racine) {
   const m = await page.evaluate((r) => [...document.querySelectorAll(`${r} a, ${r} button, ${r} select, ${r} textarea, ${r} summary`)]
     .filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 24).map((e) => e.outerHTML.slice(0, 80)), racine);
   assert.deepEqual(m, []);
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), []);
 }
@@ -104,8 +105,13 @@ test('idées, carte des signalements et vue générale', opts, async () => {
   // Console : la vue générale compte la visite et l’idée à traiter.
   const admin = await contexte.newPage();
   await admin.goto(`${base}/idees-a/admin`);
+  await admin.getByRole('tab', { name: 'Vue générale' }).click();
   await admin.getByRole('heading', { name: 'Vue générale' }).waitFor();
-  assert.match(await admin.locator('#onglet-tableau .chiffres').first().innerText(), /1\s+visites aujourd’hui/);
+  assert.match(await admin.locator('#onglet-tableau .chapeau').innerText(), /1 visite aujourd’hui/);
+  assert.equal(await admin.locator('#onglet-tableau .chiffres.illustres > li').count(), 7, 'tuiles illustrées, comme l’intercommunalité');
+  // Téléphone : rien ne dépasse en largeur.
+  await admin.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await admin.evaluate(() => document.documentElement.scrollWidth), 390);
   await admin.getByText('1 idée sans réponse').waitFor();
   await mesurer(admin, 'main');
 

@@ -2,6 +2,7 @@
 // Mairie, Météo, Déchets, Prochaine manifestation ; fenêtres Urgences et
 // Personnalisation ; ciel qui suit la météo et les fêtes (dont une fête locale
 // tirée de l’agenda). Chromium réel, réseau externe coupé, sources simulées.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -92,13 +93,18 @@ test('quatre cartes lues à leur source ; ciel couvert et fête locale ; mesuré
   for (const largeur of [375, 1280]) {
     const { page, contexte } = await ouvrir('/essentiel-a/', { largeur });
     const z = page.locator('#essentiel');
-    const texte = await z.innerText(); // titres de carte en capitales (CSS, décision 0033) : comparaisons /i
-    assert.match(texte, /Mairie\s+Ouverte\s+Jusqu’à 23\sh\s59/i);
-    assert.match(texte, /Météo\s+6 °C\s+Couvert/i);
-    assert.match(texte, /Déchets\s+Déchetterie fermée\s+Site du bandeau/i);
-    assert.match(texte, /Prochaine manifestation\s+(Aujourd’hui|Demain)\s+Fête du village/i);
-    for (const [nom, ancre] of [['Mairie', '#mairie'], ['Météo', '#meteo'], ['Déchets', '#dechets'], ['Prochaine manifestation', '#agenda']]) {
-      assert.equal(await z.getByRole('link', { name: new RegExp(`^${nom}`) }).getAttribute('href'), ancre, `${largeur} px : carte ${nom}`);
+    const texte = await z.textContent();
+    // Les cartes ne s’affichent que sur mobile ; au bureau, la mise en page de MAT
+    // les remplace (décision 0074) : on n’y mesure que le rendu (axe, tailles).
+    if (largeur < 1024) {
+      const vu = await z.innerText(); // titres de carte en capitales (CSS, décision 0033) : comparaisons /i
+      assert.match(vu, /Mairie\s+Ouverte\s+Jusqu’à 23\sh\s59/i);
+      assert.match(vu, /Météo\s+6 °C\s+Couvert/i);
+      assert.match(vu, /Déchets\s+Déchetterie fermée\s+Site du bandeau/i);
+      assert.match(vu, /Prochaine manifestation\s+(Aujourd’hui|Demain)\s+Fête du village/i);
+      for (const [nom, ancre] of [['Mairie', '#mairie'], ['Météo', '#meteo'], ['Déchets', '#dechets'], ['Prochaine manifestation', '#agenda']]) {
+        assert.equal(await z.getByRole('link', { name: new RegExp(`^${nom}`) }).getAttribute('href'), ancre, `${largeur} px : carte ${nom}`);
+      }
     }
     const effets = await z.getAttribute('data-effets');
     assert.equal(await z.getAttribute('data-meteo'), 'couvert');
@@ -108,7 +114,7 @@ test('quatre cartes lues à leur source ; ciel couvert et fête locale ; mesuré
     assert.equal(await page.locator('.ciel').getAttribute('aria-hidden'), 'true');
     assert.equal(await page.locator('.ciel').evaluate((n) => n.textContent.trim()), '', 'aucun texte dans le décor');
 
-    await page.addScriptTag({ path: AXE });
+    await page.evaluate(readFileSync(AXE, 'utf8'));
     const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
     assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), [], `${largeur} px`);
     const m = await mesurer(page);
@@ -143,7 +149,7 @@ test('Urgences : numéros nationaux et téléphone de la mairie, Échap rend le 
   assert.deepEqual(await d.locator('h3').allInnerTexts(), ['🚨 URGENCES', '🏥 SANTÉ', '🆘 LIGNES D’AIDE SPÉCIALISÉES', '🏛️ MA MAIRIE', '🏢 SERVICES PUBLICS']);
   assert.equal(await d.getByRole('link', { name: '0800 47 33 33' }).getAttribute('href'), 'tel:0800473333');
   assert.equal(await d.getByRole('link', { name: '01 02 03 04 05' }).getAttribute('href'), 'tel:0102030405');
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document.querySelector('#urgences'), { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => v.id), []);
   const m = await mesurer(page);
@@ -174,7 +180,7 @@ test('Personnalisation : thème sombre et grand texte retenus sur l’appareil ;
   assert.notEqual(html.fond, 'rgb(255, 255, 255)', 'fond sombre appliqué');
   assert.equal(await page.locator('.ciel i').count(), 0, 'réglage conservé après rechargement');
   assert.equal(await page.getByRole('switch', { name: /Animations du ciel/, includeHidden: true }).isChecked(), false, 'interrupteur relu');
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), [], 'thème sombre forcé');
   await contexte.close();
@@ -192,12 +198,13 @@ test('Personnalisation : thème sombre et grand texte retenus sur l’appareil ;
     const m2 = await mesurer(q);
     assert.deepEqual(m2.petitesCibles, []);
     await f.getByRole('button', { name: 'Fermer' }).click();
-    await q.addScriptTag({ path: AXE });
+    await q.evaluate(readFileSync(AXE, 'utf8'));
     const v2 = await q.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
     assert.deepEqual(v2.violations.map((v) => v.id), [], 'contraste élevé et daltonien');
     await q.getByRole('button', { name: 'Personnalisation' }).click();
     await f.getByRole('button', { name: 'Réinitialiser' }).click();
-    assert.deepEqual(await q.evaluate(() => Object.keys(document.documentElement.dataset)), [], 'tout réinitialisé');
+    // Tout réinitialisé : il ne reste que le thème par défaut (bleu, décision 0079).
+    assert.deepEqual(await q.evaluate(() => ({ ...document.documentElement.dataset })), { theme: 'bleu' }, 'tout réinitialisé');
     assert.equal(await q.locator('.cartes').isVisible(), true);
     await cx.close();
   }

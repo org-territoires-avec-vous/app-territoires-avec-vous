@@ -80,6 +80,31 @@ Il n’existe **pas** de formulaire « demande de contact » dans TAV pour l’i
 - **Usage non commercial** : retenu par le porteur (7 décembre 2026) — la plateforme ne vend rien, sans publicité, ≈ 1 200 appels/jour sous le plafond de 10 000. Offre gratuite, sans clé. Si Open-Meteo le contestait ou si le volume dépassait le plafond : MET Norway en source principale (gratuit, déjà branché), ou clé payante (`OPEN_METEO_API_KEY`, ≈ 30 €/mois).
 - **Attribution CC BY 4.0** : exigée par Open-Meteo, elle est **déjà affichée** sous la fenêtre météo (« Open-Meteo (CC BY 4.0) », `public/meteo-mat.js`). À ne pas retirer.
 
+## Capacité : jusqu’où tient cette architecture
+
+Estimation sur le code (19 décembre 2026), **pas un test de charge** : la recette Render gratuite ne représente pas la production, la mesure se fera sur Scaleway avant le lancement (T21).
+
+**Ce qui grossit avec le nombre d’habitants, et ce qui ne grossit pas :**
+- **Ne grossit pas** : la météo, la vigilance et les autres sources automatiques sont mises en cache **par commune**, pas par habitant (décision 0024) — ≈ 1 200 appels par jour à Open-Meteo pour 25 communes, qu’il y ait 100 ou 50 000 habitants. Les fichiers de l’application sont gardés par le service worker sur le téléphone.
+- **Grossit** : les appels à l’API (accueil, écrans), l’envoi des notifications push, les photos stockées, les questions à MEL.
+
+**Le moment le plus chargé** est la minute qui suit une notification : beaucoup d’habitants ouvrent l’application en même temps. Exemple pour la CCTVL entière (≈ 50 000 habitants) : 20 % d’installations, soit 10 000 abonnés ; un tiers ouvre dans les 10 minutes, avec ≈ 5 appels à l’API chacun ; cela fait ≈ 17 000 appels en 10 minutes, soit **≈ 30 par seconde en moyenne et ≈ 100 au pic**.
+
+| Brique | Ce qu’elle tient (estimé) | Marge à 50 000 habitants |
+| --- | --- | --- |
+| Conteneur 0,5 vCPU | ≈ 50 à 100 appels/s (une requête courte en base par appel) | suffisant ; le pic se lisse en quelques secondes |
+| Base DB-DEV-S | plusieurs centaines de requêtes courtes/s ; 10 connexions par instance (valeur par défaut de `pg`) | large |
+| Envoi push | lots de 10 en parallèle (`lib/push.js`) : ≈ 50 envois/s | 10 000 abonnés en ≈ 3 à 4 minutes |
+| Stockage | 10 Go ≈ 30 000 photos compressées dans le navigateur | plusieurs années |
+| Mistral, e-mails | proportionnels à l’usage, quelques euros | budget plafonné |
+
+**Paliers :**
+1. **Jusqu’à ≈ 50 000 habitants** (la CCTVL entière) : la configuration ci-dessus, sans rien changer.
+2. **≈ 50 000 à 150 000 habitants** : autoriser le conteneur à se dupliquer pendant les pics (1 à 3 instances ; les tâches planifiées ne s’exécutent qu’une fois grâce au verrou PostgreSQL, décision 0010 ; les limites de débit sont en base, partagées, décision 0078 ; seuls les compteurs d’erreurs de la supervision restent par instance, décision 0028) et passer à 1 vCPU. Coût : ≈ 15 à 40 € de plus par mois, payés seulement pendant les pics. Passer la base à la taille au-dessus si la supervision le montre (alerte à 90 %).
+3. **Au-delà** : on ne monte pas une seule installation plus haut. Chaque intercommunalité a déjà sa propre installation (décision 0073), qui se dimensionne séparément.
+
+**Premier goulot attendu : l’envoi des notifications**, pas le serveur web. Au-delà de ≈ 20 000 abonnés sur une installation, un envoi dépasse 7 minutes ; il faudra alors augmenter la taille des lots ou les répartir entre instances.
+
 ## Ce qui reste hors de France, et pourquoi c’est accepté
 
 - **Open-Meteo** (Suisse) et **MET Norway** (Norvège) : uniquement des coordonnées de mairies, aucune donnée personnelle.

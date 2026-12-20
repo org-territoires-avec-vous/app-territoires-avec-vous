@@ -2,6 +2,7 @@
 // intercommunalité. Onglets au clavier, publication, fiche de la mairie saisie
 // (puis protégée du préremplissage), publication du territoire ciblée puis
 // archivée, axe sans violation, texte ≥ 12 px, cibles ≥ 24 px.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -90,7 +91,7 @@ async function mesurer(page) {
   }));
   assert.deepEqual(m.petitTexte, []);
   assert.deepEqual(m.petitesCibles, []);
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), []);
 }
@@ -101,12 +102,13 @@ test('console de la commune : onglets, publication, fiche de la mairie', opts, a
   const page = await contexte.newPage();
   await page.goto(`${base}/gestion-a/admin`);
   const tabs = page.getByRole('tab');
-  assert.deepEqual(await tabs.allInnerTexts(), ['Vue générale', 'Actualités', 'Signalements', 'Idées', 'Fiche mairie', 'Apparence', 'MEL', 'Mise en service', 'Anomalie']);
+  // Par ordre d’importance : publier d’abord, le paramétrage à la fin.
+  assert.deepEqual(await tabs.allInnerTexts(), ['Actualités', 'Signalements', 'Idées', 'Vue générale', 'MEL', 'Conseil municipal', 'Marchés', 'Annuaire', 'Bus et trains', 'Fiche mairie', 'Apparence', 'Mise en service', 'Anomalie']);
   assert.equal(await page.getByRole('tab', { name: 'Communes' }).count(), 0, 'pas d’onglet du territoire');
-  await page.getByRole('heading', { name: 'Vue générale' }).waitFor();
-  await mesurer(page);
-  await page.getByRole('tab', { name: 'Actualités' }).click();
   await page.getByRole('heading', { name: 'Actualités et agenda' }).waitFor();
+  await mesurer(page);
+  await page.getByRole('tab', { name: 'Vue générale' }).click();
+  await page.getByRole('heading', { name: 'Vue générale' }).waitFor();
   await mesurer(page);
 
   // Clavier : flèche droite → Signalements.
@@ -116,8 +118,28 @@ test('console de la commune : onglets, publication, fiche de la mairie', opts, a
   await page.getByRole('heading', { name: 'Signalements' }).waitFor();
   assert.match(page.url(), /#onglet-signalements$/);
 
-  // Publier une actualité.
+  // Publier une actualité : notification cochée par défaut ; une photo choisie
+  // par erreur s’affiche en vignette et se retire avant l’envoi.
   await page.getByRole('tab', { name: 'Actualités' }).click();
+  assert.equal(await page.getByRole('switch', { name: /Envoyer une notification/ }).isChecked(), true, 'notification cochée par défaut');
+  // « Ajouter aussi à l’agenda » (comme MAT) : décochée ; la date n’apparaît que si elle sert.
+  const agenda = page.getByRole('switch', { name: 'Ajouter aussi à l’agenda' });
+  assert.equal(await agenda.isChecked(), false, 'agenda décoché par défaut');
+  assert.equal(await page.locator('#pub-debut').isVisible(), false, 'pas de date pour une simple actualité');
+  await agenda.click();
+  assert.ok(await page.locator('#pub-debut').isVisible());
+  await agenda.click();
+  await page.locator('#pub-type').selectOption('evenement');
+  assert.ok(await page.locator('#pub-debut').isVisible(), 'un événement a toujours sa date');
+  assert.equal(await agenda.isVisible(), false, 'case inutile pour un événement');
+  await page.locator('#pub-type').selectOption('actualite');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await page.locator('#pub-photos').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer: png }, { name: 'b.png', mimeType: 'image/png', buffer: png }]);
+  assert.equal(await page.locator('#onglet-actualites .apercus-photos img').count(), 2, 'vignettes des photos choisies');
+  await page.getByRole('button', { name: 'Retirer la photo 2' }).click();
+  assert.equal(await page.locator('#onglet-actualites .apercus-photos img').count(), 1);
+  await page.getByRole('button', { name: 'Retirer la photo 1' }).click();
+  assert.equal(await page.locator('#onglet-actualites .apercus-photos img').count(), 0, 'plus rien à envoyer');
   await page.getByLabel('Titre', { exact: true }).fill('Marché de Noël');
   await page.getByLabel('Texte', { exact: true }).fill('Samedi sur la place.');
   await page.getByRole('button', { name: 'Publier', exact: true }).click();
@@ -152,6 +174,8 @@ test('console de la commune : onglets, publication, fiche de la mairie', opts, a
   assert.ok(await enregistrer.isDisabled());
   const proposes = await page.locator('#tuile-ajout option').allInnerTexts();
   for (const absent of ['Météo et alertes', 'Déchets', 'Je participe']) assert.ok(!proposes.includes(absent), absent);
+  // Tuiles de base : toujours dans la liste (à masquer), jamais proposées à l’ajout.
+  for (const base of ['Services du territoire', 'Carburants', 'Bus et trains']) assert.ok(!proposes.includes(base), base);
   await mesurer(page);
   await page.getByLabel('Libellé de la tuile').fill('Site de l’école');
   await page.getByLabel('Adresse (https)').fill('https://ecole.essai.invalid/');
@@ -173,7 +197,17 @@ test('console de l’intercommunalité : communes, publication ciblée, archivag
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
   await page.goto(`${base}/gestion-b/admin`);
-  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Communes', 'Actualités du territoire', 'Déchetteries', 'Anomalie']);
+  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Actualités du territoire', 'Vue générale', 'Services', 'Événements', 'MEL', 'Carburants', 'Déchetteries', 'Communes', 'Anomalie']);
+  await page.locator('#onglet-territoire-actualites').getByLabel('Titre', { exact: true }).waitFor();
+  // Vue générale du territoire : tuiles illustrées, classement, tableau commune par commune.
+  await page.getByRole('tab', { name: 'Vue générale' }).click();
+  const vg = page.locator('#onglet-territoire-tableau');
+  await vg.getByRole('heading', { name: 'L’essentiel du mois' }).waitFor();
+  assert.equal(await vg.locator('.chiffres.illustres > li').count(), 7);
+  const lignes = await vg.locator('table.detail tbody th').allInnerTexts();
+  assert.ok(lignes.includes('Gestion A') && lignes.includes('Gestion B'), 'toutes les communes servies du territoire');
+  await mesurer(page);
+  await page.getByRole('tab', { name: 'Communes' }).click();
   const communes = page.locator('#onglet-communes');
   await communes.getByRole('heading', { name: 'Communes du territoire' }).waitFor();
   assert.equal(await communes.getByRole('link', { name: 'Ouvrir l’application de Gestion A' }).getAttribute('href'), '/gestion-a/');
@@ -241,7 +275,15 @@ test('console du super-admin : anomalies, supervision, territoires, pas d’ongl
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
   await page.goto(`http://127.0.0.1:${serveur.address().port}/admin`);
-  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Anomalies', 'Supervision', 'Territoires', 'Règles du PLU']);
+  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['Vue générale', 'Anomalies', 'Supervision', 'Territoires', 'Consoles des mairies', 'Règles du PLU']);
+  await page.locator('#onglet-plateforme-tableau').getByRole('heading', { name: 'Territoire par territoire' }).waitFor();
+  assert.ok(await page.locator('#onglet-plateforme-tableau table.detail').first().getByText('Territoire fictif onglets').count());
+  // Téléphone (porteur, 19 décembre 2026) : le tableau défile dans son cadre, la page ne dépasse pas.
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await mesurer(page);
+  await page.getByRole('tab', { name: 'Anomalies' }).click();
   await page.getByRole('heading', { name: 'Anomalies remontées par les admins' }).waitFor();
   await page.getByRole('tab', { name: 'Supervision' }).click();
   await page.locator('#onglet-supervision .rapport p').first().waitFor();
@@ -250,6 +292,14 @@ test('console du super-admin : anomalies, supervision, territoires, pas d’ongl
   await page.locator('#onglet-supervision').getByText('L’IA n’est pas configurée').waitFor();
   await page.getByRole('tab', { name: 'Territoires' }).click();
   await page.locator('#onglet-territoires').getByText('Territoire fictif onglets').waitFor();
+  await mesurer(page);
+  // Consoles des mairies (décision 0071) : chaque commune, l’entrée dans sa console, une recherche.
+  await page.getByRole('tab', { name: 'Consoles des mairies' }).click();
+  const m = page.locator('#onglet-mairies');
+  await m.getByRole('button', { name: 'Ouvrir la console de Gestion A' }).waitFor();
+  await m.getByLabel('Rechercher une commune').fill('gestion b');
+  assert.equal(await m.getByRole('button', { name: 'Ouvrir la console de Gestion A' }).isVisible(), false);
+  assert.equal(await m.getByRole('button', { name: 'Ouvrir la console de Gestion B' }).isVisible(), true);
   await mesurer(page);
   await contexte.close();
 });

@@ -102,7 +102,7 @@ On reprend les onglets du module admin actuel. Ceux de l’IA, des tests et de l
 ### Données automatiques et géolocalisées
 
 - **BF-30** À l’activation, le code INSEE renseigne automatiquement les coordonnées, le code postal, la météo, la vigilance du département, le PLU (Géoportail de l’Urbanisme) et les horaires de la mairie (Annuaire de l’administration).
-- **BF-31** Des fonctions calculées autour de la mairie principale : stations-service et prix des carburants, randonnées, et événements dans un rayon réglable par la commune (20 km par défaut), issus des agendas des communes de la plateforme, de la comcom et de DATAtourisme.
+- **BF-31** Des fonctions calculées autour de la mairie principale : stations-service et prix des carburants, randonnées, et événements dans un rayon réglable par la commune (15 km par défaut depuis le 13 décembre 2026, 20 km auparavant), issus des agendas des communes de la plateforme, de la comcom et de DATAtourisme.
 
 * **BF-32 Restrictions d’eau** (VigiEau), interrogées au point de la mairie principale. Aucune adresse d’habitant n’est demandée. Quand la commune compte plusieurs zones, une mention renvoie vers vigieau.gouv.fr pour vérifier chez soi.
 * **BF-33 PLU** : la zone vient du Géoportail de l’Urbanisme. Le règlement PDF est intégré une fois et ses règles sont codées en dur par l’équipe de développement ; une modification du PLU est reportée par elle, hors de l’espace admin. Le PLUi remplacera ces données à son approbation.
@@ -208,7 +208,7 @@ Sept propositions sont ajustées ; le mode de déploiement attend l’accord de 
 | Desktop | Pour les petites communes | Oui, mais la même application en responsive, pas un outil de création de site | À valider |
 | Bascule entre communes | Souhaitée | Utile mais pas indispensable : phase 2. La commune d’installation reste celle par défaut, pour ne pas perdre les seniors | À valider |
 | Pied de page | Plan du site et RGPD | On ajoute la déclaration d’accessibilité et les mentions légales, obligatoires pour une collectivité | À valider |
-| Déploiement | Non précisé | La comcom sera le payeur ; on déploie un seul territoire. Le modèle de données reste prêt pour une instance par territoire comme pour une plateforme mutualisée ; l’entité qui paiera tranchera | Reportée |
+| Déploiement | Non précisé | La comcom sera le payeur ; on déploie un seul territoire. Pour d’autres comcoms : **une installation chacune** (sa base, son serveur, son contrat), sur le même code — décision 0073 | Tranché (17 décembre 2026) |
 
 ## Priorisation
 
@@ -218,4 +218,4 @@ Le pilote couvre 2 ou 3 communes, dont Mézières, avec le strict nécessaire. L
 | --- | --- | --- |
 | 1. Pilote | BT-01 à BT-06, BT-08, BF-01 à BF-03, BF-10, BF-11, BF-13, BF-16, BF-20, BF-21, BF-07, BF-26, BF-28, BF-30, BF-32, BF-33, BF-34, BF-45, BF-51, BF-52, BF-54, BF-55, BF-60 à BF-62, BF-06, BF-17, BF-50, BT-09, BT-10 | Accord de principe de la comcom, prérequis RGPD levés |
 | 2. Déploiement aux 25 communes | BF-04, BF-05, BF-12, BF-14, BF-15, BF-25, BF-27, BF-31, BF-53, BF-63, BF-35, BF-40, BT-07 | Pilote stable 3 mois, retours des mairies pilotes |
-| 3. Réplication et extensions | Kit d’installation pour une autre comcom ; réservation de salles si 3 communes au moins la demandent | Décision sur le mode de déploiement (instance par territoire ou plateforme mutualisée) |
+| 3. Réplication et extensions | Une installation par comcom, sur le code commun (décision 0073) ; réservation de salles si 3 communes au moins la demandent | Exploitant de chaque installation et maintenance du code commun désignés (question ouverte 4) |

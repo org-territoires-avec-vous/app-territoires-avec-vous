@@ -1,6 +1,7 @@
 // E2E : bandeau d’installation de MAT (décision 0048) — visible tant que
 // l’application n’est ni installée ni écartée, étapes selon le téléphone.
 // Chromium réel, réseau externe coupé.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, devices } from 'playwright';
@@ -58,7 +59,7 @@ test('ordinateur : bandeau, étapes PC sans invite du navigateur, ✕ retenu sur
   const bandeau = page.locator('#bandeau-installation');
   await bandeau.waitFor();
   assert.equal(await page.locator('#ib-titre').innerText(), 'Installez Installa sur votre ordinateur');
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document.querySelector('#bandeau-installation'), { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => v.id), []);
   const croix = await page.locator('#ib-fermer').boundingBox();

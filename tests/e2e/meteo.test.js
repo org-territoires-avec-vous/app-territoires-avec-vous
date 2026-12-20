@@ -1,6 +1,7 @@
 // E2E (T15, T16) : blocs « Météo et alertes » et « Déchetteries » de l’accueil. Une source en panne
 // s’affiche « indisponible » ; plusieurs zones VigiEau ⇒ lien vers vigieau.gouv.fr.
 // axe-core sans violation. Chromium réel, réseau externe coupé, sources simulées.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -68,7 +69,7 @@ test('fenêtre météo de MAT au point de la commune : vigilance, maintenant, ai
   const page = await contexte.newPage();
   await page.goto(`${base}/meteo-a/#meteo`);
   const zone = page.locator('#meteo');
-  await zone.getByRole('heading', { name: 'Restrictions d’eau' }).waitFor();
+  await zone.getByRole('heading', { name: /Eau$/ }).waitFor();
   await zone.locator('#meteo-detail').waitFor();
   const texte = await zone.innerText();
   assert.match(texte, /Météo — Meteo A/);
@@ -78,8 +79,16 @@ test('fenêtre météo de MAT au point de la commune : vigilance, maintenant, ai
   assert.doesNotMatch(texte, /à préciser/);
   assert.match(texte, /RESSENTI/i);
   assert.match(texte, /IQA 32/);
-  assert.match(texte, /Vigilance crues : jaune/);
-  assert.match(texte, /Inondation/);
+  // Carte « 💧 Eau » de MAT (décision 0069) : stations NOMMÉES, jamais « Loire » en dur.
+  assert.match(texte, /Cumul pluie · 24h/);
+  assert.match(texte, /Humidité\s+81\s%/);
+  assert.match(texte, /Rivière fictive · Proche\s+1\.23\sm/);
+  assert.match(texte, /relevé le 05\/12 à 10h00/);
+  assert.match(texte, /Nappe · Nappe-Ville\s+75\s%\sHaut/);
+  assert.match(texte, /Restrictions\s+🟠\sSelon votre adresse/);
+  assert.match(texte, /Vigilance crues\s+🟡\sJaune/);
+  assert.doesNotMatch(texte, /Loire/);
+  assert.match(texte, /Risques connus sur la commune[\s\S]*Inondation/);
   // Plancher de 12 px de MAT mesuré sur le rendu (règle 8).
   const petits = await zone.evaluate((z) => [...z.querySelectorAll('*')]
     .filter((n) => [...n.childNodes].some((t) => t.nodeType === 3 && t.textContent.trim()) && n.getClientRects().length)
@@ -102,7 +111,7 @@ test('fenêtre météo de MAT au point de la commune : vigilance, maintenant, ai
   await urba.getByRole('heading', { name: 'Urbanisme' }).waitFor();
   assert.match(await urba.innerText(), /Zone : Information indisponible pour l’instant\.[\s\S]*Contact de la mairie : Information indisponible/);
 
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => v.id), []);
   await contexte.close();
@@ -114,9 +123,13 @@ test('Open-Meteo en panne (429) et vigilance non configurée : « indisponible �
   const page = await contexte.newPage();
   await page.goto(`${base}/meteo-b/#meteo`);
   const zone = page.locator('#meteo');
-  await zone.getByRole('heading', { name: 'Restrictions d’eau' }).waitFor();
+  await zone.getByRole('heading', { name: /Eau$/ }).waitFor();
   const texte = await zone.innerText();
   assert.match(texte, /Météo\n+Information indisponible pour l’instant\./);
+  // Sans prévision : la carte Eau reste, pluie et humidité en « – », jamais 0.
+  assert.match(texte, /Cumul pluie · 24h\s+–/);
+  assert.match(texte, /Humidité\s+–/);
+  assert.match(texte, /Rivière fictive · Proche\s+1\.23\sm/);
   assert.doesNotMatch(texte, /°/, 'aucune température inventée');
   const r = await page.evaluate(() => fetch('api/meteo').then((x) => x.status));
   assert.equal(r, 503);

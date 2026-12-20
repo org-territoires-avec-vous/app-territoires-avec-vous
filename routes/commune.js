@@ -9,11 +9,13 @@ import { join } from 'node:path';
 import { withContext } from '../db/contexte.js';
 import { Router } from 'express';
 import { grille } from '../lib/accueil.js';
-import { PAGES, P, PICTOS_PIED, contenuPage, grilleHtml, guideArriveeHtml, mairieHtml, piedHtml, urgencesHtml } from '../lib/pages.js';
+import { PAGES, P, PICTOS_PIED, bureauEnteteHtml, bureauHtml, contenuPage, grilleHtml, guideArriveeHtml, mairieHtml, piedHtml, urgencesHtml } from '../lib/pages.js';
 
+import { badgePng } from '../lib/badge.js';
 const RACINE = join(import.meta.dirname, '..');
 const COQUILLE = readFileSync(join(RACINE, 'gabarits', 'coquille.html'), 'utf8');
 const INFORMATION = readFileSync(join(RACINE, 'gabarits', 'information.html'), 'utf8');
+const BADGES = new Map();
 const ICONE_GENERIQUE = readFileSync(join(RACINE, 'public', 'icone-512.png'));
 const STATIQUES = {
   'coquille.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'coquille.js')) },
@@ -21,6 +23,8 @@ const STATIQUES = {
   'compression.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'compression.js')) },
   'sw.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'sw.js')) },
   'icone.svg': { type: 'image/svg+xml', corps: readFileSync(join(RACINE, 'public', 'icone.svg')) },
+  // Vignette de l’auteur (encart des mentions légales), recopiée de MAT (img/trombi/…-vignette.webp, 360 px).
+  'auteur.webp': { type: 'image/webp', corps: readFileSync(join(RACINE, 'public', 'auteur.webp')) },
 
   // Leaflet 1.9.4 (licence BSD-2, public/vendor/leaflet/LICENSE), auto-hébergé : carte des signalements.
   'vendor/leaflet/leaflet.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'vendor', 'leaflet', 'leaflet.js')) },
@@ -36,6 +40,8 @@ const STATIQUES = {
   'vendor/maplibre/maplibre-gl.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'vendor', 'maplibre', 'maplibre-gl.js')) },
   'vendor/maplibre/maplibre-gl.css': { type: 'text/css; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'vendor', 'maplibre', 'maplibre-gl.css')) },
   'fete-du-jour.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'fete-du-jour.js')) },
+  'carburants.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'carburants.js')) },
+  'transports.js': { type: 'text/javascript; charset=utf-8', corps: readFileSync(join(RACINE, 'public', 'transports.js')) },
   // Nunito (police variable, licence SIL OFL), auto-hébergée comme dans MAT : aucune requête vers un tiers.
   'polices/nunito-latin.woff2': { type: 'font/woff2', corps: readFileSync(join(RACINE, 'public', 'polices', 'nunito-variable-latin.woff2')) },
   'polices/grapenuts-latin.woff2': { type: 'font/woff2', corps: readFileSync(join(RACINE, 'public', 'polices', 'grapenuts-400-latin.woff2')) },
@@ -98,6 +104,9 @@ function identite(c) {
   };
 }
 
+// Bleu de l’entête du thème par défaut (`:root[data-theme="bleu"]`, gabarits/coquille.html).
+export const FOND_LANCEMENT = '#1f5c99';
+
 export function manifest(c, base) {
   const id = identite(c);
   return {
@@ -117,8 +126,11 @@ export function manifest(c, base) {
       ...(c.logo_cle && !c.icone_cle ? [{ src: `${base}logo`, type: c.logo_type, purpose: 'any' }] : []),
       { src: `${base}icone.svg`, sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
     ],
-    ...(id.couleur && { theme_color: id.couleur }),
-    ...(id.fond && { background_color: id.fond }),
+    // Écran de lancement du téléphone et ses barres : le bleu du thème par
+    // défaut (décision 0079). Le fond de page de la palette (blanc) laissait une
+    // icône à fond blanc sur du blanc, sous une barre de la couleur de la commune.
+    theme_color: FOND_LANCEMENT,
+    background_color: FOND_LANCEMENT,
   };
 }
 
@@ -146,6 +158,8 @@ export function coquille(c, base, { urlPublique = null } = {}) {
   const id = identite(c);
   const image = (cle, alt, classe) => (cle && urlPublique
     ? `<img class="${classe}" src="${echapper(urlPublique(cle))}" alt="${echapper(alt ?? '')}">` : '');
+  const url = (cle) => (cle && urlPublique ? urlPublique(cle) : null);
+  const tuiles = (c.tuiles ?? []).map((t) => ({ ...t, image_url: url(t.image_cle) }));
   return COQUILLE
     .replaceAll('{{nom_app}}', echapper(id.nom))
     .replaceAll('{{nom_court}}', echapper(id.nomCourt))
@@ -153,9 +167,11 @@ export function coquille(c, base, { urlPublique = null } = {}) {
     .replaceAll('{{base}}', echapper(base))
     // Le logo accompagne le nom : décoratif (alt vide), sauf texte de remplacement saisi.
     .replace('{{logo}}', image(c.logo_cle, c.logo_alt, 'logo'))
-    .replace('{{photo}}', image(c.photo_cle, c.photo_alt, 'photo'))
+    // Version bureau (décision 0074) : la photo choisie par la mairie fait le fond du bandeau.
+    .replace('{{bureau_entete}}', bureauEnteteHtml({ ...c, tuiles, nom_app: id.nom }, base, { photo: url(c.photo_cle), logo: url(c.logo_cle) }))
+    .replace('{{bureau}}', bureauHtml({ ...c, tuiles, nom_app: id.nom }))
     .replace('{{variables}}', variables(c.jetons))
-    .replace('{{grille}}', grilleHtml((c.tuiles ?? []).map((t) => ({ ...t, image_url: t.image_cle && urlPublique ? urlPublique(t.image_cle) : null })), base))
+    .replace('{{grille}}', grilleHtml(tuiles, base))
     .replace('{{retour}}', echapper(P.retour))
     .replace('{{version}}', echapper(NOUVEAUTES[0]?.version ?? ''))
     .replaceAll('{{libelle_nouveautes}}', echapper(P.nouveautes))
@@ -172,7 +188,9 @@ export function coquille(c, base, { urlPublique = null } = {}) {
     .replace('{{horaires_mairie}}', horairesJson(c.fiche))
     .replace('{{urgences}}', urgencesHtml(c.fiche, c.departement))
     .replace('{{pied}}', piedHtml(base))
-    .replace('{{meta_couleur}}', id.couleur ? `<meta name="theme-color" content="${id.couleur}">` : '');
+    // Barre du téléphone : bleu du thème par défaut ; la couleur de la commune
+    // (data-commune) ne sert que si l’habitant choisit son thème (décision 0079).
+    .replace('{{meta_couleur}}', `<meta name="theme-color" content="${FOND_LANCEMENT}"${id.couleur ? ` data-commune="${id.couleur}"` : ''}>`);
 }
 
 // Page obligatoire (BF-45) : plan du site, mentions légales, données
@@ -240,6 +258,20 @@ export function routesCommune(obtenirPool, { stockage = null } = {}) {
       const c = urlPublique ? await lireCommune(obtenirPool(), a) : null;
       if (c?.icone_cle) return res.set('Cache-Control', 'no-cache').redirect(302, urlPublique(c.icone_cle));
       res.type('image/png').set('Cache-Control', 'no-cache').send(ICONE_GENERIQUE);
+    } catch (e) {
+      next(e);
+    }
+  });
+  // Petite icône de notification (badge Android) : initiales de la commune
+  // découpées dans un rond (lib/badge.js), dessinée une fois par nom.
+  router.get('/badge.png', async (req, res, next) => {
+    try {
+      const a = req.adresse;
+      if (!a?.commune_id) return introuvable(res);
+      const c = await lireCommune(obtenirPool(), a);
+      if (!c) return introuvable(res);
+      if (!BADGES.has(c.nom)) BADGES.set(c.nom, badgePng(c.nom));
+      res.type('image/png').set('Cache-Control', 'public, max-age=86400').send(BADGES.get(c.nom));
     } catch (e) {
       next(e);
     }

@@ -1,0 +1,56 @@
+# 0068 — Entreprises et associations : publiées sans relecture, lues dans les sources que d’autres tiennent à jour
+
+- **Statut** : accepté (13 décembre 2026, demande du porteur, écarts avec MAT validés)
+- **Contexte** :
+  - Tuile « Entreprises et associations » (BF-27). Dans MAT, tout est saisi à la main : entreprises dans l’admin (`routes/entreprises.js`), associations recopiées en dur à deux endroits (`js/mat-associations.js` et `ASSOCIATIONS` de `lib/mel.js`), deux sources qui divergent.
+  - Le porteur l’a écarté : **les grosses communes ne valideront pas** des centaines de fiches une à une. Si la publication attend une relecture, l’annuaire reste vide. Une relecture obligatoire est donc exclue.
+  - Les **associations** sont déjà listées par la mairie sur son site communal : c’est la source qu’elle tient à jour, il n’y a pas à la recopier.
+  - Le RNA (répertoire national des associations) conserve des associations sans activité mais jamais dissoutes. Publié tel quel, il donnerait une liste plus fausse que vide.
+- **Décision** :
+  - **Associations : la page du site communal fait foi.**
+    - La lecture reprend `lib/scan-site.js` (décision 0042) : même hôte, https, garde-fous SSRF, aucune IA, texte **mot pour mot**.
+    - La page est trouvée **toute seule** à partir de l’adresse du site déjà connue de la commune : page dont le titre, l’intertitre ou l’adresse contient « association » ou « vie associative ». La mairie peut donner une autre adresse dans la console, ce n’est jamais obligatoire.
+    - Une association = un intertitre (h2 à h4), un élément de liste ou une ligne de tableau, avec le texte qui le suit. Téléphone, e-mail et site sont relevés **dans ce bloc seulement**, par motif. Rien n’est déduit d’ailleurs.
+    - **Publiées sans relecture**, avec la mention « Source : site de la commune — <adresse de la page>, lu le … ».
+    - Relue chaque semaine. Une association qui disparaît de la page disparaît de l’annuaire.
+  - **Entreprises : Sirene filtré par le code, publié sans relecture.**
+    - Lecture par le serveur de l’API Recherche d’entreprises, par code INSEE lu en base. Seulement les établissements **actifs** situés dans la commune, et seulement les données diffusables.
+    - Une liste d’activités (codes NAF) écrite dans le code retient ce qui reçoit du public : commerce, artisanat, restauration et hébergement, BTP, services à la personne, santé, agriculture. Elle écarte les SCI, holdings (64.20Z), location et gestion immobilières (68), activités financières et sièges sans activité. La liste est testée, elle n’est pas réglable par commune.
+    - On affiche le nom (enseigne, sinon dénomination), l’activité en clair, l’adresse et la mention « Source : Sirene, lu le … ». Un téléphone ou un site absent n’est pas affiché.
+  - **Correction par les intéressés, pas par la mairie.**
+    - Chaque fiche porte « C’est mon entreprise / mon association » : compléter (description, téléphone, e-mail, site, logo), corriger ou demander le retrait.
+    - Preuve : le SIRET ou le numéro RNA, plus un code à 6 chiffres envoyé à l’e-mail saisi (mécanisme de la décision 0061). Un complément s’affiche avec « Complété par l’entreprise » ou « Complété par l’association ». Une demande de retrait est appliquée tout de suite.
+    - La mairie est **informée** (récapitulatif dans le mail quotidien), elle n’a rien à valider.
+  - **La mairie n’a qu’un geste, facultatif** : « Masquer » une fiche, avec un motif. Une fiche masquée le reste aux imports suivants (mémoire par SIRET, n° RNA ou nom normalisé).
+- **Garde-fous (leçons de MAT et de TAV)** :
+  - **Source en panne ⇒ rien n’est retiré**, l’état nomme la panne et la supervision l’alerte (décisions 0058, 0066).
+  - **Page lue mais aucune association reconnue = échec, jamais « 0 association »** (leçon de conseil-drive, décision MAT 0053). La console l’affiche, la supervision l’alerte, l’annuaire garde la liste précédente.
+  - Une liste qui perd plus de la moitié de ses fiches d’un coup n’est pas appliquée : l’ancienne liste est gardée et l’anomalie signalée. Une refonte du site se lit comme une panne, pas comme 30 dissolutions.
+  - MEL lit la même table : fin de la double source de MAT.
+- **Repli sans page associative** : une commune sans site, ou dont le site n’a pas de page associative, n’affiche **aucune** association importée du RNA par défaut. L’écran le dit (« La liste des associations n’est pas encore publiée par la mairie ») et invite les associations à se déclarer par « Mon association n’y est pas » (même preuve par n° RNA et code). Une association déclarée ainsi est publiée.
+- **Écarts avec MAT** (validés par le porteur le 13 décembre 2026) :
+  - Plus de saisie manuelle obligatoire. La saisie reste possible dans la console, comme complément.
+  - Publication sans relecture, contrairement à la lecture du site pour la FAQ de MEL (décision 0042), où chaque proposition est relue : ici la page est déjà publiée par la mairie sous sa responsabilité, on la reprend sans changer un mot.
+  - Pas de nom de gérant affiché (MAT a un champ `gerant`) : pour une entreprise individuelle c’est le nom d’une personne, qui n’a pas à sortir de Sirene sans son accord.
+- **Conséquences** :
+  - Un site rendu par JavaScript ne donne rien. La commune bascule dans le repli et l’état le nomme.
+  - `recherche-entreprises.api.gouv.fr` et les sites communaux sont injoignables depuis l’environnement de développement : tests sur des pages et des réponses enregistrées. **À vérifier en recette** sur cinq sites réels du territoire, de structures différentes, avant d’ouvrir la tuile.
+  - L’e-mail ou le téléphone d’un président, publié par la mairie sur son site, est repris tel quel. Sa demande de retrait passe par le bouton de la fiche.
+  - Une association qui ne figure ni sur le site ni dans les déclarations n’apparaît pas : c’est voulu, rien n’est deviné.
+- **Mise en œuvre (T31, première partie)** :
+  - Adresse du site : champ `site_internet` de la fiche mairie, relevé dans l’Annuaire de l’administration (https seulement) ou saisi par la mairie.
+  - Un site qui ne répond pas du tout (aucune page lue) est une **panne**, pas « aucune page associations » : sinon une coupure se lirait comme une commune sans page.
+  - Une mairie n’écrit jamais une fiche (RLS : la tâche et le super-admin seuls) ; elle masque, avec un motif.
+- **Révision du 13 décembre 2026 (porteur) — la preuve par le code** : SIRET et n° RNA sont **publics** ; un code envoyé à l’adresse **saisie** ne prouverait que la possession d’une boîte aux lettres, et n’importe qui ferait retirer un concurrent. Retenu :
+  - le code part à l’adresse **déjà vérifiée** (celle qui a complété la fiche), sinon à l’adresse que la fiche **porte** (lue sur le site de la commune), sinon à l’adresse saisie ; la réponse ne la montre que masquée (« c…@exemple.fr ») ;
+  - un retrait n’est qu’un **masque** (motif « Retrait demandé par l’intéressé », adresse gardée pour la mairie), que la mairie lève par « Afficher à nouveau » ;
+  - chaque geste (complément, retrait, déclaration) est nommé dans un **mail quotidien** aux admins de la commune, à partir de 7 h ; rien n’est à valider ;
+  - code : 15 minutes, usage unique, 5 essais, empreinte seule en base, lié au jeton de la demande ; 5 demandes par heure et par adresse destinataire, 20 par adresse IP.
+- **Mise en œuvre (T31, seconde partie)** : migration `0047_annuaire_interesses.sql` (`annuaire_complement`, `annuaire_demande`, `annuaire_evenement`, fonctions `app.annuaire_demander` / `app.annuaire_confirmer`), `lib/annuaire-interesses.js`, routes `POST api/annuaire/demande` et `…/confirmer`. Une association déclarée (`rna:<n°>`, source `declaration`) n’est jamais retirée par une lecture du site. Pas encore : le **logo** (envoi de fichier), ni la saisie de complément par la mairie dans la console (elle masque, elle n’édite pas).
+- **Correctifs du 13 décembre 2026 (retour du porteur)** :
+  - **pagination** : une liste découpée en pages (« 1 2 3 Suivant ») n’était lue qu’à sa première page. Les pages de la **même liste** sont désormais suivies (même adresse à la pagination près, ou libellé de pagination sur la même adresse, ou « Suivant » dans la même rubrique ; une fiche d’association n’est jamais suivie), 20 pages au plus ; une page de la suite qui ne répond pas fait de la lecture une **panne** — une liste lue à moitié retirerait les associations des pages manquantes. Une liste chargée en JavaScript (« Voir plus ») reste illisible : échec, jamais « 0 » ;
+  - **mauvaise adresse** : la mairie qui se trompe de page ne pouvait plus s’en défaire — la liste lue restait, et le garde-fou de chute refusait la bonne page si elle était plus courte. Changer ou effacer l’adresse retire maintenant les associations lues sur l’ancienne page (source `site_commune` seulement : déclarations et masques restent) et remet la lecture à zéro.
+  - **bandeau de cookies** : première lecture réelle en recette, six « associations » publiées qui étaient les rubriques du bandeau de consentement (« En savoir plus sur ces finalités », « Gérer les options »). Ce bandeau vit hors de `<main>` mais une page sans `<main>` est lue entière : il est désormais retiré avec tout son contenu (identifiant, classe ou rôle qui le désigne), et ses libellés sont refusés comme noms. Publier sans relecture impose que l’extraction écarte d’elle-même tout ce qui n’est pas du contenu.
+  - **liste en cartes** (Meung-sur-Loire, JetEngine sous Elementor : 13 pages, 112 fiches) : ni intertitre ni liste, une « carte » par association dont le premier champ est souvent le responsable. Lue carte par carte ; une personne (civilité, ou « Prénom NOM », ou « Prénom Nom » suivi d’un autre nom possible) n’est **jamais** reprise ; une adresse exige un code postal, ou un numéro et un mot de voie (« THÉÂTRE DE LA RUE … » est un nom). Vérifié hors ligne sur les 13 pages réelles : 111 associations (la 112ᵉ est un doublon du site), aucun nom de personne. Les liens `&#038;` de WordPress n’étaient pas suivis (le `#` était pris pour une ancre) : corrigé aussi dans `lib/scan-site.js` ;
+  - **effacer la liste lue** : bouton de la console (`POST api/admin/annuaire/effacer`), pour défaire une lecture fausse sans changer d’adresse ; déclarations et masques restent.
+- **Secteurs (14 décembre 2026, porteur)** : les entreprises sont regroupées en neuf secteurs larges (Agriculture, Artisanat et fabrication, Bâtiment et travaux, Commerces, Automobile et transport, Restauration et hébergement, Santé et social, Services, Sport et loisirs), déduits de leur activité — donc du code NAF, rien n’est deviné —, l’activité fine restant sur chaque fiche ; une activité saisie par l’entreprise hors de la liste va dans « Autres activités ». Les **associations ne sont pas classées** : les sites communaux ne donnent pas de secteur (Meung-sur-Loire : aucun), et le déduire du nom serait publier une invention sans relecture. Chaque secteur est un **volet replié** (pictogramme, nom, nombre de fiches), comme les catégories de MEL : la liste entière d’une commune se parcourt d’un coup d’œil ; une recherche ouvre les secteurs où elle trouve.
