@@ -215,6 +215,53 @@ test('Personnalisation : thème sombre et grand texte retenus sur l’appareil ;
   await r.contexte.close();
 });
 
+// Aperçu des ambiances (MAT, usage mairie) : cinq appuis rapides sur le titre de
+// Personnalisation ; mémoire seulement, bandeau tant que c’est simulé.
+test('Aperçu des ambiances : déclencheur caché, simulation signalée, retour au réel', opts, async () => {
+  const { page, contexte } = await ouvrir('/essentiel-a/');
+  const z = page.locator('#essentiel');
+  assert.equal(await page.locator('#apercu-ambiances').count(), 0, 'absent du DOM des habitants');
+  await page.getByRole('button', { name: 'Personnalisation' }).click();
+  const d = page.getByRole('dialog', { name: 'Personnalisation' });
+  const titre = d.getByRole('heading', { name: 'Personnalisation' });
+  for (let i = 0; i < 4; i++) await titre.click();
+  assert.equal(await page.locator('#apercu-ambiances').count(), 0, 'quatre appuis ne suffisent pas');
+  await titre.click();
+  await d.waitFor({ state: 'hidden' });
+  const p = page.getByRole('dialog', { name: /Aperçu des ambiances/ });
+  await p.waitFor();
+  assert.ok(await p.getByLabel('Météo').evaluate((s) => s === document.activeElement), 'focus dans le panneau');
+  await page.getByRole('status').filter({ hasText: 'APERÇU' }).waitFor();
+  // Valeurs par défaut : ciel dégagé, plein jour → soleil.
+  assert.ok((await z.getAttribute('data-effets')).split(' ').includes('soleil'));
+  await p.getByLabel('Météo').selectOption({ label: 'Neige' });
+  await p.getByLabel('Moment').selectOption({ label: 'Nuit' });
+  await p.getByLabel('Saison / fête').selectOption({ label: 'Halloween (29-31 oct.)' });
+  assert.equal(await z.getAttribute('data-meteo'), 'neige');
+  assert.equal(await z.getAttribute('data-moment'), 'nuit');
+  const effets = (await z.getAttribute('data-effets')).split(' ');
+  assert.ok(effets.includes('neige') && effets.includes('halloween'), effets.join(' '));
+  assert.equal(await page.locator('.entete').getAttribute('data-teinte'), 'couvert');
+  assert.match(await z.innerText(), /Météo\s+6 °C\s+Couvert/i, 'la carte Météo reste réelle');
+  const m = await mesurer(page);
+  assert.deepEqual(m.petitTexte, []);
+  assert.deepEqual(m.petitesCibles, []);
+  await page.evaluate(readFileSync(AXE, 'utf8'));
+  const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
+  assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), [], 'panneau d’aperçu');
+  await p.getByRole('button', { name: 'Revenir au réel' }).click();
+  assert.equal(await z.getAttribute('data-meteo'), 'couvert');
+  assert.equal(await page.locator('#apercu-bandeau').count(), 0, 'bandeau retiré');
+  await p.getByLabel('Météo').selectOption({ label: 'Orage' });
+  await p.getByRole('button', { name: 'Fermer' }).click();
+  assert.equal(await page.locator('#apercu-ambiances').count(), 0);
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('#essentiel')?.dataset.effets !== undefined);
+  assert.equal(await z.getAttribute('data-meteo'), 'couvert', 'rechargement : retour au réel');
+  assert.equal(await page.locator('#apercu-bandeau').count(), 0);
+  await contexte.close();
+});
+
 test('Ma déchetterie : celle de la mairie d’abord, puis celle choisie sur le téléphone', opts, async () => {
   const { page, contexte } = await ouvrir('/essentiel-b/');
   await page.locator('#carte-dechets-detail').filter({ hasText: 'Site lointain' }).waitFor();
