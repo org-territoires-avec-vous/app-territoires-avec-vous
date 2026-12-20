@@ -9,6 +9,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Le besoin, le périmètre, les phases | `docs/expression-de-besoin.md` |
 | Ce qu’on reprend de MAT, et d’où | `docs/audit-mat.md` |
 | Bascule de Mézières (T22) : inventaire des fonctions de MAT (reprise, abandon, à trancher), contenus à migrer, points bloquants (abonnés push, service worker relais, demandes Trello en cours, associations sans site) | `docs/inventaire-mat.md` |
+| **Plan de bascule de Mézières** (T22, jour J) : pièces encore à écrire (script de migration idempotent, service worker relais à `/service-worker.js`), décisions préalables, script clé par clé (lus = importés + écartés), déroulé de J, MAT gardé 30 jours, retour arrière par le DNS et sa répétition | `docs/bascule-mezieres.md` puis `docs/inventaire-mat.md` |
 | Conteneurs, flux, environnements, CI | `docs/architecture.md` |
 | Tables, RLS, fonctions d’entrée | `db/migrations/` (référence), `docs/schema.sql` (conception), puis `docs/decisions/0003-…` et `0018-…` (FK composites, politique des fonctions d’entrée) |
 | Un choix structurant (pourquoi X) | `docs/decisions/` — une fiche par décision |
