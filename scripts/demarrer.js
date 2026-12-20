@@ -7,7 +7,7 @@
 //   4. stockage : règle CORS du bucket (envoi des fichiers depuis le navigateur),
 //      pour l’adresse de la plateforme et chaque domaine propre en base ;
 //   5. le serveur.
-// En production, une configuration incomplète refuse de démarrer (décision 0080).
+// En production, une configuration incomplète refuse de démarrer (décision 0081).
 import { preparerBase, urlApplicative } from '../db/preparer.js';
 import { verifierConfigProduction } from '../lib/config-production.js';
 

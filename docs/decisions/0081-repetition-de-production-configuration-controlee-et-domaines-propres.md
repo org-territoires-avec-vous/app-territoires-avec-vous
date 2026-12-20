@@ -1,4 +1,4 @@
-# 0080 — Répétition de production : configuration contrôlée au démarrage, domaines propres par script
+# 0081 — Répétition de production : configuration contrôlée au démarrage, domaines propres par script
 
 - **Statut** : accepté (20 décembre 2026)
 - **Contexte** : une répétition locale en `APP_ENV=production` (base neuve, configuration fictive complète) a montré qu’une variable oubliée ne se voit pas : sans `SMTP_URL`, la demande de connexion répond « envoyé » et le code ne part nulle part ; sans `TRUST_PROXY`, tous les habitants partagent l’adresse du proxy, donc une seule limite de débit. Et rien ne permettait de rattacher le domaine d’une commune (`domaine` de type `propre`) sans écrire du SQL à la main.

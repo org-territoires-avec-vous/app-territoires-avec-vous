@@ -1,4 +1,4 @@
-// Domaine propre d’une commune (décision 0080) : enregistré par le super-admin,
+// Domaine propre d’une commune (décision 0081) : enregistré par le super-admin,
 // il sert la commune à la racine, autorise son certificat, et ne se vole pas.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

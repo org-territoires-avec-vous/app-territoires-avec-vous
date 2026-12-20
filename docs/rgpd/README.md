@@ -20,22 +20,22 @@ Modèle retenu dans ces documents, conforme à `docs/architecture.md` et `docs/r
 
 ## 2. Durées de conservation : promises et appliquées
 
-La page « Données personnelles » annonce des durées. Toutes ne sont pas appliquées par le code : une durée annoncée sans purge est une information fausse donnée aux habitants.
+La page « Données personnelles » annonce des durées : une durée annoncée sans purge serait une information fausse donnée aux habitants. Depuis la migration `0060` (décision 0082), `app.purger_rgpd()` les applique toutes les heures (`lib/purge-rgpd.js`), photos et captures effacées du stockage ; vérifié par `tests/db/purge-rgpd.test.js`. Les durées sont celles proposées ci-dessous, **à confirmer par le DPO** (la page le dit encore).
 
 | Donnée | Durée annoncée | Appliquée par le code ? |
 | --- | --- | --- |
 | Questions posées à MEL | 30 jours | ✅ `app.purger_mel()`, chaque jour |
 | Limites de débit (empreintes salées, jamais d’adresse IP) | — | ✅ purge horaire ; tentatives de connexion : 1 h |
 | Demandes de correction de l’annuaire (code envoyé) | — | ✅ 1 jour |
-| **Signalements** (texte, photo, lieu, contact) | 1 an après clôture | ❌ **aucune purge** |
-| **Idées** | 1 an après clôture | ❌ aucune purge, et l’idée n’a pas de date de clôture |
-| **Abonnements aux notifications** | jusqu’au désabonnement | ❌ un abonnement expiré (404/410) est marqué `echec_le`, jamais supprimé |
-| Sessions et liens de connexion des admins | — | ❌ expirés mais jamais supprimés |
+| Signalements (texte, photo, lieu, contact) | 1 an après clôture (résolu ou rejeté) | ✅ photo comprise ; un signalement jamais clos n’est pas effacé |
+| Idées | 1 an après la réponse (retenue ou non retenue) | ✅ date de réponse `statut_le` posée à chaque changement de statut ; « à l’étude » n’est pas effacée |
+| Abonnements aux notifications | jusqu’au désabonnement | ✅ un abonnement en échec (404/410) est effacé 30 jours après ; un abonnement renouvelé entre-temps est remis à zéro |
+| Sessions et liens de connexion des admins | jusqu’à expiration | ✅ |
 | Comptes des admins | durée du mandat ou de la fonction | ⚠️ retrait manuel par la commune, aucun rappel |
-| **Journal des actions des admins** | non annoncée | ❌ aucune durée fixée |
-| Signalements d’anomalie des consoles (captures) | non annoncée | ❌ aucune durée fixée |
+| Journal des actions des admins | 1 an | ✅ |
+| Signalements d’anomalie des consoles (captures) | 1 an après l’envoi (aucune clôture n’existe) | ✅ capture comprise |
 
-À faire **avant la mise en production**, une fois les durées validées par le DPO : une purge quotidienne pour chaque ligne ❌ (avec la photo dans le stockage), et retirer de la page la mention « en cours de validation ». Proposition de durées : signalements et idées 1 an après le dernier changement de statut ; abonnement expiré supprimé après 30 jours ; sessions et liens supprimés à expiration ; journal des admins 1 an (recommandation CNIL sur les journaux : 6 mois à 1 an) ; anomalies 1 an après clôture.
+Reste, une fois les durées validées par le DPO : retirer de la page la mention « en cours de validation » (`i18n/fr.json`, `donnees-personnelles.a_valider`), et fixer la durée des statistiques (compteurs sans identifiant). Changer une durée = une migration qui remplace `app.purger_rgpd()` **et** le texte de la page, dans la même PR.
 
 ## 3. Faut-il une analyse d’impact (AIPD) ?
 

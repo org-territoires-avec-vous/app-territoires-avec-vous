@@ -21,7 +21,7 @@ Mesures de sécurité communes à toutes les fiches : voir l’annexe 3 du contr
 | Données | Catégorie, description (2 000 caractères), photo facultative, lieu (coordonnées), date ; **contact facultatif** ; empreinte du lien de suivi (le lien lui-même n’est pas conservé). Aucun compte |
 | Destinataires | Agents et élus de la mairie habilités ; destinataires désignés par la mairie pour la catégorie (par e-mail) ; l’intercommunalité si la mairie lui transmet le signalement (catégorie, description, photo, lieu, date — **jamais** le contact ni le lien de suivi) |
 | Transferts hors UE | Aucun |
-| Durée de conservation | [1 an après le dernier changement de statut] — ⚠️ purge à mettre en place (README §2) |
+| Durée de conservation | 1 an après la clôture (résolu ou rejeté), photo comprise — appliquée chaque heure |
 | Remarques | Le formulaire demande de ne pas photographier de personnes ; les photos sont privées (lien temporaire). Une note interne de la mairie n’est jamais envoyée à l’habitant |
 
 ## Fiche 2 — Boîte à idées
@@ -34,7 +34,7 @@ Mesures de sécurité communes à toutes les fiches : voir l’annexe 3 du contr
 | Données | Texte de l’idée (500 caractères), thème, date ; nombre de votes (aucun votant identifié) ; statut et commentaire de la mairie |
 | Destinataires | Mairie ; le public (idées publiées, masquables par la mairie) |
 | Transferts hors UE | Aucun |
-| Durée de conservation | [1 an après la réponse de la mairie] — ⚠️ purge à mettre en place |
+| Durée de conservation | 1 an après la réponse de la mairie (retenue ou non retenue) — appliquée |
 
 ## Fiche 3 — Assistant MEL (questions des habitants)
 
@@ -59,7 +59,7 @@ Mesures de sécurité communes à toutes les fiches : voir l’annexe 3 du contr
 | Données | Adresse d’abonnement fournie par le navigateur et ses clés de chiffrement, commune, préférences (ma commune, mon territoire, communes suivies), date. Ni nom ni numéro |
 | Destinataires | Service de notification du navigateur (Google, Apple, Mozilla), qui reçoit un message chiffré illisible pour lui |
 | Transferts hors UE | ⚠️ Possible vers ces services (États-Unis), inhérent aux notifications Web Push ; contenu chiffré de bout en bout |
-| Durée de conservation | Jusqu’au désabonnement ; [abonnement expiré supprimé après 30 jours] — ⚠️ purge à mettre en place |
+| Durée de conservation | Jusqu’au désabonnement ; abonnement invalide (refusé par le service) effacé après 30 jours — appliquée |
 
 ## Fiche 5 — Comptes des élus et agents (console d’administration)
 
@@ -71,7 +71,7 @@ Mesures de sécurité communes à toutes les fiches : voir l’annexe 3 du contr
 | Données | Nom, adresse e-mail, rôle ; sessions (empreinte du jeton, expiration : un an glissant) ; journal des actions (qui, quoi, quand) ; signalements d’anomalie (description, capture d’écran facultative) |
 | Destinataires | Mairie ; super-administrateur de la plateforme (support, interventions marquées au journal) |
 | Transferts hors UE | Aucun |
-| Durée de conservation | Compte : durée de la fonction (retrait par la mairie) ; journal : [1 an] ; anomalies : [1 an après clôture] — ⚠️ à mettre en place |
+| Durée de conservation | Compte : durée de la fonction (retrait par la mairie) ; sessions : jusqu’à expiration ; journal : 1 an ; anomalies : 1 an après l’envoi — appliquées |
 
 ## Fiche 6 — Conseil municipal (trombinoscope)
 

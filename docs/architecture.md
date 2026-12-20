@@ -67,7 +67,7 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 | `DATABASE_MIGRATOR_URL` | Rôle propriétaire, migrations seulement |
 | `MIGRER_AU_DEMARRAGE`, `DATABASE_APP_PASSWORD`, `SUPER_ADMIN_EMAIL` | Démarrage de l’image (décision 0032) : préparation de la base par le rôle propriétaire, mot de passe de `tav_app` (`DATABASE_URL` en est déduite si vide), super-admin |
 | `RECETTE_SIREN`, `RECETTE_COMMUNES`, `RECETTE_ADMIN_TERRITOIRE` | Recette seulement : territoire fictif importé, communes ouvertes, admin du territoire |
-| `TRUST_PROXY` | Proxy devant le serveur : vide = local (Caddy) ; `true`, nombre de sauts ou adresses (Render, Scaleway : `true`). **Obligatoire en production** (`loopback` derrière Caddy) : sans elle, tous les habitants partagent l’adresse IP du proxy, donc une seule limite de débit (décision 0080) |
+| `TRUST_PROXY` | Proxy devant le serveur : vide = local (Caddy) ; `true`, nombre de sauts ou adresses (Render, Scaleway : `true`). **Obligatoire en production** (`loopback` derrière Caddy) : sans elle, tous les habitants partagent l’adresse IP du proxy, donc une seule limite de débit (décision 0081) |
 | `REDIS_URL` | Facultatif |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Fichiers |
 | `S3_CORS_ORIGINES` | Adresses autorisées à envoyer des fichiers, en plus de `PLATFORM_ADMIN_HOST` (règle CORS posée au démarrage) |
@@ -92,7 +92,7 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 - Contenus du canal « Territoire » : `commune_id` nul, `canal = 'territoire'`, visibles dans les communes ciblées (BF-06).
 - Statistiques : agrégats par jour et par commune, mis à jour par buffer mémoire et upsert toutes les 5 min (pattern MAT), sans identifiant d’appareil conservé.
 - RGPD : **chaque commune est responsable de traitement** de ses données ; l’exploitant est sous-traitant.
-- Rétentions RGPD : seules les questions MEL (30 j) et les traces techniques (limites de débit, codes de vérification) sont purgées. Signalements, idées, abonnements expirés, sessions et journal des admins **ne le sont pas encore** : voir `docs/rgpd/README.md` §2.
+- Rétentions RGPD appliquées par des purges : questions MEL 30 j (`app.purger_mel`) ; signalements et idées 1 an après clôture/réponse, abonnements invalides 30 j, sessions expirées, journal des admins et anomalies 1 an (`app.purger_rgpd`, décision 0082, chaque heure). Durées : `docs/rgpd/README.md` §2.
 
 ## 6. Fichiers
 
