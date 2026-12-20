@@ -4,6 +4,35 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
+// Ouverture instantanée (décision 0079) : la page d’accueil de la commune est
+// gardée sur le téléphone. Réseau d’abord, mais s’il ne répond pas en
+// DELAI_ACCUEIL ms (serveur en veille, réseau lent), la copie gardée s’affiche
+// aussitôt — l’écran d’ouverture bleu au lieu d’un écran blanc — et la réponse
+// du réseau, quand elle arrive, remplace la copie pour la prochaine ouverture.
+// Seule l’accueil (adresse exacte de la portée, sans paramètre) est concerné :
+// ni consoles, ni API, ni pages d’information.
+const CACHE_ACCUEIL = 'tav-accueil-v1';
+const DELAI_ACCUEIL = 1200;
+self.addEventListener('fetch', (e) => {
+  const r = e.request;
+  if (r.method !== 'GET' || r.mode !== 'navigate' || r.url !== self.registration.scope) return;
+  const reseau = fetch(r).then(async (rep) => {
+    if (rep.ok && rep.type === 'basic') {
+      const c = await caches.open(CACHE_ACCUEIL);
+      await c.put(self.registration.scope, rep.clone());
+    }
+    return rep;
+  });
+  e.waitUntil(reseau.catch(() => {}));
+  e.respondWith((async () => {
+    const copie = await caches.match(self.registration.scope, { cacheName: CACHE_ACCUEIL });
+    if (!copie) return reseau;
+    const delai = new Promise((ok) => { setTimeout(() => ok(null), DELAI_ACCUEIL); });
+    const premiere = await Promise.race([reseau.catch(() => null), delai]);
+    return premiere ?? copie;
+  })());
+});
+
 // Adresse de la commune qui a publié (une commune suivie n’est pas celle du
 // service worker) ; même hôte : même origine, sinon https.
 const base = (a) => {

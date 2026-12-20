@@ -1,4 +1,4 @@
-// E2E : thème bleu par défaut et écran d’ouverture (décision 0078).
+// E2E : thème bleu par défaut et écran d’ouverture (décision 0079).
 // Chromium réel, réseau externe coupé.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -83,6 +83,21 @@ test('écran d’ouverture immobile sous « Réduire les animations »', opts, a
   const { page, contexte } = await ouvrir(null, { reducedMotion: 'reduce' });
   const nom = await page.locator('#lancement .lancement-icone').evaluate((e) => getComputedStyle(e).animationName).catch(() => 'retiré');
   assert.ok(nom === 'none' || nom === 'retiré', `animation : ${nom}`);
+  await contexte.close();
+});
+
+test('ouverture instantanée : l’accueil est gardé sur le téléphone et s’ouvre sans réseau', opts, async () => {
+  const { page, contexte } = await ouvrir();
+  // Le service worker prend la main, puis une ouverture « réseau d’abord » remplit la copie.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) await page.reload();
+  await page.reload();
+  const gardee = await page.evaluate(async () => !!(await caches.match(new URL('./', location.href).href, { cacheName: 'tav-accueil-v1' })));
+  assert.ok(gardee, 'copie de l’accueil gardée');
+  await contexte.setOffline(true);
+  await page.reload();
+  assert.match(await page.title(), /Lancea/, 'accueil affiché hors connexion');
+  assert.ok(await page.locator('#personnalisation').count(), 'page complète, pas une page d’erreur');
   await contexte.close();
 });
 

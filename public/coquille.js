@@ -2446,7 +2446,7 @@ async function essentiel() {
 // Fenêtres « Urgences » et « Personnalisation » : <dialog> natif (Échap, focus piégé).
 const CLE_PERSO = 'tav_personnalisation';
 const PERSO = ['taille', 'theme', 'animations', 'contraste', 'daltonien', 'cibles', 'interligne', 'lecture', 'entete', 'encarts'];
-// Réglage appliqué tant que l’habitant n’a rien choisi (décision 0078 : thème bleu ;
+// Réglage appliqué tant que l’habitant n’a rien choisi (décision 0079 : thème bleu ;
 // « commune » = couleur de la commune). Jamais écrit dans le téléphone.
 // ⛔ Garder en phase avec le script de tête de gabarits/coquille.html.
 const DEFAUTS_PERSO = { theme: 'bleu' };
