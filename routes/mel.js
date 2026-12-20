@@ -3,7 +3,7 @@
 import { creerMistral, lireArbre } from '../lib/mel.js';
 import { lireCorrection } from '../lib/mel-correction.js';
 import { journaliser } from '../lib/intervention.js';
-import { withContext } from '../db/contexte.js';
+import { avantContexte, withContext } from '../db/contexte.js';
 import { contexteAdmin } from '../lib/acces.js';
 import { creerLimite } from '../lib/limite.js';
 import { RefusScan, lireAdresseSite, proposer } from '../lib/scan-site.js';
@@ -21,7 +21,8 @@ function lireEntree(b = {}) {
   return { entree: { question, reponse, active: b.active ?? true, categorie: c.categorie } };
 }
 // Lecture du site : 5 par heure et par commune (chaque lecture coûte jusqu’à 15 pages).
-const limiteScan = creerLimite({ max: 5, fenetreMs: 3600_000 });
+// Compteur en base (décision 0078) : partagé par toutes les instances.
+const limiteScan = creerLimite({ nom: 'mel-scan', max: 5, fenetreMs: 3600_000 });
 
 // Ordre du mail de correction : sans réponse, IA à vérifier, arbre, le reste.
 const RANG = `CASE WHEN origine = 'aucune' THEN 1 WHEN origine IN ('ia', 'cache') AND a_verifier THEN 2 WHEN origine = 'arbre' THEN 3 ELSE 4 END`;
@@ -173,11 +174,11 @@ export const ROUTES_MEL = [
     // Lire le site de la commune : propositions mot pour mot, à relire (rien n’est enregistré ici).
     methode: 'post', chemin: '/api/admin/mel/scanner',
     roles: ['admin_commune'],
-    executer: async (req, { scannerSite }) => {
+    executer: async (req, { pool, scannerSite }) => {
       const a = lireAdresseSite(req.body?.url);
       if (a.erreur) return { statut: 400, corps: { erreur: a.erreur } };
       if (!scannerSite) return { statut: 503, corps: { erreur: 'lecture de site non configurée' } };
-      if (!limiteScan(req.admin.commune_id)) return { statut: 429, corps: { erreur: 'cinq lectures par heure au plus, réessayez plus tard' } };
+      if (!(await avantContexte(pool, (q) => limiteScan(q, req.admin.commune_id)))) return { statut: 429, corps: { erreur: 'cinq lectures par heure au plus, réessayez plus tard' } };
       try {
         const { pages, erreurs } = await scannerSite(a.url);
         return { statut: 200, corps: { pages: pages.length, erreurs: erreurs.length, suggestions: proposer(pages) } };

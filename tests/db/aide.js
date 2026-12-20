@@ -16,6 +16,22 @@ export function urlBase(nom) {
   return url;
 }
 
+// Limites de débit (décision 0078) : le compteur est en base, donc partagé par
+// tous les fichiers de test (mêmes communes fictives, même 127.0.0.1). Chaque
+// fichier repart de zéro, comme lorsqu’il était en mémoire de son serveur.
+// Table absente (base pas encore migrée) : rien à vider.
+if (process.env.DATABASE_MIGRATOR_URL) {
+  const c = new pg.Client({ connectionString: process.env.DATABASE_MIGRATOR_URL });
+  try {
+    await c.connect();
+    await c.query('DELETE FROM limite_debit');
+  } catch (e) {
+    if (e.code !== '42P01') throw e;
+  } finally {
+    await c.end().catch(() => {});
+  }
+}
+
 export async function connecter(url) {
   const client = new pg.Client({ connectionString: url });
   await client.connect();

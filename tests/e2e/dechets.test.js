@@ -3,6 +3,7 @@
 // nommés, saison en cours d’abord) ; les autres sites se déplient au clic et
 // peuvent devenir « ma déchetterie ». Aucun horaire inventé ; pas de liste des
 // déchets acceptés. axe sans violation, texte ≥ 12 px, cibles ≥ 24 px.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -96,7 +97,7 @@ test('Ma déchetterie : horaires été / hiver regroupés ; les autres se dépli
   assert.equal(await autres.count(), 2);
   for (const d of await autres.all()) assert.equal(await d.getAttribute('open'), null);
   await mesurer(page);
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run('#dechets', { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), []);
 

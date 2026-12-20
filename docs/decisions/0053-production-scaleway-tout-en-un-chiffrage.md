@@ -100,7 +100,7 @@ Estimation sur le code (19 décembre 2026), **pas un test de charge** : la recet
 
 **Paliers :**
 1. **Jusqu’à ≈ 50 000 habitants** (la CCTVL entière) : la configuration ci-dessus, sans rien changer.
-2. **≈ 50 000 à 150 000 habitants** : autoriser le conteneur à se dupliquer pendant les pics (1 à 3 instances ; les tâches planifiées ne s’exécutent qu’une fois grâce au verrou PostgreSQL, décision 0010) et passer à 1 vCPU. Coût : ≈ 15 à 40 € de plus par mois, payés seulement pendant les pics. Passer la base à la taille au-dessus si la supervision le montre (alerte à 90 %).
+2. **≈ 50 000 à 150 000 habitants** : autoriser le conteneur à se dupliquer pendant les pics (1 à 3 instances ; les tâches planifiées ne s’exécutent qu’une fois grâce au verrou PostgreSQL, décision 0010 ; les limites de débit sont en base, partagées, décision 0078 ; seuls les compteurs d’erreurs de la supervision restent par instance, décision 0028) et passer à 1 vCPU. Coût : ≈ 15 à 40 € de plus par mois, payés seulement pendant les pics. Passer la base à la taille au-dessus si la supervision le montre (alerte à 90 %).
 3. **Au-delà** : on ne monte pas une seule installation plus haut. Chaque intercommunalité a déjà sa propre installation (décision 0073), qui se dimensionne séparément.
 
 **Premier goulot attendu : l’envoi des notifications**, pas le serveur web. Au-delà de ≈ 20 000 abonnés sur une installation, un envoi dépasse 7 minutes ; il faudra alors augmenter la taille des lots ou les répartir entre instances.

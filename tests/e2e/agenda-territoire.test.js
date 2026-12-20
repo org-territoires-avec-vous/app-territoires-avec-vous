@@ -2,6 +2,7 @@
 // chaque manifestation dit sa commune et sa distance ; « Autour de nous »
 // filtre au rayon de la mairie et NOMME celles dont la distance est inconnue.
 // Rien d’un autre territoire ; axe sans violation, texte ≥ 12 px, cibles ≥ 24 px.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -102,7 +103,7 @@ test('agenda : « Ma commune » puis tout le territoire, et « Autour de nous »
   assert.doesNotMatch(texte, /Bal de C/, 'autre territoire');
   assert.equal(await t.getByRole('button', { name: 'Tout le territoire' }).getAttribute('aria-pressed'), 'true');
   await mesurer(page, '#agenda');
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run('#agenda', { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), []);
 

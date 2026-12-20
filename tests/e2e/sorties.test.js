@@ -4,6 +4,7 @@
 // l’événement proche, hors du territoire, porte sa ville et sa distance ;
 // le loin et le doublon de l’agenda du territoire n’y sont pas. Mobile et
 // bureau ; clavier, axe, texte ≥ 12 px, cibles ≥ 24 px ; réseau externe coupé.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -85,7 +86,7 @@ async function mesurer(page, ou = 'body') {
   }), ou);
   assert.deepEqual(m.petitTexte, []);
   assert.deepEqual(m.petitesCibles, []);
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), []);
 }

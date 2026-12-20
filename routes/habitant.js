@@ -3,7 +3,7 @@
 // publié pour elle (son fil, et les publications du territoire qui la ciblent).
 import { Router } from 'express';
 import { withContext } from '../db/contexte.js';
-import { creerLimite } from '../lib/limite.js';
+import { creerLimite, limiteHorsContexte } from '../lib/limite.js';
 import { prefixeCommune, demanderEnvoi, RefusFichier } from '../lib/fichiers.js';
 import { contextePublic, creerSignalement, lireCible, lireSignalement, suivre } from '../lib/signalements.js';
 import { communeAuPoint } from '../lib/geo.js';
@@ -31,13 +31,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function routesHabitant(obtenirPool, { stockage = null, clePush = null, envoyerMail = null, limiteSignalements = { max: 10, fenetreMs: 3600_000 }, sourcesEnvironnement = null, sourcesFiche = null, ia = null, limiteMel = { max: 20, fenetreMs: 3600_000 }, trouverCommune = communeAuPoint, invitation = creerInvitation({ sourcesFiche }) } = {}) {
   const router = Router();
   const environnement = sourcesEnvironnement ? creerEnvironnement(sourcesEnvironnement) : null;
-  const limite = creerLimite(limiteSignalements);
+  const limite = creerLimite({ nom: 'envois', ...limiteSignalements });
   // Limite par adresse IP et commune du signalement (celle du lieu, décision 0056).
-  const trop = (req, commune = req.adresse?.commune_id) => !limite(`${req.ip}|${commune}`);
-  const limiteGeo = creerLimite({ max: 30, fenetreMs: 3600_000 });
-  const limiteQuestions = creerLimite(limiteMel);
-  const limiteVotes = creerLimite({ max: 60, fenetreMs: 3600_000 });
-  const limiteStats = creerLimite({ max: 300, fenetreMs: 3600_000 });
+  // Compteurs en base (décision 0078) : partagés par toutes les instances.
+  const trop = async (q, req, commune = req.adresse?.commune_id) => !(await limite(q, `${req.ip}|${commune}`));
+  const tropHorsContexte = limiteHorsContexte(obtenirPool, limite);
+  const limiteGeo = creerLimite({ nom: 'geo', max: 30, fenetreMs: 3600_000 });
+  const limiteQuestions = limiteHorsContexte(obtenirPool, creerLimite({ nom: 'mel', ...limiteMel }));
+  const limiteVotes = creerLimite({ nom: 'votes', max: 60, fenetreMs: 3600_000 });
+  const limiteStats = creerLimite({ nom: 'stats', max: 300, fenetreMs: 3600_000 });
   const cacheMel = creerCache();
   const avecCommune = (fn) => async (req, res, next) => {
     const a = req.adresse;
@@ -55,9 +57,9 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   // deux décimales, dans le corps d’un POST, et n’est qu’un paramètre de
   // lecture — jamais enregistrée ni journalisée. Une limite par adresse IP et
   // par commune, commune à tous les écrans.
-  const limiteAutour = creerLimite({ max: 120, fenetreMs: 3600_000 });
-  const autourDeMoi = (nom, lire) => router.post(`/api/${nom}/autour`, avecCommune((q, req, a) => {
-    if (!limiteAutour(`${nom}|${req.ip}|${a.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+  const limiteAutour = creerLimite({ nom: 'autour', max: 120, fenetreMs: 3600_000 });
+  const autourDeMoi = (nom, lire) => router.post(`/api/${nom}/autour`, avecCommune(async (q, req, a) => {
+    if (!(await limiteAutour(q, `${nom}|${req.ip}|${a.commune_id}`))) return { statut: 429, corps: { erreur: 'trop de demandes' } };
     const position = positionArrondie(req.body?.latitude, req.body?.longitude);
     if (!position) return { statut: 400, corps: { erreur: 'position invalide' } };
     return lire(q, a, position);
@@ -302,10 +304,10 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
       })),
     };
   }
-  const limiteCarburants = creerLimite({ max: 120, fenetreMs: 3600_000 });
+  const limiteCarburants = creerLimite({ nom: 'carburants', max: 120, fenetreMs: 3600_000 });
   router.get('/api/carburants', avecCommune((q, _req, a) => carburants(q, a, null)));
-  router.post('/api/carburants/autour', avecCommune((q, req, a) => {
-    if (!limiteCarburants(`${req.ip}|${a.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+  router.post('/api/carburants/autour', avecCommune(async (q, req, a) => {
+    if (!(await limiteCarburants(q, `${req.ip}|${a.commune_id}`))) return { statut: 429, corps: { erreur: 'trop de demandes' } };
     const position = positionArrondie(req.body?.latitude, req.body?.longitude);
     if (!position) return { statut: 400, corps: { erreur: 'position invalide' } };
     return carburants(q, a, position);
@@ -358,8 +360,8 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     };
   }
   router.get('/api/transports', avecCommune((q, _req, a) => transports(q, a, null)));
-  router.post('/api/transports/autour', avecCommune((q, req, a) => {
-    if (!limiteCarburants(`transports|${req.ip}|${a.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+  router.post('/api/transports/autour', avecCommune(async (q, req, a) => {
+    if (!(await limiteCarburants(q, `transports|${req.ip}|${a.commune_id}`))) return { statut: 429, corps: { erreur: 'trop de demandes' } };
     const position = positionArrondie(req.body?.latitude, req.body?.longitude);
     if (!position) return { statut: 400, corps: { erreur: 'position invalide' } };
     return transports(q, a, position);
@@ -404,7 +406,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   // Une installation de plus (décision 0033, comme MAT) : l’application la
   // déclare à sa première ouverture installée ; aucun identifiant n’est gardé.
   router.post('/api/installation', avecCommune(async (q, req) => {
-    if (trop(req)) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+    if (await trop(q, req)) return { statut: 429, corps: { erreur: 'trop de demandes' } };
     const { rows: [r] } = await q.query('SELECT app.compter_installation() AS nombre');
     return r.nombre === null ? { statut: 404, corps: { erreur: 'adresse inconnue' } } : { statut: 200, corps: { nombre: r.nombre } };
   }));
@@ -545,7 +547,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
 
   router.post('/api/signalements/photo', dansLaCible(async (q, req, c) => {
     if (!stockage) return { statut: 503, corps: { erreur: 'stockage des fichiers non configuré' } };
-    if (trop(req, c.commune_id)) return { statut: 429, corps: { erreur: 'trop d’envois, réessayez plus tard' } };
+    if (await trop(q, req, c.commune_id)) return { statut: 429, corps: { erreur: 'trop d’envois, réessayez plus tard' } };
     try {
       return { statut: 200, corps: demanderEnvoi(stockage, await prefixeCommune(q, c.commune_id), { usage: 'signalement', type: req.body?.type, taille: req.body?.taille }) };
     } catch (e) {
@@ -562,7 +564,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   // commune de l’adresse : rien (pas de bandeau). Panne : 503, pas de bandeau.
   // Rien n’est enregistré, ni la position ni la commune trouvée.
   router.post('/api/autour', avecCommune(async (q, req, a) => {
-    if (!limiteGeo(`autour|${req.ip}|${a.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+    if (!(await limiteGeo(q, `autour|${req.ip}|${a.commune_id}`))) return { statut: 429, corps: { erreur: 'trop de demandes' } };
     const position = positionArrondie(req.body?.latitude, req.body?.longitude);
     if (!position) return { statut: 400, corps: { erreur: 'position invalide' } };
     let point;
@@ -603,7 +605,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
       return { statut: 400, corps: { erreur: 'position invalide' } };
     }
-    if (!limiteGeo(`${req.ip}|${req.adresse.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+    if (!(await limiteGeo(q, `${req.ip}|${req.adresse.commune_id}`))) return { statut: 429, corps: { erreur: 'trop de demandes' } };
     let point;
     try { point = await trouverCommune(lat, lon); } catch (e) {
       console.error(`commune du point : ${e.message}`);
@@ -622,7 +624,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     try {
       const l = lireSignalement(req.body ?? {});
       if (l.erreur) return res.status(400).json({ erreur: l.erreur });
-      if (trop(req, l.donnees.commune ?? a.commune_id)) return res.status(429).json({ erreur: 'trop de signalements, réessayez plus tard' });
+      if (!(await tropHorsContexte(`${req.ip}|${l.donnees.commune ?? a.commune_id}`))) return res.status(429).json({ erreur: 'trop de signalements, réessayez plus tard' });
       const r = await creerSignalement(obtenirPool(), a, l.donnees, { stockage, envoyerMail });
       res.status(r.statut).set('Cache-Control', 'no-store').json(r.corps);
     } catch (e) {
@@ -645,7 +647,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   router.post('/api/idees', avecCommune(async (q, req, a) => {
     const l = lireIdee(req.body);
     if (l.erreur) return { statut: 400, corps: { erreur: l.erreur } };
-    if (trop(req)) return { statut: 429, corps: { erreur: 'trop d’envois, réessayez plus tard' } };
+    if (await trop(q, req)) return { statut: 429, corps: { erreur: 'trop d’envois, réessayez plus tard' } };
     const { rows: [r] } = await q.query('INSERT INTO idee (territoire_id, commune_id, texte, categorie) VALUES ($1, $2, $3, $4) RETURNING id',
       [a.territoire_id, a.commune_id, l.idee.texte, l.idee.categorie]);
     return { statut: 201, corps: { id: r.id } };
@@ -654,13 +656,13 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   // l’appareil retient qu’il a aimé (aucun identifiant n’est envoyé).
   router.post('/api/publications/:id/jaime', avecCommune(async (q, req) => {
     if (!UUID.test(req.params.id) || typeof req.body?.aime !== 'boolean') return { statut: 400, corps: { erreur: 'aime (vrai ou faux) attendu' } };
-    if (!limiteVotes(`${req.ip}|${req.adresse.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de demandes, réessayez plus tard' } };
+    if (!(await limiteVotes(q, `${req.ip}|${req.adresse.commune_id}`))) return { statut: 429, corps: { erreur: 'trop de demandes, réessayez plus tard' } };
     const { rows: [r] } = await q.query('SELECT app.aimer_publication($1, $2) AS jaime', [req.params.id, req.body.aime]);
     return r.jaime === null ? { statut: 404, corps: { erreur: 'introuvable' } } : { statut: 200, corps: { jaime: r.jaime } };
   }));
   router.post('/api/idees/:id/vote', avecCommune(async (q, req) => {
     if (!UUID.test(req.params.id)) return { statut: 404, corps: { erreur: 'introuvable' } };
-    if (!limiteVotes(`${req.ip}|${req.adresse.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de votes, réessayez plus tard' } };
+    if (!(await limiteVotes(q, `${req.ip}|${req.adresse.commune_id}`))) return { statut: 429, corps: { erreur: 'trop de votes, réessayez plus tard' } };
     const { rows: [r] } = await q.query('SELECT app.voter_idee($1) AS votes', [req.params.id]);
     return r.votes === null ? { statut: 404, corps: { erreur: 'introuvable' } } : { statut: 200, corps: { votes: r.votes } };
   }));
@@ -668,7 +670,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   // Fréquentation (décision 0040) : un compteur du jour, sans identifiant.
   router.post('/api/stats', avecCommune(async (q, req) => {
     if (typeof req.body?.cle !== 'string') return { statut: 400, corps: { erreur: 'clé attendue' } };
-    if (!limiteStats(`${req.ip}|${req.adresse.commune_id}`)) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+    if (!(await limiteStats(q, `${req.ip}|${req.adresse.commune_id}`))) return { statut: 429, corps: { erreur: 'trop de demandes' } };
     const { rows: [r] } = await q.query('SELECT app.compter($1) AS ok', [req.body.cle]);
     return r.ok ? { statut: 204, corps: {} } : { statut: 400, corps: { erreur: 'clé inconnue' } };
   }));
@@ -703,7 +705,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     try {
       const l = lireQuestion(req.body);
       if (l.erreur) return res.status(400).json({ erreur: l.erreur });
-      if (!limiteQuestions(`${req.ip}|${a.commune_id}`)) return res.status(429).json({ erreur: 'trop de questions, réessayez plus tard' });
+      if (!(await limiteQuestions(`${req.ip}|${a.commune_id}`))) return res.status(429).json({ erreur: 'trop de questions, réessayez plus tard' });
       res.set('Cache-Control', 'no-store').json(await repondre(obtenirPool(), a, l.question, { ia, cache: cacheMel }));
     } catch (e) {
       next(e);

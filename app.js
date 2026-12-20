@@ -36,6 +36,7 @@ import { routesAdmin } from './routes/admin.js';
 import { routesCommune, introuvable } from './routes/commune.js';
 import { routesConnexion } from './routes/connexion.js';
 import { routeTls } from './routes/tls.js';
+import { entetesSecurite } from './lib/securite.js';
 
 export function lireTrustProxy(v) {
   if (!v) return 'loopback';
@@ -74,6 +75,8 @@ export function construireApp({
   // en-têtes. Chez un hébergeur à proxy externe (Render), TRUST_PROXY le dit
   // (« true », un nombre de sauts ou une liste d’adresses, syntaxe Express).
   app.set('trust proxy', lireTrustProxy(process.env.TRUST_PROXY));
+  // En-têtes de sécurité (décision 0078) : CSP, nosniff, cadre interdit, HSTS en HTTPS.
+  app.use(entetesSecurite({ stockage }));
   let poolCourant = pool;
   const obtenirPool = () => (poolCourant ??= creerPool());
   const resoudre = creerResolveur(obtenirPool);

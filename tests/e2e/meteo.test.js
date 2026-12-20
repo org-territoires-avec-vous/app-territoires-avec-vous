@@ -1,6 +1,7 @@
 // E2E (T15, T16) : blocs « Météo et alertes » et « Déchetteries » de l’accueil. Une source en panne
 // s’affiche « indisponible » ; plusieurs zones VigiEau ⇒ lien vers vigieau.gouv.fr.
 // axe-core sans violation. Chromium réel, réseau externe coupé, sources simulées.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -110,7 +111,7 @@ test('fenêtre météo de MAT au point de la commune : vigilance, maintenant, ai
   await urba.getByRole('heading', { name: 'Urbanisme' }).waitFor();
   assert.match(await urba.innerText(), /Zone : Information indisponible pour l’instant\.[\s\S]*Contact de la mairie : Information indisponible/);
 
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => v.id), []);
   await contexte.close();

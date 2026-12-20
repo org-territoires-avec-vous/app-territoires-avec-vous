@@ -1,6 +1,7 @@
 // E2E (T12, décision 0033) : accueil par rubriques, écrans et pages obligatoires, sur mobile (375 px) et au
 // bureau (1280 px). Audit axe-core sans violation ; texte ≥ 12 px et cibles
 // ≥ 24 px mesurés sur le rendu. Chromium réel, réseau externe coupé.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -105,7 +106,7 @@ test('une tuile ouvre son écran, le retour rend l’accueil', opts, async () =>
     assert.equal(await page.locator('.entete').evaluate((e) => e.inert), false, `${ou} : Échap ferme, page rendue`);
     await ouvrirMel.click();
     await page.getByRole('heading', { name: 'Poser une question à MEL', level: 2 }).waitFor();
-    await page.addScriptTag({ path: AXE });
+    await page.evaluate(readFileSync(AXE, 'utf8'));
     const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
     assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), [], `${ou} : écran`);
     await page.getByRole('link', { name: 'Retour à l’accueil' }).click();
@@ -137,7 +138,7 @@ test('pied de page, axe sans violation, texte ≥ 12 px, cibles ≥ 24 px', opts
       for (const nom of ['Plan du site', 'Mentions légales', 'Données personnelles', 'Accessibilité : non conforme']) {
         assert.ok(await pied.getByRole('link', { name: nom }).isVisible(), `${ou} : « ${nom} » au pied de page`);
       }
-      await page.addScriptTag({ path: AXE });
+      await page.evaluate(readFileSync(AXE, 'utf8'));
       const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
       assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), [], ou);
       const mesures = await page.evaluate(() => {
