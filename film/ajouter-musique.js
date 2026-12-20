@@ -52,8 +52,9 @@ const SORTIE = +(args.sortie ?? 3);
 const REPRISE = +(args.reprise || 0);
 const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg';
 const FFPROBE = FFMPEG.replace(/ffmpeg$/, 'ffprobe');
-const film = join(ici, 'sortie', `tav-${nomPage}-${format}.mp4`);
-const sortie = join(ici, 'sortie', `tav-${nomPage}-${format}-musique.mp4`);
+const VAR = args.variante ? '-' + args.variante : '';
+const film = join(ici, 'sortie', `tav-${nomPage}-${format}${VAR}.mp4`);
+const sortie = join(ici, 'sortie', `tav-${nomPage}-${format}${VAR}-musique.mp4`);
 if (!existsSync(film)) {
   console.error(`✗ ${film} absent : lancer d’abord node film/rendre-video.js`);
   process.exit(1);

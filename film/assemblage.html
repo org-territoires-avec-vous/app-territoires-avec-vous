@@ -71,6 +71,18 @@ svg.plein{position:absolute;inset:0;width:100%;height:100%}
 .format-16x9 #f-sur{top:36px;font-size:32px}
 .format-16x9 #f-titre{top:84px;font-size:80px}
 .format-16x9 .fct{width:520px;height:170px}
+/* variantes */
+.bande{position:absolute;left:0;right:0;height:0;background:#000;z-index:8}
+#bande-h{top:0} #bande-b{bottom:0}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;z-index:7;pointer-events:none}
+#slam{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:6;pointer-events:none;opacity:0;text-align:center}
+#slam .gros{font-weight:1000;font-size:420px;line-height:.9;color:#fff;letter-spacing:-12px}
+#slam .mot{font-weight:1000;font-size:120px;line-height:1;color:#b7d433;letter-spacing:-2px;margin-top:10px}
+.format-16x9 #slam .gros{font-size:360px}
+.format-16x9 #slam .mot{font-size:110px}
+#voile{position:absolute;inset:0;background:#050b1f;opacity:0;z-index:5;pointer-events:none}
+.v-impact #t25,.v-impact #tun{display:none!important}
 #barre{position:absolute;left:0;bottom:0;height:8px;width:0;background:linear-gradient(90deg,#1593d8,#4fae2c,#b7d433);z-index:9}
 </style>
 </head>
@@ -89,6 +101,10 @@ svg.plein{position:absolute;inset:0;width:100%;height:100%}
   <div class="legende" id="suit">Tout le territoire,<br>dans votre poche.</div>
   <div id="fonctions"><div id="f-sur">Tout ce qu’il y a dedans</div><div id="f-titre"></div></div>
   <div id="tel"><div class="tete">Mézières-lez-Cléry</div></div>
+  <div id="voile"></div>
+  <div id="slam"><div class="gros"></div><div class="mot"></div></div>
+  <div id="flash"></div>
+  <div class="bande" id="bande-h"></div><div class="bande" id="bande-b"></div>
   <div id="barre"></div>
 </div>
 
@@ -131,6 +147,10 @@ const PARAMS = new URLSearchParams(location.search);
 const FORMAT = GEO[PARAMS.get('format')] ? PARAMS.get('format') : '9x16';
 document.documentElement.classList.add('format-' + FORMAT);
 const G = GEO[FORMAT];
+/* VARIANTES (essais de mise en scène, combinables : ?variante=cinema+impact).
+   Sans paramètre : le film de référence, inchangé. */
+const VAR = new Set((PARAMS.get('variante') || '').split(/[+ ,]/).filter(Boolean));
+for (const v of VAR) document.documentElement.classList.add('v-' + v);
 for (const id of ['scene', 'sol', 'air']) document.getElementById(id).setAttribute('viewBox', `0 0 ${G.w} ${G.h}`);
 
 const DEBUTS = [];
@@ -416,10 +436,18 @@ function basculer(t, cam) {
   const k5 = eio(lin(t, T(5), T(5) + 1.8));
   const k7 = eio(lin(t, T(7), T(7) + 1.4));
   const k8 = eio(lin(t, T(9), T(9) + 0.8));
-  const angle = 52 * k5 * (1 - 0.55 * k7) * (1 - k8);
+  let angle = 52 * k5 * (1 - 0.55 * k7) * (1 - k8);
+  let rz = 0;
+  if (VAR.has('cinema')) {
+    // l’assemblage vu d’un drone qui tourne autour du territoire, puis se pose
+    const kc = eio(lin(t, 0, 2.5)) * (1 - eio(lin(t, T(4), T(4) + 1.6)));
+    angle = Math.max(angle, 40 * kc);
+    rz = 14 * Math.sin((t / T(4)) * Math.PI * 0.9 - 0.6) * kc;
+  }
   ORIG = [cam.cx, cam.cy];
   plan.style.transformOrigin = `${ORIG[0]}px ${ORIG[1]}px`;
-  plan.style.transform = angle > 0.01 ? `perspective(1500px) rotateX(${angle}deg)` : 'none';
+  plan.style.transform = angle > 0.01 || Math.abs(rz) > 0.01
+    ? `perspective(1500px) rotateX(${angle}deg) rotateZ(${rz}deg)` : 'none';
   const m = getComputedStyle(plan).transform;
   MAT = m && m !== 'none' ? new DOMMatrix(m) : null;
 }
@@ -718,10 +746,140 @@ function sceneFonctions(t) {
 }
 
 /* =====================================================================
+   VARIANTES — chacune est une fonction de t, comme le reste.
+   ===================================================================== */
+// cinéma : ralenti sur la dernière pièce. Le temps du film reste le même (musique
+// calée) : la seconde de ralenti est prise sur le début de la scène 2, un peu
+// accélérée. Réel → interne, par morceaux linéaires, croissant.
+const DERNIERE = VERROU[VERROU.length - 1];
+// [réel, interne] : la scène 2 joue un peu vite, puis la dernière pièce (1 s interne)
+// dure 2 s réelles ; au dernier nœud, réel = interne, la musique reste calée.
+const NOEUDS = [[0, 0], [T(2), T(2)], [DERNIERE - 1.55, DERNIERE - 0.55], [DERNIERE + 0.45, DERNIERE + 0.45]];
+function ralenti(t) {
+  const fin = NOEUDS[NOEUDS.length - 1];
+  if (t >= fin[0]) return t - fin[0] + fin[1];
+  for (let k = 1; k < NOEUDS.length; k++) {
+    const [r0, i0] = NOEUDS[k - 1], [r1, i1] = NOEUDS[k];
+    if (t <= r1) return i0 + (i1 - i0) * (t - r0) / (r1 - r0);
+  }
+  return t;
+}
+// au dernier nœud, temps réel et temps interne se rejoignent : la suite est intacte
+
+// constellation : un ciel d’étoiles, et un réseau qui relie chaque commune à ses
+// trois voisines les plus proches, parcouru par des impulsions
+let alea = 12345;
+const hasard = () => ((alea = (alea * 16807) % 2147483647) / 2147483647);
+const ciel = svg('g', { opacity: 0 }, $('scene'));
+const ETOILES = Array.from({ length: 260 }, () => {
+  const r = 0.6 + 2.2 * Math.pow(hasard(), 3);
+  return { c: svg('circle', { cx: hasard() * G.w, cy: hasard() * G.h, r, fill: '#ffffff' }, ciel), w: 0.5 + hasard() * 2.5, ph: hasard() * 6.3, b: 0.25 + 0.6 * hasard() };
+});
+$('scene').insertBefore(ciel, $('scene').firstChild.nextSibling);
+const reseau = svg('g', { opacity: 0, filter: 'url(#lueur)' }, plateau);
+const ARETES = [];
+DONNEES.communes.forEach((a, i) => {
+  DONNEES.communes.map((b, j) => [j, Math.hypot(a.cx - b.cx, a.cy - b.cy)]).filter(([j]) => j !== i)
+    .sort((x, y) => x[1] - y[1]).slice(0, 3).forEach(([j]) => {
+      if (!ARETES.some((e) => (e.i === j && e.j === i))) ARETES.push({ i, j });
+    });
+});
+ARETES.forEach((e) => {
+  const a = DONNEES.communes[e.i], b = DONNEES.communes[e.j];
+  e.l = svg('path', { d: `M${a.cx},${a.cy} L${b.cx},${b.cy}`, stroke: '#9fe0ff', fill: 'none', 'stroke-linecap': 'round' }, reseau);
+  e.p = [0, 1].map(() => svg('circle', { r: 0, fill: '#ffffff' }, reseau));
+  e.a = a; e.b = b; e.ph = hasard();
+  e.t0 = T(3) + 0.1 + 1.0 * (Math.min(a.cx, b.cx) / W);
+});
+const NOEUDS_R = DONNEES.communes.map((c) => svg('circle', { cx: c.cx, cy: c.cy, r: 0, fill: '#eaffb0' }, reseau));
+
+// impact : les mots qui claquent
+const SLAMS = [
+  { t: T(3) + 0.05, gros: '25', mot: 'communes' },
+  { t: T(4) + 0.05, gros: '1', mot: 'territoire' },
+  { t: T(7) + 0.6, gros: '25', mot: 'reliées' },
+];
+
+function variantes(t, tReel, cam) {
+  const zE = cam.z * ECH;
+  // bandes cinéma
+  // retirées pendant la marche et la vitrine (le téléphone occupe le bas), revenues au logo
+  const kb = VAR.has('cinema') ? eio(lin(tReel, 0, 1.2)) * (1 - eio(lin(t, T(5), T(5) + 0.8))) + eio(lin(t, T(9) + 0.5, T(9) + 1.5)) : 0;
+  const hb = (FORMAT === '9x16' ? 150 : 110) * kb;
+  $('bande-h').style.height = hb + 'px'; $('bande-b').style.height = hb + 'px';
+  // éclair blanc : la dernière pièce (cinéma), et chaque mot (impact)
+  let fl = 0;
+  if (VAR.has('cinema') && t >= DERNIERE) fl = Math.max(fl, 0.9 * Math.pow(1 - lin(t, DERNIERE, DERNIERE + 0.35), 2));
+  // zoom de choc sur la dernière pièce
+  let zoom = 1;
+  if (VAR.has('cinema')) zoom += 0.06 * Math.sin(Math.PI * lin(t, DERNIERE - 0.4, DERNIERE + 0.8));
+
+  // ciel et réseau
+  if (VAR.has('constellation')) {
+    const kc = eio(lin(tReel, 0, 1.5)) * (1 - lin(t, T(9), T(9) + 0.5));
+    ciel.setAttribute('opacity', kc);
+    ETOILES.forEach((E) => E.c.setAttribute('opacity', E.b * (0.55 + 0.45 * Math.sin(t * E.w + E.ph))));
+    ciel.setAttribute('transform', `translate(${-12 * t},${-4 * t})`);
+    const kr = (1 - 0.6 * eio(lin(t, T(5), T(5) + 1))) * (1 - eio(lin(t, T(8), T(8) + 0.5)));
+    const kr7 = Math.max(kr, eio(lin(t, T(7) + 0.3, T(7) + 1.2)) * (1 - eio(lin(t, T(8), T(8) + 0.5))));
+    reseau.setAttribute('opacity', t < T(3) ? 0 : kr7);
+    ARETES.forEach((e) => {
+      const k = eio(lin(t, e.t0, e.t0 + 0.5));
+      e.l.setAttribute('stroke-width', 2.4 / zE);
+      e.l.setAttribute('opacity', 0.55 * (k > 0 ? 1 : 0));
+      trace(e.l, k);
+      e.p.forEach((pt, j) => {
+        const u = ((t * 0.55 + e.ph + j * 0.5) % 1);
+        pt.setAttribute('cx', mix(e.a.cx, e.b.cx, u)); pt.setAttribute('cy', mix(e.a.cy, e.b.cy, u));
+        pt.setAttribute('r', (k >= 1 ? 4.5 : 0) / zE);
+      });
+    });
+    NOEUDS_R.forEach((n, i) => n.setAttribute('r', (6 + 3 * Math.sin(t * 3 + i)) / zE * p(t, T(3) + 0.1 + (DONNEES.communes[i].cx / W), 0.3)));
+  }
+
+  // mots qui claquent
+  let slam = 0, voile = 0, sx = 0, sy = 0;
+  if (VAR.has('impact')) {
+    SLAMS.forEach((S) => {
+      const k = lin(t, S.t, S.t + 1.15);
+      if (k <= 0 || k >= 1) return;
+      const d = t - S.t;
+      const entree = eob(lin(d, 0, 0.22));
+      const sortie = eio(lin(d, 0.85, 1.15));
+      const el = $('slam');
+      el.querySelector('.gros').textContent = S.gros;
+      el.querySelector('.mot').textContent = S.mot;
+      slam = 1 - sortie;
+      const sc = (2.6 - 1.6 * entree) * (1 + 0.6 * sortie);
+      el.style.transform = `scale(${sc})`;
+      const ab = 26 * Math.pow(1 - lin(d, 0, 0.4), 2);
+      el.querySelector('.gros').style.textShadow = `${ab}px 0 0 rgba(255,40,90,.85), ${-ab}px 0 0 rgba(40,220,255,.85), 0 0 60px rgba(183,212,51,.6)`;
+      voile = Math.max(voile, 0.6 * Math.sin(Math.PI * k));
+      fl = Math.max(fl, 0.7 * Math.pow(1 - lin(d, 0, 0.14), 2));
+      const a = 30 * Math.pow(1 - lin(d, 0.1, 0.5), 2) * (d > 0.1 ? 1 : 0);
+      sx += a * Math.sin(d * 80); sy += a * Math.cos(d * 63);
+    });
+  }
+  $('slam').style.opacity = slam;
+  $('voile').style.opacity = voile;
+  $('flash').style.opacity = fl;
+  const film = $('film');
+  film.style.setProperty('--z', zoom);
+  // le zoom de choc et la secousse s’appliquent au contenu, pas au cadre
+  // (#sol et non #plan : #plan porte la bascule 3D, posée par basculer())
+  for (const id of ['scene', 'sol', 'air']) {
+    $(id).style.transformOrigin = `${G.w / 2}px ${G.h / 2}px`;
+    $(id).style.transform = (zoom !== 1 || sx || sy) ? `translate(${sx}px,${sy}px) scale(${zoom})` : '';
+  }
+}
+
+/* =====================================================================
    filmSeek(t) — une fonction pure de t.
    ===================================================================== */
 window.filmSeek = function (t) {
   t = cl(t, 0, window.filmDuree - 1e-6);
+  const tReel = t;
+  if (VAR.has('cinema')) t = ralenti(t);
   const cam = camera(t);
   basculer(t, cam);
   const zE = cam.z * ECH;
@@ -791,7 +949,8 @@ window.filmSeek = function (t) {
   $('tun').style.opacity = kun;
   $('tun').style.transform = `translateY(${(1 - kun) * 30}px)`;
 
-  $('barre').style.width = (100 * t / window.filmDuree) + '%';
+  $('barre').style.width = (100 * tReel / window.filmDuree) + '%';
+  variantes(t, tReel, cam);
 };
 
 function ajuster() {

@@ -204,3 +204,26 @@ node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --fin=
 - Les **contours ne se retouchent pas à la main** : ce sont ceux de l’IGN, chaque maire connaît les siens. Loiret : `geo.api.gouv.fr` (fichier fourni par le porteur) ; Loir-et-Cher : `gregoiredavid/france-geojson` (d’après IGN ADMIN EXPRESS, licence ouverte Etalab), `geo.api.gouv.fr` étant injoignable depuis l’environnement de dev.
 - ⚠️ Le marqueur d’injection est `const DONNEES = /*COMMUNES*/…/*FIN*/` : un marqueur nu a d’abord été écrit dans le commentaire d’en-tête, qui le cite.
 - Les scènes 1-4 étaient calées sur `s4-guitar.mp3` (23,3 s). Le film (62,1 s) la fait jouer trois fois : 0–23 s puis 1,95–23 s deux fois, raccords en fondu de 1,5 s ; sa fin naturelle tombe sur le logo. Fondus d’entrée et de sortie quasi nuls pour garder l’attaque et la chute.
+
+### Variantes de mise en scène (`?variante=` / `--variante=`)
+
+Essais pour chercher l’effet le plus fort, sur le même film : même durée, mêmes
+scènes, même musique (aucune variante ne décale le temps au-delà de la dernière
+pièce). Elles se cumulent avec `+`.
+
+| Variante | Ce qu’elle ajoute |
+| --- | --- |
+| `cinema` | bandes noires, bascule 3D et légère rotation dès l’assemblage, ralenti + éclair sur la dernière pièce (la seconde gagnée est reprise sur la scène 2 : au-delà, temps réel = temps interne) |
+| `constellation` | ciel étoilé, réseau reliant chaque commune à ses trois voisines, parcouru d’impulsions |
+| `impact` | mots qui claquent (« 25 communes », « 1 territoire », « 25 reliées »), zoom de choc et tremblement |
+
+```bash
+node film/rendre-video.js --page=assemblage --format=9x16 --variante=cinema+constellation+impact
+node film/ajouter-musique.js --page=assemblage --format=9x16 --variante=cinema+constellation+impact \
+  --fin=23.0 --reprise=1.95 --fondu=1.5 --entree=0.05 --sortie=0.3
+node film/planche.js --page=assemblage --variante=impact 10.4 36
+```
+
+Les mots d’`impact` ne reprennent que des faits déjà dans le film (25 communes, un
+territoire). Le zoom et le tremblement portent sur `#sol`, jamais sur `#plan`, qui
+tient la bascule 3D et sert à projeter les points de la carte.
