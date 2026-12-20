@@ -1,0 +1,10 @@
+# 0080 — Répétition de production : configuration contrôlée au démarrage, domaines propres par script
+
+- **Statut** : accepté (20 décembre 2026)
+- **Contexte** : une répétition locale en `APP_ENV=production` (base neuve, configuration fictive complète) a montré qu’une variable oubliée ne se voit pas : sans `SMTP_URL`, la demande de connexion répond « envoyé » et le code ne part nulle part ; sans `TRUST_PROXY`, tous les habitants partagent l’adresse du proxy, donc une seule limite de débit. Et rien ne permettait de rattacher le domaine d’une commune (`domaine` de type `propre`) sans écrire du SQL à la main.
+- **Décision** :
+  - `lib/config-production.js` contrôle, en production seulement, les variables obligatoires (SMTP, VAPID, S3 en `https`, console, hébergeur, base, `TRUST_PROXY` explicite) et refuse les variables de recette. Une erreur **arrête** le démarrage avec la liste de ce qui manque ; une variable facultative absente (supervision, Mistral, vigilance, OpenAgenda) donne un avertissement. Aucune valeur n’est jamais écrite.
+  - `scripts/ajouter-domaine.js` (`lib/domaines.js`) rattache un hôte à une commune, en contexte super-admin, avec une ligne au journal d’administration. Il refuse un hôte invalide, l’hôte de la console, un hôte d’une autre commune, et tout hôte qui porte déjà des adresses provisoires ou celle de la plateforme ; il exige `PLATFORM_ADMIN_HOST` (la répétition a donné l’hôte de la console à une commune quand la variable manquait).
+  - Au démarrage, la règle CORS du stockage inclut les domaines propres (sinon l’envoi de photos échoue depuis ce domaine).
+  - `SESSION_SECRET` et `LINK_SIGNING_SECRET`, lues nulle part, sont retirées de `.env.example` et de l’architecture.
+- **Conséquences** : un oubli de configuration coûte un redémarrage refusé, pas une panne muette chez les habitants. Ajouter un domaine demande un redémarrage. La connexion TLS à la base Scaleway et le plafond de domaines par conteneur restent à vérifier en vrai (`docs/deploiement.md`, « Production »).
