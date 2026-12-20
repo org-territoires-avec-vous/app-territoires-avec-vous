@@ -2328,6 +2328,11 @@ function teinte(a) {
 }
 
 let dernierCiel = { meteoDuJour: null, feteLocale: false };
+// Aperçu des ambiances (MAT, usage mairie) : en mémoire seulement, un
+// rechargement revient au réel. null = ciel réel.
+let simulation = null;
+// Un moment simulé se traduit en heure d’une journée fictive (lever 8 h, coucher 18 h).
+const MINUTES_SIMULEES = { jour: 720, aube: 480, crepuscule: 1080, nuit: 1380 };
 function dessinerCiel(meteoDuJour, feteLocale, maintenant) {
   dernierCiel = { meteoDuJour, feteLocale };
   const zone = $('#essentiel');
@@ -2335,20 +2340,111 @@ function dessinerCiel(meteoDuJour, feteLocale, maintenant) {
   if (!couche) return;
   const p = heureDeParis(maintenant);
   const jour = meteoDuJour?.jours?.find((j) => j.date === p.date) ?? null;
-  const a = ambiance({
-    code: meteoDuJour?.actuel?.code ?? null, minutes: p.minutes,
-    lever: jour?.lever ?? null, coucher: jour?.coucher ?? null, fetesDuJour: fetes(p, { feteLocale }),
-  });
+  const a = simulation
+    ? ambiance({
+      code: simulation.code, minutes: MINUTES_SIMULEES[simulation.moment], lever: '08:00', coucher: '18:00',
+      fetesDuJour: fetes(simulation.date ? heureDeParis(new Date(`${simulation.date}T12:00:00`)) : p, { feteLocale }),
+    })
+    : ambiance({
+      code: meteoDuJour?.actuel?.code ?? null, minutes: p.minutes,
+      lever: jour?.lever ?? null, coucher: jour?.coucher ?? null, fetesDuJour: fetes(p, { feteLocale }),
+    });
   zone.dataset.meteo = a.famille;
   zone.dataset.moment = a.moment;
   zone.dataset.effets = a.effets.join(' ');
   const t = teinte(a);
   if (t) couche.parentElement.dataset.teinte = t; else delete couche.parentElement.dataset.teinte;
-  if (meteoDuJour) ecrire('carte-meteo-picto', pictoMeteo(meteoDuJour.actuel?.code ?? null, a.moment));
+  // La carte Météo reste réelle pendant un aperçu.
+  if (meteoDuJour && !simulation) ecrire('carte-meteo-picto', pictoMeteo(meteoDuJour.actuel?.code ?? null, a.moment));
   couche.replaceChildren();
   // Rien n’est généré si l’habitant ou son téléphone demande moins d’animations.
   const reduit = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.animations === 'non';
   if (!reduit) for (const effet of a.effets) peindre(couche, effet);
+}
+
+// ── Aperçu des ambiances (repris de MAT, js/mat-ambiance.js — usage mairie) ──
+// Voir toutes les combinaisons météo × moment × saison sans attendre la vraie
+// météo, et sans jamais tromper un habitant :
+//   • déclencheur caché : CINQ appuis rapides sur le titre de la fenêtre
+//     « Personnalisation » (800 ms au plus entre deux). Pas d’appui long : au
+//     doigt, le moindre glissement l’annulait (leçon de MAT) ;
+//   • l’état vit en mémoire seulement : tout rechargement revient au réel ;
+//   • un bandeau « APERÇU » reste affiché tant que la simulation est active ;
+//   • le panneau n’est construit qu’au déclenchement (absent du DOM des habitants).
+// La fenêtre Personnalisation est modale (le reste de la page est inerte) : elle
+// se ferme pour laisser voir l’entête et le panneau.
+const APERCU_METEO = [['Ciel dégagé', 0], ['Partiellement nuageux', 2], ['Couvert', 3], ['Brouillard', 45], ['Pluie', 61], ['Averses', 80], ['Orage', 95], ['Neige', 73]];
+const APERCU_MOMENT = [['Plein jour', 'jour'], ['Aube', 'aube'], ['Crépuscule', 'crepuscule'], ['Nuit', 'nuit']];
+// Dates choisies pour tomber dans chaque période de fetes() (essentiel.js).
+const APERCU_SAISON = [
+  ['Aucune (période réelle)', ''], ['Printemps (20-22 mars)', '2026-03-21'], ['Pâques (samedi → lundi)', '2026-04-05'],
+  ['Été (21-23 juin)', '2026-06-22'], ['14 Juillet', '2026-07-14'], ['Automne (23-25 sept.)', '2026-09-24'],
+  ['Halloween (29-31 oct.)', '2026-10-30'], ['Noël (15-30 déc.)', '2026-12-17'], ['Hiver (21-23 déc.)', '2026-12-22'], ['Nouvel An', '2026-12-31'],
+];
+const COULEUR_APERCU = '#1a3d2b';
+function apercuAmbiances() {
+  if ($('#apercu-ambiances')) return;
+  const choix = (id, libelle, options) => {
+    const s = el('select', { id, style: `display:block;width:100%;margin-top:4px;padding:9px 10px;border:1.5px solid #8fae9a;border-radius:10px;font:inherit;font-size:0.85rem;background:#ffffff;color:${COULEUR_APERCU}` },
+      ...options.map(([texte, v]) => el('option', { value: String(v), texte })));
+    return [el('label', { style: `display:block;margin-bottom:10px;font-size:0.75rem;font-weight:800;color:${COULEUR_APERCU}` }, libelle, s), s];
+  };
+  const [lMeteo, sMeteo] = choix('apercu-meteo', 'Météo', APERCU_METEO);
+  const [lMoment, sMoment] = choix('apercu-moment', 'Moment', APERCU_MOMENT);
+  const [lSaison, sSaison] = choix('apercu-saison', 'Saison / fête', APERCU_SAISON);
+  const bouton = (texte, plein) => el('button', { type: 'button', texte, style: `flex:1;min-height:44px;padding:11px;border-radius:10px;font:inherit;font-weight:800;font-size:0.82rem;cursor:pointer;${plein ? `border:none;background:${COULEUR_APERCU};color:#ffffff` : `border:1.5px solid #8fae9a;background:#ffffff;color:${COULEUR_APERCU}`}` });
+  const revenir = bouton('Revenir au réel', false);
+  const fermer = bouton('Fermer', true);
+  const boite = el('div', {
+    id: 'apercu-ambiances', role: 'dialog', 'aria-labelledby': 'titre-apercu-ambiances',
+    style: 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99998;width:min(340px,92vw);background:#ffffff;border-radius:16px;padding:16px;box-shadow:0 12px 40px rgb(0 0 0 / 0.35);font-family:Nunito,sans-serif',
+  },
+  el('h2', { id: 'titre-apercu-ambiances', texte: '🎨 Aperçu des ambiances', style: `margin:0 0 12px;font-size:0.9rem;font-weight:900;color:${COULEUR_APERCU}` }),
+  lMeteo, lMoment, lSaison, el('div', { style: 'display:flex;gap:8px;margin-top:6px' }, revenir, fermer));
+  document.body.append(boite);
+  const appliquer = () => {
+    simulation = { code: Number(sMeteo.value), moment: sMoment.value, date: sSaison.value };
+    bandeauApercu(true);
+    dessinerCiel(dernierCiel.meteoDuJour, dernierCiel.feteLocale, new Date());
+  };
+  for (const s of [sMeteo, sMoment, sSaison]) s.addEventListener('change', appliquer);
+  revenir.addEventListener('click', () => {
+    simulation = null;
+    bandeauApercu(false);
+    dessinerCiel(dernierCiel.meteoDuJour, dernierCiel.feteLocale, new Date());
+  });
+  fermer.addEventListener('click', () => boite.remove());
+  appliquer();
+  sMeteo.focus();
+}
+function bandeauApercu(actif) {
+  const b = $('#apercu-bandeau');
+  if (!actif) { b?.remove(); return; }
+  if (b) return;
+  // #b45309 sur blanc : 5,0:1 (AA).
+  document.body.prepend(el('div', {
+    id: 'apercu-bandeau', role: 'status', texte: '🎨 APERÇU — ambiance simulée, non réelle',
+    style: 'position:fixed;top:0;left:0;right:0;z-index:99999;padding:7px 14px;background:#b45309;color:#ffffff;font-family:Nunito,sans-serif;font-size:0.75rem;font-weight:800;text-align:center;box-shadow:0 2px 10px rgb(0 0 0 / 0.25)',
+  }));
+}
+function declencheurApercu() {
+  const titre = $('#titre-personnalisation');
+  if (!titre) return;
+  let compte = 0; let dernier = 0;
+  titre.addEventListener('click', () => {
+    const t = Date.now();
+    compte = t - dernier <= 800 ? compte + 1 : 1;
+    dernier = t;
+    // Évite le surlignage du titre pendant la série d’appuis.
+    if (compte >= 2) window.getSelection?.().removeAllRanges();
+    if (compte >= 5) {
+      compte = 0;
+      // Ouvert une fois la fenêtre fermée : le focus, rendu au bouton par la
+      // fermeture, passe ensuite au panneau.
+      const d = $('#personnalisation');
+      if (d?.open) { d.addEventListener('close', apercuAmbiances, { once: true }); d.close(); } else apercuAmbiances();
+    }
+  });
 }
 
 async function essentiel() {
@@ -2389,6 +2485,7 @@ function fenetres() {
   };
   lier('#urgences', '#ouvrir-urgences', '#bureau-urgences');
   lier('#personnalisation', '#ouvrir-personnalisation', '#bureau-personnalisation');
+  declencheurApercu();
   const form = $('#personnalisation form');
   if (!form) return;
   const racine = document.documentElement;
