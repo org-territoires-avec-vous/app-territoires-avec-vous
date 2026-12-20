@@ -87,7 +87,7 @@ Même image, `APP_ENV=production`. Répétée en local le 20 décembre 2026 (bas
 - Domaine de la plateforme (console) et sous-domaine de chaque commune ; accès à leur zone DNS.
 - Plafond de domaines personnalisés par conteneur confirmé par Scaleway (décision 0053).
 - Domaine d’envoi des e-mails : SPF, DKIM et DMARC posés **avant** le premier envoi (TEM les exige).
-- Registre RGPD, mentions légales et contrat de sous-traitance avec chaque commune signés.
+- Registre RGPD, mentions légales et contrat de sous-traitance avec chaque commune signés (modèles : `docs/rgpd/`), et les purges manquantes en place (`docs/rgpd/README.md` §2).
 
 ### 2. Ressources (région `fr-par`)
 
