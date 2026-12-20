@@ -134,7 +134,7 @@ pastilles ne sont pas des blasons, et les cartes d’agenda n’ont pas de titre
 titre inventé sous le nom d’une vraie commune se lirait comme une annonce : leçon
 du film de MAT, ADR-0050 de `app-mezieres`).
 
-## Second film : l’assemblage (`assemblage.html`, vertical 9:16, 43,7 s)
+## Second film : l’assemblage (`assemblage.html`, vertical 9:16, 62,1 s)
 
 Les 25 communes arrivent une à une et s’emboîtent jusqu’à former le territoire ; un habitant part de Mézières-lez-Cléry et chemine jusqu’à Beauce la Romaine, chaque commune traversée envoyant son flux vers l’application ; puis le logo se dessine. Même architecture que le premier film (page = film, `filmSeek(t)` pur, aucune animation CSS).
 
@@ -145,7 +145,7 @@ node film/communes-svg.js communes-45.geojson communes-41.geojson   # → film/d
 node film/integrer-police.js
 node film/planche.js --page=assemblage 1 3 7 12.4 16 23         # images fixes de contrôle
 node film/rendre-video.js --page=assemblage                      # → sortie/tav-assemblage-9x16.mp4 (crf 22, plafond 16 Mo)
-node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --fin=23.0 --reprise=0.8 --fondu=1.5 --entree=0.05 --sortie=0.3
+node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --fin=23.0 --reprise=1.95 --fondu=1.5 --entree=0.05 --sortie=0.3
 ```
 
 | # | Durée | Ce qu’on voit | Ce qu’on lit |
@@ -157,7 +157,34 @@ node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --fin=
 | 5 | 2,5 s | Plongée sur Mézières-lez-Cléry ; le téléphone (l’application de Mézières) monte | « Mézières-lez-Cléry », carte « Ma commune » |
 | 6 | 14,4 s | Le marcheur sillonne : Mézières → Cléry-Saint-André → Dry → Meung-sur-Loire → Huisseau-sur-Mauves → Coulmiers → Charsonville → Beauce la Romaine. Chaque commune traversée s’allume et envoie un flux de particules vers le téléphone | le nom de la commune ; une carte par commune (voir ci-dessous) |
 | 7 | 3,5 s | Plan large : les 25 communes se soulèvent en vague et envoient toutes leur flux | « Tout le territoire, dans votre poche. » (validée par le porteur le 20 décembre 2026) |
-| 8 | 7,5 s | Le logo se dessine | — |
+| 8 | 18,4 s | Quatre vagues de fonctions jaillissent du téléphone, se posent en deux colonnes, puis s’envolent | « Tout ce qu’il y a dedans » ; Au quotidien, Se déplacer, Vivre ensemble, Pour la mairie |
+| 9 | 7,5 s | Le logo se dessine | — |
+
+**Scène 8 — chaque fonction et sa source** (fusionnée sur `main` au 20 décembre 2026 ; ⛔ rien de « bientôt », rien de chiffré) :
+
+| Fonction | Décision |
+| --- | --- |
+| Actualités (commune, intercommunalité, notifications) | 0022, 0037 |
+| Agenda du territoire | 0054 |
+| Événements (sorties autour de nous) | 0072 |
+| Marchés | 0057, 0067 |
+| Météo et alertes ; Eau | 0024, 0043 ; 0069 |
+| Déchets (ma déchetterie) | 0025, 0047, 0055 |
+| Urgences | 0046 |
+| Bus et trains ; Info trafic | 0062 ; 0063 |
+| Carburants | 0058 |
+| Autour de moi (position jamais enregistrée) | 0075 |
+| Mon village en 3D ; Urbanisme | 0049 ; 0013, 0026 |
+| Signaler partout sur le territoire ; Transmettre à l’intercommunalité | 0056 (T24, T25) |
+| Boîte à idées ; Vue générale | 0040 ; 0076 |
+| MEL | 0008, 0027, 0060 |
+| Conseil municipal | 0070 |
+| Associations, Entreprises | 0068 |
+| Je viens d’emménager ; Personnalisation | 0035 |
+| Publier (photos, vidéo, notification) | 0022, 0041 |
+| Mutualiser (services, marchés, questions de MEL) | 0057 |
+| Espace élus (code à usage unique) | 0061 |
+| Installable ; Version bureau | 0048 ; 0074 |
 
 - **Mise en scène de la marche (plan « drone »)** : la carte se couche en 3D (`perspective` + `rotateX` posés par `filmSeek` sur `#plan`, jamais de transition) ; la commune où l’on entre se **soulève** (tranches empilées = flancs), lance une onde de choc et un faisceau de lumière, et son flux part en comètes vers le téléphone, qui s’illumine à l’arrivée ; une épingle de localisation marque la position, une traînée lumineuse le chemin parcouru.
 - ⚠️ Ce qui est dans l’air (épingle, faisceaux, flux) se place en relisant la **matrice appliquée par le navigateur** (`DOMMatrix` de `getComputedStyle(#plan).transform`) : refaire la perspective à la main divergerait du rendu.
@@ -168,4 +195,4 @@ node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --fin=
 
 - Les **contours ne se retouchent pas à la main** : ce sont ceux de l’IGN, chaque maire connaît les siens. Loiret : `geo.api.gouv.fr` (fichier fourni par le porteur) ; Loir-et-Cher : `gregoiredavid/france-geojson` (d’après IGN ADMIN EXPRESS, licence ouverte Etalab), `geo.api.gouv.fr` étant injoignable depuis l’environnement de dev.
 - ⚠️ Le marqueur d’injection est `const DONNEES = /*COMMUNES*/…/*FIN*/` : un marqueur nu a d’abord été écrit dans le commentaire d’en-tête, qui le cite.
-- Les scènes 1-4 étaient calées sur `s4-guitar.mp3` (23,3 s). Avec la marche, la piste joue deux fois : 0–23 s puis 0,8–23 s, raccord en fondu de 1,5 s à 21,5 s ; sa fin naturelle tombe sur le logo. Fondus d’entrée et de sortie quasi nuls pour garder l’attaque et la chute.
+- Les scènes 1-4 étaient calées sur `s4-guitar.mp3` (23,3 s). Le film (62,1 s) la fait jouer trois fois : 0–23 s puis 1,95–23 s deux fois, raccords en fondu de 1,5 s ; sa fin naturelle tombe sur le logo. Fondus d’entrée et de sortie quasi nuls pour garder l’attaque et la chute.
