@@ -66,3 +66,17 @@ test('limite par adresse IP : au-delà, 429 et rien de compté', opts, async () 
   assert.equal((await poster('installation-a')).status, 429);
   assert.match(await page('installation-a'), /3 habitants/);
 });
+
+// Décision 0078 : le compteur est en base. Une seconde instance (un autre
+// serveur, même base) voit la limite atteinte par la première — en mémoire,
+// elle repartait de zéro et chaque instance multipliait la limite.
+test('limite partagée entre instances : la seconde refuse aussi', opts, async () => {
+  const autre = construireApp({ pool, sourcesFiche: sourcesHorsLigne, limiteSignalements: { max: 3, fenetreMs: 60_000 } }).listen(0);
+  try {
+    const r = await appeler(autre.address().port, { hote: HOTE, chemin: '/installation-a/api/installation', methode: 'POST' });
+    assert.equal(r.status, 429);
+  } finally {
+    autre.closeAllConnections();
+    autre.close();
+  }
+});

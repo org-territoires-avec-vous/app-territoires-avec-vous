@@ -2,6 +2,7 @@
 // balayable avec sa barre « 1 / 3 », une photo seule sans galerie, et la vidéo
 // sans lecture automatique ni préchargement. axe sans violation.
 // Stockage fictif : les images ne chargent pas (réseau externe coupé), le rendu se vérifie.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -81,7 +82,7 @@ test('galerie, photo seule et vidéo d’une actualité', opts, async () => {
   const marche = page.locator('#actualites article', { hasText: 'Marché' });
   assert.equal(await marche.locator('.galerie').count(), 0, 'une photo seule : pas de galerie');
   assert.equal(await marche.locator('img').count(), 1);
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((x) => `${x.id} : ${x.nodes.map((n) => n.target).join(', ')}`), []);
   await contexte.close();

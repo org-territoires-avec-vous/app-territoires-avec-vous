@@ -4,6 +4,7 @@
 // commune pas encore sur la plateforme : position retirée, sa mairie nommée.
 // Mobile et bureau ; clavier, axe, texte ≥ 12 px, cibles ≥ 24 px ; réseau
 // externe coupé, commune du point par une fausse source côté serveur.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -74,7 +75,7 @@ after(async () => {
 });
 
 async function mesurer(page) {
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document.querySelector('#signaler'), { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target).join()}`), []);
   const m = await page.evaluate(() => ({

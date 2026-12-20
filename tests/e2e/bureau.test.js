@@ -5,6 +5,7 @@
 // 25 % (leçon ADR-0049 de MAT). Chaque écran
 // s’ouvre par son adresse (#ancre, décision 0033). Deux communes fictives,
 // réseau externe coupé.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -78,7 +79,7 @@ async function ouvrir(chemin, largeur) {
 const ouvrirEcran = async (page, ancre) => { await page.evaluate((a) => { location.hash = a; }, ancre); await page.locator(`#${ancre}`).waitFor(); };
 
 async function mesurer(page, ou) {
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), [], ou);
   const mesures = await page.evaluate(() => {

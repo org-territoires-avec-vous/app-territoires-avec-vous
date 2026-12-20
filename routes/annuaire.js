@@ -3,7 +3,7 @@
 // elle le veut, masquer une fiche (avec un motif), indiquer l’adresse de la
 // page de ses associations et relancer une lecture. Routes déclarées dans
 // ROUTES_ADMIN (testées par rôle).
-import { withContext } from '../db/contexte.js';
+import { avantContexte, withContext } from '../db/contexte.js';
 import { contexteAdmin } from '../lib/acces.js';
 import { journaliser } from '../lib/intervention.js';
 import { lireAdresseSite } from '../lib/scan-site.js';
@@ -11,7 +11,8 @@ import { GENRES, importerAssociations, importerEntreprises, oublierAssociationsL
 import { creerLimite } from '../lib/limite.js';
 
 const CLE = /^(siret:[0-9]{14}|nom:[a-z0-9 ]{1,200}|rna:W[0-9A-Z]{9})$/;
-const limiteLecture = creerLimite({ max: 5, fenetreMs: 3600_000 });
+// Compteur en base (décision 0078) : partagé par toutes les instances.
+const limiteLecture = creerLimite({ nom: 'annuaire-lecture', max: 5, fenetreMs: 3600_000 });
 
 export async function lireAnnuaireAdmin(q, communeId) {
   const { rows: [p] } = await q.query(
@@ -102,7 +103,7 @@ export const ROUTES_ANNUAIRE = [
     executer: async (req, { pool, fetchAnnuaire, lookupAnnuaire, limiteAnnuaire = limiteLecture }) => {
       const genre = req.body?.genre;
       if (!GENRES.includes(genre)) return { statut: 400, corps: { erreur: 'genre : association ou entreprise' } };
-      if (!limiteAnnuaire(`${req.admin.commune_id}|${genre}`)) return { statut: 429, corps: { erreur: 'cinq lectures par heure au plus, réessayez plus tard' } };
+      if (!(await avantContexte(pool, (q) => limiteAnnuaire(q, `${req.admin.commune_id}|${genre}`)))) return { statut: 429, corps: { erreur: 'cinq lectures par heure au plus, réessayez plus tard' } };
       const { rows: [c] } = await withContext(pool, contexteAdmin(req.admin), (q) => q.query(
         `SELECT c.id AS commune_id, c.territoire_id, c.code_insee::text, c.nom, f.site_internet, p.associations_page
            FROM commune c LEFT JOIN commune_fiche f ON f.commune_id = c.id LEFT JOIN commune_preference p ON p.commune_id = c.id

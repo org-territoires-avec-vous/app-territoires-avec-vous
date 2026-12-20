@@ -1,6 +1,7 @@
 // E2E (décision 0035) : guide « Je viens d’emménager » repris de MAT — étapes,
 // cases gardées sur le téléphone, progression, coordonnées de la mairie lues dans
 // sa fiche (absentes : pas de lien), axe, texte ≥ 12 px, cibles ≥ 24 px.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -83,7 +84,7 @@ test('la tuile ouvre le guide ; les cases restent cochées ; tout décocher', op
   }));
   assert.deepEqual(m.petitTexte, []);
   assert.deepEqual(m.petitesCibles, []);
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), []);
   // Un lien d’étape ouvre l’écran correspondant.

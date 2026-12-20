@@ -7,6 +7,7 @@
 // position. Refus ⇒ la mairie, annoncé ; dans la commune de l’adresse, pas de
 // bandeau. Mobile et bureau ; clavier, axe, texte ≥ 12 px, cibles ≥ 24 px ;
 // réseau externe coupé, commune du point simulée (jamais geo.api.gouv.fr).
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -87,7 +88,7 @@ async function mesurer(page, ou = 'body') {
   }), ou);
   assert.deepEqual(m.petitTexte, []);
   assert.deepEqual(m.petitesCibles, []);
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), []);
 }

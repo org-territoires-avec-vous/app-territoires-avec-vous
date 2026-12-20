@@ -2,6 +2,7 @@
 // nationale (FAQ de la plateforme) et arbre de la commune. Sans IA ici : une
 // question inconnue reçoit « sans réponse » et le contact de la mairie.
 // axe-core sans violation, cibles ≥ 24 px. Chromium réel, réseau externe coupé.
+import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -63,7 +64,7 @@ test('poser une question à MEL depuis l’accueil', opts, async () => {
   await zone.getByRole('button', { name: 'Démarches Administratives' }).waitFor();
   assert.equal(await page.getByLabel('Votre question').isVisible(), false);
 
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => v.id), []);
   // Cibles ≥ 24 px, parmi ce qui est affiché (le formulaire masqué est mesuré une fois ouvert).
