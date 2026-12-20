@@ -200,7 +200,9 @@ test('« Autour de moi » : arrêts autour de la position (3 km côté serveur),
   assert.ok(r.corps.arrets[0].departs.length > 0);
   const m = await habitant('transport-a');
   assert.ok(!m.corps.arrets.some((a) => a.nom === 'La Croix, carrefour'), 'autour de la mairie, le choix de la mairie tient');
-  assert.ok(m.corps.arrets.every((a) => a.latitude === undefined), 'autour de la mairie : pas de coordonnées');
+  assert.ok(m.corps.arrets.every((a) => Number.isFinite(a.latitude) && Number.isFinite(a.longitude)), 'autour de la mairie aussi : coordonnées pour « Voir la carte »');
+  assert.ok(Number.isFinite(m.corps.centre?.latitude), 'le point de la mairie, pour la carte');
+  assert.deepEqual(r.corps.centre, { latitude: 47.85, longitude: 1.7 }, 'autour de moi : la position arrondie, renvoyée telle quelle');
   assert.equal((await choisir('A', 'essai-cars', 'R:SP:3', null)).status, 200);
   const fuites = await enProprietaire(async (c) => {
     const { rows: tables } = await c.query(`SELECT quote_ident(n.nspname) || '.' || quote_ident(t.relname) AS t FROM pg_class t JOIN pg_namespace n ON n.oid = t.relnamespace

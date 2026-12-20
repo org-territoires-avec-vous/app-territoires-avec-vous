@@ -5,7 +5,7 @@
 //
 // Leaflet est auto-hébergé (vendor/leaflet, licence BSD-2) et chargé à la
 // demande ; le fond est le Plan IGN (Géoplateforme), pas OpenStreetMap.
-// Partagé par l’application (écrans Signaler et Carburants) et la console de la commune.
+// Partagé par l’application (écrans Signaler, Carburants, Bus et trains) et la console de la commune.
 const TUILES = 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
 const ATTRIBUTION = '© <a href="https://www.ign.fr/">IGN</a> – Géoplateforme';
 

@@ -151,6 +151,22 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     assert.equal(await zone.locator('article.transport-jour').count(), 7);
     await mesurer(page);
 
+    // « Voir la carte » : une étiquette par arrêt affiché, le point de la
+    // mairie ; les lignes de l’arrêt dans sa bulle ; « Masquer la carte ».
+    assert.equal(await zone.locator('#carte-arrets').isVisible(), false);
+    await zone.getByRole('button', { name: 'Voir la carte' }).click();
+    await zone.locator('#carte-arrets .etiquette-prix').first().waitFor();
+    const etiquettes = await zone.locator('#carte-arrets .etiquette-prix').allInnerTexts();
+    assert.equal(etiquettes.length, await zone.locator('article.transport-arret').count(), 'un repère par arrêt de la liste');
+    assert.ok(etiquettes.includes('🚌 Mairie') && etiquettes.includes('🚆 Gare de Gare fictive'), etiquettes.join(' | '));
+    assert.equal(await zone.locator('#carte-arrets path.leaflet-interactive').count(), 1, 'point de la mairie');
+    await zone.locator('#carte-arrets .leaflet-marker-icon', { hasText: '🚌 Mairie' }).click();
+    await zone.locator('.leaflet-popup-content').waitFor();
+    assert.equal(await zone.locator('.leaflet-popup-content').innerText(), 'Mairie\nLignes : Car 8 — à 0,1 km de la mairie, à vol d’oiseau');
+    await mesurer(page);
+    await zone.getByRole('button', { name: 'Masquer la carte' }).click();
+    assert.equal(await zone.locator('#carte-arrets').isVisible(), false);
+
     // « Autour de moi » : seule la position arrondie part ; la distance est
     // recalculée sur le téléphone avec la position exacte (La Croix : 0,1 km).
     let envoye = null;
