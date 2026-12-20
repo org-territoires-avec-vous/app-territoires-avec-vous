@@ -2446,6 +2446,10 @@ async function essentiel() {
 // Fenêtres « Urgences » et « Personnalisation » : <dialog> natif (Échap, focus piégé).
 const CLE_PERSO = 'tav_personnalisation';
 const PERSO = ['taille', 'theme', 'animations', 'contraste', 'daltonien', 'cibles', 'interligne', 'lecture', 'entete', 'encarts'];
+// Réglage appliqué tant que l’habitant n’a rien choisi (décision 0078 : thème bleu ;
+// « commune » = couleur de la commune). Jamais écrit dans le téléphone.
+// ⛔ Garder en phase avec le script de tête de gabarits/coquille.html.
+const DEFAUTS_PERSO = { theme: 'bleu' };
 const lirePerso = () => { try { return JSON.parse(localStorage.getItem(CLE_PERSO) ?? '{}') ?? {}; } catch { return {}; } };
 function fenetres() {
   // Deux boutons par fenêtre : l’entête du téléphone et la barre du bureau
@@ -2463,10 +2467,13 @@ function fenetres() {
   const form = $('#personnalisation form');
   if (!form) return;
   const racine = document.documentElement;
-  const appliquer = (nom, valeur) => { if (valeur) racine.dataset[nom] = valeur; else delete racine.dataset[nom]; };
+  const appliquer = (nom, valeur) => {
+    const v = valeur || DEFAUTS_PERSO[nom];
+    if (v) racine.dataset[nom] = v; else delete racine.dataset[nom];
+  };
   const afficher = () => {
     const perso = lirePerso();
-    for (const r of form.querySelectorAll('input[type="radio"]')) r.checked = (perso[r.name] ?? '') === r.value;
+    for (const r of form.querySelectorAll('input[type="radio"]')) r.checked = (perso[r.name] || DEFAUTS_PERSO[r.name] || '') === r.value;
     // « Animations du ciel » : coché = affichées (la valeur enregistrée est « non »).
     for (const c of form.querySelectorAll('input[type="checkbox"]')) c.checked = 'inverse' in c.dataset ? perso[c.name] !== c.value : perso[c.name] === c.value;
   };

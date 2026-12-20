@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.70",
+    "date": "2026-12-20",
+    "points": [
+      "L’application s’ouvre désormais en thème bleu. Vous préférez la couleur de votre commune ou le sombre ? Choisissez-le dans Personnalisation : votre choix est conservé.",
+      "Nouvel écran d’ouverture : l’icône de votre commune apparaît sur un fond bleu animé. Il reste immobile si vous avez coupé les animations."
+    ]
+  },
+  {
     "version": "0.69",
     "date": "2026-12-20",
     "points": [
