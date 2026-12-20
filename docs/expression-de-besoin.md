@@ -1,10 +1,10 @@
-# Expression de besoin — plateforme « Territoires Avec Vous »
+# Expression de besoin — plateforme « Territoire Avec Vous »
 
 Nov 22, 2026 · @Fabrice
 
 ## Contexte et objectifs
 
-La plateforme « Territoires Avec Vous », clin d’œil à « Mézières Avec Toi », fait de MAT un socle multi-communes : d’abord pour les 25 communes de la CC des Terres du Val de Loire (51 617 habitants), puis réplicable dans toute autre intercommunalité sans développement spécifique.
+La plateforme « Territoire Avec Vous », clin d’œil à « Mézières Avec Toi », fait de MAT un socle multi-communes : d’abord pour les 25 communes de la CC des Terres du Val de Loire (51 617 habitants), puis réplicable dans toute autre intercommunalité sans développement spécifique.
 
 1. **Une seule base de code**, configurée par territoire et par commune.
 2. **L’identité de chaque commune préservée** : « \[Commune\] Avec Toi », avec son nom, son logo et ses couleurs.

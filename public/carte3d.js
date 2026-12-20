@@ -1,5 +1,5 @@
 /* ════════════════════════════════════════════════════════════
-   Territoires Avec Vous — « Mon village en 3D », recopié de MAT
+   Territoire Avec Vous — « Mon village en 3D », recopié de MAT
    (js/mat-carte3d.js, décision 0049). Seuls changent les paramètres
    propres à Mézières, lus dans la page (`window.TAV_C3D`) : centre,
    code INSEE, emprise, communes du territoire, règles du PLU (base).

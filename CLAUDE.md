@@ -1,4 +1,4 @@
-# Instructions pour Claude Code — Territoires Avec Vous
+# Instructions pour Claude Code — Territoire Avec Vous
 
 Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier territoire : CC des Terres du Val de Loire (25 communes).
 

@@ -106,7 +106,7 @@
       "titre": "Mentions légales",
       "editeur": "Cette application est éditée par la mairie de {commune}, qui en publie et modère les contenus.",
       "directeur": "Le maire de {commune}.",
-      "plateforme": "L’application repose sur la plateforme commune « Territoires Avec Vous », mise à disposition des communes par {territoire}. Son code est publié sous licence libre MIT."
+      "plateforme": "L’application repose sur la plateforme commune « Territoire Avec Vous », mise à disposition des communes par {territoire}. Son code est publié sous licence libre MIT."
     },
     "donnees-personnelles": {
       "titre": "Données personnelles",

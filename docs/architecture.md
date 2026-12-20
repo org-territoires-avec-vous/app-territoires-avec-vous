@@ -1,4 +1,4 @@
-# Architecture cible — Territoires Avec Vous
+# Architecture cible — Territoire Avec Vous
 
 Proposition d’architecte, non implémentée. Les décisions sont détaillées dans `docs/decisions/`, le modèle de données dans `docs/schema.sql`.
 
