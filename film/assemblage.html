@@ -26,14 +26,14 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}
 #film{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;
   background:radial-gradient(ellipse at 50% 45%,#1d3a7d 0%,#0d1c45 60%,#081230 100%);
   color:#fff;font-family:Nunito,system-ui,sans-serif;transform-origin:0 0}
-svg.plein{position:absolute;inset:0;width:1080px;height:1920px}
+svg.plein{position:absolute;inset:0;width:100%;height:100%}
 .legende{position:absolute;left:0;right:0;text-align:center;font-weight:900;line-height:1.05}
 #nom{top:250px;font-size:88px;letter-spacing:-1px}
 #compteur{top:1520px;font-size:56px;color:#b7d433}
 #compteur span{color:#c9d6f2;font-size:40px}
 #t25{top:250px;font-size:104px;color:#b7d433}
 #tun{top:1500px;font-size:84px}
-#plan{position:absolute;left:0;top:0;width:1080px;height:1920px}
+#plan{position:absolute;inset:0}
 #sol{overflow:visible}  /* basculée, la carte déborde de sa boîte : sans ça, elle est coupée net */
 #ici{top:250px;font-size:84px;letter-spacing:-1px}
 #suit{top:200px;font-size:92px;color:#b7d433}
@@ -59,6 +59,18 @@ svg.plein{position:absolute;inset:0;width:1080px;height:1920px}
 .fct .i{font-size:64px;line-height:1;flex:none}
 .fct b{display:block;font-size:34px;font-weight:900;color:#13285f;line-height:1.08}
 .fct span.d{display:block;font-size:24px;font-weight:700;color:#55627f;line-height:1.2;margin-top:6px}
+/* ---- 16:9 (ordinateur, projection) : la carte au centre puis à gauche, le
+   téléphone à droite, les légendes au-dessus de la carte ou dans la colonne de droite */
+.format-16x9 #film{width:1920px;height:1080px}
+.format-16x9 #nom,.format-16x9 #t25{top:40px;font-size:76px}
+.format-16x9 #compteur{top:auto;bottom:70px;left:auto;right:90px;font-size:72px}
+.format-16x9 #tun{top:auto;bottom:60px;left:0;right:0;font-size:72px}
+.format-16x9 #ici,.format-16x9 #suit{top:40px;right:680px;font-size:72px}
+.format-16x9 #tel{left:1250px}
+.format-16x9 #f-sur,.format-16x9 #f-titre{right:680px}
+.format-16x9 #f-sur{top:36px;font-size:32px}
+.format-16x9 #f-titre{top:84px;font-size:80px}
+.format-16x9 .fct{width:520px;height:170px}
 #barre{position:absolute;left:0;bottom:0;height:8px;width:0;background:linear-gradient(90deg,#1593d8,#4fae2c,#b7d433);z-index:9}
 </style>
 </head>
@@ -98,10 +110,28 @@ const SCENES = [
   { n: 8, d: 18.4, nom: 'Tout ce qu’il y a dedans : quatre vagues de fonctions' },
   { n: 9, d: 7.5, nom: 'Le logo' },
 ];
-const GEO = { '9x16': { w: 1080, h: 1920 } };
+/* La géométrie de chaque format : tout ce qui place quelque chose à l’écran vient
+   d’ici (jamais du redimensionnement du navigateur). Les légendes, elles, se
+   règlent en CSS sous .format-16x9. */
+const GEO = {
+  '9x16': { w: 1080, h: 1920,
+    carte: { larg: 960, cx: 540, cy: 900 },           // assemblage (scènes 1-4)
+    pres: { cx: 540, cy: 880 }, fin: { cx: 540, cy: 790 },   // marche, plan large final
+    tel: { cx: 540, haut: 620 },                      // centre et partie visible du téléphone
+    fct: { cols: [60, 555], y0: 330, pas: 216, larg: 465, src: [540 - 232, 1330] },
+    logo: [540, 900], sortieY: 500 },
+  '16x9': { w: 1920, h: 1080,
+    carte: { larg: 920, cx: 960, cy: 575 },
+    pres: { cx: 620, cy: 600 }, fin: { cx: 620, cy: 600 },
+    tel: { cx: 1560, haut: 760 },
+    fct: { cols: [70, 640], y0: 250, pas: 190, larg: 520, src: [1560 - 260, 330] },
+    logo: [960, 540], sortieY: 300 },
+};
 const PARAMS = new URLSearchParams(location.search);
 const FORMAT = GEO[PARAMS.get('format')] ? PARAMS.get('format') : '9x16';
 document.documentElement.classList.add('format-' + FORMAT);
+const G = GEO[FORMAT];
+for (const id of ['scene', 'sol', 'air']) document.getElementById(id).setAttribute('viewBox', `0 0 ${G.w} ${G.h}`);
 
 const DEBUTS = [];
 SCENES.reduce((a, s) => { DEBUTS.push(a); return a + s.d; }, 0);
@@ -142,10 +172,10 @@ const rgb = (a, b, k) => `rgb(${a.map((v, i) => Math.round(mix(v, b[i], k))).joi
    ===================================================================== */
 const s = $('scene');
 const defs = svg('defs', {}, s);
-const fond = svg('circle', { cx: 540, cy: 900, r: 0, fill: '#fff' }, s);   // le blanc du logo
+const fond = svg('circle', { cx: G.logo[0], cy: G.logo[1], r: 0, fill: '#fff' }, s);   // le blanc du logo
 const W = DONNEES.largeur, H = DONNEES.hauteur;
-const ECH = 960 / W;                                  // la carte prend 960 px de large
-const OX = 60, OY = 900 - (H * ECH) / 2;              // centrée sur y = 900
+const ECH = G.carte.larg / W;                         // largeur de la carte : table GEO
+const OX = G.carte.cx - G.carte.larg / 2, OY = G.carte.cy - (H * ECH) / 2;
 const carte = svg('g', {}, $('sol'));
 const plateau = svg('g', { transform: `translate(${OX},${OY}) scale(${ECH})` }, carte);
 // (la transformation du plateau est recalculée par la caméra, voir camera(t))
@@ -203,7 +233,7 @@ const logo = (function () {
   svg('feGaussianBlur', { stdDeviation: 6 }, flou);
   // 1780 × 900 ramené à 1000 px de large, centré sur y = 900
   const k0 = 1000 / 1780;
-  const L = svg('g', { transform: `translate(${540 - 890 * k0},${900 - 470 * k0}) scale(${k0})` }, s);
+  const L = svg('g', { transform: `translate(${G.logo[0] - 890 * k0},${G.logo[1] - 470 * k0}) scale(${k0})` }, s);
   const clip = svg('clipPath', { id: 'cRevele' }, defs);
   const rRevele = svg('rect', { x: 0, y: 0, width: 0, height: 900 }, clip);
   const collines = svg('g', { 'clip-path': 'url(#cRevele)' }, L);
@@ -365,10 +395,10 @@ ETAPES.forEach((e, k) => {
 /* la caméra : plan large → plongée sur le marcheur (qu’elle suit avec un peu de
    retard, moyenne de trois instants) → plan large pour la scène 7 */
 function camera(t) {
-  const large = { z: 1, fx: W / 2, fy: H / 2, cx: 540, cy: 900 };
+  const large = { z: 1, fx: W / 2, fy: H / 2, cx: G.carte.cx, cy: G.carte.cy };
   const m = [0, 0.3, 0.6].map((d) => marche(t - d));
-  const pres = { z: 2.6, fx: (m[0][0] + m[1][0] + m[2][0]) / 3, fy: (m[0][1] + m[1][1] + m[2][1]) / 3, cx: 540, cy: 880 };
-  const fin = { z: 1, fx: W / 2, fy: H / 2, cx: 540, cy: 790 };
+  const pres = { z: 2.6, fx: (m[0][0] + m[1][0] + m[2][0]) / 3, fy: (m[0][1] + m[1][1] + m[2][1]) / 3, cx: G.pres.cx, cy: G.pres.cy };
+  const fin = { z: 1, fx: W / 2, fy: H / 2, cx: G.fin.cx, cy: G.fin.cy };
   const melange = (a, b, k) => ({ z: mix(a.z, b.z, k), fx: mix(a.fx, b.fx, k), fy: mix(a.fy, b.fy, k), cx: mix(a.cx, b.cx, k), cy: mix(a.cy, b.cy, k) });
   if (t < T(7)) return melange(large, pres, eio(lin(t, T(5), T(5) + 1.6)));
   return melange(pres, fin, eio(lin(t, T(7), T(7) + 1.4)));
@@ -381,13 +411,13 @@ const ecran = (cam, x, y) => [cam.cx + cam.z * ECH * (x - cam.fx), cam.cy + cam.
    flux) doit retrouver où un point du sol tombe à l’écran : on relit la
    matrice que le navigateur applique (DOMMatrix), sans refaire la géométrie. */
 const plan = $('plan');
-let MAT = null, ORIG = [540, 900];
+let MAT = null, ORIG = [G.carte.cx, G.carte.cy];
 function basculer(t, cam) {
   const k5 = eio(lin(t, T(5), T(5) + 1.8));
   const k7 = eio(lin(t, T(7), T(7) + 1.4));
   const k8 = eio(lin(t, T(9), T(9) + 0.8));
   const angle = 52 * k5 * (1 - 0.55 * k7) * (1 - k8);
-  ORIG = [540, cam.cy];
+  ORIG = [cam.cx, cam.cy];
   plan.style.transformOrigin = `${ORIG[0]}px ${ORIG[1]}px`;
   plan.style.transform = angle > 0.01 ? `perspective(1500px) rotateX(${angle}deg)` : 'none';
   const m = getComputedStyle(plan).transform;
@@ -540,7 +570,7 @@ function scenesMarche(t, cam) {
   });
 
   // le téléphone, qui s’illumine quand un flux l’atteint
-  const yTel = 1920 - 620 * p(t, T(5) + 0.6, 0.8) + 760 * eio(lin(t, T(9), T(9) + 0.7));
+  const yTel = G.h - G.tel.haut * p(t, T(5) + 0.6, 0.8) + (G.tel.haut + 140) * eio(lin(t, T(9), T(9) + 0.7));
   tel.style.top = yTel + 'px';
   let eclatTel = 0;
   ETAPES.forEach((e, k) => {
@@ -558,7 +588,7 @@ function scenesMarche(t, cam) {
   tel.style.boxShadow = `0 0 ${80 + 160 * eclatTel}px ${10 + 40 * eclatTel}px rgba(183,212,51,${0.3 + 0.5 * eclatTel})`;
 
   // les flux : des comètes vers le téléphone
-  const dx = 540, dy = yTel + 30;
+  const dx = G.tel.cx, dy = yTel + 30;
   FLUX.forEach((F) => {
     const e = ETAPES.find((x) => x.c === F.c);
     let I = 0;
@@ -649,8 +679,8 @@ VAGUES.forEach(([, liste], v) => {
     fonctions.appendChild(e);
     // deux colonnes, centrées verticalement entre le titre et le téléphone
     const lignes = Math.ceil(liste.length / 2);
-    const y0 = 330 + (4 - lignes) * 108;
-    CARTES_F.push({ e, v, k, x: k % 2 ? 555 : 60, y: y0 + Math.floor(k / 2) * 216, n: liste.length });
+    const y0 = G.fct.y0 + (4 - lignes) * G.fct.pas / 2;
+    CARTES_F.push({ e, v, k, x: G.fct.cols[k % 2], droite: k % 2 === 1, y: y0 + Math.floor(k / 2) * G.fct.pas, n: liste.length });
   });
 });
 function sceneFonctions(t) {
@@ -666,13 +696,13 @@ function sceneFonctions(t) {
   titre.style.opacity = kt;
   titre.style.transform = `scale(${1.5 - 0.5 * eob(lin(tv, 0.05, 0.5))})`;
   $('f-sur').style.opacity = p(t8, 0, 0.5) * (1 - lin(t, T(9) - 0.4, T(9)));
-  const src = [540 - 232, 1330];                       // le haut de l’écran du téléphone
+  const src = G.fct.src;                               // le haut de l’écran du téléphone
   CARTES_F.forEach((C) => {
     if (C.v !== v) { C.e.style.opacity = 0; return; }
     const a = 0.3 + C.k * 0.15;
     const k = lin(tv, a, a + 0.6);
     const e = eob(k);
-    const qx = (src[0] + C.x) / 2 + (C.x > 300 ? 120 : -120), qy = Math.min(src[1], C.y) - 260;
+    const qx = (src[0] + C.x) / 2 + (C.droite ? 120 : -120), qy = Math.min(src[1], C.y) - 260;
     const u = eo(k);
     const x = (1 - u) * (1 - u) * src[0] + 2 * u * (1 - u) * qx + u * u * C.x;
     const y = (1 - u) * (1 - u) * src[1] + 2 * u * (1 - u) * qy + u * u * C.y;
@@ -681,7 +711,7 @@ function sceneFonctions(t) {
     const ks = eio(lin(tv, s0, s0 + 0.45));
     const atterri = tv >= a + 0.6 ? Math.pow(1 - lin(tv, a + 0.6, a + 1.0), 2) : 0;
     C.e.style.opacity = (k > 0 ? Math.min(1, k * 3) : 0) * (1 - ks);
-    C.e.style.transform = `translate(${x}px,${y - 700 * ks}px) rotate(${(1 - e) * (C.x > 300 ? 18 : -18)}deg) scale(${0.25 + 0.75 * e})`;
+    C.e.style.transform = `translate(${x}px,${y - 700 * ks}px) rotate(${(1 - e) * (C.droite ? 18 : -18)}deg) scale(${0.25 + 0.75 * e})`;
     C.e.style.left = '0px'; C.e.style.top = '0px';
     C.e.style.boxShadow = `0 10px 30px rgba(0,0,0,.35), 0 0 ${60 * atterri}px ${12 * atterri}px rgba(183,212,51,${0.9 * atterri})`;
   });
@@ -736,7 +766,7 @@ window.filmSeek = function (t) {
   scenesMarche(t, cam);
   sceneFonctions(t);
   const sc = 1 - 0.75 * kSortie;
-  carte.setAttribute('transform', `translate(${sx + 540 * (1 - sc)},${sy + 900 * (1 - sc) - 500 * kSortie}) scale(${sc})`);
+  carte.setAttribute('transform', `translate(${sx + G.logo[0] * (1 - sc)},${sy + G.logo[1] * (1 - sc) - G.sortieY * kSortie}) scale(${sc})`);
   carte.style.opacity = (1 - kSortie) * (1 - 0.8 * eio(lin(t, T(8), T(8) + 0.6)));
 
   // 5 : le blanc du logo s’ouvre depuis le centre de la carte, puis le logo se dessine

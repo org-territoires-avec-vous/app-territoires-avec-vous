@@ -134,7 +134,15 @@ pastilles ne sont pas des blasons, et les cartes d’agenda n’ont pas de titre
 titre inventé sous le nom d’une vraie commune se lirait comme une annonce : leçon
 du film de MAT, ADR-0050 de `app-mezieres`).
 
-## Second film : l’assemblage (`assemblage.html`, vertical 9:16, 62,1 s)
+## Second film : l’assemblage (`assemblage.html`, 9:16 et 16:9, 62,1 s)
+
+Deux formats d’une même page, par la table `GEO` (`?format=9x16`, défaut, pour le téléphone ; `?format=16x9` pour l’ordinateur et la projection) : la table place la carte, la caméra de la marche, le téléphone, les cartes de fonctions et le logo ; les légendes se règlent en CSS sous `.format-16x9`. En 16:9, la carte s’assemble au centre, puis la marche passe à gauche et le téléphone à droite.
+
+```bash
+node film/rendre-video.js --page=assemblage --format=16x9    # → sortie/tav-assemblage-16x9.mp4 (crf 20, pas de plafond)
+node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --format=16x9 --fin=23.0 --reprise=1.95 --fondu=1.5 --entree=0.05 --sortie=0.3
+node film/planche.js --page=assemblage --format=16x9 9.5 24 46   # images fixes de contrôle
+```
 
 Les 25 communes arrivent une à une et s’emboîtent jusqu’à former le territoire ; un habitant part de Mézières-lez-Cléry et chemine jusqu’à Beauce la Romaine, chaque commune traversée envoyant son flux vers l’application ; puis le logo se dessine. Même architecture que le premier film (page = film, `filmSeek(t)` pur, aucune animation CSS).
 
