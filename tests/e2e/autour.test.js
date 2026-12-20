@@ -1,11 +1,8 @@
 // E2E (T33, décision 0075) : un habitant de Bourg Ouest se trouve à Bourg Est.
 // « Autour de moi » sur Déchets range les sites depuis sa position ; Marchés
 // et Services réutilisent la même position sans la redemander (mémoire de la
-// page) ; à l’accueil, le bandeau « Vous êtes à Bourg Est » dit le marché du
-// jour et la déchetterie la plus proche, et propose l’application de Bourg Est ;
-// fermé, il ne revient pas pour la même position ; un rechargement efface la
-// position. Refus ⇒ la mairie, annoncé ; dans la commune de l’adresse, pas de
-// bandeau. Mobile et bureau ; clavier, axe, texte ≥ 12 px, cibles ≥ 24 px ;
+// page) ; l’accueil n’affiche plus d’encart « Vous êtes à … » (décision 0080) ;
+// un rechargement efface la position. Refus ⇒ la mairie, annoncé. Mobile et bureau ; clavier, axe, texte ≥ 12 px, cibles ≥ 24 px ;
 // réseau externe coupé, commune du point simulée (jamais geo.api.gouv.fr).
 import { readFileSync } from 'node:fs';
 import { test, before, after } from 'node:test';
@@ -103,7 +100,7 @@ const compterDemandes = (contexte) => contexte.addInitScript(() => {
 });
 
 for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
-  test(`${nom} : Autour de moi sur Déchets, Marchés et Services, puis le bandeau « Vous êtes à … »`, opts, async () => {
+  test(`${nom} : Autour de moi sur Déchets, Marchés et Services, sans encart à l’accueil`, opts, async () => {
     const contexte = await navigateur.newContext({ viewport: { width: largeur, height: 900 }, geolocation: EST, permissions: ['geolocation'] });
     await couperReseauExterne(contexte);
     await compterDemandes(contexte);
@@ -146,35 +143,15 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     assert.equal(await page.evaluate(() => window.demandesPosition), 1, 'une seule demande de position pour toute la visite');
     await mesurer(page);
 
-    // Accueil : le bandeau « Vous êtes à Bourg Est ».
+    // Accueil : plus de bandeau « Vous êtes à … » (retiré, décision 0080).
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.body.dataset.ecran);
-    const bandeau = page.locator('#autour-ici');
-    await bandeau.getByRole('heading', { name: 'Vous êtes à Bourg Est', level: 2 }).waitFor();
-    const b = await bandeau.innerText();
-    assert.match(b, /Marché de l’Est \(Bourg Est\), aujourd’hui de 0 h à 23 h 59, à \d,\d km/);
-    assert.match(b, /Déchetterie de l’Est, à \d,\d km : (ouverte jusqu’à 23\sh\s59|fermée pour aujourd’hui)/, 'heures en espaces insécables, comme l’écran Déchets');
-    assert.doesNotMatch(b, /⛽|🚌|🚆/, 'aucune station ni aucun arrêt : pas de ligne');
-    assert.match(b, /arrondie à 1 km et jamais enregistrée/);
-    assert.equal(await bandeau.getByRole('link', { name: 'Ouvrir l’application de Bourg Est' }).getAttribute('href'), '/autour-e/');
-    assert.equal(await bandeau.getAttribute('aria-live'), null);
-    if (largeur >= 1024) assert.match(b, /Sur un ordinateur, la position est souvent estimée/);
-    await mesurer(page);
+    assert.equal(await page.locator('#autour-ici').count(), 0, 'pas d’encart « Vous êtes à … »');
+    assert.doesNotMatch(await page.locator('main').innerText(), /Vous êtes à/);
     // Rien n’est gardé sur le téléphone.
     // Horodatages retirés : « …T12:54:47.912Z » contient « 47.9 » sans être une position.
     const stocke = (await page.evaluate(() => JSON.stringify({ ...localStorage }))).replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, '');
     assert.ok(!stocke.includes('47.9'), stocke);
-
-    // Fermé au clavier : il ne revient pas pour la même position.
-    await bandeau.getByRole('button', { name: 'Fermer le bandeau « Vous êtes à Bourg Est »' }).focus();
-    await page.keyboard.press('Enter');
-    assert.equal(await bandeau.isVisible(), false);
-    await page.goto(`${base}/autour-o/#dechets`);
-    await dechets.getByRole('button', { name: 'Autour de moi' }).click();
-    await dechets.getByText('📍 La plus proche de vous', { exact: true }).waitFor();
-    await page.keyboard.press('Escape');
-    await page.waitForFunction(() => !document.body.dataset.ecran);
-    assert.equal(await bandeau.isVisible(), false);
 
     // Un rechargement efface la position : la page repart de la mairie.
     await page.reload();
@@ -210,31 +187,5 @@ test('refus de la position ⇒ la mairie, annoncé ; dans la commune de l’adre
   await services.getByText('Position indisponible : distances depuis la mairie.').waitFor();
   assert.equal(await services.getByRole('button', { name: 'Autour de la mairie' }).getAttribute('aria-pressed'), 'true');
   assert.match(await services.innerText(), /Antenne de l’Ouest, à 0,\d km de la mairie/);
-  await contexte.close();
-});
-
-test('hors du territoire : la commune n’a pas son application, invitation à écrire à sa mairie', opts, async () => {
-  const contexte = await navigateur.newContext({ viewport: { width: 390, height: 900 }, geolocation: LOIN, permissions: ['geolocation'] });
-  await couperReseauExterne(contexte);
-  const page = await contexte.newPage();
-  await page.goto(`${base}/autour-o/#dechets`);
-  const dechets = page.locator('#dechets');
-  await dechets.getByRole('button', { name: 'Autour de moi' }).click();
-  await dechets.getByRole('button', { name: 'Autour de moi', pressed: true }).waitFor();
-  await page.keyboard.press('Escape');
-  await page.waitForFunction(() => !document.body.dataset.ecran);
-  const bandeau = page.locator('#autour-ici');
-  await bandeau.getByRole('heading', { name: 'Vous êtes à Bourg Lointain', level: 2 }).waitFor();
-  const b = await bandeau.innerText();
-  assert.match(b, /Bourg Lointain n’a pas encore son application\. Celle-ci est celle de Bourg Ouest\./);
-  assert.doesNotMatch(b, /🏭/, 'déchetterie du territoire à plus de 100 km : pas de ligne');
-  assert.doesNotMatch(b, /arrondie à 1 km/, 'aucune distance affichée : pas de mention des distances');
-  const href = await bandeau.getByRole('link', { name: 'Proposer l’application à la mairie de Bourg Lointain' }).getAttribute('href');
-  const mail = new URL(href);
-  assert.equal(mail.protocol, 'mailto:');
-  assert.equal(mail.pathname, 'mairie@bourg-lointain.invalid');
-  assert.equal(mail.searchParams.get('subject'), 'Une application pour Bourg Lointain ?');
-  assert.match(mail.searchParams.get('body'), /l’application de Bourg Ouest[\s\S]*Bourg Lointain pourrait-elle avoir la sienne \? Tout est expliqué ici : https:\/\/mairie-mezieres\.github\.io\/mat-communes\/proposer\.html/);
-  await mesurer(page);
   await contexte.close();
 });

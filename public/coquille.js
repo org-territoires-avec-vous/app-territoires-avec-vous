@@ -1092,125 +1092,9 @@ async function transports() {
   afficher();
 }
 
-// Bandeau « Vous êtes à … » (décision 0075) : quand une position de la visite
-// tombe dans une autre commune que celle de l’adresse, l’accueil dit ce qui est
-// autour — prochains départs, marché du jour, déchetterie, station en tête de
-// liste — et propose l’application de cette commune si elle est sur la
-// plateforme. Il ne demande jamais la position lui-même (il suit un « Autour
-// de moi ») ; une donnée absente omet la ligne, aucune ligne : pas de bandeau ;
-// panne : pas de bandeau. Pas d’aria-live (lecture en rafale, ADR-0056 de MAT).
-// Fermé, il ne revient qu’avec une nouvelle position. Chaque ligne suit la
-// règle de son écran (une seule règle, ADR-0047 de MAT).
-const minutesHeure = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
-function lignesAutour(r, p) {
-  const lignes = [];
-  const ici = maintenantParis();
-  const t = r.transports;
-  if (t?.arrets?.length) {
-    const arrets = autourExact(t.arrets, p);
-    for (const a of arrets) {
-      const prochains = aVenir(a.departs, ici).filter((x) => !estSupprime(x)).slice(0, 2);
-      if (!prochains.length) continue;
-      const depart = (x) => `${libelleLigne(x)} → ${x.destination ?? 'destination non précisée'} ${quandDepart(x, ici)}${etatTrafic(x) ? ` (${etatTrafic(x)})` : ''}`;
-      lignes.push(['transports', a.train ? '🚆' : '🚌', `${a.train ? `Gare de ${a.nom}` : a.nom}${a.distance_km === null ? '' : `, à ${kmFr(a.distance_km)}`} : ${prochains.map(depart).join(' ; ')}`]);
-      break;
-    }
-  }
-  const m = r.marches;
-  if (m?.marches?.length) {
-    const aujourdhui = m.marches
-      .filter((x) => x.distance_km !== null && x.distance_km <= m.rayon_km)
-      .flatMap((x) => x.passages.filter((y) => y.groupe === 'aujourdhui').map((y) => [x, y]))
-      .sort(([a], [b]) => a.distance_km - b.distance_km);
-    if (aujourdhui.length) {
-      const [x, y] = aujourdhui[0];
-      lignes.push(['marches', '🧺', `${x.nom} (${x.commune}), aujourd’hui de ${heureMarche(x.heure_debut)} à ${heureMarche(x.heure_fin)}, à ${kmFr(x.distance_km)}${y.annule ? ` — annulé ce jour-là : ${y.motif}` : ''}`]);
-    }
-  }
-  // Hors du territoire (décision 0077), la déchetterie la plus proche peut être
-  // à des dizaines de kilomètres : au-delà du rayon de la mairie, pas de ligne.
-  const horsTerritoire = r.commune && !r.commune.territoire;
-  const d = r.dechetteries?.dechetteries?.find((x) => x.distance_km !== null
-    && !(horsTerritoire && x.distance_km > (r.marches?.rayon_km ?? 15)));
-  if (d) {
-    const e = d.etat; const maintenant = minutesHeure(ici.heure);
-    const enCours = e.aujourdhui.find((x) => minutesHeure(x.ouverture) <= maintenant && maintenant < minutesHeure(x.fermeture));
-    const suivante = e.aujourdhui.find((x) => minutesHeure(x.ouverture) > maintenant);
-    const statut = e.fermeture ? `fermée exceptionnellement (${e.fermeture.motif})`
-      : e.ouverte && enCours ? `ouverte jusqu’à ${heureCourte(enCours.fermeture)}`
-        : suivante ? `fermée, ouvre à ${heureCourte(suivante.ouverture)}` : 'fermée pour aujourd’hui';
-    lignes.push(['dechets', '🏭', `${d.nom}, à ${kmFr(d.distance_km)} : ${statut}`]);
-  }
-  const c = r.carburants;
-  if (c?.stations?.length) {
-    let carburant = 'gazole';
-    try { const v = localStorage.getItem(CLE_CARBURANT); if (CARBURANTS[v]) carburant = v; } catch { /* gazole */ }
-    const v = ordonner(c.stations, carburant, 'prix').classees[0];
-    if (v) {
-      const age = libelleAge(ageJours(v.maj));
-      lignes.push(['carburants', '⛽', `${CARBURANTS[carburant]} : ${prixFr(v.prix)} — ${nomStation(v.station)}, à ${kmFr(v.station.distance_km)}, ${age.charAt(0).toLowerCase()}${age.slice(1)}`]);
-    }
-  }
-  return lignes;
-}
-// Hors du territoire (décision 0077) : l’habitant écrit lui-même à sa mairie,
-// depuis sa messagerie. Sans adresse lue dans l’Annuaire, pas de bouton ; sans
-// page d’arrivée, le mail part sans lien. Rien n’est envoyé par le serveur.
-function invitationMairie(nom, invite) {
-  const courriel = /^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(invite.courriel ?? '') ? invite.courriel : null;
-  const depuis = invite.depuis ? `celle de ${invite.depuis}` : 'celle d’une commune voisine';
-  const bloc = [el('p', { class: 'aide', texte: `${nom} n’a pas encore son application. Celle-ci est ${depuis}.` })];
-  if (courriel) {
-    const corps = [
-      'Bonjour,',
-      '',
-      `J’ai découvert l’application de ${invite.depuis ?? 'une commune voisine'} : actualités, agenda, signalements, déchetteries, transports, démarches… D’autres communes peuvent la reprendre.`,
-      '',
-      `${nom} pourrait-elle avoir la sienne ?${invite.page ? ` Tout est expliqué ici : ${invite.page}` : ''}`,
-      '',
-      'Merci,',
-    ].join('\n');
-    const href = `mailto:${courriel}?subject=${encodeURIComponent(`Une application pour ${nom} ?`)}&body=${encodeURIComponent(corps)}`;
-    bloc.push(el('p', { class: 'autour-lien' }, el('a', { href }, el('span', { 'aria-hidden': 'true', texte: '✉️ ' }), `Proposer l’application à la mairie de ${nom}`)));
-  }
-  return el('div', { class: 'autour-invitation' }, ...bloc);
-}
-
-let autourFerme = null;
-function autourIci() {
-  const zone = $('#autour-ici');
-  if (!zone) return Promise.resolve();
-  document.addEventListener('tav:position', async () => {
-    const p = positionVisite;
-    if (!p || autourFerme === p) return;
-    let r = null;
-    try { r = await lireAutour('', p); } catch { r = null; }
-    if (p !== positionVisite) return; // une position plus récente est arrivée entre-temps
-    const lignes = r && !r.meme_commune && r.commune ? lignesAutour(r, p) : [];
-    const invite = r?.commune && !r.commune.territoire ? r.commune.invitation : null;
-    if (!lignes.length && !invite) { zone.hidden = true; zone.replaceChildren(); return; }
-    const nom = r.commune.nom;
-    const fermer = el('button', { type: 'button', class: 'autour-fermer', 'aria-label': `Fermer le bandeau « Vous êtes à ${nom} »` }, el('span', { 'aria-hidden': 'true', texte: '✕' }));
-    fermer.addEventListener('click', () => {
-      autourFerme = p; zone.hidden = true; zone.replaceChildren();
-      document.querySelector('.accueil a[href], .accueil button')?.focus();
-    });
-    const lien = r.commune.lien;
-    const versCommune = lien
-      ? el('p', { class: 'autour-lien' }, el('a', { href: lien.hote === location.hostname ? lien.chemin : `https://${lien.hote}${lien.chemin}` },
-        el('span', { 'aria-hidden': 'true', texte: '↗️ ' }), `Ouvrir l’application de ${nom}`))
-      : r.commune.territoire && !r.commune.servie ? el('p', { class: 'aide', texte: `${nom} n’a pas encore son application.` })
-        : invite ? invitationMairie(nom, invite) : '';
-    const bureau = window.matchMedia?.('(min-width: 1024px)').matches;
-    zone.replaceChildren(
-      el('div', { class: 'autour-entete' }, el('h2', { id: 'autour-ici-titre' }, el('span', { 'aria-hidden': 'true', texte: '📍 ' }), `Vous êtes à ${nom}`), fermer),
-      lignes.length ? el('ul', { class: 'autour-lignes' }, ...lignes.map(([cle, picto, texte]) => el('li', { 'data-ligne': cle }, el('span', { 'aria-hidden': 'true', texte: `${picto} ` }), texte))) : '',
-      versCommune,
-      lignes.length ? el('p', { class: 'aide', texte: `Distances à vol d’oiseau depuis votre position, arrondie à 1 km et jamais enregistrée.${bureau ? ' Sur un ordinateur, la position est souvent estimée par votre appareil.' : ''}` }) : '');
-    zone.hidden = false;
-  });
-  return Promise.resolve();
-}
+// Bandeau « Vous êtes à … » (décisions 0075, 0077) : retiré de l’accueil à la
+// demande du porteur (20 décembre 2026, décision 0080). « Autour de moi » reste
+// dans les écrans ; la route `api/autour` n’est plus appelée.
 
 // La clé publique VAPID en base64url → octets.
 const octets = (b64) => Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -2678,4 +2562,4 @@ fenetres();
 bandeauInstallation();
 suivreLecture();
 guideArrivee();
-for (const f of [installation, essentiel, bureau, autourIci, actualites, communes, services, associations, entreprises, conseil, marches, sorties, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
+for (const f of [installation, essentiel, bureau, actualites, communes, services, associations, entreprises, conseil, marches, sorties, carburants, transports, agenda, mel, meteo, dechets, urbanismeAccueil, signaler, idees, frequentation, notifications]) f().catch(() => {});
