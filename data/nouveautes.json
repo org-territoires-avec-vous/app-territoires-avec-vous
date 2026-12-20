@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.76",
+    "date": "2026-12-20",
+    "points": [
+      "Ouverture plus rapide : les fichiers de l’application sont gardés sur votre téléphone et ne sont plus retéléchargés à chaque visite. Une mise à jour arrive toujours dès qu’elle est publiée."
+    ]
+  },
+  {
     "version": "0.75",
     "date": "2026-12-20",
     "points": [
