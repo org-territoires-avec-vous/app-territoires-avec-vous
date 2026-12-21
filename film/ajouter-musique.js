@@ -38,7 +38,7 @@ const args = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith
 }));
 const piste = process.argv.slice(2).find((a) => !a.startsWith('--'));
 if (!piste || !existsSync(piste)) {
-  console.error('Usage : node film/ajouter-musique.js <piste audio> [--format=16x9] [--fondu=2.5] [--entree=1.5] [--sortie=3]');
+  console.error('Usage : node film/ajouter-musique.js <piste audio> [--format=16x9] [--fondu=2.5] [--entree=1.5] [--sortie=3] [--debut=0]');
   process.exit(1);
 }
 const nomPage = args.page || 'presentation';
@@ -50,6 +50,9 @@ const FONDU = +(args.fondu || 2.5);        // s — raccord de boucle
 const ENTREE = +(args.entree ?? 1.5);
 const SORTIE = +(args.sortie ?? 3);
 const REPRISE = +(args.reprise || 0);
+// --debut : le film commence à cet instant de la piste (caler un temps fort sur une
+// scène, sans toucher au film)
+const DEBUT = +(args.debut || 0);
 const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg';
 const FFPROBE = FFMPEG.replace(/ffmpeg$/, 'ffprobe');
 const VAR = args.variante ? '-' + args.variante : '';
@@ -64,7 +67,7 @@ const duree = (f) => +spawnSync(FFPROBE, ['-v', 'error', '-show_entries', 'forma
 const dFilm = duree(film);
 const dBrute = duree(piste);
 const FIN = Math.min(+(args.fin || dBrute), dBrute);
-const dPiste = FIN;                         // durée utile de la 1re copie
+const dPiste = FIN - DEBUT;                 // durée utile de la 1re copie
 if (!(dPiste > FONDU * 2)) { console.error(`✗ piste trop courte (${dPiste} s) pour un raccord de ${FONDU} s`); process.exit(1); }
 
 // Combien de copies pour couvrir le film, chaque raccord mangeant FONDU secondes.
@@ -74,8 +77,9 @@ if (!(dSuite > FONDU * 2)) { console.error('✗ --reprise trop proche de --fin')
 const copies = dPiste >= dFilm ? 1 : 1 + Math.ceil((dFilm - dPiste) / (dSuite - FONDU));
 const entrees = [];
 for (let i = 0; i < copies; i++) {
-  if (i > 0 && REPRISE > 0) entrees.push('-ss', String(REPRISE));
-  entrees.push('-t', String(i > 0 ? dSuite : FIN), '-i', resolve(piste));
+  const de = i > 0 ? REPRISE : DEBUT;
+  if (de > 0) entrees.push('-ss', String(de));
+  entrees.push('-t', String(i > 0 ? dSuite : dPiste), '-i', resolve(piste));
 }
 let chaine = '';
 let prec = '[1:a:0]';
@@ -93,4 +97,4 @@ const r = spawnSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', film, ...entrees,
 { stdio: 'inherit' });
 if (r.status !== 0) process.exit(r.status || 1);
 const mo = statSync(sortie).size / 1024 / 1024;
-console.log(`${sortie}\n  piste 0–${FIN} s puis ${REPRISE}–${FIN} s × ${copies - 1} (raccords en fondu de ${FONDU} s) · film ${dFilm.toFixed(1)} s · ${mo.toFixed(1)} Mo`);
+console.log(`${sortie}\n  piste ${DEBUT}–${FIN} s puis ${REPRISE}–${FIN} s × ${copies - 1} (raccords en fondu de ${FONDU} s) · film ${dFilm.toFixed(1)} s · ${mo.toFixed(1)} Mo`);

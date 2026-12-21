@@ -36,7 +36,23 @@ node film/ajouter-musique.js film/musique/piste-film-mat.m4a --fin=116.5 --repri
 # que le reste (±0,5 dB mesuré).
 ```
 
-## `s4-guitar.mp3` — film « assemblage »
+## `pulse-electro.mp3` — film « assemblage » (depuis le 21 décembre 2026)
+
+Fournie par le porteur le 21 décembre 2026 (« Pulse_Électro_1.mp3 »). 169,1 s ; métadonnées : titre « Pulse Électro », artiste « PolarStorage60 ».
+
+| | |
+| --- | --- |
+| Titre, auteur | Pulse Électro — PolarStorage60 (d’après les métadonnées du fichier) |
+| Licence | **libre**, selon le porteur (21 décembre 2026) — garder la preuve (source du téléchargement, conditions) avec le fichier |
+
+Structure mesurée (RMS par seconde) : introduction 0-9 s, montée 9-40 s, silence 43,70-44,10 s, reprise pleine à **44,12 s**, passage calme 79-88 s, fin à 167 s.
+
+```bash
+# film de 75,7 s : entrée à 31,57 s, la reprise de 44,12 s tombe sur « Un seul territoire » (T(4) + 0,05)
+node film/ajouter-musique.js film/musique/pulse-electro.mp3 --page=assemblage --variante=cinema+constellation+impact --debut=31.57 --entree=0.8 --sortie=2.5
+```
+
+## `s4-guitar.mp3` — ancien film « assemblage » (écartée le 21 décembre 2026)
 
 Fournie par le porteur le 19 décembre 2026. 23,3 s, aucune métadonnée.
 
