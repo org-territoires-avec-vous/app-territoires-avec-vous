@@ -134,7 +134,7 @@ pastilles ne sont pas des blasons, et les cartes d’agenda n’ont pas de titre
 titre inventé sous le nom d’une vraie commune se lirait comme une annonce : leçon
 du film de MAT, ADR-0050 de `app-mezieres`).
 
-## Second film : l’assemblage (`assemblage.html`, 9:16 et 16:9, 62,1 s)
+## Second film : l’assemblage (`assemblage.html`, 9:16 et 16:9, 75,7 s)
 
 Deux formats d’une même page, par la table `GEO` (`?format=9x16`, défaut, pour le téléphone ; `?format=16x9` pour l’ordinateur et la projection) : la table place la carte, la caméra de la marche, le téléphone, les cartes de fonctions et le logo ; les légendes se règlent en CSS sous `.format-16x9`. En 16:9, la carte s’assemble au centre, puis la marche passe à gauche et le téléphone à droite.
 
@@ -203,7 +203,8 @@ node film/ajouter-musique.js film/musique/s4-guitar.mp3 --page=assemblage --fin=
 
 - Les **contours ne se retouchent pas à la main** : ce sont ceux de l’IGN, chaque maire connaît les siens. Loiret : `geo.api.gouv.fr` (fichier fourni par le porteur) ; Loir-et-Cher : `gregoiredavid/france-geojson` (d’après IGN ADMIN EXPRESS, licence ouverte Etalab), `geo.api.gouv.fr` étant injoignable depuis l’environnement de dev.
 - ⚠️ Le marqueur d’injection est `const DONNEES = /*COMMUNES*/…/*FIN*/` : un marqueur nu a d’abord été écrit dans le commentaire d’en-tête, qui le cite.
-- Les scènes 1-4 étaient calées sur `s4-guitar.mp3` (23,3 s). Le film (62,1 s) la fait jouer trois fois : 0–23 s puis 1,95–23 s deux fois, raccords en fondu de 1,5 s ; sa fin naturelle tombe sur le logo. Fondus d’entrée et de sortie quasi nuls pour garder l’attaque et la chute.
+- Musique : `pulse-electro.mp3` (169 s, aucune boucle). Le film y entre à **31,57 s** (`--debut`) : la montée accompagne l’assemblage, le silence de 43,7 s tombe sur l’onde, la reprise de 44,12 s sur « Un seul territoire », le passage calme (79-88 s de la piste) sur les fonctions. `s4-guitar.mp3`, trop courte, a été écartée par le porteur.
+- **Scène 8 : 32 s**, 8 s par vague, une carte toutes les 0,45 s puis au moins 3 s de lecture. À 18,4 s, on n’avait pas le temps de lire (porteur, 21 décembre 2026).
 
 ### Variantes de mise en scène (`?variante=` / `--variante=`)
 

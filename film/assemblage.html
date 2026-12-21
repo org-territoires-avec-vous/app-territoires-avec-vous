@@ -115,9 +115,10 @@ svg.plein{position:absolute;inset:0;width:100%;height:100%}
 <script>
 'use strict';
 /* =====================================================================
-   TABLE DES SCÈNES — 62,1 s. Les scènes 1-4 et 8 étaient calées sur
-   s4-guitar.mp3 (23,3 s) ; la marche (5-7) a allongé le film : la piste est
-   bouclée par ajouter-musique.js (voir musique/SOURCE.md).
+   TABLE DES SCÈNES — 75,7 s. La scène 8 dure 32 s : à 18,4 s, le porteur
+   n’avait pas le temps de lire les fonctions (21 décembre 2026). Musique :
+   pulse-electro.mp3, entrée à 31,57 s pour que sa reprise (44,12 s) tombe sur
+   « Un seul territoire » (voir musique/SOURCE.md).
    ===================================================================== */
 const SCENES = [
   { n: 1, d: 2.2, nom: 'La première pièce' },
@@ -127,7 +128,7 @@ const SCENES = [
   { n: 5, d: 2.5, nom: 'Plongée sur Mézières-lez-Cléry, le téléphone monte' },
   { n: 6, d: 14.4, nom: 'La marche vers Beauce la Romaine : chaque commune envoie son flux' },
   { n: 7, d: 3.5, nom: 'Les 25 communes, toutes reliées' },
-  { n: 8, d: 18.4, nom: 'Tout ce qu’il y a dedans : quatre vagues de fonctions' },
+  { n: 8, d: 32.0, nom: 'Tout ce qu’il y a dedans : quatre vagues de fonctions' },
   { n: 9, d: 7.5, nom: 'Le logo' },
 ];
 /* La géométrie de chaque format : tout ce qui place quelque chose à l’écran vient
@@ -731,7 +732,8 @@ function sceneFonctions(t) {
   const src = G.fct.src;                               // le haut de l’écran du téléphone
   CARTES_F.forEach((C) => {
     if (C.v !== v) { C.e.style.opacity = 0; return; }
-    const a = 0.3 + C.k * 0.15;
+    // une carte toutes les 0,45 s, puis 3 s au moins pour lire la vague complète
+    const a = 0.4 + C.k * 0.45;
     const k = lin(tv, a, a + 0.6);
     const e = eob(k);
     const qx = (src[0] + C.x) / 2 + (C.droite ? 120 : -120), qy = Math.min(src[1], C.y) - 260;
