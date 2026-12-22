@@ -561,13 +561,11 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     }
   }));
 
-  // Bandeau « Vous êtes à … » (décision 0075) : la commune du point, demandée
-  // par le serveur à geo.api.gouv.fr comme pour un signalement, puis ce qui est
-  // autour du point — départs, marchés, déchetteries, stations —, lu par les
-  // mêmes fonctions que les écrans : l’accueil compose ses lignes avec les
-  // règles de l’écran (une seule règle, jamais deux qui divergent). Dans la
-  // commune de l’adresse : rien (pas de bandeau). Panne : 503, pas de bandeau.
-  // Rien n’est enregistré, ni la position ni la commune trouvée.
+  // Hors du territoire, inviter à écrire à sa mairie (décisions 0077, 0085) :
+  // la commune du point, demandée par le serveur à geo.api.gouv.fr comme pour
+  // un signalement ; `invitation` seulement si le territoire ne la connaît pas.
+  // Panne : 503, pas d’invitation. Rien n’est enregistré, ni la position ni la
+  // commune trouvée.
   router.post('/api/autour', avecCommune(async (q, req, a) => {
     if (!(await limiteGeo(q, `autour|${req.ip}|${a.commune_id}`))) return { statut: 429, corps: { erreur: 'trop de demandes' } };
     const position = positionArrondie(req.body?.latitude, req.body?.longitude);
@@ -578,28 +576,10 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
       return { statut: 503, corps: { erreur: 'indisponible' } };
     }
     if (!point) return { commune: null };
-    const { rows: [c] } = await q.query('SELECT id, nom, servie FROM app.commune_du_point($1)', [point.code_insee]);
-    if (c?.id === a.commune_id) return { meme_commune: true };
-    const { rows: [d] } = c?.servie
-      ? await q.query('SELECT hote, chemin FROM app.communes_du_territoire() WHERE id = $1', [c.id])
-      : { rows: [] };
-    // Hors du territoire (décision 0077) : inviter à écrire à sa mairie.
-    let invite = null;
-    if (!c) {
-      const { rows: [ici] } = await q.query('SELECT nom FROM commune WHERE id = app.commune()');
-      invite = await invitation(point.code_insee, ici?.nom);
-    }
-    const t = await transports(q, a, position);
-    const demain = new Date(`${t.aujourdhui}T12:00:00Z`); demain.setUTCDate(demain.getUTCDate() + 1);
-    const jours = new Set([t.aujourdhui, demain.toISOString().slice(0, 10)]);
-    return {
-      meme_commune: false,
-      commune: { nom: c?.nom ?? point.nom, territoire: Boolean(c), servie: Boolean(c?.servie), lien: d ? { hote: d.hote, chemin: d.chemin } : null, ...(invite && { invitation: invite }) },
-      transports: { ...t, arrets: t.arrets.map((x) => ({ ...x, departs: x.departs.filter((y) => jours.has(y.jour)) })) },
-      marches: await marches(q, a, position),
-      dechetteries: await dechetteries(q, a, position),
-      carburants: await carburants(q, a, position),
-    };
+    const { rows: [c] } = await q.query('SELECT nom FROM app.commune_du_point($1)', [point.code_insee]);
+    if (c) return { commune: { nom: c.nom, territoire: true } };
+    const { rows: [ici] } = await q.query('SELECT nom FROM commune WHERE id = app.commune()');
+    return { commune: { nom: point.nom, territoire: false, invitation: await invitation(point.code_insee, ici?.nom) } };
   }));
 
   // Commune d’un point (décision 0056) : demandée par le serveur à
