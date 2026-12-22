@@ -2,6 +2,7 @@
 // « Autour de moi » sur Déchets range les sites depuis sa position ; Marchés
 // et Services réutilisent la même position sans la redemander (mémoire de la
 // page) ; l’accueil n’affiche plus d’encart « Vous êtes à … » (décision 0080) ;
+// hors du territoire, chaque écran invite à écrire à sa mairie (décision 0085) ;
 // un rechargement efface la position. Refus ⇒ la mairie, annoncé. Mobile et bureau ; clavier, axe, texte ≥ 12 px, cibles ≥ 24 px ;
 // réseau externe coupé, commune du point simulée (jamais geo.api.gouv.fr).
 import { readFileSync } from 'node:fs';
@@ -109,7 +110,6 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     const dechets = page.locator('#dechets');
     await dechets.getByRole('heading', { name: 'Déchets', level: 2 }).waitFor();
     assert.equal(await dechets.getByRole('heading', { level: 3 }).first().innerText(), 'Déchetterie de l’Ouest', 'par défaut : celle de la mairie');
-    assert.equal(await page.locator('#autour-ici').isVisible(), false, 'aucune position demandée sans geste');
     assert.equal(await page.evaluate(() => window.demandesPosition), 0);
 
     // Autour de moi : la plus proche de vous, « Ma déchetterie » nommée, sans passer devant.
@@ -163,20 +163,21 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
   });
 }
 
-test('refus de la position ⇒ la mairie, annoncé ; dans la commune de l’adresse, pas de bandeau', opts, async () => {
+test('refus de la position ⇒ la mairie, annoncé ; dans le territoire, pas d’invitation', opts, async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 390, height: 900 }, geolocation: OUEST, permissions: ['geolocation'] });
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
-  // Dans la commune de l’adresse : la position sert, mais aucun bandeau.
+  // Dans la commune de l’adresse : la position sert, mais aucune invitation.
   await page.goto(`${base}/autour-o/#sorties`);
   const sorties = page.locator('#sorties');
+  const reponse = page.waitForResponse((r) => r.url().endsWith('/autour-o/api/autour'));
   await sorties.getByRole('button', { name: 'Autour de moi' }).click();
   await sorties.getByText(/^Sorties et événements dans un rayon de 15 km autour de vous/).waitFor();
   await sorties.getByText('Seuls les événements lus pour le territoire s’affichent : loin de lui, la liste peut être incomplète.').waitFor();
+  assert.deepEqual(await (await reponse).json(), { commune: { nom: 'Bourg Ouest', territoire: true } });
+  assert.equal(await sorties.locator('.autour-invitation').isVisible(), false, 'dans le territoire : pas d’invitation');
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.body.dataset.ecran);
-  await page.waitForResponse((r) => r.url().endsWith('/autour-o/api/autour')).catch(() => {});
-  assert.equal(await page.locator('#autour-ici').isVisible(), false);
 
   // Refus (simulé : sans écran, Chromium laisse la demande en attente).
   await page.reload();
@@ -189,3 +190,39 @@ test('refus de la position ⇒ la mairie, annoncé ; dans la commune de l’adre
   assert.match(await services.innerText(), /Antenne de l’Ouest, à 0,\d km de la mairie/);
   await contexte.close();
 });
+
+for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
+  test(`${nom} : hors du territoire, chaque écran « Autour de moi » invite à écrire à sa mairie`, opts, async () => {
+    const contexte = await navigateur.newContext({ viewport: { width: largeur, height: 900 }, geolocation: LOIN, permissions: ['geolocation'] });
+    await couperReseauExterne(contexte);
+    const page = await contexte.newPage();
+    let demandes = 0;
+    page.on('request', (r) => { if (r.url().endsWith('/autour-o/api/autour')) demandes += 1; });
+    for (const id of ['dechets', 'marches', 'sorties', 'services', 'carburants', 'transports']) {
+      await page.goto(`${base}/autour-o/#${id}`);
+      const ecran = page.locator(`#${id}`);
+      if (id === 'marches') await ecran.getByRole('tab', { name: 'CC Autour de moi' }).click();
+      const invitation = ecran.locator('.autour-invitation');
+      const moi = ecran.getByRole('button', { name: 'Autour de moi' });
+      await moi.waitFor();
+      assert.equal(await invitation.isVisible(), false, `${id} : rien avant « Autour de moi »`);
+      await moi.click();
+      const lien = invitation.getByRole('link', { name: 'Proposer l’application à la mairie de Bourg Lointain' });
+      await lien.waitFor();
+      assert.match(await invitation.innerText(), /Bourg Lointain n’a pas encore son application\. Celle-ci est celle de Bourg Ouest\./);
+      const mail = new URL(await lien.getAttribute('href'));
+      assert.equal(mail.protocol, 'mailto:');
+      assert.equal(mail.pathname, 'mairie@bourg-lointain.invalid');
+      assert.equal(mail.searchParams.get('subject'), 'Une application pour Bourg Lointain ?');
+      assert.match(mail.searchParams.get('body'), /l’application de Bourg Ouest[\s\S]*Bourg Lointain pourrait-elle avoir la sienne \? Tout est expliqué ici : https:\/\/mairie-mezieres\.github\.io\/mat-communes\/proposer\.html/);
+      await mesurer(page);
+      await ecran.getByRole('button', { name: id === 'marches' ? 'Tout le territoire' : 'Autour de la mairie' }).click();
+      await invitation.waitFor({ state: 'hidden' });
+    }
+    assert.equal(demandes, 1, 'la commune du point est demandée une seule fois par position');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.body.dataset.ecran);
+    assert.doesNotMatch(await page.locator('main').innerText(), /n’a pas encore son application/, 'rien à l’accueil (décision 0080)');
+    await contexte.close();
+  });
+}

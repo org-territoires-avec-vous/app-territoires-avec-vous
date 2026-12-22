@@ -1,9 +1,9 @@
-// « Autour de moi » partout et bandeau « Vous êtes à … » (décision 0075, T33).
-// Les écrans du lieu (marchés, services, événements, déchetteries) mesurent
-// leurs distances depuis une position arrondie ; le bandeau nomme la commune
-// du point (serveur, geo.api.gouv.fr simulé ici) et ce qui est autour. Rien
-// n’est enregistré ; une autre commune du territoire, une commune non servie
-// ou hors du territoire ne donnent aucun lien ; une panne ne donne rien.
+// « Autour de moi » partout (décision 0075, T33) et invitation hors du
+// territoire (décisions 0077, 0085). Les écrans du lieu (marchés, services,
+// événements, déchetteries) mesurent leurs distances depuis une position
+// arrondie ; `api/autour` nomme la commune du point (serveur, geo.api.gouv.fr
+// simulé ici) et n’invite que hors du territoire. Rien n’est enregistré ; une
+// panne ne donne rien.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
@@ -134,14 +134,14 @@ function http(chemin, { methode = 'GET', corps = null } = {}) {
 }
 const lire = (api) => http(`/bourg-ouest/api/${api}`);
 const autour = (api, corps = ICI, commune = 'bourg-ouest') => http(`/${commune}/api/${api}/autour`, { methode: 'POST', corps });
-const bandeau = (corps, commune = 'bourg-ouest') => http(`/${commune}/api/autour`, { methode: 'POST', corps });
+const communeDuPoint = (corps, commune = 'bourg-ouest') => http(`/${commune}/api/autour`, { methode: 'POST', corps });
 
-test('position invalide : 400 sur chaque écran et sur le bandeau', opts, async () => {
+test('position invalide : 400 sur chaque écran et sur la commune du point', opts, async () => {
   for (const api of ['marches', 'services', 'sorties', 'dechetteries']) {
     assert.equal((await autour(api, { latitude: 'ici' })).status, 400, api);
     assert.equal((await autour(api, {})).status, 400, api);
   }
-  assert.equal((await bandeau({ latitude: 91, longitude: 0 })).status, 400);
+  assert.equal((await communeDuPoint({ latitude: 91, longitude: 0 })).status, 400);
 });
 
 test('marchés : distances depuis le point (la commune de l’adresse comprise), même rayon', opts, async () => {
@@ -195,44 +195,29 @@ test('déchetteries : de la plus proche du point à la plus loin', opts, async (
   assert.ok(r.corps.dechetteries[0].distance_km < 3);
 });
 
-test('bandeau : dans la commune de l’adresse, rien ; la position part arrondie', opts, async () => {
+test('commune du point : dans le territoire, pas d’invitation ; la position part arrondie', opts, async () => {
   appels.length = 0;
-  const r = await bandeau({ latitude: 47.8012, longitude: 1.7034 });
+  const r = await communeDuPoint({ latitude: 47.8012, longitude: 1.7034 });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.corps, { meme_commune: true });
+  assert.deepEqual(r.corps, { commune: { nom: 'Bourg Ouest', territoire: true } });
   assert.deepEqual(appels, [[47.8, 1.7]], 'geo.api.gouv.fr reçoit la position arrondie à deux décimales');
+  assert.deepEqual((await communeDuPoint(ICI)).corps, { commune: { nom: 'Bourg Est', territoire: true } }, 'autre commune servie');
+  assert.deepEqual((await communeDuPoint({ latitude: 47.5, longitude: 1.8 })).corps, { commune: { nom: 'Bourg Endormi', territoire: true } }, 'commune non servie : à l’intercommunalité de l’équiper');
 });
 
-test('bandeau : autre commune servie du territoire ⇒ son nom, son lien et ce qui est autour', opts, async () => {
-  const r = await bandeau(ICI);
-  assert.equal(r.status, 200);
-  assert.equal(r.corps.meme_commune, false);
-  assert.deepEqual(r.corps.commune, { nom: 'Bourg Est', territoire: true, servie: true, lien: { hote: HOTE, chemin: '/bourg-est/' } });
-  assert.equal(r.corps.marches.autour, 'moi');
-  assert.ok(r.corps.marches.marches.find((x) => x.nom === 'Marché de l’Est').distance_km < 2);
-  assert.equal(r.corps.dechetteries.dechetteries[0].nom, 'Déchetterie de l’Est');
-  assert.equal(r.corps.carburants.autour, 'moi');
-  assert.equal(r.corps.transports.autour, 'moi');
-  assert.ok(Array.isArray(r.corps.transports.arrets));
-});
-
-test('bandeau : commune non servie, hors territoire, hors de toute commune, panne', opts, async () => {
-  const endormi = await bandeau({ latitude: 47.5, longitude: 1.8 });
-  assert.deepEqual(endormi.corps.commune, { nom: 'Bourg Endormi', territoire: true, servie: false, lien: null });
-  const loin = await bandeau({ latitude: 46.0, longitude: 1.0 });
+test('commune du point : hors territoire ⇒ invitation ; hors de toute commune, panne ⇒ rien', opts, async () => {
+  const loin = await communeDuPoint({ latitude: 46.0, longitude: 1.0 });
   assert.deepEqual(loin.corps.commune, {
-    nom: 'Bourg Lointain', territoire: false, servie: false, lien: null,
+    nom: 'Bourg Lointain', territoire: false,
     invitation: { courriel: 'mairie@bourg-lointain.invalid', page: 'https://mairie-mezieres.github.io/mat-communes/proposer.html', depuis: 'Bourg Ouest' },
-  }, 'une commune d’un autre territoire : nommée par la source, sans lien, avec l’invitation à écrire à sa mairie');
-  assert.equal(endormi.corps.commune.invitation, undefined, 'une commune du territoire n’a pas d’invitation');
-  assert.deepEqual((await bandeau({ latitude: 30, longitude: -30 })).corps, { commune: null });
-  const panne = await bandeau({ latitude: 44.0, longitude: 1.0 });
-  assert.equal(panne.status, 503);
+  }, 'une commune d’un autre territoire : nommée par la source, avec l’invitation à écrire à sa mairie');
+  assert.deepEqual((await communeDuPoint({ latitude: 30, longitude: -30 })).corps, { commune: null });
+  assert.equal((await communeDuPoint({ latitude: 44.0, longitude: 1.0 })).status, 503);
 });
 
 test('invitation hors territoire : l’Annuaire lu une fois par commune ; sans adresse, pas de courriel', opts, async () => {
   annuaireAppels.length = 0;
-  await bandeau({ latitude: 46.0, longitude: 1.0 });
+  await communeDuPoint({ latitude: 46.0, longitude: 1.0 });
   assert.deepEqual(annuaireAppels, [], 'adresse déjà en mémoire : l’Annuaire n’est pas relu');
   const { creerInvitation } = await import('../../lib/invitation.js');
   const inviter = creerInvitation({ sourcesFiche: sourcesHorsLigne, page: 'http://pas-en-https.invalid' });
@@ -240,12 +225,12 @@ test('invitation hors territoire : l’Annuaire lu une fois par commune ; sans a
   const lent = creerInvitation({ sourcesFiche: { annuaire: () => new Promise(() => {}) } });
   const t0 = Date.now();
   assert.equal((await lent('99999')).courriel, null);
-  assert.ok(Date.now() - t0 < 7_000, 'un Annuaire muet ne retient pas le bandeau');
+  assert.ok(Date.now() - t0 < 7_000, 'un Annuaire muet ne retient pas la réponse');
 });
 
 test('la position n’est enregistrée nulle part (ni brute, ni arrondie)', opts, async () => {
   for (const api of ['marches', 'services', 'sorties', 'dechetteries']) await autour(api);
-  await bandeau(ICI);
+  await communeDuPoint(ICI);
   const fuites = await enProprietaire(async (c) => {
     const { rows: tables } = await c.query(`SELECT quote_ident(n.nspname) || '.' || quote_ident(t.relname) AS t FROM pg_class t JOIN pg_namespace n ON n.oid = t.relnamespace
                                              WHERE t.relkind = 'r' AND n.nspname IN ('public', 'app', 'migration')`);
