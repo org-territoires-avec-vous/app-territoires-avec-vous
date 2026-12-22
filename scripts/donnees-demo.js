@@ -13,7 +13,7 @@
 // (lui seul a les clés du stockage, lib/demo.js) ; le workflow le redémarre.
 import { createHash, randomBytes } from 'node:crypto';
 import { creerPool, withContext } from '../db/contexte.js';
-import { idDemo, communesDemo, PHOTOS_DEMO } from '../lib/demo.js';
+import { idDemo, communesDemo, JEUX_DEMO, PHOTOS_DEMO } from '../lib/demo.js';
 
 const action = process.argv[2] ?? 'ajouter';
 const url = process.env.DATABASE_MIGRATOR_URL;
@@ -27,7 +27,7 @@ const ilYa = (j, h = 10) => new Date(Date.now() - j * JOUR + (h - 10) * 3_600_00
 const dans = (j, h) => { const d = new Date(Date.now() + j * JOUR); d.setUTCHours(h - 1, 0, 0, 0); return d; };
 
 // ---------------------------------------------------------------------------
-// Contenus : deux jeux de commune (A, B) et un jeu d’intercommunalité.
+// Contenus : trois jeux de commune (A, B, C) et un jeu d’intercommunalité.
 // ---------------------------------------------------------------------------
 const ACTUS = {
   A: [
@@ -40,6 +40,11 @@ const ACTUS = {
     ['Nouveaux horaires de l’agence postale communale', 'À compter du 5 janvier, l’agence postale communale vous accueille du mardi au samedi de 9 h à 12 h. Les colis en instance restent disponibles pendant quinze jours.', 1],
     ['Élagage le long des voies communales', 'Une campagne d’élagage aura lieu la semaine prochaine sur les chemins ruraux. Des ralentissements sont à prévoir. Les riverains sont invités à ne pas stationner sur les accotements.', 6],
     ['Inscriptions sur les listes électorales', 'Pensez à vérifier votre inscription sur les listes électorales. Les nouveaux habitants peuvent s’inscrire en mairie ou en ligne sur service-public.fr.', 12],
+  ],
+  C: [
+    ['Un marché de producteurs au cœur du bourg', 'Producteurs et artisans vous attendent samedi matin : pain, fromages, légumes, miel et créations locales. Le stationnement sera interdit sur la place dès 6 h.', 1],
+    ['École de musique : portes ouvertes', 'Découvrez les instruments et rencontrez les professeurs lors d’une matinée portes ouvertes. Quelques places restent disponibles pour une inscription en cours d’année.', 5],
+    ['Abords de l’école : vitesse limitée à 30 km/h', 'La vitesse est désormais limitée à 30 km/h aux abords de l’école et un stationnement pour vélos a été installé près de l’entrée. Merci de redoubler de prudence.', 11],
   ],
   T: [
     ['Nouveau calendrier de collecte des déchets 2027', 'Le calendrier de collecte 2027 est disponible. Les jours de passage changent dans plusieurs communes à partir du 1er janvier : consultez l’écran Déchets de votre application pour connaître les vôtres.', 3],
@@ -57,6 +62,10 @@ const EVENEMENTS = {
   B: [
     ['Galette des rois du comité des fêtes', 'Le comité des fêtes partage la galette avec tous les habitants. Entrée libre.', 'Salle des fêtes', 17, 15, 18],
     ['Concert de la chorale', 'Concert de Noël de la chorale intercommunale, au profit d’une association locale.', 'Église', 3, 20, 22],
+  ],
+  C: [
+    ['Visite guidée du patrimoine', 'Une heure de promenade commentée dans le bourg, à la découverte de son histoire. Gratuit, sans inscription.', 'Place de l’église', 12, 15, 16],
+    ['Loto des associations', 'Les associations de la commune organisent leur loto annuel. Buvette et restauration sur place.', 'Salle des fêtes', 19, 19, 23],
   ],
   T: [
     ['Forum de l’emploi et de la formation', 'Entreprises du territoire, organismes de formation et conseillers emploi réunis pour une journée de rencontres.', 'Gymnase intercommunal', 28, 9, 17],
@@ -78,6 +87,11 @@ const SIGNALEMENTS = {
     [6, 'Une gouttière de la salle des fêtes est décrochée et fuit sur l’entrée.', 'recu', 2, null],
     [3, 'Poubelle publique pleine et renversée près de l’aire de jeux.', 'resolu', 9, 'La poubelle a été vidée et refixée.'],
   ],
+  C: [
+    [2, 'Deux lampadaires clignotent toute la nuit près de la place.', 'en_cours', 4, 'L’entreprise d’éclairage est prévenue et interviendra cette semaine.'],
+    [1, 'Pavés descellés sur le trottoir, une personne a failli tomber.', 'recu', 1, null],
+    [5, 'Haie qui déborde sur la piste cyclable.', 'resolu', 10, 'La haie a été taillée. Merci pour votre signalement.'],
+  ],
 };
 
 // [catégorie, texte, statut, commentaire de la mairie, votes, il y a (jours)]
@@ -93,6 +107,11 @@ const IDEES = {
     ['environnement', 'Planter une haie champêtre le long du chemin de randonnée.', 'etude', 'Nous étudions une plantation avec l’aide du programme de l’intercommunalité.', 11, 20],
     ['animations', 'Relancer un vide-greniers au printemps.', null, null, 18, 8],
     ['application', 'Pouvoir recevoir une alerte quand la route est coupée pour travaux.', null, null, 7, 2],
+  ],
+  C: [
+    ['voirie', 'Ajouter des arceaux à vélos près des commerces.', 'retenue', 'Six arceaux seront posés au printemps.', 21, 25],
+    ['animations', 'Proposer un cinéma en plein air l’été.', 'etude', 'Nous cherchons un prestataire et une date.', 16, 14],
+    ['environnement', 'Créer un jardin partagé.', null, null, 8, 4],
   ],
 };
 
@@ -111,14 +130,14 @@ try {
 
     if (action === 'retirer') {
       const ids = [];
-      for (const { j } of jeux) {
+      for (const j of JEUX_DEMO) {
         ACTUS[j].forEach((_, i) => ids.push(idDemo(`actu:${j}:${i}`)));
         EVENEMENTS[j].forEach((_, i) => ids.push(idDemo(`evt:${j}:${i}`)));
       }
       ACTUS.T.forEach((_, i) => ids.push(idDemo(`actu:T:${i}`)));
       EVENEMENTS.T.forEach((_, i) => ids.push(idDemo(`evt:T:${i}`)));
-      const sig = jeux.flatMap(({ j }) => SIGNALEMENTS[j].map((_, i) => idDemo(`sig:${j}:${i}`)));
-      const ide = jeux.flatMap(({ j }) => IDEES[j].map((_, i) => idDemo(`idee:${j}:${i}`)));
+      const sig = JEUX_DEMO.flatMap((j) => SIGNALEMENTS[j].map((_, i) => idDemo(`sig:${j}:${i}`)));
+      const ide = JEUX_DEMO.flatMap((j) => IDEES[j].map((_, i) => idDemo(`idee:${j}:${i}`)));
       const p = await q.query('DELETE FROM publication WHERE id = ANY($1::uuid[])', [ids]);
       const s = await q.query('DELETE FROM signalement WHERE id = ANY($1::uuid[])', [sig]);
       const d = await q.query('DELETE FROM idee WHERE id = ANY($1::uuid[])', [ide]);
@@ -183,7 +202,7 @@ try {
     for (const [i, x] of ACTUS.T.entries()) await publier(`actu:T:${i}`, null, 'actualite', x);
     for (const [i, x] of EVENEMENTS.T.entries()) await publier(`evt:T:${i}`, null, 'evenement', x);
 
-    return `ajouté dans ${communes.map((c) => c.nom).join(' et ')} + intercommunalité : `
+    return `ajouté dans ${communes.map((c) => c.nom).join(', ')} + intercommunalité : `
       + `${n.pub} publication(s), ${n.sig} signalement(s), ${n.idee} idée(s) (déjà présentes : ignorées)`;
   });
   console.log(`données de démonstration — ${bilan}`);
