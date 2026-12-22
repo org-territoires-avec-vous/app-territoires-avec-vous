@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { urlBase } from './aide.js';
 import { creerPool, withContext } from '../../db/contexte.js';
-import { communesDemo, idDemo, JEUX_DEMO, PHOTOS_DEMO } from '../../lib/demo.js';
+import { attacherPhotosDemo, communesDemo, piocher, idDemo, JEUX_DEMO, PHOTOS_DEMO } from '../../lib/demo.js';
 
 const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
@@ -18,7 +18,14 @@ test('chaque photo de démonstration a son fichier', async () => {
   }
 });
 
-test('une troisième commune ouverte reçoit le jeu C, les deux premières gardent le leur', opts, async () => {
+test('tirage : stable, sans doublon, différent selon la commune', () => {
+  const codes = Object.keys(PHOTOS_DEMO);
+  assert.deepEqual(piocher('un', codes, 3), piocher('un', [...codes].reverse(), 3));
+  assert.equal(new Set(piocher('un', codes, 3)).size, 3);
+  assert.ok(new Set([...'abcdefgh'].map((s) => piocher(s, codes, 3).join())).size > 4);
+});
+
+test('une troisième commune ouverte reçoit le jeu C, les deux premières gardent le leur, la quatrième pioche', opts, async () => {
   // Tout se passe dans une transaction annulée : rien ne reste en base.
   const annuler = new Error('annulation voulue');
   await assert.rejects(withContext(pool, { role: 'super_admin' }, async (q) => {
@@ -45,6 +52,30 @@ test('une troisième commune ouverte reçoit le jeu C, les deux premières garde
     await q.query("UPDATE commune SET statut = 'en_arrivee' WHERE id = $1", [ids.Alpha]);
     assert.deepEqual(await jeux(), { Mu: 'A', Rho: 'B', Alpha: 'C' });
     assert.equal(JEUX_DEMO.length, 3);
+    const { rows: [z] } = await q.query(
+      `INSERT INTO commune (territoire_id, code_insee, nom, slug, statut, fictive)
+       VALUES ($1, '98879', 'Zeta', 'demo-zeta', 'en_arrivee', true) RETURNING id`, [t.id],
+    );
+    assert.deepEqual(await jeux(), { Mu: 'A', Rho: 'B', Alpha: 'C', Zeta: null });
+
+    // Photos : chacune dans l’espace de SA commune ; un échec n’empêche pas les autres.
+    // tav_app ne peut pas changer l’environnement (migration 0015) : simulé.
+    const qr = { query: (sql, p) => (sql.includes('app.environnement()') ? { rows: [{ env: 'recette' }] } : q.query(sql, p)) };
+    await q.query(
+      `INSERT INTO publication (id, territoire_id, commune_id, canal, type, titre, corps, statut, publie_le)
+       VALUES ($1, $2, $3, 'commune', 'actualite', 'x', 'x', 'publiee', now())`, [idDemo('actu:demo-zeta:C-1'), t.id, z.id],
+    );
+    const envoyes = [];
+    const stockage = { decrire: async () => null, urlEnvoi: (cle) => ({ url: cle, en_tetes: {} }) };
+    const f = async (cle) => { envoyes.push(cle); return { ok: envoyes.length !== 1, status: 503 }; };
+    const refus = [];
+    const options = { f, journal: (l) => refus.push(l) };
+    assert.equal(await attacherPhotosDemo(qr, stockage, options), 2);
+    assert.equal(refus.length, 1);
+    assert.equal(await attacherPhotosDemo(qr, stockage, options), 1, 'la photo en échec est retentée');
+    assert.equal(await attacherPhotosDemo(qr, stockage, options), 0, 'rejouable');
+    const { rows: [m] } = await q.query('SELECT m.commune_id, m.texte_alt FROM publication p JOIN media m ON m.id = p.photos[1] WHERE p.id = $1', [idDemo('actu:demo-zeta:C-1')]);
+    assert.deepEqual(m, { commune_id: z.id, texte_alt: PHOTOS_DEMO['C-1'] });
     throw annuler;
   }), (e) => { if (e !== annuler) throw e; return true; });
 });
