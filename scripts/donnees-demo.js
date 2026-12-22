@@ -13,7 +13,7 @@
 // (lui seul a les clés du stockage, lib/demo.js) ; le workflow le redémarre.
 import { createHash, randomBytes } from 'node:crypto';
 import { creerPool, withContext } from '../db/contexte.js';
-import { idDemo, communesDemo, JEUX_DEMO, PHOTOS_DEMO } from '../lib/demo.js';
+import { idDemo, communesDemo, actusDemo, hasard, piocher, JEUX_DEMO } from '../lib/demo.js';
 
 const action = process.argv[2] ?? 'ajouter';
 const url = process.env.DATABASE_MIGRATOR_URL;
@@ -28,11 +28,12 @@ const dans = (j, h) => { const d = new Date(Date.now() + j * JOUR); d.setUTCHour
 
 // ---------------------------------------------------------------------------
 // Contenus : trois jeux de commune (A, B, C) et un jeu d’intercommunalité.
+// Les communes sans jeu piochent dans les trois, plus EVENEMENTS.P (piocher).
 // ---------------------------------------------------------------------------
 const ACTUS = {
   A: [
     ['Travaux de réfection de la rue principale', 'Les travaux de réfection de la chaussée de la rue principale débuteront lundi pour trois semaines. La circulation sera alternée par feux tricolores entre 8 h et 17 h. Merci de votre compréhension.', 2],
-    ['Fermeture exceptionnelle de la mairie', 'Le secrétariat de mairie sera exceptionnellement fermé le vendredi 26 décembre. Pour toute urgence, contactez l’élu d’astreinte au numéro affiché sur la porte de la mairie.', 4],
+    ['Fermeture exceptionnelle de la mairie', 'Le secrétariat de mairie sera exceptionnellement fermé vendredi. Pour toute urgence, contactez l’élu d’astreinte au numéro affiché sur la porte de la mairie.', 4],
     ['Distribution des colis de Noël aux aînés', 'Les membres du CCAS distribueront les colis de Noël aux habitants de plus de 70 ans samedi matin. Si vous êtes absent, votre colis vous attendra en mairie jusqu’au 10 janvier.', 9],
     ['Collecte des sapins après les fêtes', 'Un point de collecte des sapins naturels sera ouvert sur le parking de la salle polyvalente du 2 au 16 janvier. Les sapins doivent être déposés sans décoration, sans sac ni pied.', 15],
   ],
@@ -66,6 +67,20 @@ const EVENEMENTS = {
   C: [
     ['Visite guidée du patrimoine', 'Une heure de promenade commentée dans le bourg, à la découverte de son histoire. Gratuit, sans inscription.', 'Place de l’église', 12, 15, 16],
     ['Loto des associations', 'Les associations de la commune organisent leur loto annuel. Buvette et restauration sur place.', 'Salle des fêtes', 19, 19, 23],
+  ],
+  // Réservé au tirage : une manifestation paraît dans l’agenda de tout le
+  // territoire, vingt fois la même s’y verrait.
+  P: [
+    ['Bourse aux jouets et aux livres', 'Vendez, achetez, échangez jouets et livres en bon état. Entrée libre.', 'Salle polyvalente', 9, 9, 17],
+    ['Randonnée pédestre', 'Deux parcours, 6 et 12 kilomètres, au départ du bourg. Boisson chaude offerte à l’arrivée.', 'Place de la mairie', 11, 9, 12],
+    ['Soirée jeux de société', 'Petits et grands jeux pour tous les âges. Apportez vos préférés !', 'Bibliothèque', 7, 19, 22],
+    ['Théâtre amateur', 'La troupe locale présente sa nouvelle comédie en trois actes.', 'Salle des fêtes', 21, 20, 22],
+    ['Concours de belote', 'Inscription des équipes sur place. Un lot pour chaque participant.', 'Salle des associations', 13, 14, 18],
+    ['Matinée citoyenne de nettoyage', 'Gants et sacs fournis, petit déjeuner offert aux participants.', 'Devant la mairie', 25, 9, 12],
+    ['Initiation aux gestes qui sauvent', 'Deux heures pour apprendre à alerter, masser et utiliser un défibrillateur.', 'Salle du conseil', 16, 10, 12],
+    ['Café des parents', 'Un moment d’échange entre parents, autour d’un café.', 'École', 8, 9, 11],
+    ['Exposition de photographies', 'Les photographes amateurs de la commune exposent leurs plus beaux clichés.', 'Mairie', 18, 10, 17],
+    ['Repas dansant', 'Dîner et orchestre, sur réservation auprès du comité des fêtes.', 'Salle des fêtes', 27, 19, 23],
   ],
   T: [
     ['Forum de l’emploi et de la formation', 'Entreprises du territoire, organismes de formation et conseillers emploi réunis pour une journée de rencontres.', 'Gymnase intercommunal', 28, 9, 17],
@@ -117,6 +132,8 @@ const IDEES = {
 
 // ---------------------------------------------------------------------------
 
+const SOURCES = { actu: ACTUS, evt: EVENEMENTS, sig: SIGNALEMENTS, idee: IDEES };
+
 const pool = creerPool(url);
 try {
   const bilan = await withContext(pool, { role: 'super_admin' }, async (q) => {
@@ -126,23 +143,37 @@ try {
     const communes = await communesDemo(q);
     if (!communes.length) throw new Error('aucune commune ouverte (active ou en arrivée) en recette');
     const territoire = communes[0].territoire_id;
-    const jeux = communes.map((c) => ({ c, j: c.jeu }));
+    const { rows: toutes } = await q.query('SELECT c.slug FROM commune c JOIN territoire t ON t.id = c.territoire_id WHERE c.fictive AND t.fictif');
+
+    // Fonds commun : « A-0 » → contenu, pour les communes sans jeu.
+    const fonds = (source, jeux) => new Map(jeux.flatMap((j) => source[j].map((x, i) => [`${j}-${i}`, x])));
+    const FONDS = {
+      actu: fonds(ACTUS, JEUX_DEMO), evt: fonds(EVENEMENTS, [...JEUX_DEMO, 'P']),
+      sig: fonds(SIGNALEMENTS, JEUX_DEMO), idee: fonds(IDEES, JEUX_DEMO),
+    };
+    // Contenus d’une commune : [clé, contenu]. Les dates des communes sans jeu
+    // sont décalées de quelques jours, pour ne pas tomber toutes le même jour.
+    const contenus = (genre, c, k) => (c.jeu
+      ? { decalage: 0, liste: [...fonds({ [c.jeu]: SOURCES[genre][c.jeu] }, [c.jeu])].map(([code, x]) => [`${genre}:${code.replace('-', ':')}`, x]) }
+      : {
+        decalage: hasard(`${c.slug}:jours`, genre === 'evt' ? 15 : 4),
+        liste: piocher(c.slug, FONDS[genre].keys(), k).map((code) => [`${genre}:${c.slug}:${code}`, FONDS[genre].get(code)]),
+      });
 
     if (action === 'retirer') {
-      const ids = [];
-      for (const j of JEUX_DEMO) {
-        ACTUS[j].forEach((_, i) => ids.push(idDemo(`actu:${j}:${i}`)));
-        EVENEMENTS[j].forEach((_, i) => ids.push(idDemo(`evt:${j}:${i}`)));
-      }
-      ACTUS.T.forEach((_, i) => ids.push(idDemo(`actu:T:${i}`)));
-      EVENEMENTS.T.forEach((_, i) => ids.push(idDemo(`evt:T:${i}`)));
-      const sig = JEUX_DEMO.flatMap((j) => SIGNALEMENTS[j].map((_, i) => idDemo(`sig:${j}:${i}`)));
-      const ide = JEUX_DEMO.flatMap((j) => IDEES[j].map((_, i) => idDemo(`idee:${j}:${i}`)));
+      const actus = await actusDemo(q);
+      const cles = (genre, source) => [
+        ...Object.entries(source).flatMap(([j, l]) => l.map((_, i) => `${genre}:${j}:${i}`)),
+        ...toutes.flatMap(({ slug }) => [...FONDS[genre].keys()].map((code) => `${genre}:${slug}:${code}`)),
+      ].map(idDemo);
+      const ids = [...actus.map((a) => a.id), ...cles('evt', EVENEMENTS)];
+      const sig = cles('sig', SIGNALEMENTS);
+      const ide = cles('idee', IDEES);
       const p = await q.query('DELETE FROM publication WHERE id = ANY($1::uuid[])', [ids]);
       const s = await q.query('DELETE FROM signalement WHERE id = ANY($1::uuid[])', [sig]);
       const d = await q.query('DELETE FROM idee WHERE id = ANY($1::uuid[])', [ide]);
       // Médias des photos (les objets restent au stockage : même clé au prochain ajout).
-      await q.query('DELETE FROM media WHERE id = ANY($1::uuid[])', [Object.keys(PHOTOS_DEMO).map((k) => idDemo(`media:${k}`))]);
+      await q.query('DELETE FROM media WHERE id = ANY($1::uuid[])', [actus.map((a) => a.media)]);
       return `retiré : ${p.rowCount} publication(s), ${s.rowCount} signalement(s), ${d.rowCount} idée(s)`;
     }
 
@@ -158,15 +189,17 @@ try {
       n.pub += r.rowCount;
     };
 
-    for (const { c, j } of jeux) {
-      for (const [i, x] of ACTUS[j].entries()) await publier(`actu:${j}:${i}`, c.id, 'actualite', x);
-      for (const [i, x] of EVENEMENTS[j].entries()) await publier(`evt:${j}:${i}`, c.id, 'evenement', x);
+    for (const c of communes) {
+      const actus = contenus('actu', c, 3);
+      for (const [cle, [t, x, jours]] of actus.liste) await publier(cle, c.id, 'actualite', [t, x, jours + actus.decalage]);
+      const evts = contenus('evt', c, 2);
+      for (const [cle, [t, x, lieu, jours, h1, h2]] of evts.liste) await publier(cle, c.id, 'evenement', [t, x, lieu, jours + evts.decalage, h1, h2]);
 
       const { rows: cats } = await q.query('SELECT id, ordre FROM signalement_categorie WHERE commune_id = $1 ORDER BY ordre', [c.id]);
-      for (const [i, [ordre, description, statut, jours, reponse]] of SIGNALEMENTS[j].entries()) {
+      for (const [i, [cle, [ordre, description, statut, jours, reponse]]] of contenus('sig', c, 3).liste.entries()) {
         const cat = cats.find((k) => k.ordre === ordre) ?? cats[0];
         if (!cat) break;
-        const id = idDemo(`sig:${j}:${i}`);
+        const id = idDemo(cle);
         // Position : autour de la mairie, décalée de quelques centaines de mètres.
         const lat = c.lat == null ? null : c.lat + ((i % 3) - 1) * 0.003 + 0.001 * i;
         const lon = c.lon == null ? null : c.lon + (((i + 1) % 3) - 1) * 0.004;
@@ -189,11 +222,11 @@ try {
         n.sig += r.rowCount;
       }
 
-      for (const [i, [categorie, texte, statut, commentaire, votes, jours]] of IDEES[j].entries()) {
+      for (const [cle, [categorie, texte, statut, commentaire, votes, jours]] of contenus('idee', c, 3).liste) {
         const r = await q.query(
           `INSERT INTO idee (id, territoire_id, commune_id, texte, categorie, statut, commentaire, votes, cree_le)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING`,
-          [idDemo(`idee:${j}:${i}`), territoire, c.id, texte, categorie, statut, commentaire, votes, ilYa(jours)],
+          [idDemo(cle), territoire, c.id, texte, categorie, statut, commentaire, votes, ilYa(jours)],
         );
         n.idee += r.rowCount;
       }
@@ -202,7 +235,7 @@ try {
     for (const [i, x] of ACTUS.T.entries()) await publier(`actu:T:${i}`, null, 'actualite', x);
     for (const [i, x] of EVENEMENTS.T.entries()) await publier(`evt:T:${i}`, null, 'evenement', x);
 
-    return `ajouté dans ${communes.map((c) => c.nom).join(', ')} + intercommunalité : `
+    return `ajouté dans ${communes.length} commune(s) (${communes.map((c) => c.nom).join(', ')}) + intercommunalité : `
       + `${n.pub} publication(s), ${n.sig} signalement(s), ${n.idee} idée(s) (déjà présentes : ignorées)`;
   });
   console.log(`données de démonstration — ${bilan}`);
