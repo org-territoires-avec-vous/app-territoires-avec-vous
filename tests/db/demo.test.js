@@ -30,13 +30,13 @@ test('une troisième commune ouverte reçoit le jeu C, les deux premières garde
   const annuler = new Error('annulation voulue');
   await assert.rejects(withContext(pool, { role: 'super_admin' }, async (q) => {
     await q.query("UPDATE commune SET statut = 'suspendue' WHERE statut IN ('active', 'en_arrivee')");
-    const { rows: [t] } = await q.query("INSERT INTO territoire (siren, nom, fictif) VALUES ('999000871', 'Démo', true) RETURNING id");
+    const { rows: [t] } = await q.query("INSERT INTO territoire (siren, nom, fictif) VALUES ('999000990', 'Démo', true) RETURNING id");
     const ids = {};
     for (const [i, nom] of ['Alpha', 'Mu', 'Rho'].entries()) {
       const { rows: [c] } = await q.query(
         `INSERT INTO commune (territoire_id, code_insee, nom, slug, statut, fictive)
          VALUES ($1, $2, $3, $4, $5, true) RETURNING id`,
-        [t.id, `9887${i}`, nom, `demo-${nom.toLowerCase()}`, i === 0 ? 'importee' : 'en_arrivee'],
+        [t.id, `9899${i}`, nom, `demo-${nom.toLowerCase()}`, i === 0 ? 'importee' : 'en_arrivee'],
       );
       ids[nom] = c.id;
     }
@@ -54,7 +54,7 @@ test('une troisième commune ouverte reçoit le jeu C, les deux premières garde
     assert.equal(JEUX_DEMO.length, 3);
     const { rows: [z] } = await q.query(
       `INSERT INTO commune (territoire_id, code_insee, nom, slug, statut, fictive)
-       VALUES ($1, '98879', 'Zeta', 'demo-zeta', 'en_arrivee', true) RETURNING id`, [t.id],
+       VALUES ($1, '98999', 'Zeta', 'demo-zeta', 'en_arrivee', true) RETURNING id`, [t.id],
     );
     assert.deepEqual(await jeux(), { Mu: 'A', Rho: 'B', Alpha: 'C', Zeta: null });
 
