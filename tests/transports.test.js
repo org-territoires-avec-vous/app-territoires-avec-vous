@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ajouterJours, decouper, destination, entreesZip, extraire, GtfsIllisible, lireArchive } from '../lib/gtfs.js';
 import { lireSource, SourceIndisponible } from '../lib/transports.js';
+import { prochainAuPlusPres } from '../public/transports.js';
 import { archiveCars, archiveTrains, zip } from './fixtures/gtfs.js';
 
 const J = '2026-12-14';
@@ -64,4 +65,18 @@ test('source : téléchargement en échec, archive illisible ou horaires périm�
   await assert.rejects(lireSource(src, POINTS, { fetch: repondre(archiveCars(J, { couvreJusqu: ajouterJours(J, -1) })), aujourdhui: J }), /horaires périmés/);
   const ok = await lireSource(src, POINTS, { fetch: repondre(archiveCars(J)), aujourdhui: J });
   assert.equal(ok.arrets.length, 3);
+});
+
+test('carte de l’accueil : l’arrêt le plus proche, pas la gare commune à tout le territoire', () => {
+  const d = (heure, plus = {}) => ({ jour: J, heure, ligne: '8', destination: 'Orléans', ...plus });
+  const arret = (nom, distance_km, ...departs) => ({ nom, distance_km, departs });
+  const ici = { date: J, heure: '08:42' };
+  const gare = arret('Gare', 8.5, d('08:46'));
+  const nom = (...arrets) => { const p = prochainAuPlusPres(arrets, ici); return p && `${p.arret.nom} ${p.depart.jour === J ? '' : 'demain '}${p.depart.heure}`; };
+  assert.equal(nom(gare, arret('Mairie', 0, d('06:52'), d('12:57'))), 'Mairie 12:57');
+  assert.equal(nom(arret('Mairie', 0, d('06:52'), d('06:52', { jour: DEMAIN })), gare), 'Gare 08:46', 'plus rien aujourd’hui à la mairie');
+  assert.equal(nom(arret('Mairie', 0, d('06:52', { jour: DEMAIN })), arret('Gare', 8.5, d('05:50', { jour: DEMAIN }))), 'Mairie demain 06:52');
+  assert.equal(nom(arret('Quai A', 0.2, d('09:55')), arret('Quai B', 0.2, d('09:10'))), 'Quai B 09:10', 'même distance : le plus tôt');
+  assert.equal(nom(arret('Mairie', 0, d('09:00', { etat: 'supprime' })), gare), 'Gare 08:46', 'un départ supprimé n’en est pas un');
+  assert.equal(nom(arret('Sans départ', 0)), null);
 });

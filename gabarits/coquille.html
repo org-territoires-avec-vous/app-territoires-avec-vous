@@ -167,10 +167,11 @@
   .outils .bouton-communes { box-sizing: border-box; grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 12px; font-size: 0.75rem; font-weight: 900; color: #ffffff; text-decoration: none; border: 1.5px solid rgb(255 255 255 / 0.3); border-radius: 0.75rem; background: color-mix(in srgb, var(--entete, #2d6a4f) 55%, #000000); }
   /* Communes du territoire et communes suivies (décision 0037). */
   ul.communes { list-style: none; padding: 0; margin: 1rem 0; }
-  ul.communes li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.5rem 0; border-bottom: 1px solid #d0d0d0; }
-  ul.communes .nom { font-weight: 800; min-height: 2.75rem; display: inline-flex; align-items: center; }
+  ul.communes li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0; border-bottom: 1px solid #d0d0d0; }
+  ul.communes .nom { flex: 1 1 0; min-width: 0; font-weight: 800; min-height: 2.75rem; display: inline-flex; align-items: center; }
   ul.communes .ici { font-style: italic; }
-  ul.communes label.suivre { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
+  /* Toujours sur la ligne du nom : un nom long passe à la ligne, jamais la case (porteur, 23 décembre 2026). */
+  ul.communes label.suivre { flex: none; display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; margin: 0; white-space: nowrap; }
   ul.communes input, .option-notif input { width: 1.5rem; height: 1.5rem; }
   .publication .source { font-weight: 800; margin: 0; }
   .marche-source a { display: inline-flex; align-items: center; min-height: 24px; }
@@ -402,6 +403,7 @@
   .mairie-statut .detail { font-size: 0.85rem; font-weight: 700; }
   /* Services du territoire (T26) : contacts sur leur ligne, cibles de 32 px au moins. */
   .service .lieux { list-style: none; margin: 0 0 8px; padding: 0; }
+  .horaires-service { white-space: pre-line; }
   .service .contacts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; }
   .service .contacts a { display: inline-flex; align-items: center; min-height: 32px; font-weight: 800; }
   .lien-source a { display: inline-flex; align-items: center; min-height: 32px; font-weight: 800; }

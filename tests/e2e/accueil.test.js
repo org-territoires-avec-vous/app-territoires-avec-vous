@@ -67,7 +67,7 @@ test('accueil par rubriques sur mobile', opts, async () => {
   for (const largeur of LARGEURS.filter((l) => l < 1024)) {
     const { page, contexte } = await ouvrir('/grille-a/', largeur);
     const nav = page.getByRole('navigation', { name: 'Rubriques' });
-    assert.equal(await nav.getByRole('link').count(), 14);
+    assert.equal(await nav.getByRole('link').count(), 15);
     assert.deepEqual(await nav.getByRole('heading', { level: 2 }).allInnerTexts(), RUBRIQUES.map((r) => r.toUpperCase()));
     assert.deepEqual(await page.locator('#rubrique-demarches + ul a .tuile-libelle').allInnerTexts(), ['MEL', 'Je viens d’emménager', 'Mon village', 'Documents officiels']);
     const x = async (sel) => new Set(await page.locator(sel).evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().x)))).size;

@@ -233,10 +233,10 @@ test('ne plus suivre un agenda : ses événements disparaissent', opts, async ()
   assert.ok(a.corps.evenements.some((e) => e.titre === 'Loto de Noël !'));
 });
 
-test('tuile « Événements » facultative, à ajouter, dans la rubrique des « Marchés »', opts, async () => {
+test('tuile « Événements » par défaut, après « Marchés », dans la rubrique des « Marchés »', opts, async () => {
   const { rows } = await enSuperAdmin(url, (c) => c.query(
-    `SELECT code, par_defaut, ajoutable, rubrique, ancre FROM module WHERE code IN ('sorties', 'marches') ORDER BY code`));
+    `SELECT code, par_defaut, ordre_defaut, rubrique, ancre FROM module WHERE code IN ('sorties', 'marches') ORDER BY code`));
   const [marches, sorties] = rows;
-  assert.deepEqual([sorties.par_defaut, sorties.ajoutable, sorties.ancre], [false, true, 'sorties']);
+  assert.deepEqual([sorties.par_defaut, sorties.ordre_defaut, sorties.ancre], [true, marches.ordre_defaut + 1, 'sorties']);
   assert.equal(sorties.rubrique, marches.rubrique);
 });

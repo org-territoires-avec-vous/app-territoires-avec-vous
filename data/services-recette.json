@@ -1,0 +1,25 @@
+[
+  {
+    "siren": "200070183",
+    "nom": "Lieu d’accueil enfants-parents (LAEP)",
+    "categorie": "petite_enfance",
+    "description": "Un lieu itinérant d’écoute, d’échanges, de jeux et de rencontres pour les enfants de moins de 6 ans accompagnés d’un parent, d’un grand-parent ou d’un adulte référent, et pour les futurs parents. Gratuit, confidentiel et sans inscription. Ce n’est pas un mode de garde : l’adulte reste avec l’enfant pendant tout l’accueil.",
+    "telephone": "06 62 65 59 04",
+    "email": "laep@ccterresduvaldeloire.fr",
+    "site": "https://www.ccterresduvaldeloire.fr/laep-lieu-accueil-enfants-parents/",
+    "horaires": [
+      "Planning de janvier à avril 2027",
+      "Beaugency, lundi 9 h – 12 h : 4 et 18 janvier, 1er et 15 février, 8 et 22 mars, 19 avril.",
+      "Beauce la Romaine (Ouzouer-le-Marché), mercredi 9 h – 12 h : 6 et 20 janvier, 3 et 17 février, 10 et 24 mars, 7 et 21 avril.",
+      "Meung-sur-Loire, lundi 9 h – 12 h : 11 et 25 janvier, 8 et 22 février, 15 mars, 12 avril.",
+      "Cléry-Saint-André, vendredi 13 h 45 – 16 h 45 : 15 et 29 janvier, 12 et 26 février, 19 mars.",
+      "Fermé pendant les vacances scolaires."
+    ],
+    "lieux": [
+      "Beaugency — Espace Agora",
+      "Beauce la Romaine (Ouzouer-le-Marché) — Multi-accueil Frim’Ouz",
+      "Meung-sur-Loire — La Nivelle",
+      "Cléry-Saint-André — Maison des associations"
+    ]
+  }
+]

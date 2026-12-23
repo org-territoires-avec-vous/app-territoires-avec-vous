@@ -15,7 +15,7 @@
 import { ambiance, etatMairie, fetes, heureDeParis, heureFr, libelleJours, numeroJour, pictoMeteo } from './essentiel.js';
 import { feteDuJour, libelleFete } from './fete-du-jour.js';
 import { LIBELLES as CARBURANTS, ORDRE as ORDRE_CARBURANTS, ageJours, distanceFr, fraicheur, jourMoisFr, libelleAge, nomStation, ordonner, prixFr, releveFr } from './carburants.js';
-import { aVenir, autourExact, estSupprime, etatTrafic, libelleJour, libelleLigne, planning, prochainsParDirection, quand as quandDepart, sansTempsReel, semaine, toutProchain } from './transports.js';
+import { aVenir, autourExact, estSupprime, etatTrafic, libelleJour, libelleLigne, planning, prochainsParDirection, prochainAuPlusPres, quand as quandDepart, sansTempsReel, semaine } from './transports.js';
 
 const enregistrement = 'serviceWorker' in navigator
   ? navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => null)
@@ -286,7 +286,7 @@ async function services() {
     ...(s.description ? [el('p', { texte: s.description })] : []),
     el('ul', { class: 'lieux' }, ...(r.autour === 'moi' ? [...s.lieux].sort((a, b) => (a.itinerant || a.distance_km === null ? Infinity : a.distance_km) - (b.itinerant || b.distance_km === null ? Infinity : b.distance_km)) : s.lieux).map(lieu)),
     s.horaires
-      ? el('p', {}, el('strong', { texte: `Horaires (mis à jour le ${dateLongue(s.horaires_maj_le)}) : ` }), s.horaires)
+      ? el('p', { class: 'horaires-service' }, el('strong', { texte: `Horaires (mis à jour le ${dateLongue(s.horaires_maj_le)}) : ` }), s.horaires)
       : el('p', { texte: 'Jours et horaires : renseignez-vous auprès du service.' }),
     el('p', { class: 'contacts' },
       ...(s.telephone ? [el('a', { href: `tel:${s.telephone.replace(/[^\d+]/g, '')}` }, el('span', { 'aria-hidden': 'true', texte: '📞 ' }), s.telephone)] : []),
@@ -2118,7 +2118,7 @@ async function carteBus() {
   const { d } = await lireTransports();
   if (!d) { ecrire('carte-bus', INDISPO_COURT); ecrire('carte-bus-detail', ''); return; }
   const ici = maintenantParis();
-  const p = toutProchain(d.arrets, ici);
+  const p = prochainAuPlusPres(d.arrets, ici);
   if (!p) { ecrire('carte-bus', d.arrets.length ? 'Aucun départ prévu' : 'Aucun arrêt proche'); ecrire('carte-bus-detail', ''); return; }
   ecrire('carte-bus', `${quandDepart(p.depart, ici)} → ${p.depart.destination ?? '?'}`);
   // Info trafic : le retard du départ affiché, puis les alertes, en toutes lettres.
