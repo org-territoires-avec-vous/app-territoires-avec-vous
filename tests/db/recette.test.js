@@ -10,7 +10,7 @@ import { enSuperAdmin } from './aide-seed.js';
 import { construireApp } from '../../app.js';
 import { creerPool } from '../../db/contexte.js';
 import { preparerBase } from '../../db/preparer.js';
-import { amorcerRecette } from '../../lib/recette.js';
+import { amorcerRecette, lireServicesRecette } from '../../lib/recette.js';
 import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
 import { REPONSE as PUBLIDATA } from '../fixtures/publidata-dechetteries.js';
@@ -32,6 +32,7 @@ const recupererEpci = async () => { appels += 1; return EPCI; };
 const silence = () => {};
 
 async function nettoyer(c) {
+  await c.query(`DELETE FROM service_territoire WHERE territoire_id IN (SELECT id FROM territoire WHERE siren = $1)`, [SIREN]);
   await c.query(`DELETE FROM dechetterie WHERE territoire_id IN (SELECT id FROM territoire WHERE siren = $1)`, [SIREN]);
   await c.query(`DELETE FROM role_attribution WHERE territoire_id IN (SELECT id FROM territoire WHERE siren = $1)`, [SIREN]);
   await c.query(`DELETE FROM domaine WHERE territoire_id IN (SELECT id FROM territoire WHERE siren = $1)`, [SIREN]);
@@ -129,4 +130,19 @@ test('amorçage : déchetteries importées du widget, mises à jour au redémarr
     'SELECT count(*)::int AS n FROM dechetterie d JOIN territoire t ON t.id = d.territoire_id WHERE t.siren = $1', [SIREN],
   ).then((x) => x.rows[0].n));
   assert.equal(n, 2, 'la panne ne retire rien');
+});
+
+test('service intercommunal d’essai : posé une fois avec son planning, jamais refait après l’intercommunalité', opts, async () => {
+  const modeles = await lireServicesRecette();
+  const services = modeles.map((m) => ({ ...m, siren: SIREN }));
+  const amorcer = (s) => amorcerRecette(pool, CONFIG, { recupererEpci, services: s, journal: silence });
+  assert.deepEqual((await amorcer(modeles)).services, [], 'un autre SIREN : rien');
+  assert.deepEqual((await amorcer(services)).services, modeles.map((m) => m.nom));
+  const r = await (await fetch(`${base}/recette-un/api/services`)).json();
+  assert.equal(r.services.length, 1);
+  assert.match(r.services[0].horaires, /janvier à avril 2027\nBeaugency/);
+  assert.equal(r.services[0].lieux.length, 4);
+  // Archivée et renommée par l’intercommunalité : elle ne revient pas.
+  await enSuperAdmin(url, (c) => c.query(`UPDATE service_territoire SET statut = 'archivee', nom = 'Autre nom' WHERE territoire_id IN (SELECT id FROM territoire WHERE siren = $1)`, [SIREN]));
+  assert.deepEqual((await amorcer(services)).services, []);
 });

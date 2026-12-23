@@ -81,6 +81,20 @@ test('changer de commune, suivre une voisine, lire ses actualités', opts, async
   assert.equal(await zone.getByRole('link', { name: 'Voisine B' }).getAttribute('href'), '/voisine-b/');
   assert.equal(await zone.getByText('Lointaine C').count(), 0, 'autre territoire');
   await mesurer(page, '#communes');
+  // La case « Suivre » reste sur la ligne du nom, même long, sur un petit téléphone.
+  await page.setViewportSize({ width: 360, height: 800 });
+  // Mesuré d’un seul coup : le panneau glisse à l’ouverture.
+  for (const nom of ['Dry', 'Huisseau-sur-Mauves', 'Saint-Laurent-des-Bois']) {
+    const m = await zone.locator('li:has(a.nom)').evaluate((li, n) => {
+      const lien = li.querySelector('a.nom'); lien.textContent = n;
+      const [l, a, b] = [li, lien, li.querySelector('label.suivre')].map((x) => x.getBoundingClientRect());
+      return { ecart: Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2), chevauche: a.right > b.left, deborde: b.right > l.right };
+    }, nom);
+    assert.ok(m.ecart <= 1, `${nom} : même ligne (écart ${m.ecart})`);
+    assert.deepEqual([m.chevauche, m.deborde], [false, false], nom);
+  }
+  await zone.locator('li a.nom').evaluate((a) => { a.textContent = 'Voisine B'; });
+  await page.setViewportSize({ width: 390, height: 900 });
   await page.evaluate(readFileSync(AXE, 'utf8'));
   const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
   assert.deepEqual(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`), []);

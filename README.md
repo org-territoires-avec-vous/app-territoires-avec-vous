@@ -175,7 +175,7 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 
 - Intercommunalité, onglet « Événements » : `GET api/admin/territoire/sorties` (agendas suivis et bilan de leur dernière lecture : lus, gardés, trop loin, sans lieu, doublons ; agendas proposés du département, `data/sorties-modeles.json`), `POST …/sorties/agendas` (`{modele}` ou `{agenda, nom}`, adresse openagenda.com ou identifiant), `DELETE …/sorties/agendas/:agenda`, `POST …/sorties/lire` (lecture immédiate). Journal `sorties.ajouter_agenda`, `sorties.retirer_agenda`. Une mairie n’y a pas accès (RLS).
 - Tâche horaire (`lib/sorties.js`, `tacheSorties`) : chaque agenda relu au plus toutes les 3 heures (`OPENAGENDA_API_KEY`), événements avec coordonnées seulement, gardés dans le rayon d’au moins une commune servie (`app.sorties_importer`) ; panne ⇒ rien retiré, échec noté.
-- Habitant : `GET api/sorties` (rayon de la mairie : agenda du territoire + agendas suivis, dédoublonnés, triés par date ; agendas et pannes ; doublons écartés). Écran `#sorties`, au plan du site dans toutes les communes ; tuile facultative « Événements — Sorties autour de nous » (module `sorties`, rubrique des « Marchés »).
+- Habitant : `GET api/sorties` (rayon de la mairie : agenda du territoire + agendas suivis, dédoublonnés, triés par date ; agendas et pannes ; doublons écartés). Écran `#sorties`, au plan du site dans toutes les communes ; tuile par défaut « Événements — Autour de nous » (module `sorties`, rubrique des « Marchés », migration `0064`).
 - Base : migration `0052_sorties.sql`. Tests : `tests/sorties.test.js`, `tests/db/sorties.test.js`, `tests/e2e/sorties.test.js`.
 
 ### Météo, alertes, eau (T15, décision 0024)

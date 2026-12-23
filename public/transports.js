@@ -55,6 +55,23 @@ export function toutProchain(arrets, maintenant) {
   return mieux;
 }
 
+// La carte de l’accueil (porteur, 23 décembre 2026) : le prochain départ de
+// l’arrêt le plus proche de la mairie, comme la tête de l’écran. Le tout
+// prochain départ, tous arrêts confondus, donnait la même gare dans presque
+// toutes les communes. Un arrêt sans départ aujourd’hui cède la place au
+// suivant ; plus rien aujourd’hui : le plus proche qui a un départ. À égale
+// distance (deux quais du même nom), le départ le plus tôt.
+export function prochainAuPlusPres(arrets, maintenant) {
+  const parDistance = new Map();
+  for (const a of arrets) {
+    const km = a.distance_km ?? Infinity;
+    (parDistance.get(km) ?? parDistance.set(km, []).get(km)).push(a);
+  }
+  const candidats = [...parDistance].sort(([x], [y]) => (x === y ? 0 : x - y))
+    .map(([, l]) => toutProchain(l, maintenant)).filter(Boolean);
+  return candidats.find((c) => c.depart.jour === maintenant.date) ?? candidats[0] ?? null;
+}
+
 // Ce que l’info trafic dit d’un départ, en toutes lettres (la couleur ne fait
 // que le rappeler, RGAA 1.1) ; null si elle n’en dit rien.
 export function etatTrafic(d) {
