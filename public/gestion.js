@@ -207,6 +207,25 @@ function blocAgenda(prefixe) {
 
 const STATUTS_PUB = { brouillon: 'brouillon', programmee: 'programmée', publiee: 'publiée', archivee: 'archivée' };
 
+// « Partager sur Facebook » (décision 0086) : un simple lien vers la fenêtre de
+// partage de Facebook. C’est l’agent qui publie, avec son compte ; ni jeton, ni
+// script de Facebook ici. « Copier le lien » sert de repli (à coller dans un post).
+function partageFacebook(x, st) {
+  const adresse = new URL(`actualite/${x.id}`, location.href).href;
+  return elt('div', { class: 'actions partage' },
+    elt('a', { class: 'bouton-facebook', target: '_blank', rel: 'noopener',
+      href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(adresse)}`,
+      'aria-label': `Partager sur Facebook « ${x.titre} » (nouvelle fenêtre)`, texte: 'Partager sur Facebook' }),
+    bouton('Copier le lien', async () => {
+      let message = 'Lien copié.';
+      try { await navigator.clipboard.writeText(adresse); } catch { message = `Copie impossible, voici le lien : ${adresse}`; }
+      st.textContent = message;
+      if (message === 'Lien copié.') effacerPlusTard(st, message);
+    }, { class: 'secondaire', 'aria-label': `Copier le lien de « ${x.titre} »` }));
+}
+// Actualité qui vient d’être mise en ligne : le partage est proposé une fois, en tête de l’onglet.
+let vientDePublier = null;
+
 CHARGEURS['onglet-actualites'] = async function actualites(p) {
   const d = await api('publications');
   const prefs = await api('preferences');
@@ -253,7 +272,9 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
         corps.video = (await envoyerFichier('', medias.video(), 'video')).id;
         corps.video_accessible = true;
       }
-      return api('publications', 'POST', corps);
+      const r = await api('publications', 'POST', corps);
+      vientDePublier = r.statut === 'publiee' ? r.id : null;
+      return r;
     }, () => recharger(p));
   });
 
@@ -264,8 +285,11 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
       elt('span', { class: 'meta', texte: `${x.type === 'evenement' ? 'Événement' : 'Actualité'} · ${STATUTS_PUB[x.statut] ?? x.statut}${x.publie_le ? ` · ${date(x.publie_le)}` : ''}${x.importe ? ' · importé de l’agenda' : ''}` }),
       x.statut !== 'archivee' && !x.importe
         ? bouton('Archiver', () => agir(st, 'Publication archivée.', () => api(`publications/${x.id}/archiver`, 'POST', {}), () => recharger(p)), { 'aria-label': `Archiver « ${x.titre} »` })
-        : null));
+        : null,
+      x.statut === 'publiee' && !x.importe ? partageFacebook(x, st) : null));
   }
+  const publiee = d.commune.find((x) => x.id === vientDePublier);
+  vientDePublier = null;
 
   const relais = elt('ul', { class: 'lignes' });
   for (const x of d.territoire) {
@@ -288,7 +312,11 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
   const rayon = choixListe('pref-rayon', [...new Set([...RAYONS, rayonActuel])].sort((x, y) => x - y).map((k) => [String(k), `${k} km`]), String(rayonActuel));
   rayon.addEventListener('change', () => agir(st, 'Rayon enregistré.', () => api('preferences', 'PUT', { rayon_evenements_km: Number(rayon.value) })));
   remplir(p, 
-    elt('h2', { texte: 'Actualités et agenda' }), st, form,
+    elt('h2', { texte: 'Actualités et agenda' }), st,
+    publiee ? elt('div', { class: 'carte', id: 'partager-publication' },
+      elt('h3', { texte: `« ${publiee.titre} » est en ligne` }),
+      elt('p', { class: 'aide', texte: 'Sur Facebook, choisissez la page de la commune avant de publier.' }), partageFacebook(publiee, st)) : null,
+    form,
     elt('h3', { texte: 'Fil de la commune' }), d.commune.length ? fil : vide('Aucune publication pour le moment.'),
     elt('h3', { texte: 'Publications de l’intercommunalité' }),
     elt('p', { class: 'aide', texte: 'Les habitants les voient dans l’onglet « Intercommunalité » des actualités. Relayer les ajoute aussi à votre fil.' }),
@@ -305,6 +333,8 @@ CHARGEURS['onglet-actualites'] = async function actualites(p) {
     elt('div', { class: 'actions' },
       bouton('Enregistrer OpenAgenda', () => agir(st, 'Agenda OpenAgenda enregistré.', () => api('preferences', 'PUT', { agenda_openagenda: oa.value.trim() || null }), () => recharger(p))),
       bouton('Importer OpenAgenda maintenant', () => agir(st, 'Agenda OpenAgenda importé.', () => api('agenda/openagenda/importer', 'POST', {}), () => recharger(p))))));
+  // Sur téléphone, le bouton « Publier » est loin sous la carte de partage : on l’amène à l’écran.
+  document.getElementById('partager-publication')?.scrollIntoView({ block: 'center' });
 };
 
 async function recharger(p) {
