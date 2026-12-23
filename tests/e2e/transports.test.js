@@ -162,6 +162,8 @@ for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
     assert.equal(await zone.locator('#carte-arrets path.leaflet-interactive').count(), 1, 'point de la mairie');
     await zone.locator('#carte-arrets .leaflet-marker-icon', { hasText: '🚌 Mairie' }).click();
     await zone.locator('.leaflet-popup-content').waitFor();
+    // Fondu d’ouverture de la bulle terminé : à demi transparente, axe y mesure un faux défaut de contraste.
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('#carte-arrets .leaflet-popup')).opacity === '1');
     assert.equal(await zone.locator('.leaflet-popup-content').innerText(), 'Mairie\nLignes : Car 8 — à 0,1 km de la mairie, à vol d’oiseau');
     await mesurer(page);
     await zone.getByRole('button', { name: 'Masquer la carte' }).click();
