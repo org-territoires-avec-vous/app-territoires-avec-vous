@@ -40,6 +40,8 @@ const PAGES = {
     '9x16': { w: 1080, h: 1920, crf: 22, plafondMo: 16, fichier: 'tav-assemblage-9x16' },
     // ordinateur et projection : pas de plafond d’envoi, crf plus bas
     '16x9': { w: 1920, h: 1080, crf: 20, plafondMo: null, fichier: 'tav-assemblage-16x9' },
+    // 4:5 : fil Instagram / Facebook / LinkedIn ; même plafond que le 9:16 (partage mobile)
+    '4x5': { w: 1080, h: 1350, crf: 22, plafondMo: 16, fichier: 'tav-assemblage-4x5' },
   },
 };
 const nomPage = args.page || 'presentation';
