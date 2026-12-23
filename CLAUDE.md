@@ -23,6 +23,7 @@ Plateforme citoyenne multi-communes issue de MAT (Mézières Avec Toi). Premier 
 | Fiche commune, préremplissage (Annuaire, RNE, Géoportail de l’Urbanisme), état « à vérifier » | `docs/decisions/0021-…` puis `README.md` (T10) |
 | Fichiers : stockage S3, URL présignées, contrôle après envoi, compression navigateur | `docs/decisions/0007-…` puis `README.md` (T11) |
 | Identité de la commune, palette fermée et contrastes | `docs/decisions/0011-…`, `lib/palette.js` puis `README.md` (T09) |
+| **« Partager sur Facebook »** (console de la mairie) : simple lien vers la fenêtre de partage, ni jeton ni script Meta ; page publique `actualite/<id>` rendue par le serveur (Open Graph) ; publication automatique écartée | `docs/decisions/0086-…` puis `routes/commune.js` (`pageActualite`) et `tests/e2e/partage-facebook.test.js` |
 | Actualités, agenda iCal, notifications push, tâches planifiées | `docs/decisions/0022-…` puis `README.md` (T13) |
 | Accueil 3 × 3, tuiles, pied de page et pages obligatoires (plan du site, mentions, RGPD, accessibilité) | `docs/decisions/0023-…` puis `README.md` (T12) |
 | Accueil sur le modèle de MAT : rubriques, un écran par tuile (pas de doublon), fête du jour, police Nunito | `docs/decisions/0033-…` puis `lib/pages.js` et `tests/e2e/accueil.test.js` |

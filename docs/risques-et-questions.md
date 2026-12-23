@@ -12,7 +12,7 @@
 | Recette | Render gratuit, région Francfort, **données fictives uniquement** (décision 0016) |
 | Hébergement de production | **Scaleway tout en un** (7 décembre 2026, décision 0053) : conteneur, PostgreSQL, S3, e-mails ; ≈ 30 € HT/mois |
 | E-mails | SMTP standard ; **Scaleway Transactional Email** en production (décision 0053), Brevo en repli |
-| Facebook | **Abandonné** (publication et webhook `#MAT`) |
+| Facebook | Publication automatique et webhook `#MAT` **abandonnés** ; bouton **« Partager sur Facebook »** dans la console (23 décembre 2026, décision 0086) |
 | Fonctions propres à MAT | Bascule de Mézières **retardée** jusqu’à leur reprise en modules optionnels ; **jeu et atelier fichiers abandonnés pour l’instant** |
 | Alertes de la comcom | **Aucune** pour l’instant : la comcom publie seulement dans sa rubrique « Terres du Val de Loire » ; à revoir plus tard |
 | Ordre des lancements | Meung-sur-Loire et Rozières-en-Beauce **lancées ensemble** |

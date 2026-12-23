@@ -12,6 +12,7 @@ import { Router } from 'express';
 import { grille } from '../lib/accueil.js';
 import { PAGES, P, PICTOS_PIED, bureauEnteteHtml, bureauHtml, contenuPage, grilleHtml, guideArriveeHtml, mairieHtml, piedHtml, urgencesHtml } from '../lib/pages.js';
 
+import { UUID } from '../lib/acces.js';
 import { badgePng } from '../lib/badge.js';
 const RACINE = join(import.meta.dirname, '..');
 const COQUILLE = readFileSync(join(RACINE, 'gabarits', 'coquille.html'), 'utf8');
@@ -235,9 +236,53 @@ export function pageInformation(nom, c, base) {
     .replaceAll('{{base}}', echapper(base))
     .replace('{{accueil}}', echapper(P.accueil))
     .replace('{{picto}}', PICTOS_PIED[nom] ?? '')
+    .replace('{{meta}}\n', '')
     .replace('{{variables}}', variables(c.jetons))
     .replace('{{contenu}}', contenuPage(nom, c, base))
     .replace('{{pied}}', piedHtml(base));
+}
+
+// Page publique d’une actualité (décision 0086) : une adresse par publication,
+// avec les balises Open Graph que lit Facebook (ou WhatsApp) pour son encadré.
+// Rendue par le serveur : le robot de Facebook n’exécute pas de script.
+const dateHeure = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Europe/Paris' }).format(new Date(d));
+const dateJour = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }).format(new Date(d));
+
+export function resume(corps, max = 200) {
+  const t = [...corps.replace(/\s+/g, ' ').trim()]; // par caractère : un emoji n’est jamais coupé en deux
+  return t.length <= max ? t.join('') : `${t.slice(0, max - 1).join('').trimEnd()}…`;
+}
+
+export function pageActualite(c, base, { publication: p = null, medias = [], origine, urlPublique = null }) {
+  const id = identite(c);
+  const T = P.actualite;
+  const titre = p ? p.titre : T.absente_titre;
+  const absolue = (u) => new URL(u, origine).href;
+  const photos = medias.filter((m) => m.type_mime.startsWith('image/'));
+  const videos = medias.filter((m) => m.type_mime.startsWith('video/'));
+  // Image de l’encadré : la première photo, sinon la photo de la commune, sinon son icône.
+  const cleImage = photos[0]?.cle_objet ?? c.photo_cle;
+  const image = absolue(cleImage && urlPublique ? urlPublique(cleImage) : `${base}icone.png`);
+  const meta = p ? [
+    ['og:type', 'article'], ['og:locale', 'fr_FR'], ['og:site_name', id.nom], ['og:title', p.titre],
+    ['og:description', resume(p.corps)], ['og:url', absolue(`${base}actualite/${p.id}`)], ['og:image', image],
+    ...(photos[0]?.texte_alt ? [['og:image:alt', photos[0].texte_alt]] : []),
+  ].map(([k, v]) => `<meta property="${k}" content="${echapper(v)}">`).join('\n') : '<meta name="robots" content="noindex">';
+  const contenu = p ? [
+    `<p class="actu-date">${echapper(T.publie.replace('{date}', () => dateJour(p.publie_le)))}</p>`,
+    p.debut || p.lieu ? `<dl>${p.debut ? `<dt>${echapper(T.quand)}</dt><dd>${echapper(dateHeure(p.debut))}</dd>` : ''}${p.lieu ? `<dt>${echapper(T.lieu)}</dt><dd>${echapper(p.lieu)}</dd>` : ''}</dl>` : '',
+    ...photos.map((m) => `<img class="actu-photo" src="${echapper(urlPublique(m.cle_objet))}" alt="${echapper(m.texte_alt ?? '')}">`),
+    ...videos.map((m) => `<video src="${echapper(urlPublique(m.cle_objet))}" controls preload="none" playsinline></video>`),
+    `<p class="actu-texte">${echapper(p.corps)}</p>`,
+  ].join('') : `<p>${echapper(T.absente)}</p>`;
+  const valeurs = {
+    titre: echapper(titre), nom_app: echapper(id.nom), base: echapper(base), accueil: echapper(P.accueil), picto: '📣',
+    meta, variables: variables(c.jetons), pied: piedHtml(base),
+    // Un événement vit dans l’agenda, pas dans le fil des actualités.
+    contenu: `${contenu}<p><a href="${echapper(base)}#${p?.type === 'evenement' ? 'agenda' : 'actualites'}">${echapper(p?.type === 'evenement' ? T.agenda : T.toutes)}</a></p>`,
+  };
+  // En une passe : un texte saisi qui contiendrait « {{…}} » ou « $& » reste tel quel.
+  return INFORMATION_VERSIONNEE.replace(/\{\{(\w+)\}\}/g, (_t, cle) => valeurs[cle] ?? '');
 }
 
 // Routes de la commune, relatives à son adresse (lib/adresse.js a retiré le chemin).
@@ -265,6 +310,29 @@ export function routesCommune(obtenirPool, { stockage = null } = {}) {
       const c = await lireCommune(obtenirPool(), a, { avecPages: true });
       if (!c) return introuvable(res);
       res.type('text/html; charset=utf-8').send(pageInformation(req.path.slice(1), c, a.base));
+    } catch (e) {
+      next(e);
+    }
+  });
+  // La RLS du contexte public ne montre que ce qui est publié pour cette commune :
+  // brouillon, programmée, archivée ou d’une autre commune ⇒ « plus en ligne », en 404.
+  router.get('/actualite/:id', async (req, res, next) => {
+    try {
+      const a = req.adresse;
+      if (!a?.commune_id) return introuvable(res);
+      const c = await lireCommune(obtenirPool(), a);
+      if (!c) return introuvable(res);
+      const { publication, medias } = await withContext(obtenirPool(), { role: 'public', territoire: a.territoire_id, commune: a.commune_id }, async (q) => {
+        if (!UUID.test(req.params.id)) return { publication: null, medias: [] };
+        const { rows: [p] } = await q.query('SELECT id, type, titre, corps, debut, lieu, publie_le, photos, video_media FROM publication WHERE id = $1', [req.params.id]);
+        const ids = p && urlPublique ? [...p.photos, ...(p.video_media ? [p.video_media] : [])] : [];
+        const { rows } = ids.length
+          ? await q.query('SELECT cle_objet, texte_alt, type_mime FROM media WHERE id = ANY($1) AND NOT prive ORDER BY array_position($1::uuid[], id)', [ids])
+          : { rows: [] };
+        return { publication: p ?? null, medias: rows };
+      });
+      res.status(publication ? 200 : 404).set('Cache-Control', 'no-cache').type('text/html; charset=utf-8')
+        .send(pageActualite(c, a.base, { publication, medias, origine: `${req.protocol}://${req.get('host')}`, urlPublique }));
     } catch (e) {
       next(e);
     }

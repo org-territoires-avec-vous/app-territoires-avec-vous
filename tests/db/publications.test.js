@@ -322,3 +322,28 @@ test('vue générale : l’intercommunalité voit ses communes et leurs abonnés
   });
   assert.equal(n, 0);
 });
+
+// Page publique d’une actualité (décision 0086) : lue par le robot de Facebook.
+test('page publique : balises de partage, texte échappé, cloisonnée', opts, async () => {
+  const piege = await admin('A', '/api/admin/publications', { titre: 'Fête "du" <b>pain</b> $& {{base}}', corps: `Ligne 1\n${'é'.repeat(300)}<script>alert(1)</script>` });
+  const page = await habitant('a', `actualite/${piege.corps.id}`);
+  assert.equal(page.status, 200);
+  assert.ok(page.corps.includes('<meta property="og:title" content="Fête &quot;du&quot; &lt;b&gt;pain&lt;/b&gt; $&amp; {{base}}">'));
+  assert.ok(page.corps.includes(`<meta property="og:url" content="http://${HOTE}/pub-a/actualite/${piege.corps.id}">`));
+  assert.ok(page.corps.includes(`<meta property="og:image" content="http://${HOTE}/pub-a/icone.png">`), 'sans photo : icône de la commune, adresse absolue');
+  assert.ok(!page.corps.includes('<script>alert'));
+  const description = /og:description" content="([^"]*)"/.exec(page.corps)[1];
+  assert.equal([...description].length, 200);
+  assert.ok(description.endsWith('…'));
+
+  // Autre commune, autre territoire, brouillon, programmée, archivée, identifiant illisible : 404, sans le titre.
+  const brouillon = await admin('A', '/api/admin/publications', { titre: 'Secret brouillon', corps: 'X', brouillon: true });
+  const prog = await admin('A', '/api/admin/publications', { titre: 'Secret programmée', corps: 'X', publie_le: new Date(Date.now() + 3600_000).toISOString() });
+  const archivee = await admin('A', '/api/admin/publications', { titre: 'Secret archivée', corps: 'X' });
+  await admin('A', `/api/admin/publications/${archivee.corps.id}/archiver`, {});
+  for (const [commune, id] of [['b', piege.corps.id], ['c', piege.corps.id], ['a', brouillon.corps.id], ['a', prog.corps.id], ['a', archivee.corps.id], ['a', 'xyz']]) {
+    const r = await habitant(commune, `actualite/${id}`);
+    assert.equal(r.status, 404, `${commune} ${id}`);
+    assert.ok(r.corps.includes('n’est plus en ligne') && !r.corps.includes('Secret') && !r.corps.includes('pain'));
+  }
+});

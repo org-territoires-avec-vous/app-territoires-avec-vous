@@ -139,6 +139,10 @@
     "pied": "Informations légales",
     "espace_elus": "Espace élus",
     "accueil": "Accueil",
+    "actualite": {
+      "publie": "Publié le {date}", "quand": "Quand", "lieu": "Lieu", "toutes": "Toutes les actualités", "agenda": "Tout l’agenda",
+      "absente_titre": "Actualité introuvable", "absente": "Cette actualité n’est plus en ligne."
+    },
     "services_territoire": "Services du territoire", "marches": "Marchés", "sorties": "Événements", "carburants": "Carburants", "transports": "Bus et trains", "conseil": "Conseil municipal",
     "nouvelle_fenetre": "(nouvelle fenêtre)",
     "editeur": "Éditeur",
