@@ -53,6 +53,14 @@ if (recette) {
     } catch (e) {
       console.error(`recette : photos de démonstration non rattachées (${e.message})`);
     }
+    // Logos relevés sur les sites des mairies (décision 0086).
+    const { installerLogosRecette } = await import('../lib/logos-recette.js');
+    try {
+      const poses = await withContext(pool, { role: 'super_admin' }, (q) => installerLogosRecette(q, cs(c3(env))));
+      if (poses.length) console.log(`recette : logo installé pour ${poses.join(', ')}`);
+    } catch (e) {
+      console.error(`recette : logos non installés (${e.message})`);
+    }
   }
   await pool.fermer();
 }
