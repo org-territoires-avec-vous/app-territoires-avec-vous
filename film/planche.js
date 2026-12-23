@@ -20,7 +20,7 @@ const optVar = process.argv.find((a) => a.startsWith('--variante='));
 const variante = optVar ? optVar.slice(11) : '';
 const instants = process.argv.slice(2).filter((a) => !a.startsWith('--')).map(Number);
 const b = await chromium.launch();
-const taille = format === '9x16' ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 };
+const taille = ({ '9x16': { width: 1080, height: 1920 }, '4x5': { width: 1080, height: 1350 } })[format] || { width: 1920, height: 1080 };
 const p = await b.newPage({ viewport: taille });
 p.on('pageerror', (e) => console.error('erreur JS :', e.message));
 await p.goto(new URL(`${nomPage}.html?rendu=1&format=${format}&variante=${encodeURIComponent(variante)}`, `file://${ici}/`).href);
