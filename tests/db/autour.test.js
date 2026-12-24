@@ -209,23 +209,17 @@ test('commune du point : hors territoire ⇒ invitation ; hors de toute commune,
   const loin = await communeDuPoint({ latitude: 46.0, longitude: 1.0 });
   assert.deepEqual(loin.corps.commune, {
     nom: 'Bourg Lointain', territoire: false,
-    invitation: { courriel: 'mairie@bourg-lointain.invalid', page: 'https://mairie-mezieres.github.io/mat-communes/proposer.html', depuis: 'Bourg Ouest' },
-  }, 'une commune d’un autre territoire : nommée par la source, avec l’invitation à écrire à sa mairie');
+    invitation: { page: 'https://mairie-mezieres.github.io/mat-communes/proposer.html', depuis: 'Bourg Ouest' },
+  }, 'une commune d’un autre territoire : nommée par la source, avec de quoi en parler à sa mairie, sans adresse');
   assert.deepEqual((await communeDuPoint({ latitude: 30, longitude: -30 })).corps, { commune: null });
   assert.equal((await communeDuPoint({ latitude: 44.0, longitude: 1.0 })).status, 503);
 });
 
-test('invitation hors territoire : l’Annuaire lu une fois par commune ; sans adresse, pas de courriel', opts, async () => {
-  annuaireAppels.length = 0;
-  await communeDuPoint({ latitude: 46.0, longitude: 1.0 });
-  assert.deepEqual(annuaireAppels, [], 'adresse déjà en mémoire : l’Annuaire n’est pas relu');
-  const { creerInvitation } = await import('../../lib/invitation.js');
-  const inviter = creerInvitation({ sourcesFiche: sourcesHorsLigne, page: 'http://pas-en-https.invalid' });
-  assert.deepEqual(await inviter('99999', 'Bourg Ouest'), { courriel: null, page: null, depuis: 'Bourg Ouest' }, 'panne ⇒ pas de courriel ; page hors https ⇒ pas de lien');
-  const lent = creerInvitation({ sourcesFiche: { annuaire: () => new Promise(() => {}) } });
-  const t0 = Date.now();
-  assert.equal((await lent('99999')).courriel, null);
-  assert.ok(Date.now() - t0 < 7_000, 'un Annuaire muet ne retient pas la réponse');
+test('page à montrer à sa mairie : une adresse hors https n’est pas reprise ; l’Annuaire n’est jamais lu', opts, async () => {
+  const { pageProposer, PAGE_PROPOSER } = await import('../../lib/invitation.js');
+  assert.equal(pageProposer('http://pas-en-https.invalid'), null);
+  assert.equal(pageProposer(PAGE_PROPOSER), PAGE_PROPOSER);
+  assert.deepEqual(annuaireAppels, []);
 });
 
 test('la position n’est enregistrée nulle part (ni brute, ni arrondie)', opts, async () => {
