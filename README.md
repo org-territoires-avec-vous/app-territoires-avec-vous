@@ -225,11 +225,11 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 - Base : migration `0050_conseil_municipal.sql` (`conseil_elu`, `conseil_commission`, `conseil_membre`).
 - Tests : `tests/conseil.test.js`, `tests/db/conseil.test.js`, `tests/e2e/conseil.test.js`.
 
-### « Autour de moi » partout et invitation hors du territoire (T33, décisions 0075, 0085)
+### « Autour de moi » partout et invitation hors du territoire (T33, décisions 0075, 0088)
 
 - L’adresse garde l’identité de la commune ; la position ne choisit que le service. `POST api/{marches,services,sorties,dechetteries}/autour` `{latitude, longitude}`, arrondies à deux décimales, **jamais enregistrées** (test : aucune table ne contient la position) : mêmes réponses que les `GET`, distances mesurées depuis le point (`autour: 'moi'`), rayon de la mairie inchangé. Limite commune : 120 par heure, par adresse IP et par commune.
 - Navigateur (`public/coquille.js`) : `positionDeLaVisite()` garde la position **en mémoire de la page** (10 min, ni `localStorage` ni cookie), réutilisée par tous les écrans « Autour de moi » (carburants et bus compris) ; `ouChercher()` pose « Autour de la mairie » / « Autour de moi » sous « Où chercher ». Marchés : troisième filtre « Autour de moi (N km) » dans l’onglet du territoire.
-- Hors du territoire (décisions 0077, 0085) : `POST api/autour` → commune du point par `geo.api.gouv.fr` (`trouverCommune`, comme T24) ; `{commune: {nom, territoire, invitation?}}`, `{commune: null}` hors de toute commune, 503 en panne. `encartInvitation()` montre sous les filtres des six écrans « Autour de moi » le lien `mailto:` « Proposer l’application à la mairie de X » ; rien dans le territoire, rien à l’accueil (décision 0080).
+- Hors du territoire (décision 0088) : `POST api/autour` → commune du point par `geo.api.gouv.fr` (`trouverCommune`, comme T24) ; `{commune: {nom, territoire, invitation?: {page, depuis}}}`, `{commune: null}` hors de toute commune, 503 en panne. `suivreHors()` ouvre la fenêtre `#hors-territoire` (« Parlez-en à votre mairie ») depuis les six écrans « Autour de moi », une fois par visite (`sessionStorage`, sans la commune) ; aucun e-mail ; rien dans le territoire, rien à l’accueil (décision 0080).
 - Base : migration `0054_autour_de_moi.sql` (`app.marches_territoire`, `app.services_territoire`, `app.agenda_territoire`, `app.sorties_autour` prennent un point facultatif).
 - Tests : `tests/db/autour.test.js`, `tests/e2e/autour.test.js` (commune du point simulée ; les autres E2E qui demandent une position passent `trouverCommune`, jamais `geo.api.gouv.fr`).
 

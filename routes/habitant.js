@@ -7,7 +7,7 @@ import { creerLimite, limiteHorsContexte } from '../lib/limite.js';
 import { prefixeCommune, demanderEnvoi, RefusFichier } from '../lib/fichiers.js';
 import { contextePublic, creerSignalement, lireCible, lireSignalement, suivre } from '../lib/signalements.js';
 import { communeAuPoint } from '../lib/geo.js';
-import { creerInvitation } from '../lib/invitation.js';
+import { pageProposer } from '../lib/invitation.js';
 import { creerEnvironnement } from '../lib/environnement.js';
 import { etatSite, heureDeParis, ordonner } from '../lib/dechetteries.js';
 import { lireSites } from './dechetteries.js';
@@ -28,7 +28,7 @@ const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu,
 const B64URL = /^[A-Za-z0-9_-]{1,200}={0,2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function routesHabitant(obtenirPool, { stockage = null, clePush = null, envoyerMail = null, limiteSignalements = { max: 10, fenetreMs: 3600_000 }, sourcesEnvironnement = null, sourcesFiche = null, ia = null, limiteMel = { max: 20, fenetreMs: 3600_000 }, trouverCommune = communeAuPoint, invitation = creerInvitation({ sourcesFiche }) } = {}) {
+export function routesHabitant(obtenirPool, { stockage = null, clePush = null, envoyerMail = null, limiteSignalements = { max: 10, fenetreMs: 3600_000 }, sourcesEnvironnement = null, sourcesFiche = null, ia = null, limiteMel = { max: 20, fenetreMs: 3600_000 }, trouverCommune = communeAuPoint } = {}) {
   const router = Router();
   const environnement = sourcesEnvironnement ? creerEnvironnement(sourcesEnvironnement) : null;
   const limite = creerLimite({ nom: 'envois', ...limiteSignalements });
@@ -561,7 +561,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     }
   }));
 
-  // Hors du territoire, inviter à écrire à sa mairie (décisions 0077, 0085) :
+  // Hors du territoire, inviter à en parler à sa mairie (décision 0088) :
   // la commune du point, demandée par le serveur à geo.api.gouv.fr comme pour
   // un signalement ; `invitation` seulement si le territoire ne la connaît pas.
   // Panne : 503, pas d’invitation. Rien n’est enregistré, ni la position ni la
@@ -579,7 +579,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     const { rows: [c] } = await q.query('SELECT nom FROM app.commune_du_point($1)', [point.code_insee]);
     if (c) return { commune: { nom: c.nom, territoire: true } };
     const { rows: [ici] } = await q.query('SELECT nom FROM commune WHERE id = app.commune()');
-    return { commune: { nom: point.nom, territoire: false, invitation: await invitation(point.code_insee, ici?.nom) } };
+    return { commune: { nom: point.nom, territoire: false, invitation: { page: pageProposer(), depuis: ici?.nom ?? null } } };
   }));
 
   // Commune d’un point (décision 0056) : demandée par le serveur à

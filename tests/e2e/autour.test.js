@@ -2,7 +2,7 @@
 // « Autour de moi » sur Déchets range les sites depuis sa position ; Marchés
 // et Services réutilisent la même position sans la redemander (mémoire de la
 // page) ; l’accueil n’affiche plus d’encart « Vous êtes à … » (décision 0080) ;
-// hors du territoire, chaque écran invite à écrire à sa mairie (décision 0085) ;
+// hors du territoire, une fenêtre invite à en parler à sa mairie (décision 0088) ;
 // un rechargement efface la position. Refus ⇒ la mairie, annoncé. Mobile et bureau ; clavier, axe, texte ≥ 12 px, cibles ≥ 24 px ;
 // réseau externe coupé, commune du point simulée (jamais geo.api.gouv.fr).
 import { readFileSync } from 'node:fs';
@@ -29,7 +29,6 @@ const LOIN = { latitude: 46.0, longitude: 1.0 };
 const trouverCommune = async (lat) => (lat < 47 ? { code_insee: '99889', nom: 'Bourg Lointain' }
   : lat > 47.9 ? { code_insee: '99886', nom: 'Bourg Est' } : { code_insee: '99885', nom: 'Bourg Ouest' });
 // Annuaire simulé (décision 0077) : l’adresse de la mairie de Bourg Lointain.
-const sourcesFiche = { ...sourcesHorsLigne, annuaire: async (c) => (c.code_insee === '99889' ? { champs: { email: 'mairie@bourg-lointain.invalid' } } : sourcesHorsLigne.annuaire(c)) };
 
 let pool; let serveur; let navigateur; let base;
 async function nettoyer(c) {
@@ -63,7 +62,7 @@ before(async () => {
                      ($1, 'Déchetterie de l’Est', 'Route de l’Est', 47.96, 1.96, $2, $2, '04-01', '10-01')`, [T, JSON.stringify(TOUS_LES_JOURS)]);
   });
   pool = creerPool(url);
-  serveur = construireApp({ pool, sourcesFiche, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerPush: null, trouverCommune }).listen(0);
+  serveur = construireApp({ pool, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerPush: null, trouverCommune }).listen(0);
   base = `http://localhost:${serveur.address().port}`;
   navigateur = await chromium.launch();
 });
@@ -175,7 +174,7 @@ test('refus de la position ⇒ la mairie, annoncé ; dans le territoire, pas d�
   await sorties.getByText(/^Sorties et événements dans un rayon de 15 km autour de vous/).waitFor();
   await sorties.getByText('Seuls les événements lus pour le territoire s’affichent : loin de lui, la liste peut être incomplète.').waitFor();
   assert.deepEqual(await (await reponse).json(), { commune: { nom: 'Bourg Ouest', territoire: true } });
-  assert.equal(await sorties.locator('.autour-invitation').isVisible(), false, 'dans le territoire : pas d’invitation');
+  assert.equal(await page.locator('#hors-territoire').isVisible(), false, 'dans le territoire : pas d’invitation');
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.body.dataset.ecran);
 
@@ -192,37 +191,54 @@ test('refus de la position ⇒ la mairie, annoncé ; dans le territoire, pas d�
 });
 
 for (const [largeur, nom] of [[390, 'mobile'], [1280, 'bureau']]) {
-  test(`${nom} : hors du territoire, chaque écran « Autour de moi » invite à écrire à sa mairie`, opts, async () => {
-    const contexte = await navigateur.newContext({ viewport: { width: largeur, height: 900 }, geolocation: LOIN, permissions: ['geolocation'] });
-    await couperReseauExterne(contexte);
-    const page = await contexte.newPage();
-    let demandes = 0;
-    page.on('request', (r) => { if (r.url().endsWith('/autour-o/api/autour')) demandes += 1; });
-    for (const id of ['dechets', 'marches', 'sorties', 'services', 'carburants', 'transports']) {
+  test(`${nom} : hors du territoire, une fenêtre invite à en parler à sa mairie, une fois par visite`, opts, async () => {
+    const ECRANS = ['dechets', 'marches', 'sorties', 'services', 'carburants', 'transports'];
+    const autourDeMoi = async (page, id) => {
       await page.goto(`${base}/autour-o/#${id}`);
       const ecran = page.locator(`#${id}`);
       if (id === 'marches') await ecran.getByRole('tab', { name: 'CC Autour de moi' }).click();
-      const invitation = ecran.locator('.autour-invitation');
       const moi = ecran.getByRole('button', { name: 'Autour de moi' });
       await moi.waitFor();
-      assert.equal(await invitation.isVisible(), false, `${id} : rien avant « Autour de moi »`);
+      assert.equal(await page.locator('#hors-territoire').isVisible(), false, `${id} : rien avant « Autour de moi »`);
       await moi.click();
-      const lien = invitation.getByRole('link', { name: 'Proposer l’application à la mairie de Bourg Lointain' });
-      await lien.waitFor();
-      assert.match(await invitation.innerText(), /Bourg Lointain n’a pas encore son application\. Celle-ci est celle de Bourg Ouest\./);
-      const mail = new URL(await lien.getAttribute('href'));
-      assert.equal(mail.protocol, 'mailto:');
-      assert.equal(mail.pathname, 'mairie@bourg-lointain.invalid');
-      assert.equal(mail.searchParams.get('subject'), 'Une application pour Bourg Lointain ?');
-      assert.match(mail.searchParams.get('body'), /l’application de Bourg Ouest[\s\S]*Bourg Lointain pourrait-elle avoir la sienne \? Tout est expliqué ici : https:\/\/mairie-mezieres\.github\.io\/mat-communes\/proposer\.html/);
-      await mesurer(page);
-      await ecran.getByRole('button', { name: id === 'marches' ? 'Tout le territoire' : 'Autour de la mairie' }).click();
-      await invitation.waitFor({ state: 'hidden' });
+      return ecran;
+    };
+    // Chaque écran, dans une visite neuve, ouvre la fenêtre.
+    for (const id of ECRANS) {
+      const contexte = await navigateur.newContext({ viewport: { width: largeur, height: 900 }, geolocation: LOIN, permissions: ['geolocation'] });
+      await couperReseauExterne(contexte);
+      const page = await contexte.newPage();
+      let demandes = 0;
+      page.on('request', (r) => { if (r.url().endsWith('/autour-o/api/autour')) demandes += 1; });
+      const ecran = await autourDeMoi(page, id);
+      const fenetre = page.getByRole('dialog', { name: 'Bienvenue, vous êtes à Bourg Lointain !' });
+      await fenetre.waitFor();
+      if (id === 'dechets') {
+        assert.match(await fenetre.innerText(), /en dehors du territoire de cette application, qui est celle de Bourg Ouest\.[\s\S]*Parlez-en à votre mairie/);
+        const lien = fenetre.getByRole('link', { name: /Comment ça marche/ });
+        assert.equal(await lien.getAttribute('href'), 'https://mairie-mezieres.github.io/mat-communes/proposer.html');
+        assert.equal(await page.locator('a[href^="mailto:"][href*="subject="]').count(), 0, 'plus d’e-mail pré-rempli');
+        await mesurer(page, '#hors-territoire');
+        if (process.env.CAPTURES) await page.screenshot({ path: `${process.env.CAPTURES}/hors-territoire-${nom}.png` });
+        // Échap ferme la fenêtre, pas l’écran ; ensuite plus rien de toute la visite.
+        await page.keyboard.press('Escape');
+        await fenetre.waitFor({ state: 'hidden' });
+        assert.equal(await ecran.isVisible(), true, 'l’écran reste ouvert');
+        await autourDeMoi(page, 'services');
+        await page.getByText(/^Services rangés du plus proche/).waitFor();
+        await page.reload();
+        await autourDeMoi(page, 'sorties');
+        await page.getByText(/^Sorties et événements dans un rayon/).waitFor();
+        await page.waitForTimeout(500);
+        assert.equal(await page.locator('#hors-territoire').isVisible(), false, 'une seule fois par visite');
+        const stocke = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+        assert.ok(!stocke.includes('Lointain'), 'la commune du point n’est pas gardée');
+        assert.equal(demandes, 1, 'déjà montrée : la commune du point n’est plus demandée');
+      } else {
+        await fenetre.getByRole('button', { name: 'Continuer ma visite' }).click();
+        await fenetre.waitFor({ state: 'hidden' });
+      }
+      await contexte.close();
     }
-    assert.equal(demandes, 1, 'la commune du point est demandée une seule fois par position');
-    await page.keyboard.press('Escape');
-    await page.waitForFunction(() => !document.body.dataset.ecran);
-    assert.doesNotMatch(await page.locator('main').innerText(), /n’a pas encore son application/, 'rien à l’accueil (décision 0080)');
-    await contexte.close();
   });
 }

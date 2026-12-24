@@ -89,6 +89,10 @@
   .perso-notifs p { margin: 0; }
   .proposer-notifs { text-align: center; }
   .proposer-notifs .bouton-principal { display: block; width: 100%; min-height: 3.25rem; border: 0; border-radius: 14px; background: var(--principale, #1f4d36); color: var(--sur-principale, #ffffff); font-size: 1.05rem; font-weight: 900; cursor: pointer; }
+  /* Hors du territoire, en parler à sa mairie (décision 0088). */
+  .hors-territoire p { margin: 0 0 6px; }
+  .hors-territoire a { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; font-weight: 800; color: var(--texte-page); }
+  .hors-territoire a[hidden] { display: none; }
   .proposer-notifs .lien-discret { min-height: 2.75rem; border: 0; background: none; color: var(--texte-doux); font-size: 0.82rem; text-decoration: underline; cursor: pointer; }
   .tuile-icone:has(.pastille-non-lues) { position: relative; }
   .pastille-non-lues { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: #b91c1c; color: #ffffff; font-size: 0.75rem; font-weight: 900; line-height: 20px; text-align: center; box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); }
@@ -384,8 +388,6 @@
   .ecran .date { margin: 0 0 6px; font-weight: 800; color: var(--texte-doux); }
   .ecran .publication p, .ecran .bloc-env p, .ecran .fiche-carte p { margin: 0 0 6px; }
   .ecran .source { margin: 0 0 4px; font-size: 0.75rem; font-weight: 900; letter-spacing: 0.04em; color: var(--texte-doux); }
-  /* Hors du territoire, inviter à écrire à sa mairie (décision 0085). */
-  .autour-invitation a { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; font-weight: 800; color: var(--texte-page); }
   /* Agenda : pavé de date (jour, mois) devant chaque événement ; décoratif, la date complète reste écrite. */
   .evenement { display: flex; gap: 14px; align-items: flex-start; }
   .evenement-corps { flex: 1; min-width: 0; }
@@ -977,6 +979,14 @@
 <p id="detail-proposer-notifs">Recevez les actualités de la commune et de l’intercommunalité directement sur votre téléphone. Vous pourrez changer d’avis dans « Personnalisation ».</p>
 <button type="button" class="lien-discret" data-action="plus-tard">Plus tard</button>
 <p role="status" class="aide"></p>
+</div>
+</dialog>
+<dialog id="hors-territoire" class="panneau" aria-labelledby="titre-hors-territoire" aria-describedby="detail-hors-territoire">
+<div class="panneau-entete"><span class="panneau-icone" aria-hidden="true">👋</span><h2 id="titre-hors-territoire">Bienvenue !</h2><button type="button" class="fermer panneau-fermer" aria-label="Fermer">✕</button></div>
+<div class="panneau-corps proposer-notifs hors-territoire">
+<div id="detail-hors-territoire"><p data-role="ou"></p><p><strong>L’application vous plaît ? Parlez-en à votre mairie :</strong> d’autres communes peuvent avoir la leur.</p></div>
+<button type="button" class="bouton-principal" data-action="continuer">Continuer ma visite</button>
+<a target="_blank" rel="noopener" hidden>Comment ça marche, à montrer à votre mairie (nouvel onglet)</a>
 </div>
 </dialog>
 <dialog id="personnalisation" class="panneau" aria-labelledby="titre-personnalisation">

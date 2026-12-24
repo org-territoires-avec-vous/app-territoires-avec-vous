@@ -13,4 +13,4 @@
   - Un appel à l’Annuaire par commune hors territoire et par jour au plus, depuis le serveur ; la position n’y entre pas (seul le code INSEE de la commune).
   - Aucune table, aucun journal : `tests/db/autour.test.js` (invitation, mémoire, panne, lenteur, page hors https) et `tests/e2e/autour.test.js` (bandeau hors territoire, lien `mailto:` décodé, axe, 12 px, 24 px).
   - La page d’arrivée vit dans `mairie-mezieres/mat-communes` : la renommer casse le lien de tous les mails déjà partis.
-- **Remplacé (affichage)** : l’encart est retiré de l’accueil, décision 0080 ; l’invitation revient dans les écrans « Autour de moi », décision 0085.
+- **Remplacé (affichage)** : l’encart est retiré de l’accueil, décision 0080 ; l’invitation revient dans les écrans « Autour de moi », décision 0085. E-mail et lecture de l’Annuaire retirés, décision 0088.
