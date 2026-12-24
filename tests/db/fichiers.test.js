@@ -240,9 +240,8 @@ test('lien externe : pictogramme de la liste, logo de la commune seulement', opt
   assert.equal((await envoyerJson('B', 'PUT', '/api/admin/accueil', lien({ image_media: logo }))).status, 400, 'logo d’une autre commune');
   const r = await envoyerJson('A', 'PUT', '/api/admin/accueil', lien({ image_media: logo }));
   assert.equal(r.status, 200, JSON.stringify(r.corps));
-  assert.equal(r.corps.tuiles[1].image_media, logo);
-  assert.equal((await envoyerJson('A', 'PUT', '/api/admin/accueil', lien({ icone: '🏫' }))).corps.tuiles[1].icone, '🏫');
+  assert.equal(r.corps.tuiles.find((t) => t.url).image_media, logo);
+  assert.equal((await envoyerJson('A', 'PUT', '/api/admin/accueil', lien({ icone: '🏫' }))).corps.tuiles.find((t) => t.url).icone, '🏫');
   const g = await (await fetch(`${base}/api/admin/accueil`, { headers: { 'x-essai': 'A' } })).json();
-  assert.ok(!g.modules.some((m) => ['meteo', 'dechets', 'participer'].includes(m.code)), 'déjà présents ailleurs sur l’accueil');
   assert.ok(g.icones_liens.includes('🏫'));
 });

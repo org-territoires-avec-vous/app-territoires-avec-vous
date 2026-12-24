@@ -805,34 +805,92 @@ CHARGEURS['onglet-apparence'] = async function apparence(p) {
     }, () => recharger(p));
   });
 
-  // Tuiles de l’accueil : visibles, ordre, ajout d’un module ou d’un lien externe.
-  const tuiles = g.tuiles.map((t) => ({ ...t }));
-  const ul = elt('ol', { class: 'lignes tuiles' });
+  // Tuiles de l’accueil, rangées par catégorie comme chez l’habitant (décision
+  // 0087) : une catégorie se déplace en bloc, une tuile dans sa catégorie
+  // seulement ; un lien externe change de catégorie par sa liste.
+  const rang = (code) => g.categories.findIndex((c) => c.code === code);
+  const nomCategorie = (code) => g.categories[rang(code)]?.libelle ?? code;
+  const optionsCategories = g.categories.map((c) => [c.code, c.libelle]);
+  const categories = [];
+  // Une catégorie encore absente se place après celle qui la précède d’ordinaire.
+  const categorie = (code) => {
+    let c = categories.find((x) => x.code === code);
+    if (!c) {
+      c = { code, tuiles: [] };
+      let apres = -1;
+      categories.forEach((x, i) => { if (rang(x.code) < rang(code) && (apres < 0 || rang(x.code) > rang(categories[apres].code))) apres = i; });
+      categories.splice(apres + 1, 0, c);
+    }
+    return c;
+  };
+  for (const t of g.tuiles) {
+    // Au chargement, l’ordre enregistré fait foi : première tuile, première catégorie.
+    if (!categories.some((c) => c.code === t.rubrique)) categories.push({ code: t.rubrique, tuiles: [] });
+    categorie(t.rubrique).tuiles.push({ ...t });
+  }
+  const zoneTuiles = elt('div', { class: 'categories' });
   const enregistrer = bouton('Enregistrer l’accueil', () => agir(st, 'Accueil enregistré.', () => api('accueil', 'PUT', {
-    tuiles: tuiles.map((t) => (t.module ? { module: t.module, visible: t.visible }
-      : { libelle: t.libelle, url: t.url, icone: t.image_media ? null : t.icone ?? null, image_media: t.image_media ?? null, visible: t.visible })),
+    tuiles: categories.flatMap((c) => c.tuiles.map((t) => (t.module ? { module: t.module, visible: t.visible }
+      : { libelle: t.libelle, url: t.url, icone: t.image_media ? null : t.icone ?? null, image_media: t.image_media ?? null, rubrique: c.code, visible: t.visible }))),
   }), () => recharger(p)), { disabled: true });
   // Grisé tant que rien n’a changé (comme les formulaires, décision 0039).
   const modifie = () => { enregistrer.disabled = false; };
-  const dessiner = () => {
-    ul.replaceChildren(...tuiles.map((t, i) => {
-      const id = `tuile-${i}`;
-      const c = elt('input', { id, type: 'checkbox', role: 'switch', checked: t.visible });
-      c.addEventListener('change', () => { t.visible = c.checked; modifie(); });
-      const deplacer = (d) => () => { const j = i + d; [tuiles[i], tuiles[j]] = [tuiles[j], tuiles[i]]; modifie(); dessiner(); ul.querySelectorAll('li')[j].querySelector(`button[data-sens="${d}"]`)?.focus(); };
-      return elt('li', {},
-        elt('label', { class: 'option', for: id }, c, elt('span', { texte: `${t.image_media ? '🖼️' : t.icone ?? ''} ${t.libelle}`.trim() }),
-          t.url ? elt('span', { class: 'meta', texte: ' · lien externe' }) : null),
-        elt('div', { class: 'actions' },
-          bouton('Monter', deplacer(-1), { disabled: i === 0, 'data-sens': -1, 'aria-label': `Monter « ${t.libelle} »` }),
-          bouton('Descendre', deplacer(1), { disabled: i === tuiles.length - 1, 'data-sens': 1, 'aria-label': `Descendre « ${t.libelle} »` }),
-          t.url ? bouton('Retirer', () => { tuiles.splice(i, 1); modifie(); dessiner(); }, { class: 'danger', 'aria-label': `Retirer le lien « ${t.libelle} »` }) : null));
+  // Après un geste : ce qui a bougé est surligné, sa nouvelle place est dite, et
+  // le focus reste sur le même bouton (l’autre sens si l’on est arrivé au bout).
+  const apresGeste = (objet, message, sens) => {
+    modifie();
+    dessiner(objet);
+    const bloc = zoneTuiles.querySelector('.deplacee');
+    const cible = (sens ? [sens, -sens].map((d) => bloc?.querySelector(`button[data-sens="${d}"]:not([disabled])`)).find(Boolean) : null) ?? bloc?.querySelector('select') ?? bloc?.querySelector('button, input');
+    cible?.focus();
+    bloc?.scrollIntoView({ block: 'nearest' });
+    st.textContent = message;
+    effacerPlusTard(st, message);
+  };
+  const fleches = (liste, i, nom, message, textes) => [-1, 1].map((d) => bouton(textes[d], () => {
+    const objet = liste[i];
+    [liste[i], liste[i + d]] = [liste[i + d], liste[i]];
+    apresGeste(objet, message(i + d + 1), d);
+  }, { disabled: !liste[i + d], 'data-sens': d, 'aria-label': `${d < 0 ? 'Monter' : 'Descendre'} ${nom}` }));
+  const retirerTuile = (c, i) => {
+    const [t] = c.tuiles.splice(i, 1);
+    if (!c.tuiles.length) categories.splice(categories.indexOf(c), 1);
+    return t;
+  };
+  const dessiner = (deplacee) => {
+    zoneTuiles.replaceChildren(...categories.map((c, ci) => {
+      const nom = nomCategorie(c.code);
+      const note = elt('p', { class: 'meta', texte: 'Aucune tuile affichée : l’habitant ne voit pas cette catégorie.' });
+      const noter = () => { note.hidden = c.tuiles.some((t) => t.visible); };
+      noter();
+      return elt('section', { class: `categorie${c === deplacee ? ' deplacee' : ''}`, 'aria-labelledby': `categorie-${c.code}` },
+        elt('div', { class: 'categorie-tete' }, elt('h4', { id: `categorie-${c.code}`, texte: nom }),
+          elt('div', { class: 'actions' }, ...fleches(categories, ci, `la catégorie « ${nom} »`,
+            (n) => `Catégorie « ${nom} » : place ${n} sur ${categories.length}.`, { '-1': 'Monter', 1: 'Descendre' }))),
+        note,
+        elt('ol', { class: 'tuiles' }, ...c.tuiles.map((t, i) => {
+          const id = `tuile-${c.code}-${i}`;
+          const coche = elt('input', { id, type: 'checkbox', role: 'switch', checked: t.visible });
+          coche.addEventListener('change', () => { t.visible = coche.checked; noter(); modifie(); });
+          const choix = t.url ? choixListe(`${id}-categorie`, optionsCategories, c.code) : null;
+          choix?.addEventListener('change', () => {
+            const vers = choix.value;
+            retirerTuile(c, i);
+            categorie(vers).tuiles.push(t);
+            apresGeste(t, `« ${t.libelle} » est maintenant dans « ${nomCategorie(vers)} ».`);
+          });
+          return elt('li', { class: t === deplacee ? 'deplacee' : null },
+            elt('div', { class: 'tuile-ligne' },
+              elt('label', { class: 'option', for: id }, coche, elt('span', { texte: `${t.image_media ? '🖼️' : t.icone ?? ''} ${t.libelle}`.trim() })),
+              ...fleches(c.tuiles, i, `« ${t.libelle} »`, (n) => `« ${t.libelle} » : place ${n} sur ${c.tuiles.length} dans « ${nom} ».`, { '-1': '↑', 1: '↓' })),
+            // Se retirent : les liens, et une tuile facultative posée auparavant.
+            t.url || !t.par_defaut ? elt('div', { class: 'tuile-lien' },
+              choix ? elt('label', { for: `${id}-categorie`, texte: 'Catégorie du lien' }) : null, choix,
+              bouton('Retirer', () => { retirerTuile(c, i); modifie(); dessiner(); }, { class: 'danger', 'aria-label': `Retirer « ${t.libelle} »` })) : null);
+        })));
     }));
   };
   dessiner();
-  // Seuls les modules absents de la grille et absents ailleurs sur l’accueil (le serveur filtre).
-  const absents = g.modules.filter((m) => !tuiles.some((t) => t.module === m.code));
-  const ajout = absents.length ? choixListe('tuile-ajout', absents.map((m) => [m.code, m.libelle]), absents[0].code) : null;
 
   // Lien externe : libellé, adresse, pictogramme de la liste ou logo envoyé.
   const pictos = elt('fieldset', { class: 'pictos' }, elt('legend', { texte: 'Pictogramme' }));
@@ -845,6 +903,7 @@ CHARGEURS['onglet-apparence'] = async function apparence(p) {
     elt('p', { class: 'aide', texte: 'Site de l’école, page Facebook, réservation… Il s’ouvre dans une nouvelle fenêtre.' }),
     champ('lien-libelle', 'Libellé de la tuile (40 caractères)', entree('lien-libelle', { maxlength: 40 })),
     champ('lien-url', 'Adresse (https)', entree('lien-url', { type: 'url', maxlength: 500, placeholder: 'https://' })),
+    champ('lien-categorie', 'Catégorie', choixListe('lien-categorie', optionsCategories, 'utiles'), 'Le titre sous lequel la tuile s’affiche sur l’accueil.'),
     pictos,
     champ('lien-logo', 'Ou un logo (remplace le pictogramme)', lienLogo),
     elt('button', { type: 'submit' }, 'Ajouter le lien'));
@@ -860,16 +919,15 @@ CHARGEURS['onglet-apparence'] = async function apparence(p) {
         const { envoyerPhoto } = await import('./compression.js');
         image = (await envoyerPhoto('', lienLogo.files[0], 'identite', null)).id;
       }
-      tuiles.push({ module: null, libelle, url, icone: lien.querySelector('input[name="lien-icone"]:checked')?.value ?? null, image_media: image, visible: true });
-      lien.reset(); modifie(); dessiner();
+      const t = { module: null, libelle, url, icone: lien.querySelector('input[name="lien-icone"]:checked')?.value ?? null, image_media: image, visible: true };
+      categorie(document.getElementById('lien-categorie').value).tuiles.push(t);
+      lien.reset(); modifie(); dessiner(t);
     });
   });
 
   remplir(p, elt('h2', { texte: 'Apparence' }), st, ident,
     elt('h3', { texte: 'Tuiles de l’accueil' }),
-    elt('p', { class: 'aide', texte: 'Cochez les tuiles à afficher et choisissez leur ordre. Les tuiles de base restent dans la liste : décochez-les pour les masquer. La météo, les déchets et la prochaine manifestation sont déjà sur l’accueil (« L’essentiel ») : ils ne se proposent pas en tuile.' }), ul,
-    ajout ? elt('div', { class: 'actions' }, champ('tuile-ajout', 'Ajouter une tuile', ajout),
-      bouton('Ajouter', () => { const m = g.modules.find((x) => x.code === ajout.value); tuiles.push({ module: m.code, libelle: m.libelle, icone: m.icone, visible: true }); ajout.querySelector(`option[value="${m.code}"]`).remove(); modifie(); dessiner(); }, { class: 'secondaire' })) : null,
+    elt('p', { class: 'aide', texte: 'Même ordre que sur l’accueil de l’habitant. « Monter » et « Descendre » déplacent toute une catégorie ; les flèches ↑ ↓ changent l’ordre des tuiles dans leur catégorie. Décochez une tuile pour la masquer.' }), zoneTuiles,
     enregistrer, lien);
   await Promise.all([montrerLogo(), montrerPhoto()]);
 };

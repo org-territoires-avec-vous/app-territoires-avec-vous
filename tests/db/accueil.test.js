@@ -99,7 +99,12 @@ test('la mairie réordonne, masque et ajoute : l’habitant le voit, l’autre c
   assert.match(html, /href="https:\/\/bibliotheque\.essai\.invalid\/" rel="noopener" target="_blank"/);
   // L’admin voit la tuile masquée, l’habitant non.
   const g = await (await admin('A', 'GET')).json();
-  assert.deepEqual(g.tuiles.slice(0, 4).map((t) => [t.libelle, t.visible]), [['Contacter la mairie', true], ['Actualités', true], ['Agenda', false], ['Bibliothèque', true]]);
+  // Grille regroupée par catégorie (décision 0087), dans l’ordre envoyé.
+  const voir = (r) => g.tuiles.filter((t) => t.rubrique === r).map((t) => [t.libelle, t.visible]);
+  assert.deepEqual([...new Set(g.tuiles.map((t) => t.rubrique))].slice(0, 3), ['contacts', 'actualite', 'liens']);
+  assert.deepEqual(voir('contacts')[0], ['Contacter la mairie', true]);
+  assert.deepEqual(voir('actualite').slice(0, 2), [['Actualités', true], ['Agenda', false]]);
+  assert.deepEqual(voir('liens'), [['Bibliothèque', true]]);
   assert.equal(g.tuiles.length, DEFAUT.length + 1);
   const journal = await enSuperAdmin(url, (c) => c.query(`SELECT count(*)::int AS n FROM journal_admin WHERE commune_id = $1 AND action = 'accueil.modifier'`, [A]).then((x) => x.rows[0].n));
   assert.ok(journal >= 1);
@@ -118,13 +123,30 @@ test('tuiles par défaut : toujours dans la grille, jamais proposées à l’ajo
   assert.deepEqual(g.tuiles.slice(0, 2).map((t) => [t.module, t.visible]), [['mairie', true], ['marches', false]], 'une tuile masquée le reste');
   assert.ok(g.tuiles.some((t) => t.module === 'services' && t.visible));
   // Ni les tuiles par défaut, ni les cartes de « L’essentiel » ne se proposent à l’ajout.
-  assert.deepEqual(g.modules.filter((m) => ['services', 'carburants', 'transports', 'marches', 'meteo', 'dechets'].includes(m.code)), []);
+  // (décision 0087 : plus aucun ajout de tuile, seulement des liens externes).
+  assert.equal(g.modules, undefined);
+  assert.ok(g.categories.some((c) => c.code === 'utiles' && c.libelle === 'Liens utiles'));
   // L’enregistrement remet les tuiles par défaut manquantes, la masquée reste masquée.
   assert.equal((await admin('B', 'PUT', { tuiles: [{ module: 'mairie' }, { module: 'marches', visible: false }] })).status, 200);
   const ecrites = await enSuperAdmin(url, (c) => c.query(`SELECT module, visible FROM tuile WHERE commune_id = $1 AND zone = 'accueil'`, [B]).then((x) => x.rows));
   assert.equal(ecrites.length, DEFAUT.length);
   assert.ok(!ecrites.some((t) => ['carburants', 'transports'].includes(t.module)));
   assert.deepEqual(ecrites.filter((t) => !t.visible).map((t) => t.module), ['marches']);
+  await enSuperAdmin(url, (c) => c.query('DELETE FROM tuile WHERE commune_id = $1', [B]));
+});
+
+test('catégories : ordre choisi par la mairie, lien externe dans la sienne', opts, async () => {
+  const lien = { libelle: 'Portail famille', url: 'https://famille.essai.invalid/' };
+  const titres = async () => [...(await (await habitant('/accueil-b/')).text()).matchAll(/<h2 id="rubrique-(\w+)">/g)].map((m) => m[1]);
+  assert.deepEqual(await titres(), ['demarches', 'actualite', 'participer', 'contacts', 'annuaires']);
+  assert.equal((await admin('B', 'PUT', { tuiles: [{ module: 'associations' }, { ...lien, rubrique: 'demarches' }, { module: 'mel' }, { module: 'agenda' }] })).status, 200);
+  assert.deepEqual((await titres()).slice(0, 3), ['annuaires', 'demarches', 'actualite']);
+  assert.deepEqual((await grilleDe('accueil-b')).slice(0, 5), ['Associations', 'Entreprises et services', 'Services du territoire', 'Portail famille', 'MEL']);
+  const g = await (await admin('B', 'GET')).json();
+  assert.equal(g.tuiles.find((t) => t.url).rubrique, 'demarches');
+  assert.equal((await admin('B', 'PUT', { tuiles: [{ ...lien, rubrique: 'inconnue' }] })).status, 400);
+  // La base refuse une catégorie sur une tuile de la plateforme.
+  await assert.rejects(enSuperAdmin(url, (c) => c.query(`UPDATE tuile SET rubrique = 'utiles' WHERE commune_id = $1 AND module = 'mel'`, [B])), /tuile_rubrique_lien/);
   await enSuperAdmin(url, (c) => c.query('DELETE FROM tuile WHERE commune_id = $1', [B]));
 });
 

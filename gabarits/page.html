@@ -103,11 +103,25 @@
   .console .partage { margin-top: 0.75rem; }
   .console a.bouton-facebook { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 1.25rem; border-radius: 0.625rem; background: #1558b0; color: #ffffff; font-weight: 800; text-decoration: none; }
   .console a.bouton-facebook:hover { filter: brightness(1.12); }
-  .console .lignes button, .console .tuiles .actions button, .console .secondaire { background: #ffffff; color: var(--leaf); border: 1.5px solid var(--leaf); }
-  .console .lignes button[disabled], .console .tuiles .actions button[disabled] { border-color: #c9c3b8; }
+  .console .lignes button, .console .categories button, .console .secondaire { background: #ffffff; color: var(--leaf); border: 1.5px solid var(--leaf); }
+  .console .lignes button[disabled], .console .categories button[disabled] { border-color: #c9c3b8; }
   .console .danger { color: var(--red); border-color: var(--red); }
-  .console .tuiles > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.25rem 1rem; }
-  .console .tuiles .actions button { margin-top: 0; }
+  /* Accueil (décision 0087) : une carte par catégorie, une ligne par tuile. */
+  .console .categorie { background: var(--card); border: 1px solid var(--border); border-radius: 0.875rem; box-shadow: var(--shadow); padding: 0.75rem; margin-bottom: 1rem; }
+  .console .categorie.deplacee { outline: 3px solid var(--sage); }
+  .console .categorie-tete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+  .console .categorie h4 { margin: 0; font-size: 1.0625rem; font-weight: 900; color: var(--forest); }
+  .console .categories button { margin-top: 0; }
+  .console #ajout-lien { margin-top: 1.5rem; }
+  .console .categorie .tuiles { list-style: none; margin: 0; padding: 0; }
+  .console .categorie .tuiles > li { padding: 0.25rem 0; border-top: 1px solid var(--border); }
+  .console .categorie .tuiles > li.deplacee { background: var(--mist); border-radius: 0.625rem; }
+  .console .tuile-ligne { display: flex; align-items: center; gap: 0.375rem; }
+  .console .tuile-ligne .option { flex: 1; min-width: 0; }
+  .console .tuile-ligne button { flex: none; width: 2.75rem; padding: 0; }
+  .console .tuile-lien { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.5rem; padding: 0.25rem 0 0.375rem 0.75rem; }
+  .console .tuile-lien label { flex-basis: 100%; margin: 0; }
+  .console .tuile-lien select { flex: 1; width: auto; min-width: 0; }
   .console .cibles { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 1rem; }
   .console .rapport p { margin: 0.25rem 0; }
   /* Vue générale : cartes de chiffres, comme MAT, resserrées ; deux colonnes au bureau. */

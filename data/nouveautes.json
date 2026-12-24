@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.81",
+    "date": "2026-12-24",
+    "points": [
+      "Accueil : votre mairie peut changer l’ordre des catégories, et ranger chaque lien externe dans celle qui lui convient, dont « Liens utiles »."
+    ]
+  },
+  {
     "version": "0.80",
     "date": "2026-12-23",
     "points": [
