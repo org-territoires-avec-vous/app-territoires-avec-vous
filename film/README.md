@@ -218,6 +218,7 @@ pièce). Elles se cumulent avec `+`.
 | `cinema` | bandes noires, bascule 3D et légère rotation dès l’assemblage, ralenti + éclair sur la dernière pièce (la seconde gagnée est reprise sur la scène 2 : au-delà, temps réel = temps interne) |
 | `constellation` | ciel étoilé, réseau reliant chaque commune à ses trois voisines, parcouru d’impulsions |
 | `impact` | mots qui claquent (« 25 communes », « 1 territoire », « 25 reliées »), zoom de choc et tremblement |
+| `generique` | **territoire imaginaire**, pour toute intercommunalité : cellules de Voronoï à graine fixe (même carte à chaque rendu), frontières ondulées, aucun nom, aucun nombre, aucun contour réel. Marche de 8 cellules voisines d’ouest en est ; légendes « Ma commune », « Commune voisine », « Vos communes », « Toutes reliées » ; téléphone « Ma commune » |
 
 ```bash
 node film/rendre-video.js --page=assemblage --format=9x16 --variante=cinema+constellation+impact
@@ -227,5 +228,6 @@ node film/planche.js --page=assemblage --variante=impact 10.4 36
 ```
 
 Les mots d’`impact` ne reprennent que des faits déjà dans le film (25 communes, un
-territoire). Le zoom et le tremblement portent sur `#sol`, jamais sur `#plan`, qui
+territoire). Avec `generique`, plus aucun nombre : « Vos communes », « 1 territoire »,
+« Toutes reliées » — le nombre de communes change d’une intercommunalité à l’autre. Le zoom et le tremblement portent sur `#sol`, jamais sur `#plan`, qui
 tient la bascule 3D et sert à projeter les points de la carte.
