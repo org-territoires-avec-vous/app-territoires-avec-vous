@@ -167,20 +167,38 @@ test('console de la commune : onglets, publication, fiche de la mairie', opts, a
   assert.ok(await accueil.locator('a[href="tel:0102030405"]').count());
 
   // Apparence (décision 0041) : « Enregistrer l’accueil » grisé sans modification,
-  // modules déjà présents ailleurs non proposés, lien externe avec pictogramme.
+  // lien externe avec pictogramme et catégorie, catégories déplaçables.
   await page.getByRole('tab', { name: 'Apparence' }).click();
   const enregistrer = page.getByRole('button', { name: 'Enregistrer l’accueil' });
   await enregistrer.waitFor();
   assert.ok(await enregistrer.isDisabled());
-  const proposes = await page.locator('#tuile-ajout option').allInnerTexts();
-  for (const absent of ['Météo et alertes', 'Déchets', 'Je participe']) assert.ok(!proposes.includes(absent), absent);
-  // Tuiles de base : toujours dans la liste (à masquer), jamais proposées à l’ajout.
-  for (const base of ['Services du territoire', 'Carburants', 'Bus et trains']) assert.ok(!proposes.includes(base), base);
+  // Plus d’« Ajouter une tuile » (décision 0087) : seulement des liens externes.
+  assert.equal(await page.locator('#tuile-ajout').count(), 0);
+  const titres = () => page.locator('.categorie h4').allInnerTexts();
+  assert.deepEqual(await titres(), ['Démarches et services', 'Actualité et calendrier', 'Participez', 'Signalements et contacts', 'Associations et entreprises']);
+  // Une tuile ne sort pas de sa catégorie : la première ne monte pas, la dernière ne descend pas.
+  assert.ok(await page.getByRole('button', { name: 'Monter « Actualités »' }).isDisabled());
+  assert.ok(await page.getByRole('button', { name: 'Descendre « Événements »' }).isDisabled());
+  // Une catégorie se déplace en bloc ; sa place est dite, le focus suit.
+  await page.getByRole('button', { name: 'Monter la catégorie « Associations et entreprises »' }).click();
+  assert.deepEqual((await titres()).slice(3), ['Associations et entreprises', 'Signalements et contacts']);
+  await page.getByText('Catégorie « Associations et entreprises » : place 4 sur 5.').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Monter la catégorie « Associations et entreprises »');
+  await page.getByRole('button', { name: 'Monter « Entreprises et services »' }).click();
+  await page.getByText('« Entreprises et services » : place 1 sur 3').waitFor();
   await mesurer(page);
   await page.getByLabel('Libellé de la tuile').fill('Site de l’école');
   await page.getByLabel('Adresse (https)').fill('https://ecole.essai.invalid/');
   await page.locator('input[name="lien-icone"][value="🏫"]').check();
+  await page.getByLabel('Catégorie', { exact: true }).selectOption({ label: 'Liens utiles' });
   await page.getByRole('button', { name: 'Ajouter le lien' }).click();
+  const choix = page.getByLabel('Catégorie du lien');
+  await choix.waitFor();
+  await choix.selectOption({ label: 'Démarches et services' });
+  await page.getByText('« Site de l’école » est maintenant dans « Démarches et services ».').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.tagName), 'SELECT', 'le focus reste sur la liste');
+  assert.ok(!(await titres()).includes('Liens utiles'), 'une catégorie vidée disparaît');
+  await mesurer(page);
   assert.ok(!(await enregistrer.isDisabled()), 'actif après une modification');
   await enregistrer.click();
   await page.getByText('Accueil enregistré.').waitFor();
@@ -188,6 +206,10 @@ test('console de la commune : onglets, publication, fiche de la mairie', opts, a
   const tuile = accueil.locator('a.tuile[href="https://ecole.essai.invalid/"]');
   assert.match(await tuile.innerText(), /Site de l’école/);
   assert.match(await tuile.locator('.tuile-icone').innerText(), /🏫/);
+  // L’habitant voit le même ordre que la console.
+  assert.deepEqual(await accueil.locator('.rubrique > h2').allTextContents(), await titres());
+  assert.equal(await accueil.locator('.rubrique', { has: tuile }).locator('h2').textContent(), 'Démarches et services');
+  assert.equal(await accueil.locator('[aria-labelledby="rubrique-annuaires"] .tuile-libelle').first().textContent(), 'Entreprises et services');
   await enSuperAdmin(url, (c) => c.query('DELETE FROM tuile WHERE commune_id = $1', [A]));
   await contexte.close();
 });

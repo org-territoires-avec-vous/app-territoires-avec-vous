@@ -1,6 +1,6 @@
 # 0070 — Conseil municipal : trombinoscope des élus et commissions
 
-- **Statut** : accepté (15 décembre 2026, demande du porteur, commissions dès la v1)
+- **Statut** : accepté (tuile facultative supprimée : décision 0087) (15 décembre 2026, demande du porteur, commissions dès la v1)
 - **Contexte** :
   - MAT a un écran « Conseil municipal » (`openConseil` → `buildTrombi`, `js/mat-*.js`) : grille de portraits, badge de fonction, fiche de l’élu avec ses délégations et ses commissions. Les élus y sont **recopiés en dur** dans `ELUS`, photos dans `img/trombi/` (deux fichiers par élu : vignette 360 px et portrait, ADR-0041 de MAT).
   - TAV ne peut rien écrire en dur (règle 3) : la liste est en base, saisie par la mairie.

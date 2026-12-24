@@ -1,6 +1,6 @@
 # 0041 — Photos et vidéo des actualités, logo, liens externes, tuiles déjà présentes
 
-- **Statut** : accepté
+- **Statut** : accepté ; « Ajouter une tuile » supprimé et catégorie des liens par la décision 0087
 - **Contexte** : retours du porteur sur la recette. Une actualité ne pouvait porter qu’une liste de photos sans interface pour l’envoyer, et aucune vidéo (MAT le permet). Le logo de la commune existait dans le modèle (`commune_identite.logo_media`, servi à `/logo`) sans moyen de l’envoyer. « Ajouter une tuile » proposait Météo, Déchets et « Je participe », déjà présents sur l’accueil (cartes « L’essentiel », écrans Idées et Sondages). Un lien externe n’avait ni pictogramme ni logo. « Enregistrer l’accueil » restait actif sans modification.
 - **Décision** :
   - **Photos** : jusqu’à 10 par actualité, compressées dans le navigateur, une description (texte alternatif) par photo. Côté habitant, comme MAT : une photo = une image ; plusieurs = galerie à défilement natif (`scroll-snap`) et barre ◀ « 2 / 5 » ▶ **sous** les photos.

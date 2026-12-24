@@ -28,6 +28,7 @@ import { ROUTES_SUPERVISION } from './supervision.js';
 import { ROUTES_ARRIVEE } from './arrivee.js';
 import { lireRegle } from '../lib/urbanisme.js';
 import { ICONES_LIENS, grille, grilleComplete, lireGrille, modulesParDefaut, remplacerGrille } from '../lib/accueil.js';
+import { P, RUBRIQUES } from '../lib/pages.js';
 import { journaliser } from '../lib/intervention.js';
 import { empreinte, nouveauJeton } from '../lib/session.js';
 import { presenterFiche, validerChamps, CHAMPS, lireSaisie, saisirFiche } from '../lib/preremplissage.js';
@@ -318,19 +319,16 @@ export const ROUTES_ADMIN = [
     roles: ['admin_commune'],
     traiter: async (q, req) => {
       const g = await grilleComplete(q, req.admin.commune_id);
-      // Proposés à l’ajout : ni les modules déjà ailleurs sur l’accueil (météo,
-      // déchets, « Je participe »), ni les tuiles par défaut, toujours dans la grille.
-      const { rows: modules } = await q.query('SELECT code, libelle, icone FROM module WHERE ancre IS NOT NULL AND ajoutable AND NOT par_defaut ORDER BY ordre_defaut NULLS LAST, code');
-      return { ...g, modules, icones_liens: ICONES_LIENS };
+      return { ...g, categories: RUBRIQUES.map((code) => ({ code, libelle: P.rubriques[code] })), icones_liens: ICONES_LIENS };
     },
   },
   {
-    // Réordonner, masquer, ajouter : la liste envoyée, dans l’ordre, remplace la grille.
+    // Réordonner (catégories et tuiles), masquer, ajouter un lien : la liste envoyée, dans l’ordre, remplace la grille.
     methode: 'put', chemin: '/api/admin/accueil',
     roles: ['admin_commune'],
     executer: async (req, { pool }) => withContext(pool, contexteAdmin(req.admin), async (q) => {
-      const { rows } = await q.query('SELECT code FROM module WHERE ancre IS NOT NULL');
-      const g = lireGrille(req.body.tuiles, new Set(rows.map((r) => r.code)), await modulesParDefaut(q));
+      const { rows } = await q.query('SELECT code, rubrique FROM module WHERE ancre IS NOT NULL');
+      const g = lireGrille(req.body.tuiles, new Map(rows.map((r) => [r.code, r.rubrique])), await modulesParDefaut(q));
       if (g.erreur) return { statut: 400, corps: { erreur: g.erreur } };
       // Logo d’un lien : une image publique de la commune (la RLS cache les autres).
       const images = [...new Set(g.tuiles.map((t) => t.image_media).filter(Boolean))];

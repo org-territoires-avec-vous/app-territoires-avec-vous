@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FETES, feteDuJour } from '../public/fete-du-jour.js';
-import { grilleHtml, RUBRIQUES } from '../lib/pages.js';
+import { grilleHtml, RUBRIQUES, P } from '../lib/pages.js';
+import { lireGrille } from '../lib/accueil.js';
 
 test('fête du jour : 12 mois de 31 cases, jours inexistants à null, heure de Paris', () => {
   assert.equal(FETES.length, 12);
@@ -15,16 +16,28 @@ test('fête du jour : 12 mois de 31 cases, jours inexistants à null, heure de P
   for (const f of FETES.flat()) if (f) assert.doesNotMatch(f, /'/, 'apostrophe typographique');
 });
 
-test('grille : tuiles rangées par rubrique dans l’ordre fixe, rubrique vide absente, lien externe dans « Liens utiles »', () => {
+test('grille : rubriques dans l’ordre de leur première tuile, rubrique vide absente, lien externe dans la sienne', () => {
   const tuiles = [
     { libelle: 'Agenda', ancre: 'agenda', rubrique: 'actualite', icone: '📅', sous_titre: 'Manifestations' },
     { libelle: 'Bibliothèque', url: 'https://exemple.invalid/biblio', rubrique: null },
+    { libelle: 'Portail famille', url: 'https://exemple.invalid/famille', rubrique: 'demarches' },
+    { libelle: 'Marchés', ancre: 'marches', rubrique: 'actualite', icone: '🧺' },
     { libelle: 'MEL', ancre: 'mel', rubrique: 'demarches', icone: '💬' },
   ];
   const html = grilleHtml(tuiles, '/c/');
   const titres = [...html.matchAll(/<h2 id="rubrique-(\w+)">/g)].map((m) => m[1]);
-  assert.deepEqual(titres, ['demarches', 'actualite', 'liens']);
-  assert.deepEqual(titres, RUBRIQUES.filter((r) => titres.includes(r)));
+  assert.deepEqual(titres, ['actualite', 'liens', 'demarches']);
+  for (const r of RUBRIQUES) assert.ok(P.rubriques[r], `libellé de ${r}`);
   assert.match(html, /href="\/c\/#agenda"[\s\S]*Manifestations/);
   assert.match(html, /href="https:\/\/exemple\.invalid\/biblio" rel="noopener" target="_blank"/);
+});
+
+test('grille enregistrée : regroupée par catégorie, catégories dans l’ordre de leur première tuile', () => {
+  const modules = new Map([['mel', 'demarches'], ['agenda', 'actualite'], ['marches', 'actualite']]);
+  const lien = (rubrique) => ({ libelle: 'Lien', url: 'https://exemple.invalid/', rubrique });
+  const { tuiles } = lireGrille([{ module: 'agenda' }, lien('demarches'), lien(undefined), { module: 'mel' }], modules, ['marches']);
+  assert.deepEqual(tuiles.map((t) => [t.module, t.rubrique]), [
+    ['agenda', 'actualite'], ['marches', 'actualite'], [null, 'demarches'], ['mel', 'demarches'], [null, 'liens'],
+  ]);
+  assert.match(lireGrille([lien('inconnue')], modules).erreur, /catégorie/);
 });

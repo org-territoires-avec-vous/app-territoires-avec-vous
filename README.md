@@ -128,7 +128,7 @@ Pour qu’un échec **bloque** la fusion, ces trois jobs doivent être déclaré
 ### Accueil et pages obligatoires (T12, décision 0023)
 
 - Accueil par rubriques rendu par le serveur dans la coquille (`lib/accueil.js`, `lib/pages.js`, décision 0033) : par défaut les 12 tuiles de MAT (migrations 0010, 0016 et 0017, décision 0034) et « Services du territoire » (migration 0030, décision 0057), rangés sous leur rubrique ; sinon les tuiles visibles de la commune. Chaque tuile ouvre son écran (`#ancre`).
-- `GET`/`PUT /api/admin/accueil` (mairie) : `{tuiles: [{module, visible} | {libelle, url, visible}]}`, dans l’ordre voulu ; modules connus et sans doublon, tuile externe en `https://`, 18 au plus, au moins une visible. L’habitant voit le changement au rechargement.
+- `GET`/`PUT /api/admin/accueil` (mairie) : `{tuiles: [{module, visible} | {libelle, url, rubrique, visible}]}`, dans l’ordre voulu ; modules connus et sans doublon, tuile externe en `https://` avec sa catégorie (liste `categories` du `GET`, « Réseaux mairie et citoyens » à défaut), 24 au plus, au moins une visible. La grille est regroupée par catégorie, les catégories dans l’ordre de leur première tuile (décision 0087). L’habitant voit le changement au rechargement.
 - Pages obligatoires à l’adresse de chaque commune : `plan-du-site`, `mentions-legales`, `donnees-personnelles`, `accessibilite`, liées par le pied de page de toutes les pages. Textes dans `i18n/fr.json` ; coordonnées lues dans la fiche commune, hébergeur dans `HEBERGEUR_NOM` / `HEBERGEUR_ADRESSE` ; absent = « indisponible ».
 - `tests/e2e/accueil.test.js` : axe-core sans violation, texte ≥ 12 px et cibles ≥ 24 px (seuils de MAT, décision 0045), à 375 et 1280 px.
 
@@ -221,7 +221,7 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 ### Conseil municipal (T32, décision 0070)
 
 - Console de la mairie, onglet « Conseil municipal » : `GET api/admin/conseil` (élus, commissions, rôles, élus du RNE à ajouter), `POST …/conseil/rne/lire` (relit le RNE depuis l’onglet : `{etat: ok|vide|indisponible|non_configuree, detail}`, la liste lue devient la proposition, rien n’est ajouté au conseil), `POST …/conseil/rne`, `POST …/conseil/elus`, `PUT`/`DELETE …/conseil/elus/:id`, `POST …/conseil/commissions`, `PUT`/`DELETE …/conseil/commissions/:id` ; journal `conseil.*`. Photo (usage `conseil`) : portrait + vignette carrée 360 px (`vignetteDepuis`), refusée par la base sans `photo_accord` ; retirée, elle est effacée du stockage.
-- Habitant : `GET api/conseil` (élus ordonnés, commissions par rôle ; ni accord ni source exposés). Écran `#conseil` (grille, fiche `#fiche-elu`), raccourci dans Ma mairie, plan du site ; tuile facultative (module `conseil`).
+- Habitant : `GET api/conseil` (élus ordonnés, commissions par rôle ; ni accord ni source exposés). Écran `#conseil` (grille, fiche `#fiche-elu`), raccourci dans Ma mairie, plan du site ; aucune tuile proposée (décision 0087).
 - Base : migration `0050_conseil_municipal.sql` (`conseil_elu`, `conseil_commission`, `conseil_membre`).
 - Tests : `tests/conseil.test.js`, `tests/db/conseil.test.js`, `tests/e2e/conseil.test.js`.
 
@@ -299,7 +299,7 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 
 - `POST /api/admin/publications` accepte `photos` (≤ 10 images publiques), `video` (média MP4, usage `video`, 50 Mo) et `video_accessible: true` (obligatoire avec une vidéo).
 - L’intercommunalité a les mêmes médias : `POST /api/admin/territoire/fichiers/envoi` et `…/confirmer` (usages `publication` et `video` seulement, clés `t/{siren}/territoire/…`, média sans commune), puis `photos`, `video`, `video_accessible` dans `POST /api/admin/territoire/publications` — médias publics de l’intercommunalité seulement, jamais ceux d’une commune (migration 0053).
-- `PUT /api/admin/accueil` : un lien externe porte `icone` (liste `icones_liens` de `GET /api/admin/accueil`) ou `image_media` (image publique de la commune). Météo, déchets et « Je participe » ne sont pas proposés (`module.ajoutable`). Les tuiles par défaut sont toujours dans la grille (masquables, jamais proposées à l’ajout) : `GET` les montre même absentes, `PUT` remet les manquantes, 24 tuiles au plus (décision 0041, migration 0038).
+- `PUT /api/admin/accueil` : un lien externe porte `icone` (liste `icones_liens` de `GET /api/admin/accueil`) ou `image_media` (image publique de la commune). La console n’ajoute que des liens externes (décision 0087). Les tuiles par défaut sont toujours dans la grille (masquables) : `GET` les montre même absentes, `PUT` remet les manquantes, 24 tuiles au plus (décision 0041, migration 0038).
 - Logo : envoyé en usage `identite`, enregistré par `PUT /api/admin/identite` (`logo_media`).
 
 ### FAQ saisie et lecture du site (décision 0042)

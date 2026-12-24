@@ -233,6 +233,7 @@ CREATE TABLE tuile (                              -- BF-25, BF-26, BF-27
   icone         text,
   url           text CHECK (url IS NULL OR url ~ '^https://'),
   phrase_mel    text,
+  rubrique      text,                              -- catégorie d’un lien externe (décision 0087)
   zone          text NOT NULL CHECK (zone IN ('accueil', 'plus')),
   ordre         smallint NOT NULL,
   visible       boolean NOT NULL DEFAULT true,
