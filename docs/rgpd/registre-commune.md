@@ -19,7 +19,7 @@ Mesures de sécurité communes à toutes les fiches : voir l’annexe 3 du contr
 | Base légale | Mission d’intérêt public (art. 6.1.e) |
 | Personnes concernées | Habitants et usagers qui font un signalement ; personnes éventuellement visibles sur une photo |
 | Données | Catégorie, description (2 000 caractères), photo facultative, lieu (coordonnées), date ; **contact facultatif** ; empreinte du lien de suivi (le lien lui-même n’est pas conservé). Aucun compte |
-| Destinataires | Agents et élus de la mairie habilités ; destinataires désignés par la mairie pour la catégorie (par e-mail) ; l’intercommunalité si la mairie lui transmet le signalement (catégorie, description, photo, lieu, date — **jamais** le contact ni le lien de suivi) |
+| Destinataires | Agents et élus de la mairie habilités ; destinataires désignés par la mairie pour la catégorie (par e-mail, à chaque envoi ou en un résumé quotidien sans le contact) ; l’intercommunalité si la mairie lui transmet le signalement (catégorie, description, photo, lieu, date — **jamais** le contact ni le lien de suivi) |
 | Transferts hors UE | Aucun |
 | Durée de conservation | 1 an après la clôture (résolu ou rejeté), photo comprise — appliquée chaque heure |
 | Remarques | Le formulaire demande de ne pas photographier de personnes ; les photos sont privées (lien temporaire). Une note interne de la mairie n’est jamais envoyée à l’habitant |
@@ -32,7 +32,7 @@ Mesures de sécurité communes à toutes les fiches : voir l’annexe 3 du contr
 | Base légale | Mission d’intérêt public (art. 6.1.e) |
 | Personnes concernées | Habitants qui proposent ou votent |
 | Données | Texte de l’idée (500 caractères), thème, date ; nombre de votes (aucun votant identifié) ; statut et commentaire de la mairie |
-| Destinataires | Mairie ; le public (idées publiées, masquables par la mairie) |
+| Destinataires | Mairie et destinataires qu’elle désigne (par e-mail) ; le public (idées publiées, masquables par la mairie) |
 | Transferts hors UE | Aucun |
 | Durée de conservation | 1 an après la réponse de la mairie (retenue ou non retenue) — appliquée |
 

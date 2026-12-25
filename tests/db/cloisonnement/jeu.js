@@ -120,6 +120,10 @@ export const TABLES = [
     ligne: (k) => ({ id: id(1500, k), territoire_id: t(k), commune_id: c(k), texte: `Idée ${k}`, categorie: 'autre' }),
   },
   {
+    table: 'notification_destinataire', portee: 'commune',
+    ligne: (k) => ({ id: id(1590, k), territoire_id: t(k), commune_id: c(k), email: `agent-${k.toLowerCase()}@essai.invalid` }),
+  },
+  {
     table: 'commune_preference', portee: 'commune',
     ligne: (k) => ({ commune_id: c(k), territoire_id: t(k) }),
   },

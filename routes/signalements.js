@@ -17,11 +17,12 @@ export function lireCategories(liste) {
     const libelle = typeof c.libelle === 'string' ? c.libelle.trim() : '';
     if (!libelle || libelle.length > 60) return { erreur: 'libellé attendu (60 caractères au plus)' };
     if (c.id !== undefined && !UUID.test(String(c.id))) return { erreur: 'identifiant invalide' };
+    // Réglés dans l’onglet Notifications (décision 0090) : non envoyés, ils restent tels quels.
     const dest = c.destinataires ?? [];
     if (!Array.isArray(dest) || dest.length > 10 || !dest.every((e) => typeof e === 'string' && EMAIL.test(e.trim()))) {
       return { erreur: 'destinataires : 10 adresses e-mail au plus' };
     }
-    categories.push({ id: c.id ?? null, libelle, destinataires: dest.map((e) => e.trim().toLowerCase()), actif: c.actif !== false });
+    categories.push({ id: c.id ?? null, libelle, destinataires: c.destinataires === undefined ? null : dest.map((e) => e.trim().toLowerCase()), actif: c.actif !== false });
   }
   return { categories };
 }
@@ -177,14 +178,14 @@ export const ROUTES_SIGNALEMENTS = [
       for (const [i, cat] of c.categories.entries()) {
         if (cat.id) {
           const { rowCount } = await q.query(
-            'UPDATE signalement_categorie SET libelle = $2, destinataires = $3, actif = $4, ordre = $5 WHERE id = $1',
+            'UPDATE signalement_categorie SET libelle = $2, destinataires = coalesce($3::text[], destinataires), actif = $4, ordre = $5 WHERE id = $1',
             [cat.id, cat.libelle, cat.destinataires, cat.actif, i + 1],
           );
           if (!rowCount) return { statut: 404, corps: { erreur: `catégorie inconnue : ${cat.id}` } };
         } else {
           await q.query(
             `INSERT INTO signalement_categorie (territoire_id, commune_id, libelle, destinataires, actif, ordre)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
+             VALUES ($1, $2, $3, coalesce($4::text[], '{}'), $5, $6)`,
             [req.admin.territoire_id, req.admin.commune_id, cat.libelle, cat.destinataires, cat.actif, i + 1],
           );
         }
