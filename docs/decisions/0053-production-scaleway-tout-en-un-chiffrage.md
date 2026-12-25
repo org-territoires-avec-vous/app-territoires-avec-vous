@@ -38,7 +38,7 @@ La plateforme n’envoie un e-mail que dans six cas :
 
 | Cas | Volume |
 | --- | --- |
-| Signalement d’un habitant | un e-mail aux destinataires de la catégorie |
+| Signalement ou idée d’un habitant | un e-mail aux destinataires, ou un résumé par jour et par destinataire s’il y a du nouveau (décision 0090) |
 | Lien de connexion d’un admin | un par connexion |
 | Invitation d’un admin | une par invitation |
 | Correction de MEL | au plus un par jour et par commune, s’il y a des questions à vérifier |

@@ -99,6 +99,20 @@ const onglets = liste ? [...liste.querySelectorAll('[role="tab"]')] : [];
 const charges = new Set();
 const CHARGEURS = {};
 
+// Lien d’un e-mail (#onglet-idees/<id>, décision 0090) : la fiche est amenée à
+// l’écran et dépliée, une fois ; absente de la liste, l’onglet s’ouvre simplement.
+let [, ongletVoulu, ficheVoulue] = /^#(onglet-[a-z-]+)\/([0-9a-f-]{36})$/.exec(location.hash) ?? [];
+function montrerFiche(id) {
+  if (id !== ongletVoulu || !ficheVoulue) return;
+  const li = document.querySelector(`#${id} li[data-id="${ficheVoulue}"]`);
+  ficheVoulue = null;
+  if (!li) return;
+  li.classList.add('visee');
+  const d = li.querySelector('details');
+  if (d) d.open = true;
+  li.scrollIntoView({ block: 'center' });
+  li.querySelector('summary')?.focus({ preventScroll: true });
+}
 function ouvrir(onglet, focus = false) {
   for (const o of onglets) {
     const actif = o === onglet;
@@ -111,7 +125,7 @@ function ouvrir(onglet, focus = false) {
   history.replaceState(null, '', `#${id}`);
   if (!charges.has(id) && CHARGEURS[id]) {
     charges.add(id);
-    CHARGEURS[id](document.getElementById(id)).catch((e) => {
+    CHARGEURS[id](document.getElementById(id)).then(() => montrerFiche(id)).catch((e) => {
       document.getElementById(id).append(elt('p', { role: 'alert', texte: `Chargement impossible : ${e.message}.` }));
     });
   }
@@ -366,7 +380,7 @@ CHARGEURS['onglet-signalements'] = async function signalements(p, filtre = '') {
       agir(st, 'Signalement mis à jour.', () => api(`signalements/${s.id}/evenement`, 'POST', { statut: v('statut'), reponse: v('reponse'), note_interne: v('note') }),
         () => CHARGEURS['onglet-signalements'](p, f.value));
     });
-    ul.append(elt('li', {},
+    ul.append(elt('li', { 'data-id': s.id },
       elt('span', { class: 'titre', texte: `${s.categorie} — ${LIB_SIG[s.statut] ?? s.statut}` }),
       elt('span', { class: 'meta', texte: `${date(s.cree_le)}${s.photo ? ' · avec photo' : ''}${s.position ? ' · position indiquée' : ''}${s.origine ? ` · envoyé depuis l’application de ${s.origine}` : ''}` }),
       s.transmis_le ? elt('span', { class: 'meta', texte: `Transmis le ${date(s.transmis_le)} à ${s.transmis_a}` }) : null,
@@ -379,7 +393,7 @@ CHARGEURS['onglet-signalements'] = async function signalements(p, filtre = '') {
   const { categories } = await api('categories-signalement');
   remplir(p, elt('h2', { texte: 'Signalements' }), st,
     categories.some((c) => c.actif) ? null : elt('p', { class: 'encart', texte: 'Aucune catégorie active : les habitants ne peuvent pas encore signaler. Créez-en au moins une ci-dessous.' }),
-    champ('sig-filtre', 'Afficher', f),
+    quiEstPrevenu(), champ('sig-filtre', 'Afficher', f),
     localises.length ? elt('h3', { texte: 'Carte' }) : null, localises.length ? fond : null,
     elt('h3', { texte: 'Liste' }), d.signalements.length ? ul : vide('Aucun signalement.'),
     formulaireCategories(p, categories, st));
@@ -419,7 +433,7 @@ function formulaireTransmission(s, id, ic, st, recharger) {
   return elt('details', {}, elt('summary', { texte: `Transmettre à ${ic.nom}` }), form);
 }
 
-// Catégories de signalement : libellé, destinataires (e-mail), active ou non.
+// Catégories de signalement : libellé, active ou non (destinataires : onglet Notifications).
 // Une catégorie ne se supprime pas (des signalements la citent) : elle se désactive.
 const CATEGORIES_COURANTES = ['Voirie et trottoirs', 'Éclairage public', 'Propreté et dépôts sauvages', 'Espaces verts', 'Autre'];
 function ligneCategorie(c = {}, i) {
@@ -427,8 +441,6 @@ function ligneCategorie(c = {}, i) {
   return elt('fieldset', { class: 'categorie', 'data-id': c.id ?? null },
     elt('legend', { texte: c.libelle ?? 'Nouvelle catégorie' }),
     champ(`${n}-libelle`, 'Libellé', entree(`${n}-libelle`, { maxlength: 60, value: c.libelle ?? '' })),
-    champ(`${n}-dest`, 'Destinataires (e-mails séparés par des virgules)', entree(`${n}-dest`, { maxlength: 2600, value: (c.destinataires ?? []).join(', '), autocomplete: 'off' }),
-      'Ils reçoivent un e-mail à chaque signalement de cette catégorie.'),
     interrupteur(`${n}-actif`, 'Proposée aux habitants', c.actif !== false));
 }
 function formulaireCategories(p, categories, st) {
@@ -446,9 +458,8 @@ function formulaireCategories(p, categories, st) {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const liste = [...zone.querySelectorAll('fieldset.categorie')].map((f) => {
-      const [libelle, dest, actif] = f.querySelectorAll('input');
-      return { ...(f.dataset.id && { id: f.dataset.id }), libelle: libelle.value, actif: actif.checked,
-        destinataires: dest.value.split(',').map((x) => x.trim()).filter(Boolean) };
+      const [libelle, actif] = f.querySelectorAll('input');
+      return { ...(f.dataset.id && { id: f.dataset.id }), libelle: libelle.value, actif: actif.checked };
     }).filter((c) => c.id || c.libelle.trim());
     agir(st, 'Catégories enregistrées.', () => api('categories-signalement', 'PUT', { categories: liste }), () => CHARGEURS['onglet-signalements'](p));
   });
@@ -467,8 +478,9 @@ const ACTIONS = { 'idee.suite': 'Idée : suite donnée', 'signalement.categories
   'identite.modifier': 'Apparence modifiée', 'accueil.modifier': 'Accueil modifié', 'preferences.modifier': 'Réglages modifiés', 'mel.arbre': 'Arbre de MEL modifié',
   'mel.corriger': 'Réponse de MEL corrigée', 'mel.valider': 'Réponse de MEL validée', 'mel.supprimer': 'Question à MEL supprimée',
   'annuaire.masquer': 'Fiche de l’annuaire masquée', 'annuaire.afficher': 'Fiche de l’annuaire affichée de nouveau', 'annuaire.page': 'Page des associations modifiée',
-  'annuaire.lire': 'Annuaire relu', 'arrivee.faq': 'FAQ d’arrivée', 'arrivee.valider': 'Étape d’arrivée validée', 'arrivee.terminer': 'Arrivée terminée' };
+  'annuaire.lire': 'Annuaire relu', 'notifications.modifier': 'Notifications de la mairie modifiées', 'arrivee.faq': 'FAQ d’arrivée', 'arrivee.valider': 'Étape d’arrivée validée', 'arrivee.terminer': 'Arrivée terminée' };
 const versOnglet = (id, texte) => bouton(texte, () => ouvrir(document.getElementById(`tab-${id}`), true), { class: 'secondaire' });
+const quiEstPrevenu = () => elt('p', { class: 'aide' }, 'Qui reçoit un e-mail, et quand ? ', versOnglet('notifications', 'Régler les notifications'));
 const bloc = (titre, ...contenu) => elt('section', { class: 'bloc' }, elt('h3', { texte: titre }), ...contenu);
 
 // Compacte (porteur, 13 décembre 2026) : chiffres resserrés, blocs sur deux
@@ -615,7 +627,7 @@ CHARGEURS['onglet-idees'] = async function idees(p) {
       agir(st, 'Idée mise à jour.', () => api(`idees/${i.id}`, 'PUT', { statut: v('statut').value || null, commentaire: v('commentaire').value, masquee: v('masquee').checked }),
         () => recharger(p));
     });
-    ul.append(elt('li', {},
+    ul.append(elt('li', { 'data-id': i.id },
       elt('span', { class: 'titre', texte: i.texte }),
       elt('span', { class: 'meta' }, `${CATEGORIES_IDEE[i.categorie] ?? i.categorie} · ${date(i.cree_le)} · 👍 ${i.votes} `,
         elt('span', { class: `badge${i.statut === 'non_retenue' ? ' rouge' : i.statut ? '' : ' orange'}`, texte: LIB_IDEE[i.statut ?? ''] }),
@@ -624,7 +636,62 @@ CHARGEURS['onglet-idees'] = async function idees(p) {
   }
   remplir(p, elt('h2', { texte: 'Boîte à idées' }), st,
     elt('p', { class: 'aide', texte: 'Les idées sont publiées tout de suite dans l’application. Donnez-leur un statut et une réponse ; masquez celles qui ne respectent pas la charte (elles restent ici).' }),
-    idees.length ? ul : vide('Aucune idée déposée pour l’instant.'));
+    quiEstPrevenu(), idees.length ? ul : vide('Aucune idée déposée pour l’instant.'));
+};
+
+// ---------------------------------------------------------------------------
+// Commune — Notifications (décision 0090) : qui reçoit un e-mail pour les
+// signalements et les idées, et à quel rythme. La mairie est toujours là : elle
+// reçoit ce que personne d’autre ne reçoit.
+const RYTHMES = [['immediat', 'À chaque envoi'], ['quotidien', 'Un résumé par jour, s’il y a du nouveau'], ['aucun', 'Aucun e-mail']];
+CHARGEURS['onglet-notifications'] = async function notifications(p) {
+  const d = await api('notifications');
+  const st = etat('notifications-etat');
+  let n = 0;
+  const cases = (titre, options, coches, nom) => elt('fieldset', { class: 'cibles' }, elt('legend', { texte: titre }),
+    ...options.map(([v, l]) => elt('label', { class: 'option' }, elt('input', { type: 'checkbox', name: nom, value: v, checked: coches.includes(v) }), elt('span', { texte: l }))));
+  // Un rythme « Aucun e-mail » n’a rien à cibler : ses cases disparaissent.
+  const accorder = (s, c) => { const maj = () => { c.hidden = s.value === 'aucun'; }; s.addEventListener('change', maj); maj(); };
+  const ligne = (x) => {
+    const i = n++;
+    const sig = choixListe(`notif-sig-${i}`, RYTHMES, x.signalements);
+    const ide = choixListe(`notif-idees-${i}`, RYTHMES, x.idees);
+    const cats = cases('Catégories de signalement', d.categories.map((c) => [c.id, c.actif ? c.libelle : `${c.libelle} (non proposée)`]), x.categories, `notif-cat-${i}`);
+    const themes = cases('Thèmes d’idées', d.themes.map((t) => [t.code, t.libelle]), x.themes, `notif-theme-${i}`);
+    accorder(sig, cats); accorder(ide, themes);
+    const f = elt('fieldset', { class: 'destinataire' }, elt('legend', { texte: x.email || 'Nouveau destinataire' }),
+      champ(`notif-email-${i}`, 'Adresse e-mail', entree(`notif-email-${i}`, { type: 'email', maxlength: 320, value: x.email, autocomplete: 'off', required: true })),
+      champ(`notif-sig-${i}`, 'Signalements', sig), cats, champ(`notif-idees-${i}`, 'Idées', ide), themes,
+      bouton('Retirer ce destinataire', () => { f.remove(); form.dispatchEvent(new Event('change')); ajout.focus(); }, { class: 'secondaire danger', 'aria-label': `Retirer ${x.email || 'ce destinataire'}` }));
+    f.lire = () => ({ email: f.querySelector('input[type="email"]').value.trim(), signalements: sig.value, idees: ide.value,
+      categories: [...cats.querySelectorAll('input:checked')].map((c) => c.value), themes: [...themes.querySelectorAll('input:checked')].map((c) => c.value) });
+    return f;
+  };
+  const zone = elt('div', {}, ...d.destinataires.map(ligne));
+  const mSig = choixListe('notif-mairie-sig', RYTHMES, d.mairie.signalements);
+  const mIdees = choixListe('notif-mairie-idees', RYTHMES, d.mairie.idees);
+  // Nouveau destinataire : tout coché, la mairie décoche ce qui ne le regarde pas.
+  const ajout = bouton('Ajouter un destinataire', () => {
+    zone.append(ligne({ email: '', signalements: 'immediat', idees: 'quotidien', categories: d.categories.map((c) => c.id), themes: d.themes.map((t) => t.code) }));
+    form.dispatchEvent(new Event('change'));
+    zone.lastChild.querySelector('input').focus();
+  }, { class: 'secondaire' });
+  const form = elt('form', { id: 'notifications', novalidate: true },
+    elt('fieldset', {}, elt('legend', { texte: 'Mairie' }),
+      d.mairie.email ? elt('p', { class: 'aide', texte: `${d.mairie.email} reçoit ce que personne d’autre ne reçoit.` })
+        : elt('div', { class: 'encart' }, elt('p', { texte: 'L’adresse e-mail de la mairie n’est pas renseignée : ce qui n’a pas de destinataire ne prévient personne.' }), versOnglet('mairie', 'Ouvrir la fiche mairie')),
+      champ('notif-mairie-sig', 'Signalements', mSig), champ('notif-mairie-idees', 'Idées', mIdees)),
+    elt('h3', { texte: 'Autres destinataires' }),
+    elt('p', { class: 'aide', texte: 'Un élu, un agent technique… Il n’a pas besoin de compte.' }),
+    zone, ajout, elt('div', {}, elt('button', { type: 'submit' }, 'Enregistrer les notifications')));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    agir(st, 'Notifications enregistrées.', () => api('notifications', 'PUT', {
+      mairie: { signalements: mSig.value, idees: mIdees.value }, destinataires: [...zone.children].map((f) => f.lire()),
+    }), () => recharger(p));
+  });
+  remplir(p, elt('h2', { texte: 'Notifications' }), st,
+    elt('p', { class: 'aide', texte: 'Qui reçoit un e-mail quand un habitant signale un problème ou dépose une idée. Le résumé part le matin, avec ce qui est arrivé la veille.' }), form);
 };
 
 // ---------------------------------------------------------------------------
@@ -2137,6 +2204,6 @@ function formulairePlu(st, commune, nom, recharger) {
 // tous les chargeurs doivent être déclarés avant.
 // Ouverture : l’onglet de l’adresse, sinon le premier.
 if (onglets.length) {
-  const demande = onglets.find((o) => `#${o.getAttribute('aria-controls')}` === location.hash);
+  const demande = onglets.find((o) => `#${o.getAttribute('aria-controls')}` === location.hash.split('/')[0]);
   ouvrir(demande ?? onglets[0]);
 }

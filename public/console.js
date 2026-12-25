@@ -61,7 +61,7 @@ const OU = {
   admins: { texte: 'Les administrateurs sont invités par l’intercommunalité (onglet Communes de sa console).' },
   fiche: { onglet: 'mairie', libelle: 'Fiche mairie' },
   faq: { onglet: 'mel', libelle: 'MEL' },
-  signalements: { onglet: 'signalements', libelle: 'Signalements' },
+  signalements: { onglet: 'notifications', libelle: 'Notifications' },
   tuiles: { onglet: 'apparence', libelle: 'Apparence' },
   documents: { texte: 'Les documents officiels arrivent dans une prochaine version : validez si rien n’est à publier.' },
   salles_services: { onglet: 'mairie', libelle: 'Fiche mairie' },

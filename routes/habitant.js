@@ -22,6 +22,7 @@ import { empreinte, lireDemande, mailCode, nouveauCode, nouvelleDemande } from '
 import { secteur } from '../lib/annuaire-sirene.js';
 import { ROLES as ROLES_CONSEIL, presenterConseil } from '../lib/conseil.js';
 import { CATEGORIES as CATEGORIES_IDEE, ICONES as ICONES_IDEE, STATUTS as STATUTS_IDEE, lireIdee } from '../lib/idees.js';
+import { prevenirIdee } from '../lib/notifications.js';
 
 const CHAMPS = `p.id, p.canal, p.type, p.titre, p.corps, p.debut, p.fin, p.lieu, p.publie_le, p.photos, p.video_media, p.jaime,
   p.source_ical IS NOT NULL AS importe`;
@@ -629,14 +630,25 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     idees: (await q.query(`SELECT id, texte, categorie, statut, commentaire, votes, cree_le FROM idee
                             ORDER BY votes DESC, cree_le DESC LIMIT 200`)).rows,
   })));
-  router.post('/api/idees', avecCommune(async (q, req, a) => {
-    const l = lireIdee(req.body);
-    if (l.erreur) return { statut: 400, corps: { erreur: l.erreur } };
-    if (await trop(q, req)) return { statut: 429, corps: { erreur: 'trop d’envois, réessayez plus tard' } };
-    const { rows: [r] } = await q.query('INSERT INTO idee (territoire_id, commune_id, texte, categorie) VALUES ($1, $2, $3, $4) RETURNING id',
-      [a.territoire_id, a.commune_id, l.idee.texte, l.idee.categorie]);
-    return { statut: 201, corps: { id: r.id } };
-  }));
+  router.post('/api/idees', async (req, res, next) => {
+    const a = req.adresse;
+    if (!a?.commune_id) return res.status(404).json({ erreur: 'adresse inconnue' });
+    try {
+      const r = await withContext(obtenirPool(), { role: 'public', territoire: a.territoire_id, commune: a.commune_id }, async (q) => {
+        const l = lireIdee(req.body);
+        if (l.erreur) return { statut: 400, corps: { erreur: l.erreur } };
+        if (await trop(q, req)) return { statut: 429, corps: { erreur: 'trop d’envois, réessayez plus tard' } };
+        const { rows: [i] } = await q.query('INSERT INTO idee (territoire_id, commune_id, texte, categorie) VALUES ($1, $2, $3, $4) RETURNING id',
+          [a.territoire_id, a.commune_id, l.idee.texte, l.idee.categorie]);
+        return { statut: 201, corps: { id: i.id } };
+      });
+      // L’idée est enregistrée : l’e-mail à la mairie part ensuite (décision 0090).
+      if (r.statut === 201) await prevenirIdee(obtenirPool(), a, r.corps.id, envoyerMail);
+      res.status(r.statut).json(r.corps);
+    } catch (e) {
+      next(e);
+    }
+  });
   // « J’aime » (comme MAT) : +1 ou −1 sur une publication du territoire ;
   // l’appareil retient qu’il a aimé (aucun identifiant n’est envoyé).
   router.post('/api/publications/:id/jaime', avecCommune(async (q, req) => {

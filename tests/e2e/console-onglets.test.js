@@ -102,13 +102,36 @@ test('console de la commune : onglets, publication, fiche de la mairie', opts, a
   const page = await contexte.newPage();
   await page.goto(`${base}/gestion-a/admin`);
   const tabs = page.getByRole('tab');
-  // Par ordre d’importance : publier d’abord, le paramétrage à la fin.
-  assert.deepEqual(await tabs.allInnerTexts(), ['Actualités', 'Signalements', 'Idées', 'Vue générale', 'MEL', 'Conseil municipal', 'Marchés', 'Annuaire', 'Bus et trains', 'Fiche mairie', 'Apparence', 'Mise en service', 'Anomalie']);
+  // La vue générale d’abord, le quotidien, puis le paramétrage (décision 0089).
+  assert.deepEqual(await tabs.allInnerTexts(), ['Vue générale', 'Actualités', 'Signalements', 'Idées', 'MEL', 'Conseil municipal', 'Marchés', 'Annuaire', 'Bus et trains', 'Fiche mairie', 'Apparence', 'Notifications', 'Mise en service', 'Anomalie']);
   assert.equal(await page.getByRole('tab', { name: 'Communes' }).count(), 0, 'pas d’onglet du territoire');
-  await page.getByRole('heading', { name: 'Actualités et agenda' }).waitFor();
-  await mesurer(page);
-  await page.getByRole('tab', { name: 'Vue générale' }).click();
+  // Elle s’ouvre seule ; deux groupes, une couleur chacun, doublée du titre (affiché et lu).
   await page.getByRole('heading', { name: 'Vue générale' }).waitFor();
+  const groupes = await page.evaluate(() => [...document.querySelectorAll('.groupe')].map((g) => ({
+    titre: getComputedStyle(g, '::before').content.split(' / ')[0].replaceAll('"', ''),
+    bord: getComputedStyle(g).borderLeftColor, onglets: g.querySelectorAll('[role="tab"]').length,
+    lus: [...g.querySelectorAll('[role="tab"]')].every((o) => document.getElementById(o.getAttribute('aria-describedby'))?.textContent === g.dataset.titre),
+  })));
+  assert.deepEqual(groupes, [
+    { titre: 'Au quotidien', bord: 'rgb(26, 61, 43)', onglets: 5, lus: true },
+    { titre: 'Paramétrage et aide', bord: 'rgb(122, 74, 0)', onglets: 9, lus: true }]);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390, 'rien ne dépasse au téléphone');
+  await mesurer(page);
+  // Bureau : le quotidien sur une ligne, le paramétrage sur deux au plus, alignées ; l’onglet ouvert prend la couleur de son groupe.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('tab', { name: 'Fiche mairie' }).click();
+  assert.equal(await page.getByRole('tab', { name: 'Fiche mairie' }).evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(122, 74, 0)');
+  const rangees = await page.evaluate(() => [...document.querySelectorAll('.groupe')].map((g) => {
+    const debuts = new Map();
+    for (const o of g.querySelectorAll('[role="tab"]')) { const r = o.getBoundingClientRect(); if (!debuts.has(r.top)) debuts.set(r.top, r.left); }
+    return [...debuts.values()];
+  }));
+  assert.equal(rangees[0].length, 1, 'le quotidien tient sur une ligne');
+  assert.ok(rangees[1].length <= 2 && new Set(rangees[1]).size === 1, `paramétrage : lignes alignées (${rangees[1]})`);
+  await mesurer(page);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.getByRole('tab', { name: 'Actualités' }).click();
+  await page.getByRole('heading', { name: 'Actualités et agenda' }).waitFor();
   await mesurer(page);
 
   // Clavier : flèche droite → Signalements.
