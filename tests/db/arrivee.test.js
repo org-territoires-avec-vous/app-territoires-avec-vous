@@ -24,7 +24,7 @@ const ADMINS = {
 let pool; let serveur; let base;
 
 async function nettoyer(c) {
-  for (const t of ['arrivee_etape', 'commune_arrivee', 'faq_entree', 'signalement_categorie', 'commune_fiche', 'commune_identite', 'role_attribution']) {
+  for (const t of ['notification_destinataire', 'arrivee_etape', 'commune_arrivee', 'faq_entree', 'signalement_categorie', 'commune_fiche', 'commune_identite', 'role_attribution']) {
     await c.query(`DELETE FROM ${t} WHERE territoire_id = $1`, [T]);
   }
   await c.query('DELETE FROM domaine WHERE territoire_id = $1', [T]);
@@ -87,7 +87,7 @@ test('parcours : refus tant qu’il manque, reprise, puis « active »', opts, a
   });
   for (const etape of ['identite', 'adresse', 'admins']) assert.equal((await valider('a', etape)).statut, 200, etape);
   assert.deepEqual(await valider('a', 'fiche'), { statut: 409, corps: { erreur: 'des champs de la fiche restent « à vérifier »' } });
-  assert.deepEqual(await valider('a', 'signalements'), { statut: 409, corps: { erreur: '1 catégorie(s) sans destinataire' } });
+  assert.deepEqual(await valider('a', 'signalements'), { statut: 409, corps: { erreur: 'aucun e-mail ne part pour : Voirie (ajoutez un destinataire, ou l’e-mail de la mairie dans sa fiche)' } });
 
   // Reprise : ce qui est fait reste fait, la prochaine étape est la première à faire.
   e = (await appel('a', 'api/admin/arrivee')).corps;
@@ -96,7 +96,12 @@ test('parcours : refus tant qu’il manque, reprise, puis « active »', opts, a
   assert.equal(e.etapes.find((x) => x.code === 'fiche').manque, 'des champs de la fiche restent « à vérifier »');
 
   assert.equal((await appel('a', 'api/admin/fiche/valider', 'POST', { champs: ['telephone'] })).statut, 200);
-  await enSuperAdmin(url, (c) => c.query(`UPDATE signalement_categorie SET destinataires = '{voirie@arrivee.essai.invalid}' WHERE commune_id = $1`, [A]));
+  // La mairie reçoit à défaut : son adresse suffit, sauf si elle a choisi « aucun e-mail ».
+  await enSuperAdmin(url, (c) => c.query(`UPDATE commune_fiche SET email = 'mairie@arrivee.essai.invalid' WHERE commune_id = $1`, [A]));
+  const rythme = (signalements) => appel('a', 'api/admin/notifications', 'PUT', { mairie: { signalements, idees: 'quotidien' }, destinataires: [] });
+  assert.equal((await rythme('aucun')).statut, 200);
+  assert.equal((await valider('a', 'signalements')).statut, 409);
+  assert.equal((await rythme('quotidien')).statut, 200);
   for (const etape of ['fiche', 'signalements']) assert.equal((await valider('a', etape)).statut, 200, etape);
 
   // FAQ de l’arrivée : remplacée en bloc, 10 au plus ; une étape facultative se valide sur déclaration.

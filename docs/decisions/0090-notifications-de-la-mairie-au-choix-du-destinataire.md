@@ -12,5 +12,5 @@
   - les catégories d’un destinataire restent dans `signalement_categorie.destinataires` (source unique, déjà lue par l’arrivée d’une commune) ; rythmes et thèmes sont dans `notification_destinataire` (migration 0066). `PUT categories-signalement` sans `destinataires` les laisse tels quels ;
   - une seule instance envoie un résumé (dates avancées dans la transaction qui lit) ; si l’envoi échoue, elles reviennent en arrière et l’heure suivante réessaie ;
   - pas de notification sur téléphone pour les élus : l’e-mail atteint aussi un agent sans compte ;
-  - l’étape d’arrivée « signalements » demande toujours un destinataire par catégorie ;
+  - l’étape d’arrivée « signalements » suit la même répartition : une catégorie sans destinataire est admise si la mairie la reçoit (adresse dans sa fiche, rythme autre que « aucun ») ;
   - tests : `tests/db/notifications.test.js`, `tests/e2e/notifications-mairie.test.js`.
