@@ -260,7 +260,7 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 
 - Mairie (`admin_commune`) : `GET /api/admin/arrivee` (étapes, ce qui manque, prochaine étape, calendrier), `POST /api/admin/arrivee/valider` `{etape}` (409 si la condition d’une étape obligatoire manque), `PUT /api/admin/arrivee/lancement` `{date: "AAAA-MM-JJ" | null}`, `GET`/`PUT /api/admin/arrivee/faq` `{entrees: [{question, reponse}]}` (10 au plus), `POST /api/admin/arrivee/terminer` (commune « active »), `GET /api/admin/arrivee/kit` (adresse, QR code SVG, affiche HTML, article).
 - Territoire : `GET /api/admin/territoire/communes/:id/arrivee` (lecture).
-- Étapes obligatoires : identité, adresse, 2 admins, fiche sans champ « à vérifier », catégories de signalement avec destinataires. Console : section « Arrivée de la commune » de `/admin`.
+- Étapes obligatoires : identité, adresse, 2 admins, fiche sans champ « à vérifier », catégories de signalement toutes reçues par quelqu’un (un destinataire, ou la mairie à défaut). Console : section « Arrivée de la commune » de `/admin`.
 
 ### L’essentiel de l’accueil, repris de MAT (décision 0031)
 
