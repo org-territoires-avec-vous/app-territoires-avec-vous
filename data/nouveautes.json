@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.85",
+    "date": "2026-12-25",
+    "points": [
+      "Bus et trains : les messages d’info trafic s’affichent proprement, sans balises techniques."
+    ]
+  },
+  {
     "version": "0.84",
     "date": "2026-12-25",
     "points": [

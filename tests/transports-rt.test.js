@@ -73,6 +73,15 @@ test('alertes : gardées si elles touchent une ligne, un arrêt ou un trajet de 
   assert.equal(r.alertes[2].url, null, 'un lien non https n’est pas gardé');
 });
 
+test('alertes : le HTML des flux devient du texte, un paragraphe par ligne', () => {
+  const lire = (a) => { const { entete, description } = lireFlux(flux([['x', alerte({ quai: 'Q', ...a })]])).alertes[0]; return [entete, description]; };
+  assert.deepEqual(lire({ entete: 'Gare :modification des conditions de vente', description: '<p>Gare</p><p>Guichets fermés toute la journée.&nbsp;Vente aux bornes.</p>' }),
+    ['Gare : modification des conditions de vente', 'Gare\nGuichets fermés toute la journée. Vente aux bornes.']);
+  assert.deepEqual(lire({ entete: '&lt;b&gt;Travaux&lt;/b&gt;', description: 'Retard < 5 min<br/>Voir <a href="https://essai.invalid">le site</a> à 10:30' }),
+    ['Travaux', 'Retard < 5 min\nVoir le site à 10:30']);
+  assert.deepEqual(lire({ entete: 'Titre', description: '<p> </p>' }), ['Titre', null]);
+});
+
 test('période d’une alerte : en cours, sinon la prochaine ; toutes passées = plus d’actualité', () => {
   const m = new Date('2026-12-14T10:00:00Z');
   assert.deepEqual(periode([], m), { debut: null, fin: null });
