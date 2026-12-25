@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.83",
+    "date": "2026-12-25",
+    "points": [
+      "Espace élus : la vue générale s’ouvre en premier, et les onglets sont rangés en deux couleurs, « Au quotidien » et « Paramétrage et aide »."
+    ]
+  },
+  {
     "version": "0.82",
     "date": "2026-12-24",
     "points": [

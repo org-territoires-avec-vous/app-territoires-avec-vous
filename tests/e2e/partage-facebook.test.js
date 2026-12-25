@@ -67,7 +67,7 @@ test('console : partage proposé après publication et sur chaque publication en
   const contexte = await navigateur.newContext({ viewport: { width: 390, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
   await couperReseauExterne(contexte);
   const page = await contexte.newPage();
-  await page.goto(`${base}/facebook-a/admin`);
+  await page.goto(`${base}/facebook-a/admin#onglet-actualites`);
   const ligne = (titre) => page.locator('#onglet-actualites .lignes > li', { hasText: titre });
   const lien = ligne('Fête du village').getByRole('link', { name: /Partager sur Facebook/ });
   await lien.waitFor();

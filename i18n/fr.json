@@ -43,6 +43,7 @@
       "admin_territoire": "Vous administrez l’intercommunalité : communes, actualités du territoire, déchetteries. La fiche, les actualités et l’accueil d’une commune relèvent de son administrateur : pour les gérer vous-même, invitez votre adresse comme administrateur de la commune (onglet « Communes ») ; sa console apparaîtra dans « Vos consoles ».",
       "super_admin": "Vous administrez la plateforme : anomalies remontées par les admins, supervision, territoires."
     },
+    "onglets_groupes": { "quotidien": "Au quotidien", "parametrage": "Paramétrage et aide" },
     "onglets": {
       "titre": "Rubriques de la console",
       "tableau": "Vue générale", "territoire-tableau": "Vue générale", "plateforme-tableau": "Vue générale", "actualites": "Actualités", "signalements": "Signalements", "idees": "Idées", "mairie": "Fiche mairie", "apparence": "Apparence", "mel": "MEL",

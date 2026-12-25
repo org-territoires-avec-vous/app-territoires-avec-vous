@@ -55,6 +55,21 @@
   [role="tab"]:hover { color: var(--forest); filter: none; background: #f7f5f0; }
   [role="tab"][aria-selected="true"] { color: var(--forest); border-bottom-color: var(--forest); }
   [role="tab"][data-icone]::before { content: attr(data-icone) "\00a0" / ""; }
+  /* Console d’une commune (décision 0089) : le quotidien en vert, le paramétrage
+     en ocre ; la couleur est toujours doublée du titre du groupe. */
+  [role="tablist"]:has(.groupe) { display: block; overflow: visible; padding: 0; }
+  .groupe { --groupe: var(--forest); --groupe-fond: #e9f5ec; display: flex; flex-wrap: wrap; align-items: center; padding: 0 1rem; background: var(--groupe-fond); border-left: 6px solid var(--groupe); }
+  [data-groupe="parametrage"] { --groupe: #7a4a00; --groupe-fond: #fdf3e0; }
+  .groupe::before { content: attr(data-titre) / ""; flex: 0 0 7.5rem; color: var(--groupe); font-size: 0.875rem; font-weight: 900; line-height: 1.2; }
+  .groupe [role="tab"] { color: #3f4f45; padding: 0.625rem 0.5rem; font-size: 0.9375rem; }
+  .groupe [role="tab"]:hover { color: var(--groupe); background: #ffffff; }
+  .groupe [role="tab"][aria-selected="true"] { color: #ffffff; background: var(--groupe); border-bottom-color: var(--groupe); }
+  [role="tabpanel"][data-groupe="parametrage"] > h2 { color: #7a4a00; }
+  @media (max-width: 59.99rem) {
+    [role="tablist"]:has(.groupe) { position: static; }
+    .groupe { padding: 0.5rem 0.75rem; }
+    .groupe::before { flex-basis: 100%; }
+  }
   [role="tabpanel"] { padding: 0.5rem 0 2rem; }
   [role="tabpanel"] > h2 { margin-top: 1.25rem; }
   [role="tabpanel"] h3 { font-size: 1rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 1.75rem 0 0.75rem; }

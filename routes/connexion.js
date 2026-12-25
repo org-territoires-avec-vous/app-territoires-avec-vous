@@ -32,13 +32,19 @@ const M = JSON.parse(readFileSync(join(RACINE, 'i18n', 'fr.json'), 'utf8')).conn
 const SCRIPT_CONSOLE = readFileSync(join(RACINE, 'public', 'console.js'));
 const SCRIPT_GESTION = readFileSync(join(RACINE, 'public', 'gestion.js'));
 const ONGLETS = {
-  // Par ordre d’importance (porteur, 19 décembre 2026 : des élus qui y viennent
-  // souvent pour publier) : le quotidien d’abord, le paramétrage — fait une
-  // fois — à la fin (« Mise en service » est ajoutée après).
-  admin_commune: ['actualites', 'signalements', 'idees', 'tableau', 'mel', 'conseil', 'marches', 'annuaire', 'transports', 'mairie', 'apparence'].map((id) => [id, M.onglets[id]]),
+  // La Vue générale d’abord, puis le quotidien, puis le paramétrage — fait une
+  // fois — (porteur, 25 décembre 2026 ; décision 0089). « Mise en service » et
+  // « Anomalie » sont ajoutées à la fin.
+  admin_commune: ['tableau', 'actualites', 'signalements', 'idees', 'mel', 'conseil', 'marches', 'annuaire', 'transports', 'mairie', 'apparence'].map((id) => [id, M.onglets[id]]),
   admin_territoire: ['territoire-actualites', 'territoire-tableau', 'services', 'sorties', 'territoire-mel', 'carburants', 'dechetteries', 'communes'].map((id) => [id, M.onglets[id]]),
   super_admin: ['plateforme-tableau', 'anomalies', 'supervision', 'territoires', 'mairies', 'plu'].map((id) => [id, M.onglets[id]]),
 };
+
+// Console d’une commune : deux groupes d’onglets, une couleur chacun, toujours
+// doublée de son titre (décision 0089). Tout onglet absent du 1ᵉʳ groupe est du
+// paramétrage. Les autres consoles gardent une seule rangée.
+const QUOTIDIEN = new Set(['tableau', 'actualites', 'signalements', 'idees', 'mel']);
+const groupeDe = (role, id) => (role === 'admin_commune' ? (QUOTIDIEN.has(id) ? 'quotidien' : 'parametrage') : null);
 
 // Icônes des onglets, comme l’administration de MAT (décoratives : CSS, texte de remplacement vide).
 const ICONES = {
@@ -238,8 +244,22 @@ ${formulaireCode(a.base, demande)}`);
       // pas même depuis la console d’une commune (décision 0071).
       ...(a.role === 'super_admin' || a.controle ? [] : [['anomalie', M.onglets.anomalie, formulaireAnomalie(a)]]),
     ];
-    const onglets = liste.map(([id, libelle], i) => `<button type="button" role="tab" id="tab-${id}" aria-controls="onglet-${id}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ''}${ICONES[id] ? ` data-icone="${ICONES[id]}"` : ''}>${echapper(libelle)}</button>`).join('');
-    const panneaux = liste.map(([id, , contenu], i) => `<section id="onglet-${id}" role="tabpanel" aria-labelledby="tab-${id}"${i ? ' hidden' : ''}>${contenu ?? `<p>${echapper(M.chargement)}</p>`}</section>`).join('\n');
+    const bouton = ([id, libelle], i) => {
+      const g = groupeDe(a.role, id);
+      return `<button type="button" role="tab" id="tab-${id}" aria-controls="onglet-${id}" aria-selected="${i === 0}"${g ? ` aria-describedby="groupe-${g}"` : ''}${i ? ' tabindex="-1"' : ''}${ICONES[id] ? ` data-icone="${ICONES[id]}"` : ''}>${echapper(libelle)}</button>`;
+    };
+    const boutons = liste.map((o, i) => ({ g: groupeDe(a.role, o[0]), html: bouton(o, i) }));
+    // Le titre d’un groupe est affiché par le CSS (un « tablist » ne contient que
+    // des onglets) et lu avec chaque onglet par aria-describedby.
+    const groupes = [...new Set(boutons.map((b) => b.g))].filter(Boolean);
+    const onglets = groupes.length
+      ? groupes.map((g) => `<div role="presentation" class="groupe" data-groupe="${g}" data-titre="${echapper(M.onglets_groupes[g])}">${boutons.filter((b) => b.g === g).map((b) => b.html).join('')}</div>`).join('')
+      : boutons.map((b) => b.html).join('');
+    const descriptions = groupes.map((g) => `<span id="groupe-${g}" hidden>${echapper(M.onglets_groupes[g])}</span>`).join('');
+    const panneaux = liste.map(([id, , contenu], i) => {
+      const g = groupeDe(a.role, id);
+      return `<section id="onglet-${id}" role="tabpanel" aria-labelledby="tab-${id}"${g ? ` data-groupe="${g}"` : ''}${i ? ' hidden' : ''}>${contenu ?? `<p>${echapper(M.chargement)}</p>`}</section>`;
+    }).join('\n');
     page(res, 200, M.console_titre, `<div class="console">
 <div class="barre"><p class="role">${echapper(M.roles[a.role] ?? a.role)}</p>
 <div class="actions"><a href="${echapper(base)}">${echapper(M.voir_application)}</a>
@@ -247,7 +267,7 @@ ${formulaireCode(a.base, demande)}`);
 ${a.controle ? `<p class="controle" role="note">${echapper(M.controle_aide)}</p>`
     : M.roles_aide[a.role] ? `<p class="aide">${echapper(M.roles_aide[a.role])}</p>` : ''}
 ${mesConsoles}</div>
-<div role="tablist" aria-label="${echapper(M.onglets.titre)}">${onglets}</div>
+<div role="tablist" aria-label="${echapper(M.onglets.titre)}">${onglets}</div>${descriptions}
 ${panneaux}
 </div>
 <script type="module" src="gestion.js"></script>`);
