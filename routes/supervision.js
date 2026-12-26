@@ -3,6 +3,7 @@ import { withContext, avantContexte } from '../db/contexte.js';
 import { contexteAdmin } from '../lib/acces.js';
 import { prefixeCommune, verifierEnvoi, RefusFichier } from '../lib/fichiers.js';
 import { rapport, texteRapport } from '../lib/supervision.js';
+import { textesMesures } from '../lib/mesures.js';
 import { vueGenerale } from '../lib/vue-generale.js';
 
 const TYPES = { bug: 'Bug', amelioration: 'Demande d’amélioration' };
@@ -99,6 +100,6 @@ export const ROUTES_SUPERVISION = [
     // Le contenu du mail quotidien, à la demande.
     methode: 'get', chemin: '/api/admin/plateforme/supervision',
     roles: ['super_admin'],
-    executer: async (_req, { pool }) => { const r = await rapport(pool); return { statut: 200, corps: { ...r, texte: texteRapport(r) } }; },
+    executer: async (_req, { pool }) => { const r = await rapport(pool); return { statut: 200, corps: { ...r, textes: textesMesures(r.mesures), texte: texteRapport(r) } }; },
   },
 ];

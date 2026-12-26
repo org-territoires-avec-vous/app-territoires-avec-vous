@@ -335,6 +335,13 @@ test('console du super-admin : anomalies, supervision, territoires, pas d’ongl
   // Budget de l’IA : sans configuration Mistral (cas des tests), MEL n’appelle pas l’IA, et l’écran le dit.
   await page.locator('#onglet-supervision').getByRole('heading', { name: 'Budget de l’IA' }).waitFor();
   await page.locator('#onglet-supervision').getByText('L’IA n’est pas configurée').waitFor();
+  // Mesures techniques (décision 0092) : cinq lignes, les tables de la base, lisibles aussi sur téléphone.
+  assert.equal(await page.locator('#mesures-techniques li').count(), 5);
+  await page.getByRole('table', { name: 'Plus grosses tables de la base (index compris)' }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await mesurer(page);
   await page.getByRole('tab', { name: 'Territoires' }).click();
   await page.locator('#onglet-territoires').getByText('Territoire fictif onglets').waitFor();
   await mesurer(page);

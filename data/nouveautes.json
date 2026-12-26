@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.90",
+    "date": "2026-12-26",
+    "points": [
+      "Administration de la plateforme : l’onglet « Supervision » montre la place occupée par les fichiers et la base, la mémoire du serveur et la dernière sauvegarde."
+    ]
+  },
+  {
     "version": "0.89",
     "date": "2026-12-26",
     "points": [

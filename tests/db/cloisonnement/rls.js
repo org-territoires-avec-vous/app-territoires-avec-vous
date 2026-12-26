@@ -18,6 +18,8 @@ export const EXEMPTEES = new Map([
   ['tache_execution', 'journal des tâches planifiées, sans donnée communale'],
   ['referentiel_cache', 'réponses des API publiques (geo.api, Annuaire…)'],
   ['mel_consommation', 'coût de l’IA par mois, toute la plateforme ; lu par le super-admin seul (politique super_lire, décision 0050)'],
+  ['releve_technique', 'taille de la base et des fichiers, un relevé par jour pour la plateforme ; super-admin seul (décision 0092)'],
+  ['sauvegarde', 'date des sauvegardes vérifiées de toute la base ; notées par le propriétaire, lues par le super-admin seul (décision 0092)'],
   ['carburant_station', 'stations du flux public des carburants, communes à toute la plateforme ; écrites par la tâche seule (décision 0058)'],
   ['carburant_prix', 'prix du flux public des carburants, par station et par carburant ; écrits par la tâche seule (décision 0058)'],
   ['carburant_flux', 'état de la lecture du flux des carburants, une ligne pour la plateforme (décision 0058)'],

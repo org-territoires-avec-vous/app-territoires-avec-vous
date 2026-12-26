@@ -2072,7 +2072,28 @@ CHARGEURS['onglet-supervision'] = async function supervision(p) {
     elt('tbody', {}, ...ia.mois.map((m) => elt('tr', {},
       elt('th', { scope: 'row', texte: mois(m.mois) }), elt('td', { texte: nb(m.appels) }), elt('td', { texte: nb(m.jetons_entree) }),
       elt('td', { texte: nb(m.jetons_sortie) }), elt('td', { texte: euros(m.cout_eur) })))));
-  remplir(p, elt('h2', { texte: 'Supervision' }),
+  // Mesures techniques (décision 0092). Les phrases viennent du serveur : les mêmes que dans le mail.
+  const m = r.mesures;
+  const enMo = (o) => `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(o / 1024 / 1024)} Mo`;
+  const jourFr = (j) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${j}T00:00:00Z`));
+  const technique = [
+    elt('h3', { texte: 'Mesures techniques' }),
+    elt('ul', { class: 'lignes', id: 'mesures-techniques' }, ...[
+      ['Base de données', `${enMo(r.base.taille_mo * 1024 * 1024)}${r.base.limite_mo === null ? ' (limite non configurée)' : ` sur ${nb(r.base.limite_mo)} Mo (${Math.round(r.base.part * 100)} %)`}`],
+      ['Photos, vidéos et documents', r.textes.fichiers],
+      ['Mémoire du serveur (cette instance)', r.textes.memoire],
+      ['Dernière sauvegarde vérifiée', r.textes.sauvegarde],
+      ['Tendance', r.textes.tendance],
+    ].map(([titre, valeur]) => elt('li', {}, elt('span', { class: 'titre', texte: titre }), elt('span', { class: 'meta', texte: valeur })))),
+    m.fichiers.par_commune.length
+      ? tableauDetail('Fichiers par commune', [['Commune ou territoire', (l) => l.nom], ['Fichiers', (l) => nb(l.nombre)], ['Taille', (l) => enMo(l.octets)]], m.fichiers.par_commune)
+      : vide('Aucun fichier envoyé pour l’instant.'),
+    tableauDetail('Plus grosses tables de la base (index compris)', [['Table', (l) => l.nom], ['Taille', (l) => enMo(l.octets)]], m.tables),
+    m.releves.length
+      ? tableauDetail('Relevé quotidien, 30 derniers jours', [['Jour', (l) => jourFr(l.jour)], ['Base', (l) => enMo(l.base)], ['Fichiers', (l) => enMo(l.fichiers)], ['Nombre de fichiers', (l) => nb(l.nombre)]], [...m.releves].reverse())
+      : vide('Premier relevé quotidien à venir.'),
+  ];
+  remplir(p, elt('h2', { texte: 'Supervision' }), ...technique,
     elt('h3', { texte: 'Budget de l’IA' }),
     elt('p', { texte: !ia.ia_configuree || budget === null
       ? 'L’IA n’est pas configurée (clé, modèle, budget et prix Mistral requis) : MEL répond avec la FAQ et l’arbre seulement.'
