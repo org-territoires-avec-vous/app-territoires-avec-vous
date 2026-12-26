@@ -644,6 +644,7 @@ async function objetsTrouves() {
   zone.replaceChildren(titre, contact, ...(r.objets.length
     ? r.objets.map((o) => el('article', { class: 'publication objet-trouve' },
       el('h3', { texte: o.nom }),
+      ...(o.photo ? [el('img', { src: o.photo, alt: `Photo : ${o.nom}`, loading: 'lazy' })] : []),
       el('p', { class: 'date', texte: `Trouvé le ${dateLongue(`${o.trouve_le}T12:00:00Z`)}` }),
       ...(o.lieu ? [el('p', { texte: `Lieu : ${o.lieu}` })] : [])))
     : [el('div', { class: 'etat-vide' }, el('p', { texte: 'Aucun objet trouvé n’est signalé par la mairie en ce moment.' }))]));

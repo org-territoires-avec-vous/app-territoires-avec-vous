@@ -16,9 +16,14 @@ const T = uid(3701); const A = uid(3711); const B = uid(3712); const U = uid(379
 const HOTE = 'objets.essai.invalid';
 const ADMINS = Object.fromEntries([['A', A], ['B', B]].map(([k, c]) => [k, { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: c }]));
 let pool; let serveur; let port;
+const effaces = [];
+const stockage = { urlPublique: (cle) => `https://s3.essai.invalid/${cle}`, supprimer: async (cle) => { effaces.push(cle); } };
+const P = { une: uid(3751), deux: uid(3752), logo: uid(3753), deB: uid(3754) };
+const cle = (k) => `t/999003701/c/${k === 'deB' ? '99372' : '99371'}/${k === 'logo' ? 'identite' : 'objet'}/${P[k]}.jpg`;
 
 const nettoyer = async (c) => {
   await c.query('DELETE FROM objet_trouve WHERE territoire_id = $1', [T]);
+  await c.query('DELETE FROM media WHERE territoire_id = $1', [T]);
   await c.query('DELETE FROM domaine WHERE territoire_id = $1', [T]);
 };
 before(async () => {
@@ -30,9 +35,12 @@ before(async () => {
                      ($1, $3, '99371', 'Objets A', 'objets-a', true, 'active'), ($2, $3, '99372', 'Objets B', 'objets-b', true, 'active') ON CONFLICT (id) DO NOTHING`, [A, B, T]);
     await c.query(`INSERT INTO utilisateur (id, email, nom) VALUES ($1, 'objets-3791@essai.invalid', 'Admin objets') ON CONFLICT (id) DO NOTHING`, [U]);
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ($1, '/objets-a/', $2, $3, 'provisoire'), ($1, '/objets-b/', $2, $4, 'provisoire')`, [HOTE, T, A, B]);
+    for (const k of Object.keys(P)) {
+      await c.query(`INSERT INTO media (id, territoire_id, commune_id, cle_objet, type_mime, taille_octets, prive) VALUES ($1, $2, $3, $4, 'image/jpeg', 10, false)`, [P[k], T, k === 'deB' ? B : A, cle(k)]);
+    }
   });
   pool = creerPool(url);
-  serveur = construireApp({ pool, hotePlateforme: '127.0.0.1', authentifier: async (req) => ADMINS[req.get('x-essai')] ?? null, sourcesFiche: sourcesHorsLigne, envoyerMail: async () => {} }).listen(0);
+  serveur = construireApp({ pool, stockage, hotePlateforme: '127.0.0.1', authentifier: async (req) => ADMINS[req.get('x-essai')] ?? null, sourcesFiche: sourcesHorsLigne, envoyerMail: async () => {} }).listen(0);
   port = serveur.address().port;
 });
 after(async () => {
@@ -73,4 +81,26 @@ test('saisie refusée : sans nom, date absente, impossible ou à venir', opts, a
     { nom: 'Clés', trouve_le: ajouterJours(dateParis(), 1) }, { nom: 'x'.repeat(121), trouve_le: '2026-01-05' }]) {
     assert.equal((await admin('A', 'POST', corps)).status, 400, JSON.stringify(corps).slice(0, 60));
   }
+});
+
+test('photo : de la commune et pour cet usage seulement ; gardée si non dite ; effacée une fois remplacée ou l’objet rendu', opts, async () => {
+  const base = { nom: 'Parapluie', lieu: null, trouve_le: '2026-03-01' };
+  for (const photo_media of [P.deB, P.logo, uid(3799), 'x']) {
+    assert.equal((await admin('A', 'POST', { ...base, photo_media })).status, 400, String(photo_media));
+  }
+  const { id } = await (await admin('A', 'POST', { ...base, photo_media: P.une })).json();
+  assert.equal((await admin('A', 'POST', { ...base, photo_media: P.une })).status, 400, 'une photo ne sert qu’à un objet');
+  const photo = async () => (await vus('objets-a')).find((o) => o.id === id)?.photo;
+  assert.equal(await photo(), `https://s3.essai.invalid/${cle('une')}`);
+  assert.equal((await admin('A', 'PUT', { ...base, nom: 'Parapluie bleu' }, id)).status, 200);
+  assert.equal(await photo(), `https://s3.essai.invalid/${cle('une')}`, 'gardée');
+  assert.deepEqual(effaces, []);
+  assert.equal((await admin('A', 'PUT', { ...base, photo_media: P.deux }, id)).status, 200);
+  assert.deepEqual(effaces, [cle('une')]);
+  // La base refuse une photo sur un objet rendu, même hors des routes.
+  await assert.rejects(withContext(pool, { role: 'admin_commune', territoire: T, commune: A, utilisateur: U }, (q) => q.query('UPDATE objet_trouve SET rendu = true WHERE id = $1', [id])), /objet_trouve_photo_rendu/);
+  assert.equal((await admin('A', 'PUT', { ...base, rendu: true, photo_media: P.deux }, id)).status, 200);
+  assert.deepEqual(effaces, [cle('une'), cle('deux')]);
+  assert.equal((await admin('A', 'PUT', { ...base, rendu: false }, id)).status, 200);
+  assert.equal(await photo(), null, 'remis dans la liste : sans photo');
 });

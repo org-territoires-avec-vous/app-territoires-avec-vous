@@ -234,9 +234,11 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
 
   // Objets trouvés (décision 0091) : ceux de la commune de l’adresse, pas encore
   // rendus (la RLS du public ne laisse passer qu’eux).
-  router.get('/api/objets-trouves', avecCommune(async (q) => ({
-    objets: (await q.query(`SELECT id, nom, lieu, to_char(trouve_le, 'YYYY-MM-DD') AS trouve_le FROM objet_trouve ORDER BY trouve_le DESC, cree_le DESC LIMIT 200`)).rows,
-  })));
+  router.get('/api/objets-trouves', avecCommune(async (q) => {
+    const { rows } = await q.query(`SELECT o.id, o.nom, o.lieu, to_char(o.trouve_le, 'YYYY-MM-DD') AS trouve_le, m.cle_objet
+      FROM objet_trouve o LEFT JOIN media m ON m.id = o.photo_media ORDER BY o.trouve_le DESC, o.cree_le DESC LIMIT 200`);
+    return { objets: rows.map(({ cle_objet: cle, ...o }) => ({ ...o, photo: stockage && cle ? stockage.urlPublique(cle) : null })) };
+  }));
 
   // Sorties autour de nous (décision 0072) : dans le rayon de la mairie, les
   // manifestations de l’agenda du territoire (distance entre mairies, comme

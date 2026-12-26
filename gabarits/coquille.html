@@ -385,6 +385,8 @@
   .ecran .publication h3, .ecran .bloc-env h3, .ecran .fiche-carte h3 { font-size: 0.95rem; margin-bottom: 4px; }
   .ecran .publication > p:last-child, .ecran .bloc-env > :last-child, .ecran .fiche-carte > :last-child { margin-bottom: 0; }
   .ecran .publication img, .ecran .publication video { display: block; width: 100%; max-height: 16rem; object-fit: cover; border-radius: 14px; margin: 8px 0; }
+  /* Objet trouvé : la photo entière, sans recadrage, pour le reconnaître. */
+  .ecran .objet-trouve img { object-fit: contain; }
   .ecran .date { margin: 0 0 6px; font-weight: 800; color: var(--texte-doux); }
   .ecran .publication p, .ecran .bloc-env p, .ecran .fiche-carte p { margin: 0 0 6px; }
   .ecran .source { margin: 0 0 4px; font-size: 0.75rem; font-weight: 900; letter-spacing: 0.04em; color: var(--texte-doux); }

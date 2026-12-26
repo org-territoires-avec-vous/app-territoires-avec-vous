@@ -14,6 +14,17 @@ import { couperReseauExterne } from './reseau.js';
 import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
 
+const PHOTO = readFileSync(new URL('../../data/demo/objet-A-0.jpg', import.meta.url));
+const cles = new Map();
+const effaces = [];
+// Stockage de l’essai : l’envoi du navigateur est intercepté (« s3.essai.invalid »).
+const stockage = {
+  urlEnvoi: (cle, { type }) => { cles.set(cle, type); return { url: `https://s3.essai.invalid/${cle}`, en_tetes: { 'content-type': type } }; },
+  urlPublique: (cle) => `https://s3.essai.invalid/${cle}`,
+  decrire: async (cle) => (cles.has(cle) ? { taille: 1000, type: cles.get(cle) } : null),
+  debut: async (cle) => (cles.get(cle) === 'image/webp' ? Buffer.from('RIFF0000WEBP') : Buffer.from([0xff, 0xd8, 0xff])),
+  supprimer: async (cle) => { effaces.push(cle); },
+};
 const AXE = createRequire(import.meta.url).resolve('axe-core');
 const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
@@ -21,6 +32,7 @@ const T = uid(3801); const A = uid(3811); const U = uid(3891);
 let pool; let serveur; let navigateur; let base;
 const nettoyer = async (c) => {
   await c.query('DELETE FROM objet_trouve WHERE territoire_id = $1', [T]);
+  await c.query('DELETE FROM media WHERE territoire_id = $1', [T]);
   await c.query('DELETE FROM domaine WHERE territoire_id = $1', [T]);
 };
 before(async () => {
@@ -33,7 +45,7 @@ before(async () => {
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ('localhost', '/trouvailles/', $1, $2, 'provisoire')`, [T, A]);
   });
   pool = creerPool(url);
-  serveur = construireApp({ pool, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerPush: null,
+  serveur = construireApp({ pool, stockage, sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, envoyerPush: null,
     authentifier: async (req) => (/^\/trouvailles\/(api\/)?admin/.test(req.originalUrl) ? { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: A } : null) }).listen(0);
   base = `http://localhost:${serveur.address().port}/trouvailles/`;
   navigateur = await chromium.launch();
@@ -63,6 +75,8 @@ async function mesurer(page, ou = 'body') {
 test('ajouté par la mairie, vu par l’habitant, retiré une fois rendu', opts, async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 } });
   await couperReseauExterne(contexte);
+  await contexte.route('https://s3.essai.invalid/**', (r) => r.fulfill(r.request().method() === 'GET'
+    ? { contentType: 'image/jpeg', body: PHOTO } : { status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'PUT' } }));
   const console_ = await contexte.newPage();
   await console_.goto(`${base}admin#onglet-objets-trouves`);
   const p = console_.locator('#onglet-objets-trouves');
@@ -71,6 +85,7 @@ test('ajouté par la mairie, vu par l’habitant, retiré une fois rendu', opts,
   await p.getByLabel('Objet', { exact: true }).fill('Trousseau de clés');
   await p.getByLabel('Lieu où il a été trouvé (facultatif)').fill('Place de l’église');
   await p.getByLabel('Trouvé le').fill('2026-01-05');
+  await p.getByLabel('Photo (facultative)').setInputFiles({ name: 'cles.jpg', mimeType: 'image/jpeg', buffer: PHOTO });
   await mesurer(console_, 'main');
   await p.getByRole('button', { name: 'Enregistrer l’objet' }).click();
   await p.getByText('Objet enregistré.').waitFor();
@@ -83,10 +98,19 @@ test('ajouté par la mairie, vu par l’habitant, retiré une fois rendu', opts,
   await tuile.click();
   await page.locator('#objets-trouves').getByRole('heading', { name: 'Trousseau de clés' }).waitFor();
   await page.getByText('Trouvé le 5 janvier 2026').waitFor();
+  const image = page.locator('#objets-trouves img[alt="Photo : Trousseau de clés"]');
+  await image.waitFor();
+  await page.waitForFunction(() => document.querySelector('#objets-trouves .objet-trouve img').naturalWidth > 0);
+  assert.equal(await image.evaluate((e) => getComputedStyle(e).objectFit), 'contain', 'photo entière');
   await mesurer(page, '#objets-trouves');
 
-  await p.getByRole('button', { name: 'Marquer « Trousseau de clés » comme rendu' }).click();
+  await console_.locator('#onglet-objets-trouves li').getByText('Modifier').click();
+  await p.getByRole('img', { name: 'Photo actuelle : Trousseau de clés' }).waitFor();
+  await mesurer(console_, 'main');
+
+  await p.getByRole('button', { name: 'Marquer comme rendu : Trousseau de clés' }).click();
   await p.getByText('Objets rendus (1)').waitFor();
+  assert.equal(effaces.length, 1, 'photo effacée du stockage');
   await page.reload();
   await page.getByText('Aucun objet trouvé n’est signalé par la mairie en ce moment.').waitFor();
 
