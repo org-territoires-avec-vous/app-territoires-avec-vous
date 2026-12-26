@@ -20,8 +20,8 @@ const ADMINS = {
   B: { utilisateur_id: U, role: 'admin_commune', territoire_id: T, commune_id: B },
 };
 // Rendu par rubriques (décision 0033) : l’ordre est celui des rubriques, puis celui de la grille.
-const DEFAUT = ['MEL', 'Je viens d’emménager', 'Mon village', 'Documents officiels', 'Actualités', 'Agenda', 'Marchés', 'Événements', 'Vos idées', 'Sondage citoyen',
-  'Signalement', 'Contacter la mairie', 'Associations', 'Entreprises et services', 'Services du territoire'];
+const DEFAUT = ['MEL', 'Je viens d’emménager', 'Mon village', 'Documents officiels', 'Services du territoire', 'Actualités', 'Agenda', 'Marchés', 'Événements', 'Vos idées', 'Sondage citoyen',
+  'Signalement', 'Contacter la mairie', 'Associations', 'Entreprises et services'];
 
 let pool; let serveur; let port;
 
@@ -141,7 +141,7 @@ test('catégories : ordre choisi par la mairie, lien externe dans la sienne', op
   assert.deepEqual(await titres(), ['demarches', 'actualite', 'participer', 'contacts', 'annuaires']);
   assert.equal((await admin('B', 'PUT', { tuiles: [{ module: 'associations' }, { ...lien, rubrique: 'demarches' }, { module: 'mel' }, { module: 'agenda' }] })).status, 200);
   assert.deepEqual((await titres()).slice(0, 3), ['annuaires', 'demarches', 'actualite']);
-  assert.deepEqual((await grilleDe('accueil-b')).slice(0, 5), ['Associations', 'Entreprises et services', 'Services du territoire', 'Portail famille', 'MEL']);
+  assert.deepEqual((await grilleDe('accueil-b')).slice(0, 5), ['Associations', 'Entreprises et services', 'Portail famille', 'MEL', 'Je viens d’emménager']);
   const g = await (await admin('B', 'GET')).json();
   assert.equal(g.tuiles.find((t) => t.url).rubrique, 'demarches');
   assert.equal((await admin('B', 'PUT', { tuiles: [{ ...lien, rubrique: 'inconnue' }] })).status, 400);

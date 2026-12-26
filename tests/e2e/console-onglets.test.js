@@ -208,7 +208,7 @@ test('console de la commune : onglets, publication, fiche de la mairie', opts, a
   await page.getByText('Catégorie « Associations et entreprises » : place 4 sur 5.').waitFor();
   assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Monter la catégorie « Associations et entreprises »');
   await page.getByRole('button', { name: 'Monter « Entreprises et services »' }).click();
-  await page.getByText('« Entreprises et services » : place 1 sur 3').waitFor();
+  await page.getByText('« Entreprises et services » : place 1 sur 2').waitFor();
   await mesurer(page);
   await page.getByLabel('Libellé de la tuile').fill('Site de l’école');
   await page.getByLabel('Adresse (https)').fill('https://ecole.essai.invalid/');
