@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { urlBase } from './aide.js';
 import { creerPool, withContext } from '../../db/contexte.js';
-import { attacherPhotosDemo, communesDemo, piocher, idDemo, JEUX_DEMO, PHOTOS_DEMO } from '../../lib/demo.js';
+import { attacherPhotosDemo, communesDemo, piocher, idDemo, JEUX_DEMO, PHOTOS_DEMO, PHOTOS_OBJETS_DEMO } from '../../lib/demo.js';
 
 const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
@@ -15,6 +15,9 @@ after(() => pool?.fermer());
 test('chaque photo de démonstration a son fichier', async () => {
   for (const code of Object.keys(PHOTOS_DEMO)) {
     assert.ok((await readFile(new URL(`../../data/demo/actu-${code}.jpg`, import.meta.url))).length > 0, code);
+  }
+  for (const code of Object.keys(PHOTOS_OBJETS_DEMO)) {
+    assert.ok((await readFile(new URL(`../../data/demo/objet-${code}.jpg`, import.meta.url))).length > 0, code);
   }
 });
 
@@ -76,6 +79,16 @@ test('une troisième commune ouverte reçoit le jeu C, les deux premières garde
     assert.equal(await attacherPhotosDemo(qr, stockage, options), 0, 'rejouable');
     const { rows: [m] } = await q.query('SELECT m.commune_id, m.texte_alt FROM publication p JOIN media m ON m.id = p.photos[1] WHERE p.id = $1', [idDemo('actu:demo-zeta:C-1')]);
     assert.deepEqual(m, { commune_id: z.id, texte_alt: PHOTOS_DEMO['C-1'] });
+
+    // Objets trouvés : une illustration chacun, sauf l’objet déjà rendu.
+    for (const [code, rendu] of [['B-1', false], ['B-3', true]]) {
+      await q.query(`INSERT INTO objet_trouve (id, territoire_id, commune_id, nom, trouve_le, rendu) VALUES ($1, $2, $3, 'x', '2026-01-01', $4)`, [idDemo(`objet:demo-zeta:${code}`), t.id, z.id, rendu]);
+    }
+    assert.equal(await attacherPhotosDemo(qr, stockage, options), 1);
+    assert.equal(await attacherPhotosDemo(qr, stockage, options), 0, 'rejouable');
+    const { rows: [o] } = await q.query('SELECT m.commune_id, m.texte_alt, m.cle_objet FROM objet_trouve o JOIN media m ON m.id = o.photo_media WHERE o.commune_id = $1', [z.id]);
+    assert.deepEqual([o.commune_id, o.texte_alt], [z.id, PHOTOS_OBJETS_DEMO['B-1']]);
+    assert.match(o.cle_objet, /^t\/999000990\/c\/98999\/objet\/.+\.jpg$/);
     throw annuler;
   }), (e) => { if (e !== annuler) throw e; return true; });
 });

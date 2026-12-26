@@ -1818,15 +1818,27 @@ CHARGEURS['onglet-conseil'] = async function conseil(p) {
 
 // Commune — Objets trouvés (décision 0091).
 function formulaireObjet(px, o, libelle, envoyer) {
+  const fichier = elt('input', { id: `${px}-photo`, name: `${px}-photo`, type: 'file', accept: 'image/png,image/jpeg,image/webp' });
   const form = elt('form', { novalidate: true },
     champ(`${px}-nom`, 'Objet', entree(`${px}-nom`, { maxlength: 120, value: o?.nom ?? '', 'aria-describedby': `${px}-nom-aide` }), 'Restez général (« trousseau de clés », « vélo d’enfant ») : ni nom, ni numéro. Un détail gardé pour vous permet de vérifier le propriétaire.'),
     champ(`${px}-lieu`, 'Lieu où il a été trouvé (facultatif)', entree(`${px}-lieu`, { maxlength: 200, value: o?.lieu ?? '' })),
     champ(`${px}-date`, 'Trouvé le', entree(`${px}-date`, { type: 'date', value: o?.trouve_le ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()) })),
+    o?.photo ? elt('img', { class: 'apercu-elu', src: o.photo, alt: `Photo actuelle : ${o.nom}`, width: 96, height: 96 }) : null,
+    champ(`${px}-photo`, o?.photo ? 'Remplacer la photo' : 'Photo (facultative)', fichier, 'Jamais de papiers, de nom ni de numéro visibles. Évitez de montrer le détail qui vous permet de vérifier le propriétaire. La photo est effacée quand l’objet est rendu.'),
+    o?.photo ? interrupteur(`${px}-sans-photo`, 'Retirer la photo (elle est effacée)', false) : null,
     elt('button', { type: 'submit' }, libelle));
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const v = (k) => form.querySelector(`#${px}-${k}`).value.trim();
-    envoyer({ nom: v('nom'), lieu: v('lieu') || null, trouve_le: v('date'), rendu: o?.rendu ?? false });
+    const sansPhoto = form.querySelector(`#${px}-sans-photo`)?.checked ?? false;
+    envoyer(async () => {
+      let photo = sansPhoto ? null : o?.photo_media ?? null;
+      if (fichier.files[0] && !sansPhoto) {
+        const { envoyerPhoto } = await import('./compression.js');
+        photo = (await envoyerPhoto('', fichier.files[0], 'objet', `Photo : ${v('nom')}`)).id;
+      }
+      return { nom: v('nom'), lieu: v('lieu') || null, trouve_le: v('date'), rendu: o?.rendu ?? false, photo_media: photo };
+    });
   });
   return form;
 }
@@ -1842,17 +1854,17 @@ CHARGEURS['onglet-objets-trouves'] = async function objetsTrouves(p) {
       elt('span', { class: 'titre', texte: o.nom }),
       elt('span', { class: 'meta', texte: `trouvé le ${jourDate(o.trouve_le)}${o.lieu ? ` · ${o.lieu}` : ''}` }),
       o.rendu
-        ? bouton('Remettre dans la liste', () => ecrire('Objet de nouveau affiché.', o, change), { class: 'secondaire', 'aria-label': `Remettre « ${o.nom} » dans la liste` })
-        : bouton('Marquer comme rendu', () => ecrire('Objet rendu : il n’est plus affiché.', o, change), { 'aria-label': `Marquer « ${o.nom} » comme rendu` }),
+        ? bouton('Remettre dans la liste', () => ecrire('Objet de nouveau affiché.', o, change), { class: 'secondaire', 'aria-label': `Remettre dans la liste : ${o.nom}` })
+        : bouton('Marquer comme rendu', () => ecrire('Objet rendu : il n’est plus affiché.', o, change), { 'aria-label': `Marquer comme rendu : ${o.nom}` }),
       o.rendu ? null : elt('details', {}, elt('summary', { texte: 'Modifier' }),
-        formulaireObjet(px, o, 'Enregistrer les modifications', (corps) => ecrire('Objet mis à jour.', o, corps))));
+        formulaireObjet(px, o, 'Enregistrer les modifications', (corps) => agir(st, 'Objet mis à jour.', async () => api(`objets-trouves/${o.id}`, 'PUT', await corps()), () => recharger(p)))));
   };
   const attente = objets.filter((o) => !o.rendu);
   const rendus = objets.filter((o) => o.rendu);
   remplir(p, elt('h2', { texte: 'Objets trouvés' }), st,
     elt('p', { class: 'aide', texte: 'Les objets rapportés à la mairie s’affichent dans l’écran « Objets trouvés » de la commune, jusqu’à ce que vous les marquiez comme rendus.' }),
     elt('details', {}, elt('summary', { texte: 'Ajouter un objet' }),
-      formulaireObjet('obj-nouveau', null, 'Enregistrer l’objet', (corps) => agir(st, 'Objet enregistré.', () => api('objets-trouves', 'POST', corps), () => recharger(p)))),
+      formulaireObjet('obj-nouveau', null, 'Enregistrer l’objet', (corps) => agir(st, 'Objet enregistré.', async () => api('objets-trouves', 'POST', await corps()), () => recharger(p)))),
     elt('h3', { texte: `En attente de leur propriétaire (${attente.length})` }),
     attente.length ? elt('ul', { class: 'lignes' }, ...attente.map(ligne)) : vide('Aucun objet affiché.'),
     rendus.length ? elt('details', {}, elt('summary', { texte: `Objets rendus (${rendus.length})` }), elt('ul', { class: 'lignes' }, ...rendus.map(ligne))) : null);

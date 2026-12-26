@@ -9,11 +9,11 @@
 // insérée avec ON CONFLICT DO NOTHING ; « retirer » supprime exactement ces
 // lignes, rien d’autre. Les dates sont relatives au jour du passage.
 // Contenu générique et fictif : aucun nom de personne, aucun contact.
-// Photos des actualités : rattachées par le service au démarrage suivant
+// Photos des actualités et des objets trouvés : rattachées par le service au démarrage suivant
 // (lui seul a les clés du stockage, lib/demo.js) ; le workflow le redémarre.
 import { createHash, randomBytes } from 'node:crypto';
 import { creerPool, withContext } from '../db/contexte.js';
-import { idDemo, communesDemo, actusDemo, hasard, piocher, JEUX_DEMO } from '../lib/demo.js';
+import { idDemo, communesDemo, actusDemo, objetsDemo, hasard, piocher, JEUX_DEMO } from '../lib/demo.js';
 
 const action = process.argv[2] ?? 'ajouter';
 const url = process.env.DATABASE_MIGRATOR_URL;
@@ -196,7 +196,7 @@ try {
       const d = await q.query('DELETE FROM idee WHERE id = ANY($1::uuid[])', [ide]);
       const o = await q.query('DELETE FROM objet_trouve WHERE id = ANY($1::uuid[])', [cles('objet', OBJETS)]);
       // Médias des photos (les objets restent au stockage : même clé au prochain ajout).
-      await q.query('DELETE FROM media WHERE id = ANY($1::uuid[])', [actus.map((a) => a.media)]);
+      await q.query('DELETE FROM media WHERE id = ANY($1::uuid[])', [[...actus, ...await objetsDemo(q)].map((a) => a.media)]);
       return `retiré : ${p.rowCount} publication(s), ${s.rowCount} signalement(s), ${d.rowCount} idée(s), ${o.rowCount} objet(s) trouvé(s)`;
     }
 
