@@ -4,6 +4,28 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerSuivi, etatTests, texteRapport, lireConfig } from '../lib/supervision.js';
 import { lireAnomalie } from '../routes/supervision.js';
+import { joursDepuis, lireMemoire, tendance, textesMesures } from '../lib/mesures.js';
+
+const MO = 1024 * 1024;
+
+test('mémoire : sans limite de conteneur crédible, aucun pourcentage inventé', () => {
+  assert.deepEqual(lireMemoire({ rss: 100, contrainte: 400, machine: 1000 }), { octets: 100, limite: 400, part: 0.25 });
+  for (const contrainte of [0, undefined, 2 ** 64]) assert.deepEqual(lireMemoire({ rss: 100, contrainte, machine: 1000 }), { octets: 100, limite: null, part: null });
+});
+
+test('sauvegarde : âge en jours de calendrier, à Paris', () => {
+  assert.equal(joursDepuis('2026-12-25T22:30:00Z', new Date('2026-12-26T05:00:00Z')), 1); // 23 h 30 la veille
+  assert.equal(joursDepuis('2026-12-25T23:30:00Z', new Date('2026-12-26T05:00:00Z')), 0); // 0 h 30 le jour même
+});
+
+test('tendance : du plus ancien au plus récent relevé ; un seul ne suffit pas', () => {
+  const a = { jour: '2026-12-01', base: 10 * MO, fichiers: 8 * MO }; const b = { jour: '2026-12-26', base: 12 * MO, fichiers: 5 * MO };
+  assert.equal(tendance([a]), null);
+  assert.deepEqual(tendance([a, b]), { depuis: '2026-12-01', base: 2 * MO, fichiers: -3 * MO });
+  const m = { fichiers: { octets: 0, nombre: 0 }, memoire: { octets: MO, limite: null }, sauvegarde: null, releves: [a, b] };
+  assert.equal(textesMesures(m).tendance, 'base + 2,0 Mo, fichiers − 3,0 Mo depuis le 1 décembre 2026');
+  assert.match(textesMesures(m).memoire, /limite inconnue/);
+});
 
 test('compteurs de l’instance : erreurs et contrôles sur une fenêtre', () => {
   const s = creerSuivi(0);
@@ -35,12 +57,17 @@ test('mail quotidien : toutes les rubriques, budgets non configurés dits tels',
     le: '2026-12-05T07:00:00Z', erreurs_24h: 2, disponibilite: { depuis: '2026-12-04T00:00:00Z', total: 288, echecs: 1 },
     tests: { etat: 'ok', lien: 'https://github.com/essai/essai/actions/runs/1' },
     mistral: { cout_mois_eur: 1.5, budget_eur: null, part: null }, base: { taille_mo: 12.34, limite_mo: 100, part: 0.1234 },
+    mesures: {
+      fichiers: { octets: 5 * MO, nombre: 3, par_commune: [] }, tables: [{ nom: 'media', octets: 2 * MO }],
+      memoire: { octets: 100 * MO, limite: 400 * MO, part: 0.25 }, sauvegarde: null, releves: [],
+    },
     communes: [{ nom: 'Commune fictive', territoire: 'Territoire fictif', questions_mel: 3, signalements: 1, signalements_attente_7j: 2, abonnes_push: 4 }],
     anomalies: [{ type: 'bug', page: '/admin', description: 'Bouton cassé', commune: 'Commune fictive' }],
   });
   for (const attendu of [/Erreurs serveur \(24 h, cette instance\) : 2/, /287\/288 réussis/, /Tests de la branche principale : réussis/,
     /Mistral : 1\.50 € ce mois \(budget non configuré\)/, /12\.3 Mo sur 100 Mo \(12 %\)/, /Commune fictive \(Territoire fictif\) : 3 question/,
-    /plus de 7 jours \(2\)/, /\[Bug\] Commune fictive — \/admin : Bouton cassé/]) assert.match(t, attendu);
+    /plus de 7 jours \(2\)/, /Photos, vidéos et documents : 5,0 Mo, 3 fichier/, /Mémoire du serveur \(cette instance\) : 100,0 Mo sur 400,0 Mo \(25 %\)/,
+    /Dernière sauvegarde vérifiée : aucune enregistrée/, /Tendance : pas encore mesurable/, /Plus grosses tables : media 2,0 Mo/, /\[Bug\] Commune fictive — \/admin : Bouton cassé/]) assert.match(t, attendu);
 });
 
 test('anomalie : type, page et description exigés', () => {

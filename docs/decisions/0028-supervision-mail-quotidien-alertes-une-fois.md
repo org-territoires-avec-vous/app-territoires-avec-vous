@@ -11,4 +11,5 @@
   - Compteurs d’erreurs et de disponibilité **en mémoire, par instance** : à plusieurs instances, chacune ne voit que les siennes ; acceptable au pilote (une instance), à revoir avec la production.
   - L’état des tests demande `SUPERVISION_DEPOT` (et `GITHUB_TOKEN` pour un dépôt privé) ; sans eux, « non configuré ».
   - Taille de la base : `pg_database_size` ; la limite (`SUPERVISION_BASE_LIMITE_MO`) dépend de l’offre de l’hébergeur, à renseigner.
+  - Mesures techniques ajoutées ensuite : décision 0092.
   - L’écran de lecture des anomalies dans la console reste à faire (la route `GET /api/admin/plateforme/anomalies` existe).

@@ -287,6 +287,7 @@ Fenêtre météo de MAT : `GET /api/meteo` (prévision, vigilance, air, pollens)
 - Chaque espace admin porte « Signaler une anomalie » (bug ou demande d’amélioration, page préremplie, capture facultative depuis un espace communal) : `POST /api/admin/anomalies` `{type, page, description, capture_cle?}` → enregistrée, e-mail aux super-admins.
 - Super-admin : `GET /api/admin/plateforme/anomalies`, `GET /api/admin/plateforme/supervision` (contenu du mail quotidien).
 - Tâches : mail quotidien à partir de 7 h (Paris) ; toutes les 5 min, alertes (10 erreurs en 5 min, Mistral 80 %, base 90 %, base injoignable), une seule fois par clé (`alerte_envoyee`).
+- Mesures techniques (décision 0092, `lib/mesures.js`) : fichiers par commune, plus grosses tables, mémoire de l’instance, dernière sauvegarde vérifiée (`scripts/noter-sauvegarde.js`, fin du passage de nuit), un relevé par jour de la base et des fichiers (`releve_technique`).
 - Variables : `SUPERVISION_BASE_LIMITE_MO`, `SUPERVISION_EMAIL`, `SUPERVISION_DEPOT`, `GITHUB_TOKEN` ; vides ⇒ « non configuré ».
 
 ### Console à onglets (décision 0036)

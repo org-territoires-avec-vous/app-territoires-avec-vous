@@ -116,3 +116,15 @@ test('restauration : une copie illisible est refusée et la base reste intacte',
   const ok = lancer('scripts/comparer-restauration.js', `${dump}.lignes.json`);
   assert.equal(ok.status, 0, ok.stderr);
 });
+
+test('sauvegarde vérifiée : notée malgré la RLS forcée, avec son nombre de lignes', opts, async () => {
+  const fichier = join(dossier, 'notee.lignes.json');
+  writeFileSync(fichier, JSON.stringify({ 'public.a': 40, 'public.b': 2 }));
+  const r = lancer('scripts/noter-sauvegarde.js', fichier);
+  assert.equal(r.status, 0, r.stderr);
+  await avecProprietaire(async (c) => {
+    await c.query(`SELECT set_config('app.role', 'super_admin', false)`);
+    const { rows: [s] } = await c.query(`SELECT lignes::int AS lignes, le > now() - interval '1 minute' AS recente FROM sauvegarde ORDER BY le DESC LIMIT 1`);
+    assert.deepEqual(s, { lignes: 42, recente: true });
+  });
+});

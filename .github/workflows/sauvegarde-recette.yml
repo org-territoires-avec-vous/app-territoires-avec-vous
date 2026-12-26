@@ -117,3 +117,8 @@ jobs:
             tav.dump.lignes.json
           retention-days: 14
           if-no-files-found: error
+      - name: Noter la sauvegarde vérifiée (onglet Supervision, décision 0092)
+        # En dernier : seule une copie restaurée, comptée ET gardée se note.
+        env:
+          DATABASE_MIGRATOR_URL: ${{ secrets.RECETTE_DATABASE_URL }}
+        run: node scripts/noter-sauvegarde.js tav.dump.lignes.json

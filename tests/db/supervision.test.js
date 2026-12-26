@@ -6,13 +6,14 @@ import assert from 'node:assert/strict';
 import { urlBase } from './aide.js';
 import { enSuperAdmin, uid } from './aide-seed.js';
 import { construireApp } from '../../app.js';
-import { creerPool, avantContexte } from '../../db/contexte.js';
+import { creerPool, avantContexte, withContext } from '../../db/contexte.js';
 import { creerStockage } from '../../lib/s3.js';
 import { demarrerFauxS3 } from '../fixtures/faux-s3.js';
 import { sourcesHorsLigne } from '../fixtures/sources-fiche.js';
 import { sourcesEnvHorsLigne } from '../fixtures/environnement.js';
 import { rapport, envoyerRapport, creerVerificateur, creerSuivi } from '../../lib/supervision.js';
 import { heureDeParis } from '../../lib/dechetteries.js';
+import { releverTechnique } from '../../lib/mesures.js';
 
 const url = urlBase('DATABASE_URL');
 const opts = { skip: url ? false : 'DATABASE_URL absente' };
@@ -110,6 +111,29 @@ test('rapport : usage de la commune, signalement en attente depuis plus de 7 jou
   assert.ok(r.anomalies.some((a) => a.description === 'Le bouton ne répond pas' && a.commune === 'Supervision A' && a.capture));
   // Sans les communes fictives (production), la commune d’essai n’y est pas.
   assert.ok(!(await rapport(pool, { config: { depot: null }, suivi: creerSuivi() })).communes.some((x) => x.id === A));
+});
+
+test('mesures techniques : fichiers par commune, tables, un seul relevé par jour', opts, async () => {
+  await releverTechnique(pool);
+  assert.equal(await releverTechnique(pool), false, 'déjà relevé aujourd’hui');
+  const { mesures: m } = await rapport(pool, { config: { depot: null }, suivi: creerSuivi() });
+  const f = m.fichiers.par_commune.find((x) => x.commune_id === A);
+  assert.deepEqual([f.nom, f.nombre, f.octets], ['Supervision A', 1, WEBP.length]);
+  assert.ok(m.tables.length === 10 && m.tables[0].octets >= m.tables[9].octets && m.tables[9].octets > 0);
+  assert.ok(m.memoire.octets > 0);
+  const jour = heureDeParis(new Date()).date;
+  assert.equal(m.releves.filter((x) => x.jour === jour).length, 1);
+  assert.ok(m.releves.at(-1).base > 0);
+});
+
+test('relevés et sauvegardes : ni lus ni écrits hors du super-admin', opts, async () => {
+  for (const ctx of [{ role: 'public', territoire: T, commune: A }, { role: 'admin_commune', territoire: T, commune: A, utilisateur: UA }, { role: 'admin_territoire', territoire: T, utilisateur: UT }]) {
+    const n = await withContext(pool, ctx, (q) => q.query('SELECT (SELECT count(*) FROM releve_technique) + (SELECT count(*) FROM sauvegarde) AS n').then((r) => Number(r.rows[0].n)));
+    assert.equal(n, 0, ctx.role);
+    await assert.rejects(withContext(pool, ctx, (q) => q.query('INSERT INTO sauvegarde (lignes) VALUES (1)')), { code: '42501' });
+    await assert.rejects(withContext(pool, ctx, (q) => q.query(`INSERT INTO releve_technique VALUES ('2000-01-01', 1, 0, 0)`)), { code: '42501' });
+  }
+  assert.equal((await fetch(`${base}/api/admin/plateforme/supervision`, { headers: { 'x-essai': 'communeA' } })).status, 403);
 });
 
 test('mail quotidien : à partir de 7 h (Paris), une seule fois par jour', opts, async () => {

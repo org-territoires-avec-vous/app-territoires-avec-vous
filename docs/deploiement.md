@@ -58,7 +58,7 @@ DATABASE_MIGRATOR_URL="<base cible>" node scripts/comparer-restauration.js tav.d
 psql "<base cible>" -v ON_ERROR_STOP=1 -v migrations="$(ls db/migrations/*.sql | wc -l)" -f scripts/verifier-restauration.sql
 ```
 
-**Recette : chaque nuit, automatiquement** (`.github/workflows/sauvegarde-recette.yml`). Le workflow copie la base, la chiffre, la restaure dans une base jetable, compare les comptes, vérifie la base, puis démarre l’application et vérifie qu’elle sert une commune. Il garde ensuite la copie chiffrée 14 jours. Deux secrets GitHub (Settings → Secrets and variables → Actions) :
+**Recette : chaque nuit, automatiquement** (`.github/workflows/sauvegarde-recette.yml`). Le workflow copie la base, la chiffre, la restaure dans une base jetable, compare les comptes, vérifie la base, puis démarre l’application et vérifie qu’elle sert une commune. Il garde ensuite la copie chiffrée 14 jours, puis la note en base (`scripts/noter-sauvegarde.js`) : l’onglet Supervision en affiche la date. Deux secrets GitHub (Settings → Secrets and variables → Actions) :
 
 | Secret | Valeur |
 | --- | --- |
