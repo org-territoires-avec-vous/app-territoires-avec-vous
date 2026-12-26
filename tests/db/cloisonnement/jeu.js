@@ -214,6 +214,11 @@ export const TABLES = [
     ligne: (k) => ({ id: id(1800, k), territoire_id: t(k), commune_id: c(k), nom: `Marché ${k}`, lieu: 'Place', jours: [6], heure_debut: '08:00', heure_fin: '12:00' }),
   },
   {
+    // Objets trouvés (décision 0091) : écrits et lus dans la commune seule.
+    table: 'objet_trouve', portee: 'commune',
+    ligne: (k) => ({ id: id(2900, k), territoire_id: t(k), commune_id: c(k), nom: `Objet ${k}`, trouve_le: '2026-01-05' }),
+  },
+  {
     table: 'marche_annulation', portee: 'commune',
     ligne: (k) => ({ marche_id: id(1800, k), territoire_id: t(k), commune_id: c(k), date: '2030-01-05', motif: 'Essai' }),
   },

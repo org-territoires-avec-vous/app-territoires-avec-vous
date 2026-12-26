@@ -13,6 +13,7 @@ import { SIREN } from '../lib/geo.js';
 import { ROUTES_TERRITOIRE } from './territoire.js';
 import { ROUTES_SERVICES } from './services.js';
 import { ROUTES_MARCHES } from './marches.js';
+import { ROUTES_OBJETS_TROUVES } from './objets-trouves.js';
 import { ROUTES_CARBURANTS } from './carburants.js';
 import { ROUTES_SORTIES } from './sorties.js';
 import { ROUTES_TRANSPORTS } from './transports.js';
@@ -440,6 +441,7 @@ export const ROUTES_ADMIN = [
   ...ROUTES_TERRITOIRE,
   ...ROUTES_SERVICES,
   ...ROUTES_MARCHES,
+  ...ROUTES_OBJETS_TROUVES,
   ...ROUTES_MEL_TERRITOIRE,
   ...ROUTES_CARBURANTS,
   ...ROUTES_SORTIES,

@@ -56,7 +56,7 @@ async function ouvrir(chemin, viewport) {
 
 // Lectures propres à un écran fermé : aucune ne part au démarrage.
 const ECRAN_SEUL = ['api/territoire/communes', 'api/annuaire/associations', 'api/annuaire/entreprises', 'api/conseil',
-  'api/marches', 'api/sorties', 'api/agenda/territoire', 'api/mel/categories', 'api/mel/arbre', 'api/urbanisme',
+  'api/marches', 'api/objets-trouves', 'api/sorties', 'api/agenda/territoire', 'api/mel/categories', 'api/mel/arbre', 'api/urbanisme',
   'api/idees', 'api/signalements/carte', 'vendor/leaflet/leaflet.js', 'meteo-mat.js', 'carte-signalements.js'];
 
 test('téléphone : l’accueil seul au démarrage ; un écran se remplit à son ouverture, nommé par son titre', opts, async () => {

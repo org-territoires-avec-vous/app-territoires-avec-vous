@@ -35,7 +35,7 @@ const ONGLETS = {
   // La Vue générale d’abord, puis le quotidien, puis le paramétrage — fait une
   // fois — (porteur, 25 décembre 2026 ; décision 0089). « Mise en service » et
   // « Anomalie » sont ajoutées à la fin.
-  admin_commune: ['tableau', 'actualites', 'signalements', 'idees', 'mel', 'conseil', 'marches', 'annuaire', 'transports', 'mairie', 'apparence', 'notifications'].map((id) => [id, M.onglets[id]]),
+  admin_commune: ['tableau', 'actualites', 'signalements', 'idees', 'objets-trouves', 'mel', 'conseil', 'marches', 'annuaire', 'transports', 'mairie', 'apparence', 'notifications'].map((id) => [id, M.onglets[id]]),
   admin_territoire: ['territoire-actualites', 'territoire-tableau', 'services', 'sorties', 'territoire-mel', 'carburants', 'dechetteries', 'communes'].map((id) => [id, M.onglets[id]]),
   super_admin: ['plateforme-tableau', 'anomalies', 'supervision', 'territoires', 'mairies', 'plu'].map((id) => [id, M.onglets[id]]),
 };
@@ -43,12 +43,12 @@ const ONGLETS = {
 // Console d’une commune : deux groupes d’onglets, une couleur chacun, toujours
 // doublée de son titre (décision 0089). Tout onglet absent du 1ᵉʳ groupe est du
 // paramétrage. Les autres consoles gardent une seule rangée.
-const QUOTIDIEN = new Set(['tableau', 'actualites', 'signalements', 'idees', 'mel']);
+const QUOTIDIEN = new Set(['tableau', 'actualites', 'signalements', 'idees', 'objets-trouves', 'mel']);
 const groupeDe = (role, id) => (role === 'admin_commune' ? (QUOTIDIEN.has(id) ? 'quotidien' : 'parametrage') : null);
 
 // Icônes des onglets, comme l’administration de MAT (décoratives : CSS, texte de remplacement vide).
 const ICONES = {
-  tableau: '📊', 'territoire-tableau': '📊', 'plateforme-tableau': '📊', actualites: '🔔', signalements: '🚨', idees: '💡', mairie: '🏛️', apparence: '🎨', notifications: '✉️', mel: '👩‍💼', arrivee: '🧭', anomalie: '🪲',
+  tableau: '📊', 'territoire-tableau': '📊', 'plateforme-tableau': '📊', actualites: '🔔', signalements: '🚨', idees: '💡', 'objets-trouves': '🔑', mairie: '🏛️', apparence: '🎨', notifications: '✉️', mel: '👩‍💼', arrivee: '🧭', anomalie: '🪲',
   communes: '🏘️', 'territoire-actualites': '📣', services: '🏢', 'territoire-mel': '👩‍💼', marches: '🧺', carburants: '⛽', sorties: '🎭', transports: '🚌', annuaire: '🤝', conseil: '🏛️', dechetteries: '♻️', anomalies: '🪲', supervision: '🧪', territoires: '🗺️', mairies: '🔍', plu: '🏘️',
 };
 

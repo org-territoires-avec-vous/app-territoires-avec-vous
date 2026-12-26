@@ -471,8 +471,8 @@ function formulaireCategories(p, categories, st) {
 // fréquentation, ce qui attend la mairie, dernière activité.
 const ECRANS = { actualites: 'Actualités', agenda: 'Agenda', signaler: 'Signaler', mel: 'MEL', meteo: 'Météo', dechets: 'Déchets', mairie: 'Ma mairie',
   idees: 'Vos idées', participer: 'Je participe', urbanisme: 'Urbanisme', communes: 'Communes du territoire', nouveautes: 'Nouveautés', 'guide-arrivee': 'Je viens d’emménager',
-  carburants: 'Carburants', services: 'Services du territoire', transports: 'Bus et trains', marches: 'Marchés', sorties: 'Événements', conseil: 'Conseil municipal', annuaire: 'Annuaire', personnalisation: 'Personnalisation', urgences: 'Urgences' };
-const ACTIONS = { 'idee.suite': 'Idée : suite donnée', 'signalement.categories': 'Catégories de signalement modifiées', 'signalement.lire': 'Signalement consulté',
+  carburants: 'Carburants', services: 'Services du territoire', transports: 'Bus et trains', marches: 'Marchés', 'objets-trouves': 'Objets trouvés', sorties: 'Événements', conseil: 'Conseil municipal', annuaire: 'Annuaire', personnalisation: 'Personnalisation', urgences: 'Urgences' };
+const ACTIONS = { 'objet.creer': 'Objet trouvé ajouté', 'objet.modifier': 'Objet trouvé modifié', 'objet.rendre': 'Objet trouvé rendu', 'idee.suite': 'Idée : suite donnée', 'signalement.categories': 'Catégories de signalement modifiées', 'signalement.lire': 'Signalement consulté',
   'signalement.traiter': 'Signalement traité', 'signalement.transmettre': 'Signalement transmis à l’intercommunalité', 'publication.creer': 'Actualité publiée', 'publication.archiver': 'Actualité archivée',
   'relais.ajouter': 'Actualité du territoire relayée', 'relais.retirer': 'Relais retiré', 'fiche.saisir': 'Fiche mairie modifiée', 'fiche.valider': 'Fiche mairie vérifiée',
   'identite.modifier': 'Apparence modifiée', 'accueil.modifier': 'Accueil modifié', 'preferences.modifier': 'Réglages modifiés', 'mel.arbre': 'Arbre de MEL modifié',
@@ -1814,6 +1814,48 @@ CHARGEURS['onglet-conseil'] = async function conseil(p) {
       formulaireCommission('com-nouvelle', null, d.elus, d.roles, 'Enregistrer la commission',
         (corps) => agir(st, 'Commission enregistrée.', () => api('conseil/commissions', 'POST', corps), () => recharger(p)))),
     d.commissions.length ? commissions : vide('Aucune commission pour le moment.'));
+};
+
+// Commune — Objets trouvés (décision 0091).
+function formulaireObjet(px, o, libelle, envoyer) {
+  const form = elt('form', { novalidate: true },
+    champ(`${px}-nom`, 'Objet', entree(`${px}-nom`, { maxlength: 120, value: o?.nom ?? '', 'aria-describedby': `${px}-nom-aide` }), 'Restez général (« trousseau de clés », « vélo d’enfant ») : ni nom, ni numéro. Un détail gardé pour vous permet de vérifier le propriétaire.'),
+    champ(`${px}-lieu`, 'Lieu où il a été trouvé (facultatif)', entree(`${px}-lieu`, { maxlength: 200, value: o?.lieu ?? '' })),
+    champ(`${px}-date`, 'Trouvé le', entree(`${px}-date`, { type: 'date', value: o?.trouve_le ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()) })),
+    elt('button', { type: 'submit' }, libelle));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = (k) => form.querySelector(`#${px}-${k}`).value.trim();
+    envoyer({ nom: v('nom'), lieu: v('lieu') || null, trouve_le: v('date'), rendu: o?.rendu ?? false });
+  });
+  return form;
+}
+
+CHARGEURS['onglet-objets-trouves'] = async function objetsTrouves(p) {
+  const { objets } = await api('objets-trouves');
+  const st = etat('objets-etat');
+  const ecrire = (message, o, corps) => agir(st, message, () => api(`objets-trouves/${o.id}`, 'PUT', corps), () => recharger(p));
+  const ligne = (o) => {
+    const px = `obj-${o.id.slice(0, 8)}`;
+    const change = { nom: o.nom, lieu: o.lieu, trouve_le: o.trouve_le, rendu: !o.rendu };
+    return elt('li', {},
+      elt('span', { class: 'titre', texte: o.nom }),
+      elt('span', { class: 'meta', texte: `trouvé le ${jourDate(o.trouve_le)}${o.lieu ? ` · ${o.lieu}` : ''}` }),
+      o.rendu
+        ? bouton('Remettre dans la liste', () => ecrire('Objet de nouveau affiché.', o, change), { class: 'secondaire', 'aria-label': `Remettre « ${o.nom} » dans la liste` })
+        : bouton('Marquer comme rendu', () => ecrire('Objet rendu : il n’est plus affiché.', o, change), { 'aria-label': `Marquer « ${o.nom} » comme rendu` }),
+      o.rendu ? null : elt('details', {}, elt('summary', { texte: 'Modifier' }),
+        formulaireObjet(px, o, 'Enregistrer les modifications', (corps) => ecrire('Objet mis à jour.', o, corps))));
+  };
+  const attente = objets.filter((o) => !o.rendu);
+  const rendus = objets.filter((o) => o.rendu);
+  remplir(p, elt('h2', { texte: 'Objets trouvés' }), st,
+    elt('p', { class: 'aide', texte: 'Les objets rapportés à la mairie s’affichent dans l’écran « Objets trouvés » de la commune, jusqu’à ce que vous les marquiez comme rendus.' }),
+    elt('details', {}, elt('summary', { texte: 'Ajouter un objet' }),
+      formulaireObjet('obj-nouveau', null, 'Enregistrer l’objet', (corps) => agir(st, 'Objet enregistré.', () => api('objets-trouves', 'POST', corps), () => recharger(p)))),
+    elt('h3', { texte: `En attente de leur propriétaire (${attente.length})` }),
+    attente.length ? elt('ul', { class: 'lignes' }, ...attente.map(ligne)) : vide('Aucun objet affiché.'),
+    rendus.length ? elt('details', {}, elt('summary', { texte: `Objets rendus (${rendus.length})` }), elt('ul', { class: 'lignes' }, ...rendus.map(ligne))) : null);
 };
 
 CHARGEURS['onglet-marches'] = async function marches(p) {

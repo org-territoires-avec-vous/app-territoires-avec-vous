@@ -232,6 +232,12 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   router.get('/api/marches', avecCommune((q, _req, a) => marches(q, a, null)));
   autourDeMoi('marches', marches);
 
+  // Objets trouvés (décision 0091) : ceux de la commune de l’adresse, pas encore
+  // rendus (la RLS du public ne laisse passer qu’eux).
+  router.get('/api/objets-trouves', avecCommune(async (q) => ({
+    objets: (await q.query(`SELECT id, nom, lieu, to_char(trouve_le, 'YYYY-MM-DD') AS trouve_le FROM objet_trouve ORDER BY trouve_le DESC, cree_le DESC LIMIT 200`)).rows,
+  })));
+
   // Sorties autour de nous (décision 0072) : dans le rayon de la mairie, les
   // manifestations de l’agenda du territoire (distance entre mairies, comme
   // « Autour de nous ») et les événements des agendas OpenAgenda suivis par
