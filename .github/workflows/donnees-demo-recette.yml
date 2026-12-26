@@ -1,7 +1,7 @@
 name: Données de démonstration (recette)
 
 # À la demande (porteur, 19 décembre 2026) : actualités, manifestations,
-# signalements et idées dans toutes les communes ouvertes de la
+# signalements, idées et objets trouvés dans toutes les communes ouvertes de la
 # recette, et publications de l’intercommunalité (scripts/donnees-demo.js).
 # Le script refuse toute base qui n’est pas la recette ; il est rejouable
 # (identifiants déterministes) et « retirer » ne supprime que ses lignes.

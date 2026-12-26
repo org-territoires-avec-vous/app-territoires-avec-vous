@@ -1,5 +1,5 @@
 // Jeu de démonstration de la RECETTE (demande du porteur, 19 décembre 2026) :
-// actualités, manifestations, signalements et idées dans les communes ouvertes,
+// actualités, manifestations, signalements, idées et objets trouvés dans les communes ouvertes,
 // et publications de l’intercommunalité, pour voir l’application « habitée ».
 //
 //   DATABASE_MIGRATOR_URL=… node scripts/donnees-demo.js [ajouter|retirer]
@@ -130,9 +130,31 @@ const IDEES = {
   ],
 };
 
+// Objets trouvés (décision 0091) : [objet, lieu, il y a (jours), rendu]
+const OBJETS = {
+  A: [
+    ['Trousseau de clés avec porte-clés', 'Place de l’église', 2, false],
+    ['Vélo d’enfant', 'Aire de jeux', 9, false],
+    ['Paire de lunettes', 'Salle polyvalente', 16, false],
+    ['Téléphone portable', 'Parking de la mairie', 21, true],
+  ],
+  B: [
+    ['Doudou lapin', 'Devant l’école', 1, false],
+    ['Parapluie', 'Salle des fêtes', 6, false],
+    ['Clé de voiture', 'Arrêt de car', 13, false],
+    ['Sac à dos', 'Terrain de sport', 25, true],
+  ],
+  C: [
+    ['Montre', 'Terrain de sport', 3, false],
+    ['Casque de vélo', 'Piste cyclable', 7, false],
+    ['Écharpe en laine', 'Place du marché', 11, false],
+    ['Boucle d’oreille', null, 30, true],
+  ],
+};
+
 // ---------------------------------------------------------------------------
 
-const SOURCES = { actu: ACTUS, evt: EVENEMENTS, sig: SIGNALEMENTS, idee: IDEES };
+const SOURCES = { actu: ACTUS, evt: EVENEMENTS, sig: SIGNALEMENTS, idee: IDEES, objet: OBJETS };
 
 const pool = creerPool(url);
 try {
@@ -149,7 +171,7 @@ try {
     const fonds = (source, jeux) => new Map(jeux.flatMap((j) => source[j].map((x, i) => [`${j}-${i}`, x])));
     const FONDS = {
       actu: fonds(ACTUS, JEUX_DEMO), evt: fonds(EVENEMENTS, [...JEUX_DEMO, 'P']),
-      sig: fonds(SIGNALEMENTS, JEUX_DEMO), idee: fonds(IDEES, JEUX_DEMO),
+      sig: fonds(SIGNALEMENTS, JEUX_DEMO), idee: fonds(IDEES, JEUX_DEMO), objet: fonds(OBJETS, JEUX_DEMO),
     };
     // Contenus d’une commune : [clé, contenu]. Les dates des communes sans jeu
     // sont décalées de quelques jours, pour ne pas tomber toutes le même jour.
@@ -172,12 +194,13 @@ try {
       const p = await q.query('DELETE FROM publication WHERE id = ANY($1::uuid[])', [ids]);
       const s = await q.query('DELETE FROM signalement WHERE id = ANY($1::uuid[])', [sig]);
       const d = await q.query('DELETE FROM idee WHERE id = ANY($1::uuid[])', [ide]);
+      const o = await q.query('DELETE FROM objet_trouve WHERE id = ANY($1::uuid[])', [cles('objet', OBJETS)]);
       // Médias des photos (les objets restent au stockage : même clé au prochain ajout).
       await q.query('DELETE FROM media WHERE id = ANY($1::uuid[])', [actus.map((a) => a.media)]);
-      return `retiré : ${p.rowCount} publication(s), ${s.rowCount} signalement(s), ${d.rowCount} idée(s)`;
+      return `retiré : ${p.rowCount} publication(s), ${s.rowCount} signalement(s), ${d.rowCount} idée(s), ${o.rowCount} objet(s) trouvé(s)`;
     }
 
-    let n = { pub: 0, sig: 0, idee: 0 };
+    let n = { pub: 0, sig: 0, idee: 0, objet: 0 };
     const publier = async (cle, commune, type, [titre, corps, a, b, c, d]) => {
       const evt = type === 'evenement';
       const r = await q.query(
@@ -230,13 +253,23 @@ try {
         );
         n.idee += r.rowCount;
       }
+
+      const objets = contenus('objet', c, 4);
+      for (const [cle, [nom, lieu, jours, rendu]] of objets.liste) {
+        const r = await q.query(
+          `INSERT INTO objet_trouve (id, territoire_id, commune_id, nom, lieu, trouve_le, rendu)
+           VALUES ($1, $2, $3, $4, $5, ($6::timestamptz AT TIME ZONE 'Europe/Paris')::date, $7) ON CONFLICT (id) DO NOTHING`,
+          [idDemo(cle), territoire, c.id, nom, lieu, ilYa(jours + objets.decalage), rendu],
+        );
+        n.objet += r.rowCount;
+      }
     }
     // Intercommunalité : sans cible, la publication vaut pour toutes les communes.
     for (const [i, x] of ACTUS.T.entries()) await publier(`actu:T:${i}`, null, 'actualite', x);
     for (const [i, x] of EVENEMENTS.T.entries()) await publier(`evt:T:${i}`, null, 'evenement', x);
 
     return `ajouté dans ${communes.length} commune(s) (${communes.map((c) => c.nom).join(', ')}) + intercommunalité : `
-      + `${n.pub} publication(s), ${n.sig} signalement(s), ${n.idee} idée(s) (déjà présentes : ignorées)`;
+      + `${n.pub} publication(s), ${n.sig} signalement(s), ${n.idee} idée(s), ${n.objet} objet(s) trouvé(s) (déjà présentes : ignorées)`;
   });
   console.log(`données de démonstration — ${bilan}`);
 } catch (e) {
