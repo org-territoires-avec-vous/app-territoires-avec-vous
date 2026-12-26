@@ -632,6 +632,23 @@ async function agenda() {
   ]));
 }
 
+// Objets trouvés (décision 0091) : la liste de la mairie, du plus récent au plus
+// ancien. Une panne se dit ; elle ne se lit jamais « aucun objet ».
+async function objetsTrouves() {
+  const zone = $('#objets-trouves');
+  if (!zone) return;
+  const r = await json('api/objets-trouves').catch(() => null);
+  const titre = el('h2', { texte: 'Objets trouvés' });
+  if (!r) { zone.replaceChildren(titre, el('p', { texte: 'Objets trouvés indisponibles pour l’instant.' })); return; }
+  const contact = el('p', { class: 'objets-contact' }, 'Vous reconnaissez un objet, ou vous en avez trouvé un ? ', el('a', { href: '#mairie', texte: 'Contactez la mairie' }), '. Une description vous sera demandée avant toute remise.');
+  zone.replaceChildren(titre, contact, ...(r.objets.length
+    ? r.objets.map((o) => el('article', { class: 'publication objet-trouve' },
+      el('h3', { texte: o.nom }),
+      el('p', { class: 'date', texte: `Trouvé le ${dateLongue(`${o.trouve_le}T12:00:00Z`)}` }),
+      ...(o.lieu ? [el('p', { texte: `Lieu : ${o.lieu}` })] : [])))
+    : [el('div', { class: 'etat-vide' }, el('p', { texte: 'Aucun objet trouvé n’est signalé par la mairie en ce moment.' }))]));
+}
+
 // Marchés du territoire (T27, décision 0057) : « Ma commune » et le territoire,
 // comme l’agenda. Les passages (aujourd’hui, demain, cette semaine) sont
 // calculés par le serveur en dates de calendrier de Paris ; une date annulée
@@ -2747,7 +2764,7 @@ function guideArrivee() {
 // étaient téléchargés sans qu’on aille jamais les voir.
 // ⛔ Les actualités restent au démarrage : elles posent la pastille de la tuile.
 const ECRANS_A_LA_DEMANDE = [[communes, '#communes'], [services, '#services'], [associations, '#associations'],
-  [entreprises, '#entreprises'], [conseil, '#conseil'], [marches, '#marches'], [sorties, '#sorties'],
+  [entreprises, '#entreprises'], [conseil, '#conseil'], [marches, '#marches'], [objetsTrouves, '#objets-trouves'], [sorties, '#sorties'],
   [carburants, '#carburants'], [transports, '#transports'], [agenda, '#agenda'], [mel, '#mel'], [meteo, '#meteo'],
   [dechets, '#dechets'], [urbanismeAccueil, '#urbanisme-infos'], [signaler, '#signaler'], [idees, '#idees']];
 function aLaDemande(f, selecteur) {

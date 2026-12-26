@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.87",
+    "date": "2026-12-26",
+    "points": [
+      "Accueil : une tuile « Objets trouvés » montre les objets rapportés à la mairie.",
+      "Espace élus : un onglet « Objets trouvés » pour les ajouter et les marquer comme rendus."
+    ]
+  },
+  {
     "version": "0.86",
     "date": "2026-12-26",
     "points": [

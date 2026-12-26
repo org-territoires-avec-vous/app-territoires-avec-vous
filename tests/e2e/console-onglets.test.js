@@ -103,7 +103,7 @@ test('console de la commune : onglets, publication, fiche de la mairie', opts, a
   await page.goto(`${base}/gestion-a/admin`);
   const tabs = page.getByRole('tab');
   // La vue générale d’abord, le quotidien, puis le paramétrage (décision 0089).
-  assert.deepEqual(await tabs.allInnerTexts(), ['Vue générale', 'Actualités', 'Signalements', 'Idées', 'MEL', 'Conseil municipal', 'Marchés', 'Annuaire', 'Bus et trains', 'Fiche mairie', 'Apparence', 'Notifications', 'Mise en service', 'Anomalie']);
+  assert.deepEqual(await tabs.allInnerTexts(), ['Vue générale', 'Actualités', 'Signalements', 'Idées', 'Objets trouvés', 'MEL', 'Conseil municipal', 'Marchés', 'Annuaire', 'Bus et trains', 'Fiche mairie', 'Apparence', 'Notifications', 'Mise en service', 'Anomalie']);
   assert.equal(await page.getByRole('tab', { name: 'Communes' }).count(), 0, 'pas d’onglet du territoire');
   // Elle s’ouvre seule ; deux groupes, une couleur chacun, doublée du titre (affiché et lu).
   await page.getByRole('heading', { name: 'Vue générale' }).waitFor();
@@ -113,7 +113,7 @@ test('console de la commune : onglets, publication, fiche de la mairie', opts, a
     lus: [...g.querySelectorAll('[role="tab"]')].every((o) => document.getElementById(o.getAttribute('aria-describedby'))?.textContent === g.dataset.titre),
   })));
   assert.deepEqual(groupes, [
-    { titre: 'Au quotidien', bord: 'rgb(26, 61, 43)', onglets: 5, lus: true },
+    { titre: 'Au quotidien', bord: 'rgb(26, 61, 43)', onglets: 6, lus: true },
     { titre: 'Paramétrage et aide', bord: 'rgb(122, 74, 0)', onglets: 9, lus: true }]);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390, 'rien ne dépasse au téléphone');
   await mesurer(page);
