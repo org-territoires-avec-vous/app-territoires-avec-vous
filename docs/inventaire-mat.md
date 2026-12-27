@@ -38,10 +38,10 @@ Proposition : **Reprendre** (bloque la bascule), **Après** (reprise prévue, ne
 | 19 | Météo : fenêtre, vigilance, air, pollens | `ov-meteo`, `mat-widgets` | Repris (0024, 0043) | — | |
 | 20 | Écart à la normale du mois (ERA5) | `/meteo/normales` | **Partiel** : la normale est nommée, sans écart calculé | **Après** | |
 | 21 | Eau : pluie, nappe, cours d’eau, restrictions, crues | `mat-eau8` | Repris (0069) | — | |
-| 22 | **Alerte météo poussée** (niveau choisi par l’habitant) | `setMeteoNotifLevel`, polling backend | **Absent** : le push ne porte que les publications | **Reprendre** : des habitants y sont abonnés | |
+| 22 | **Alerte météo poussée** (niveau choisi par l’habitant) | `setMeteoNotifLevel`, polling backend | Repris (0093) | — | |
 | 23 | Déchets, déchetteries | `ov-dechets` | Repris (0025, 0038, 0047, 0055) | — | |
 | 24 | **Rappel de collecte poussé** (la veille du bac) | `mat-dechets-notif`, `/cron/dechets` | **Absent** | **Reprendre** : des habitants y sont abonnés | |
-| 25 | Réglage des notifications | `ov-notifs` | Repris par source (0037) | Ajouter les deux types ci-dessus | |
+| 25 | Réglage des notifications | `ov-notifs` | Repris par source (0037) | Alertes météo reprises (0093) ; ajouter le rappel de collecte | |
 | 26 | Carburants | `ov-carburant` | Repris (0058) | — | |
 | 27 | Bus Rémi ligne 8 | `ov-remi` | Repris : transports GTFS et temps réel (0062, 0063) | — | |
 | 28 | Conseil municipal : trombinoscope | `ov-conseil`, `mat-trombi` | Repris (0070) | Élus et photos : voir §3 | |

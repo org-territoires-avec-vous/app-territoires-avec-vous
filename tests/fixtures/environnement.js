@@ -88,6 +88,7 @@ export function sourcesFictives(par = {}) {
   };
   const appels = [];
   return {
+    alertesVigilance: true,
     appels,
     meteo: async (c) => { appels.push(['meteo', c.code_insee]); return pour('meteo', c, normaliserMeteo(OPEN_METEO, MAINTENANT)); },
     vigilance: async (c) => { appels.push(['vigilance', c.code_insee]); return pour('vigilance', c, normaliserVigilance(VIGILANCE, '99', MAINTENANT)); },

@@ -50,7 +50,8 @@ self.addEventListener('push', (e) => {
       icon: new URL('icone.png', self.registration.scope).href,
       // Barre d’état Android : silhouette aux initiales de la commune (comme le « MAT » de MAT).
       badge: new URL('badge.png', self.registration.scope).href,
-      data: { url: new URL(`#publication-${d.id ?? ''}`, base(d.adresse)).href },
+      // Alerte météo (décision 0093) : l’écran de la commune de l’abonné ; sinon la publication.
+      data: { url: d.ecran === 'meteo' ? new URL('#meteo', self.registration.scope).href : new URL(`#publication-${d.id ?? ''}`, base(d.adresse)).href },
     }),
     // Pastille sur l’icône de l’application installée (comme MAT) ; la page
     // la remet au juste nombre à l’ouverture.

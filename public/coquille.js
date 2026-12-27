@@ -1216,7 +1216,7 @@ function preparerPush() {
     if (!('Notification' in window)) return null;
     const reg = await enregistrement;
     if (!reg?.pushManager) return null;
-    try { return { reg, cle: (await json('api/push/cle')).cle }; } catch { return null; }
+    try { const { cle, vigilance } = await json('api/push/cle'); return { reg, cle, vigilance }; } catch { return null; }
   })();
   return pushPret;
 }
@@ -1226,13 +1226,15 @@ async function etatNotifs() {
   if (!p) return { dispo: false };
   const choix = lireChoixNotifs();
   const sub = Notification.permission === 'granted' ? await p.reg.pushManager.getSubscription().catch(() => null) : null;
-  return { dispo: true, refusees: Notification.permission === 'denied', ma_commune: Boolean(sub && choix?.ma_commune), mon_territoire: Boolean(sub && choix?.mon_territoire), abonne: Boolean(sub) };
+  return { dispo: true, refusees: Notification.permission === 'denied', ma_commune: Boolean(sub && choix?.ma_commune), mon_territoire: Boolean(sub && choix?.mon_territoire), vigilance: (sub && choix?.vigilance) || null, abonne: Boolean(sub) };
 }
 // Enregistre les choix ; `demander` : geste de l’habitant, qui peut ouvrir la
 // demande d’autorisation du navigateur. Rend false si le navigateur refuse.
+// `vigilance` : niveau minimum des alertes météo (2 à 4), null = aucune ; absent = inchangé.
 async function enregistrerNotifs(c, demander) {
   const p = await preparerPush();
   if (!p) return false;
+  const vigilance = c.vigilance === undefined ? (await etatNotifs()).vigilance : c.vigilance;
   if (demander && Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') return false;
   if (Notification.permission !== 'granted') return false;
   let sub = await p.reg.pushManager.getSubscription();
@@ -1244,9 +1246,9 @@ async function enregistrerNotifs(c, demander) {
   const s = sub.toJSON();
   await json('api/push/abonnement', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ endpoint: s.endpoint, keys: s.keys, ma_commune: c.ma_commune, mon_territoire: c.mon_territoire, communes_suivies: suivies() }),
+    body: JSON.stringify({ endpoint: s.endpoint, keys: s.keys, ma_commune: c.ma_commune, mon_territoire: c.mon_territoire, communes_suivies: suivies(), vigilance }),
   });
-  try { localStorage.setItem(CLE_NOTIFS, JSON.stringify({ ma_commune: c.ma_commune, mon_territoire: c.mon_territoire })); } catch { /* valable pour cette visite */ }
+  try { localStorage.setItem(CLE_NOTIFS, JSON.stringify({ ma_commune: c.ma_commune, mon_territoire: c.mon_territoire, vigilance, niveau: vigilance ?? lireChoixNotifs()?.niveau })); } catch { /* valable pour cette visite */ }
   document.dispatchEvent(new CustomEvent('tav:notifs'));
   return true;
 }
@@ -1276,12 +1278,45 @@ async function reglagesNotifs(zone) {
       el('span', { class: 'option-texte' }, el('span', { class: 'option-titre', texte: titre }), el('span', { class: 'option-detail', texte: detail })),
       c, el('span', { class: 'interrupteur', 'aria-hidden': 'true' }));
   };
+  // Alertes météo (décision 0093, comme MAT) : un interrupteur, puis le niveau
+  // minimum tant qu’il est actif. Le dernier niveau choisi est retrouvé.
+  const NIVEAUX = [[2, '🟡', 'Jaune'], [3, '🟠', 'Orange'], [4, '🔴', 'Rouge']];
+  const niveaux = el('fieldset', { class: 'choix' }, el('legend', { texte: 'Niveau minimum' }),
+    ...NIVEAUX.map(([n, icone, libelle]) => el('label', {},
+      el('input', { type: 'radio', name: 'notif-niveau', value: String(n) }), el('span', {}, el('span', { 'aria-hidden': 'true', texte: `${icone} ` }), libelle))));
+  const meteo = el('input', { type: 'checkbox', role: 'switch', id: 'notif-vigilance' });
+  const montrerNiveau = (v) => {
+    meteo.checked = Boolean(v);
+    niveaux.hidden = !v;
+    niveaux.querySelectorAll('input').forEach((r) => { r.checked = Number(r.value) === v; });
+  };
+  montrerNiveau(e.vigilance);
+  const reglerVigilance = async (vigilance) => {
+    const actuel = await etatNotifs();
+    try {
+      if (await enregistrerNotifs({ ma_commune: actuel.ma_commune, mon_territoire: actuel.mon_territoire, vigilance }, true)) {
+        montrerNiveau(vigilance);
+        const libelle = NIVEAUX.find(([n]) => n === vigilance)?.[2].toLowerCase();
+        message.textContent = !vigilance ? 'Alertes météo désactivées.' : `Alertes météo activées : ${vigilance === 4 ? 'vigilance rouge' : `à partir de la vigilance ${libelle}`}.`;
+      } else { montrerNiveau(null); message.textContent = BLOQUEES; }
+    } catch { montrerNiveau(actuel.vigilance); message.textContent = 'Enregistrement impossible pour le moment.'; }
+  };
+  meteo.addEventListener('change', () => reglerVigilance(meteo.checked ? lireChoixNotifs()?.niveau ?? 2 : null));
+  niveaux.addEventListener('change', (ev) => reglerVigilance(Number(ev.target.value)));
+  const alertes = (await preparerPush())?.vigilance ? [
+    el('label', { class: 'option', for: meteo.id },
+      el('span', { class: 'option-texte' }, el('span', { class: 'option-titre' }, el('span', { 'aria-hidden': 'true', texte: '🌦️ ' }), 'Alertes météo'),
+        el('span', { class: 'option-detail', texte: 'Vigilances de Météo-France pour le département' })),
+      meteo, el('span', { class: 'interrupteur', 'aria-hidden': 'true' })),
+    niveaux,
+  ] : [el('p', { class: 'perso-note', texte: 'Les alertes météo ne sont pas encore disponibles.' })];
   const suivre = el('a', { href: '#communes', texte: 'les suivre' });
   suivre.addEventListener('click', () => zone.closest('dialog')?.close());
   zone.replaceChildren(
     el('h3', {}, el('span', { 'aria-hidden': 'true', texte: '🔔 ' }), 'Notifications'),
     inter('ma_commune', 'Ma commune', 'Une alerte à chaque publication de la mairie'),
     inter('mon_territoire', nomTerritoire ?? 'L’intercommunalité', 'Une alerte à chaque publication de l’intercommunalité'),
+    ...alertes,
     el('p', { class: 'perso-note' }, 'Autres communes : ', suivre, ' depuis « Changer de commune ».'),
     message,
   );
