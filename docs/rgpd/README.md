@@ -27,7 +27,7 @@ La page « Données personnelles » annonce des durées : une durée annoncée s
 | Questions posées à MEL | 30 jours | ✅ `app.purger_mel()`, chaque jour |
 | Limites de débit (empreintes salées, jamais d’adresse IP) | — | ✅ purge horaire ; tentatives de connexion : 1 h |
 | Demandes de correction de l’annuaire (code envoyé) | — | ✅ 1 jour |
-| Signalements (texte, photo, lieu, contact) | 1 an après clôture (résolu ou rejeté) | ✅ photo comprise ; un signalement jamais clos n’est pas effacé |
+| Signalements (texte, photo, lieu, contact) | 1 mois après clôture (résolu ou rejeté) — migration `0072` | ✅ photo comprise ; un signalement jamais clos n’est pas effacé |
 | Idées | 1 an après la réponse (retenue ou non retenue) | ✅ date de réponse `statut_le` posée à chaque changement de statut ; « à l’étude » n’est pas effacée |
 | Abonnements aux notifications | jusqu’au désabonnement | ✅ un abonnement en échec (404/410) est effacé 30 jours après ; un abonnement renouvelé entre-temps est remis à zéro |
 | Sessions et liens de connexion des admins | jusqu’à expiration | ✅ |

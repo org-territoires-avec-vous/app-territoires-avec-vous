@@ -13,7 +13,7 @@ const urlMigrateur = urlBase('DATABASE_MIGRATOR_URL');
 const opts = { skip: url && urlMigrateur ? false : 'base absente' };
 const T = uid(9561); const C = uid(9562); const CAT = uid(9563); const U = uid(9564);
 const M_VIEUX = uid(9571); const M_RECENT = uid(9572); const M_CAPTURE = uid(9573);
-const S_VIEUX = uid(9581); const S_RECENT = uid(9582); const S_OUVERT = uid(9583);
+const S_VIEUX = uid(9581); const S_RECENT = uid(9582); const S_OUVERT = uid(9583); const S_MOIS = uid(9584);
 const I_VIEILLE = uid(9591); const I_RECENTE = uid(9592); const I_ETUDE = uid(9593);
 const P_MORT = uid(9601); const P_RECENT = uid(9602); const P_VIVANT = uid(9603);
 const A_VIEILLE = uid(9611); const A_RECENTE = uid(9612);
@@ -61,7 +61,8 @@ before(async () => {
     await c.query(`INSERT INTO signalement (id, territoire_id, commune_id, categorie_id, description, photo_media, contact, statut, clos_le) VALUES
       ($1, $4, $5, $6, 'clos il y a plus d’un an', $7, 'contact@exemple.test', 'resolu', ${ANS}),
       ($2, $4, $5, $6, 'clos récemment', $8, null, 'rejete', now() - interval '20 days'),
-      ($3, $4, $5, $6, 'jamais clos', null, null, 'en_cours', null)`, [S_VIEUX, S_RECENT, S_OUVERT, T, C, CAT, M_VIEUX, M_RECENT]);
+      ($3, $4, $5, $6, 'jamais clos', null, null, 'en_cours', null),
+      ($9, $4, $5, $6, 'clos il y a 40 jours', null, null, 'resolu', now() - interval '40 days')`, [S_VIEUX, S_RECENT, S_OUVERT, T, C, CAT, M_VIEUX, M_RECENT, S_MOIS]);
     await c.query(`UPDATE signalement SET cree_le = ${ANS} WHERE id = $1`, [S_OUVERT]);
     await c.query(`INSERT INTO idee (id, territoire_id, commune_id, texte, categorie, statut) VALUES
       ($1, $4, $5, 'idée tranchée il y a longtemps', 'voirie', 'retenue'),
@@ -109,7 +110,7 @@ test('purge : l’échu disparaît (photo et capture comprises), le reste demeur
     sessions: (await c.query('SELECT jeton_hash FROM session WHERE utilisateur_id = $1', [U])).rowCount,
     liens: (await c.query('SELECT jeton_hash FROM lien_connexion WHERE utilisateur_id = $1', [U])).rowCount,
   }));
-  assert.deepEqual(reste.signalements, [S_RECENT, S_OUVERT], 'un signalement jamais clos n’est pas effacé, même ancien');
+  assert.deepEqual(reste.signalements, [S_RECENT, S_OUVERT], 'un signalement jamais clos n’est pas effacé, même ancien ; un signalement clos depuis plus d’un mois l’est (migration 0072)');
   assert.deepEqual(reste.idees, [I_RECENTE, I_ETUDE], 'une idée à l’étude n’est pas effacée');
   assert.deepEqual(reste.abonnements, [P_RECENT, P_VIVANT]);
   assert.deepEqual(reste.anomalies, [A_RECENTE]);
