@@ -200,7 +200,7 @@
         {
           "donnee": "Signalements (texte, photo, lieu ; contact facultatif)",
           "finalite": "Traitement par la mairie",
-          "conservation": "1 an après sa clôture (résolu ou rejeté), photo comprise"
+          "conservation": "1 mois après sa clôture (résolu ou rejeté), photo comprise"
         },
         {
           "donnee": "Abonnements aux notifications (identifiant de l’appareil, commune)",

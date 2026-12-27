@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.91",
+    "date": "2026-12-27",
+    "points": [
+      "Données personnelles : un signalement résolu ou rejeté est désormais effacé un mois après sa clôture, photo comprise (au lieu d’un an)."
+    ]
+  },
+  {
     "version": "0.90",
     "date": "2026-12-26",
     "points": [
