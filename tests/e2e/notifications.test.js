@@ -34,7 +34,7 @@ before(async () => {
     await c.query(`INSERT INTO domaine (hote, chemin, territoire_id, commune_id, type) VALUES ('localhost', '/notifs-a/', $1, $2, 'provisoire')`, [T, A]);
   });
   pool = creerPool(url);
-  serveur = construireApp({ sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: sourcesEnvHorsLigne, pool, clePush: 'BEssaiCleVapidPubliqueFictive000' }).listen(0);
+  serveur = construireApp({ sourcesFiche: sourcesHorsLigne, sourcesEnvironnement: { ...sourcesEnvHorsLigne, alertesVigilance: true }, pool, clePush: 'BEssaiCleVapidPubliqueFictive000' }).listen(0);
   base = `http://localhost:${serveur.address().port}`;
   navigateur = await chromium.launch();
 });
@@ -112,6 +112,38 @@ test('Personnalisation : deux interrupteurs enregistrés sur le serveur ; plus d
   await fenetre.getByRole('link', { name: 'les suivre' }).click();
   await page.locator('#communes.ouvert').waitFor();
   assert.equal(await fenetre.isVisible(), false);
+  await contexte.close();
+});
+
+test('Personnalisation : alertes météo, niveau minimum (jaune par défaut, comme MAT), gardé d’un réglage à l’autre', opts, async () => {
+  await enSuperAdmin(url, (c) => c.query('DELETE FROM push_abonnement WHERE endpoint = $1', [ENDPOINT]));
+  const niveau = () => enSuperAdmin(url, async (c) => (await c.query('SELECT vigilance_min FROM push_abonnement WHERE endpoint = $1', [ENDPOINT])).rows[0]?.vigilance_min);
+  const { page, contexte } = await ouvrir('/notifs-a/');
+  await page.locator('#ouvrir-personnalisation').click();
+  const fenetre = page.locator('#personnalisation');
+  const meteo = fenetre.getByRole('switch', { name: /Alertes météo/ });
+  await meteo.waitFor({ state: 'attached' });
+  assert.equal(await fenetre.getByRole('group', { name: 'Niveau minimum' }).isVisible(), false, 'pas de niveau tant que rien n’est activé');
+  await meteo.click();
+  await fenetre.getByText('à partir de la vigilance jaune').waitFor();
+  assert.equal(await niveau(), 2);
+  await fenetre.getByRole('radio', { name: 'Orange' }).click();
+  await fenetre.getByText('à partir de la vigilance orange').waitFor();
+  assert.equal(await niveau(), 3);
+  if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE });
+  // Un autre réglage ne touche pas au niveau.
+  await fenetre.getByRole('switch', { name: /Ma commune/ }).click();
+  await fenetre.getByText('Notifications activées : Ma commune.').waitFor();
+  assert.equal(await niveau(), 3);
+  await page.reload();
+  await page.locator('#ouvrir-personnalisation').click();
+  assert.equal(await fenetre.getByRole('radio', { name: 'Orange' }).isChecked(), true);
+  await meteo.click();
+  await fenetre.getByText('Alertes météo désactivées.').waitFor();
+  assert.equal(await niveau(), null);
+  await meteo.click();
+  await fenetre.getByText('à partir de la vigilance orange').waitFor();
+  assert.equal(await niveau(), 3, 'dernier niveau retrouvé');
   await contexte.close();
 });
 

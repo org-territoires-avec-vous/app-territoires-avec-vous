@@ -56,7 +56,7 @@ Mesures de sécurité communes à toutes les fiches : voir l’annexe 3 du contr
 | Finalité | Envoyer les actualités, alertes et réponses aux signalements choisies par l’habitant |
 | Base légale | Consentement (art. 6.1.a) : l’habitant active lui-même les notifications et peut les couper |
 | Personnes concernées | Habitants abonnés |
-| Données | Adresse d’abonnement fournie par le navigateur et ses clés de chiffrement, commune, préférences (ma commune, mon territoire, communes suivies), date. Ni nom ni numéro |
+| Données | Adresse d’abonnement fournie par le navigateur et ses clés de chiffrement, commune, préférences (ma commune, mon territoire, communes suivies, niveau d’alerte météo), date. Ni nom ni numéro |
 | Destinataires | Service de notification du navigateur (Google, Apple, Mozilla), qui reçoit un message chiffré illisible pour lui |
 | Transferts hors UE | ⚠️ Possible vers ces services (États-Unis), inhérent aux notifications Web Push ; contenu chiffré de bout en bout |
 | Durée de conservation | Jusqu’au désabonnement ; abonnement invalide (refusé par le service) effacé après 30 jours — appliquée |

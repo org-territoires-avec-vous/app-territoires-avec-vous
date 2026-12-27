@@ -413,7 +413,7 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   router.get('/api/push/cle', (req, res) => {
     if (!req.adresse?.commune_id) return res.status(404).json({ erreur: 'adresse inconnue' });
     if (!clePush) return res.status(503).json({ erreur: 'notifications non configurées' });
-    res.json({ cle: clePush });
+    res.json({ cle: clePush, vigilance: Boolean(sourcesEnvironnement?.alertesVigilance) });
   });
 
   // Abonnements séparés « Ma commune » / « Mon territoire » (BF-06).
@@ -430,13 +430,14 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
     const ok = typeof b.endpoint === 'string' && /^https:\/\/\S{1,1000}$/.test(b.endpoint)
       && B64URL.test(b.keys?.p256dh ?? '') && B64URL.test(b.keys?.auth ?? '')
       && typeof b.ma_commune === 'boolean' && typeof b.mon_territoire === 'boolean'
-      && (b.communes_suivies === undefined || (Array.isArray(b.communes_suivies) && b.communes_suivies.length <= 30 && b.communes_suivies.every((x) => UUID.test(x))));
+      && (b.communes_suivies === undefined || (Array.isArray(b.communes_suivies) && b.communes_suivies.length <= 30 && b.communes_suivies.every((x) => UUID.test(x))))
+      && (b.vigilance === undefined || b.vigilance === null || [2, 3, 4].includes(b.vigilance));
     if (!ok) return { statut: 400, corps: { erreur: 'abonnement invalide' } };
     const { rows: [r] } = await q.query(
-      'SELECT app.enregistrer_abonnement($1, $2, $3, $4, $5, $6) AS ok',
-      [b.endpoint, b.keys.p256dh, b.keys.auth, b.ma_commune, b.mon_territoire, b.communes_suivies ?? []],
+      'SELECT app.enregistrer_abonnement($1, $2, $3, $4, $5, $6, $7) AS ok',
+      [b.endpoint, b.keys.p256dh, b.keys.auth, b.ma_commune, b.mon_territoire, b.communes_suivies ?? [], b.vigilance ?? null],
     );
-    return r.ok ? { statut: 200, corps: { ma_commune: b.ma_commune, mon_territoire: b.mon_territoire } }
+    return r.ok ? { statut: 200, corps: { ma_commune: b.ma_commune, mon_territoire: b.mon_territoire, vigilance: b.vigilance ?? null } }
       : { statut: 409, corps: { erreur: 'abonnement rattaché à une autre commune' } };
   }));
 

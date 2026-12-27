@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.92",
+    "date": "2026-12-27",
+    "points": [
+      "Alertes météo sur le téléphone : dans « Personnalisation », choisissez d’être prévenu dès la vigilance jaune, orange ou rouge de Météo-France."
+    ]
+  },
+  {
     "version": "0.91",
     "date": "2026-12-27",
     "points": [
