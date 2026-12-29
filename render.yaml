@@ -17,8 +17,9 @@ services:
         value: recette
       - key: MIGRER_AU_DEMARRAGE
         value: '1'
+      # Nombre de proxys de Render, lu sur /sante/proxy (décision 0094). ⛔ Jamais « true ».
       - key: TRUST_PROXY
-        value: 'true'
+        value: '3'
       - key: DATABASE_MIGRATOR_URL
         fromDatabase:
           name: tav-recette-base
