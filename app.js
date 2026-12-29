@@ -15,6 +15,7 @@
 //   • fetchAnnuaire, lookupAnnuaire : lecture de l’annuaire (site communal, Sirene ; T31) — tests ;
 //   • sourcesEnvironnement : météo, vigilance, risques, eau (lib/environnement.js) ;
 //   • hotePlateforme : adresse de la console du super-admin (PLATFORM_ADMIN_HOST).
+import compression from 'compression';
 import express from 'express';
 import { creerPool } from './db/contexte.js';
 import { identifier } from './lib/acces.js';
@@ -73,10 +74,14 @@ export function construireApp({
   app.disable('x-powered-by');
   // Derrière le proxy TLS local (Caddy) : protocole et IP du client lus dans ses
   // en-têtes. Chez un hébergeur à proxy externe (Render), TRUST_PROXY le dit
-  // (« true », un nombre de sauts ou une liste d’adresses, syntaxe Express).
+  // (un NOMBRE de sauts ou une liste d’adresses, syntaxe Express). ⛔ « true » croit
+  // l’adresse écrite par le client : les limites de débit se contournent (décision 0094).
   app.set('trust proxy', lireTrustProxy(process.env.TRUST_PROXY));
   // En-têtes de sécurité (décision 0078) : CSP, nosniff, cadre interdit, HSTS en HTTPS.
   app.use(entetesSecurite({ stockage }));
+  // Compression par NOUS (décision 0094) : en recette le proxy de Render la fait,
+  // rien ne le garantit ailleurs ; coquille.js pèse 178 Ko sans elle, ≈ 50 avec.
+  app.use(compression());
   let poolCourant = pool;
   const obtenirPool = () => (poolCourant ??= creerPool());
   const resoudre = creerResolveur(obtenirPool);
@@ -85,6 +90,13 @@ export function construireApp({
   // Hors adresse : sonde de santé et proxy TLS.
   app.get('/sante', (_req, res) => {
     res.json({ ok: true });
+  });
+  // Réglage de TRUST_PROXY (décision 0094) : `sauts` = nombre d’adresses que les
+  // proxys ont ajoutées, soit la valeur à donner ; `ip` = l’adresse retenue, qui
+  // doit être la vôtre. Chacun n’y voit que sa propre requête.
+  app.get('/sante/proxy', (req, res) => {
+    const sauts = (req.get('x-forwarded-for') ?? '').split(',').filter((x) => x.trim()).length;
+    res.set('Cache-Control', 'no-store').json({ ip: req.ip, sauts });
   });
   app.get('/tls/autorise', routeTls(obtenirPool));
 

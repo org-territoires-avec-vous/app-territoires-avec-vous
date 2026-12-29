@@ -94,11 +94,13 @@ export const ROUTES_SIGNALEMENTS = [
           action: 'signalement.traiter', cible: s.id,
           detail: { statut: d.statut, reponse: Boolean(d.reponse), note_interne: Boolean(d.note) },
         });
-        const notification = await notifierHabitant(q, envoyerPush, s.id, d);
-        return { statut: 200, corps: { statut: d.statut ?? s.statut, notification }, s };
+        return { statut: 200, corps: { statut: d.statut ?? s.statut }, s };
       });
       if (!r) return { statut: 404, corps: { erreur: 'introuvable' } };
-      await marquerExpire(pool, r.s, r.corps?.notification);
+      if (r.s) {
+        r.corps.notification = await notifierHabitant(pool, contexteAdmin(req.admin), envoyerPush, r.s.id, e.donnees);
+        await marquerExpire(pool, r.s, r.corps.notification);
+      }
       return { statut: r.statut, corps: r.corps };
     },
   },
@@ -146,7 +148,7 @@ export const ROUTES_SIGNALEMENTS = [
         return { statut: 502, corps: { erreur: `e-mail non envoyé : ${e.message}` } };
       }
       const reponse = t.donnees.reponse ?? reponseParDefaut(s.territoire);
-      const r = await withContext(pool, contexteAdmin(req.admin), async (q) => {
+      await withContext(pool, contexteAdmin(req.admin), async (q) => {
         await q.query(
           `INSERT INTO signalement_evenement (signalement_id, territoire_id, commune_id, statut, reponse, note_interne, auteur_id, transmis_a)
            VALUES ($1, $2, $3, 'en_cours', $4, $5, $6, $7)`,
@@ -158,8 +160,8 @@ export const ROUTES_SIGNALEMENTS = [
           action: 'signalement.transmettre', cible: s.id,
           detail: { a: s.email_signalements, photo: s.photo, nouvelle: Boolean(s.deja) },
         });
-        return notifierHabitant(q, envoyerPush, s.id, { statut: 'en_cours', reponse });
       });
+      const r = await notifierHabitant(pool, contexteAdmin(req.admin), envoyerPush, s.id, { statut: 'en_cours', reponse });
       await marquerExpire(pool, s, r);
       return { statut: 200, corps: { statut: 'en_cours', transmis_a: s.email_signalements, reponse, notification: r } };
     },

@@ -42,17 +42,24 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   const limiteVotes = creerLimite({ nom: 'votes', max: 60, fenetreMs: 3600_000 });
   const limiteStats = creerLimite({ nom: 'stats', max: 300, fenetreMs: 3600_000 });
   const cacheMel = creerCache();
-  const avecCommune = (fn) => async (req, res, next) => {
+  // ⛔ Une source externe (API Géo, météo, Géoportail, e-mail) ne s’appelle JAMAIS
+  // dans une transaction (décision 0094) : elle garderait une des dix connexions
+  // le temps de sa réponse, et dix appels lents bloqueraient toute l’application.
+  // parEtapes donne `base(fn)`, une transaction courte par appel ; l’externe
+  // s’appelle entre deux. avecCommune : une seule transaction, base seule.
+  const parEtapes = (fn) => async (req, res, next) => {
     const a = req.adresse;
     if (!a?.commune_id) return res.status(404).json({ erreur: 'adresse inconnue' });
     try {
-      const corps = await withContext(obtenirPool(), { role: 'public', territoire: a.territoire_id, commune: a.commune_id }, (q) => fn(q, req, a));
+      const corps = await fn((f) => withContext(obtenirPool(), contextePublic(a), f), req, a);
       if (corps?.statut) return res.status(corps.statut).json(corps.corps);
       res.set('Cache-Control', 'no-cache').json(corps);
     } catch (e) {
       next(e);
     }
   };
+
+  const avecCommune = (fn) => parEtapes((base, req, a) => base((q) => fn(q, req, a)));
 
   // « Autour de moi » (décisions 0058 et 0075) : la position arrive arrondie à
   // deux décimales, dans le corps d’un POST, et n’est qu’un paramètre de
@@ -180,21 +187,24 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   // (T31, décision 0068) : la demande envoie un code, la confirmation applique.
   // L’adresse du code est choisie par la base (adresse connue d’abord) ; la
   // réponse ne la montre que masquée.
-  router.post('/api/annuaire/demande', avecCommune(async (q, req) => {
+  router.post('/api/annuaire/demande', parEtapes(async (base, req) => {
     const d = lireDemande(req.body);
     if (d.erreur) return { statut: 400, corps: { erreur: d.erreur } };
     const demande = nouvelleDemande();
     const code = nouveauCode();
-    const { rows: [r] } = await q.query(
-      'SELECT * FROM app.annuaire_demander($1, $2, $3, $4, $5, $6, $7, $8, $9)',
-      [d.genre, d.cle, d.action, d.identifiant, d.donnees, d.email, req.ip ?? '', empreinte(demande), code],
-    );
+    const { r, c, f } = await base(async (q) => {
+      const { rows: [etat] } = await q.query(
+        'SELECT * FROM app.annuaire_demander($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+        [d.genre, d.cle, d.action, d.identifiant, d.donnees, d.email, req.ip ?? '', empreinte(demande), code],
+      );
+      const { rows: [commune] } = await q.query('SELECT nom FROM commune WHERE id = app.commune()');
+      const { rows: [fiche] } = await q.query('SELECT nom FROM app.annuaire($1) WHERE cle = $2', [d.genre, d.cle]);
+      return { r: etat, c: commune, f: fiche };
+    });
     if (r.etat === 'limite') return { statut: 429, corps: { erreur: 'trop de demandes, réessayez dans une heure' } };
     if (r.etat === 'introuvable') return { statut: 404, corps: { erreur: 'fiche introuvable, ou numéro SIRET qui ne correspond pas' } };
     if (r.etat === 'existe') return { statut: 409, corps: { erreur: 'cette association figure déjà dans l’annuaire' } };
     if (r.etat === 'email') return { statut: 400, corps: { erreur: 'adresse e-mail attendue pour recevoir le code' } };
-    const { rows: [c] } = await q.query('SELECT nom FROM commune WHERE id = app.commune()');
-    const { rows: [f] } = await q.query('SELECT nom FROM app.annuaire($1) WHERE cle = $2', [d.genre, d.cle]);
     const m = mailCode(c.nom, f?.nom ?? d.donnees.nom ?? '', d.action, code);
     if (!envoyerMail) return { statut: 503, corps: { erreur: 'envoi des e-mails indisponible' } };
     await envoyerMail({ a: r.destination, sujet: m.sujet, texte: m.texte });
@@ -450,12 +460,12 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
 
   // Météo, vigilance, crues, risques, eau (T15) : chaque source a son état
   // (ok, indisponible, non configurée) ; jamais de valeur par défaut.
-  router.get('/api/environnement', avecCommune(async (q, _req, a) => {
+  router.get('/api/environnement', parEtapes(async (base, _req, a) => {
     if (!environnement) return { statut: 503, corps: { erreur: 'sources non configurées' } };
     // Stations de la carte « Eau » choisies par la mairie (décision 0069) : NULL = automatique.
-    const { rows: [c] } = await q.query(
+    const { rows: [c] } = await base((q) => q.query(
       `SELECT c.id, c.code_insee, c.departement, c.latitude::float8 AS latitude, c.longitude::float8 AS longitude, p.station_hydro, p.station_nappe
-         FROM commune c LEFT JOIN commune_preference p ON p.commune_id = c.id WHERE c.id = $1`, [a.commune_id]);
+         FROM commune c LEFT JOIN commune_preference p ON p.commune_id = c.id WHERE c.id = $1`, [a.commune_id]));
     if (!c) return { statut: 404, corps: { erreur: 'adresse inconnue' } };
     return environnement(c);
   }));
@@ -464,9 +474,9 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   // mairie (datée, « périmée » si Open-Meteo refuse), vigilance du département
   // au format de MAT, qualité de l’air et pollens. Chaque partie peut manquer :
   // elle est alors absente, jamais remplacée par une valeur par défaut.
-  router.get('/api/meteo', avecCommune(async (q, _req, a) => {
+  router.get('/api/meteo', parEtapes(async (base, _req, a) => {
     if (!sourcesEnvironnement?.prevision) return { statut: 503, corps: { erreur: 'sources non configurées' } };
-    const { rows: [c] } = await q.query('SELECT id, nom, code_insee, departement, latitude::float8 AS latitude, longitude::float8 AS longitude FROM commune WHERE id = $1', [a.commune_id]);
+    const { rows: [c] } = await base((q) => q.query('SELECT id, nom, code_insee, departement, latitude::float8 AS latitude, longitude::float8 AS longitude FROM commune WHERE id = $1', [a.commune_id]));
     if (!c) return { statut: 404, corps: { erreur: 'adresse inconnue' } };
     const essai = (p) => p.then((v) => ({ ok: true, v }), (e) => ({ ok: false, e }));
     const [prev, vig, air, dep] = await Promise.all([
@@ -511,14 +521,14 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
 
   // Urbanisme (T17) : zone au point demandé (la mairie par défaut), document
   // officiel, contact de la mairie ; règles de la zone si l’équipe les a saisies.
-  router.get('/api/urbanisme', avecCommune(async (q, req, a) => {
+  router.get('/api/urbanisme', parEtapes(async (base, req, a) => {
     let point = null;
     if (req.query.latitude !== undefined || req.query.longitude !== undefined) {
       const lat = Number(req.query.latitude); const lon = Number(req.query.longitude);
       if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return { statut: 400, corps: { erreur: 'position invalide' } };
       point = { latitude: lat, longitude: lon };
     }
-    const r = await urbanisme(q, sourcesFiche ?? { zoneAuPoint: async () => { throw new Error('non configuré'); } }, a.commune_id, point);
+    const r = await urbanisme(base, sourcesFiche ?? { zoneAuPoint: async () => { throw new Error('non configuré'); } }, a.commune_id, point);
     return r ?? { statut: 404, corps: { erreur: 'adresse inconnue' } };
   }));
 
@@ -549,10 +559,11 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   // Signalements (T14) : sans compte. Par défaut dans la commune de l’adresse ;
   // `commune` désigne une autre commune servie du territoire (décision 0056) :
   // on lit alors dans SON contexte public, celui de sa propre adresse.
-  const dansLaCible = (fn) => avecCommune(async (q, req, a) => {
-    const l = await lireCible(q, a, req.query.commune ?? req.body?.commune);
+  // Deux transactions l’une APRÈS l’autre : imbriquées, elles prenaient deux
+  // connexions, et dix demandes simultanées s’attendaient sans fin (décision 0094).
+  const dansLaCible = (fn) => parEtapes(async (base, req, a) => {
+    const l = await base((q) => lireCible(q, a, req.query.commune ?? req.body?.commune));
     if (l.erreur) return { statut: 400, corps: { erreur: l.erreur } };
-    if (l.cible.commune_id === a.commune_id) return fn(q, req, l.cible);
     return withContext(obtenirPool(), contextePublic(l.cible), (qc) => fn(qc, req, l.cible));
   });
 
@@ -576,8 +587,8 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
   // un signalement ; `invitation` seulement si le territoire ne la connaît pas.
   // Panne : 503, pas d’invitation. Rien n’est enregistré, ni la position ni la
   // commune trouvée.
-  router.post('/api/autour', avecCommune(async (q, req, a) => {
-    if (!(await limiteGeo(q, `autour|${req.ip}|${a.commune_id}`))) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+  router.post('/api/autour', parEtapes(async (base, req, a) => {
+    if (!(await base((q) => limiteGeo(q, `autour|${req.ip}|${a.commune_id}`)))) return { statut: 429, corps: { erreur: 'trop de demandes' } };
     const position = positionArrondie(req.body?.latitude, req.body?.longitude);
     if (!position) return { statut: 400, corps: { erreur: 'position invalide' } };
     let point;
@@ -586,28 +597,28 @@ export function routesHabitant(obtenirPool, { stockage = null, clePush = null, e
       return { statut: 503, corps: { erreur: 'indisponible' } };
     }
     if (!point) return { commune: null };
-    const { rows: [c] } = await q.query('SELECT nom FROM app.commune_du_point($1)', [point.code_insee]);
+    const { rows: [c] } = await base((q) => q.query('SELECT nom FROM app.commune_du_point($1)', [point.code_insee]));
     if (c) return { commune: { nom: c.nom, territoire: true } };
-    const { rows: [ici] } = await q.query('SELECT nom FROM commune WHERE id = app.commune()');
+    const { rows: [ici] } = await base((q) => q.query('SELECT nom FROM commune WHERE id = app.commune()'));
     return { commune: { nom: point.nom, territoire: false, invitation: { page: pageProposer(), depuis: ici?.nom ?? null } } };
   }));
 
   // Commune d’un point (décision 0056) : demandée par le serveur à
   // geo.api.gouv.fr, jamais par le navigateur ; rien n’est enregistré. Une
   // panne rend 503 : le formulaire propose la liste, aucune commune devinée.
-  router.get('/api/signalements/commune', avecCommune(async (q, req) => {
+  router.get('/api/signalements/commune', parEtapes(async (base, req) => {
     const lat = Number(req.query.lat); const lon = Number(req.query.lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
       return { statut: 400, corps: { erreur: 'position invalide' } };
     }
-    if (!(await limiteGeo(q, `${req.ip}|${req.adresse.commune_id}`))) return { statut: 429, corps: { erreur: 'trop de demandes' } };
+    if (!(await base((q) => limiteGeo(q, `${req.ip}|${req.adresse.commune_id}`)))) return { statut: 429, corps: { erreur: 'trop de demandes' } };
     let point;
     try { point = await trouverCommune(lat, lon); } catch (e) {
       console.error(`commune du point : ${e.message}`);
       return { statut: 503, corps: { erreur: 'indisponible' } };
     }
     if (!point) return { statut: 200, corps: { trouvee: false } };
-    const { rows: [c] } = await q.query('SELECT id, nom, servie, telephone, email FROM app.commune_du_point($1)', [point.code_insee]);
+    const { rows: [c] } = await base((q) => q.query('SELECT id, nom, servie, telephone, email FROM app.commune_du_point($1)', [point.code_insee]));
     if (!c) return { statut: 200, corps: { trouvee: true, territoire: false, nom: point.nom } };
     if (!c.servie) return { statut: 200, corps: { trouvee: true, territoire: true, servie: false, nom: c.nom, telephone: c.telephone, email: c.email } };
     return { statut: 200, corps: { trouvee: true, territoire: true, servie: true, id: c.id, nom: c.nom } };
