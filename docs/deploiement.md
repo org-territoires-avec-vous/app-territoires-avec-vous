@@ -106,7 +106,7 @@ Même image, `APP_ENV=production`. Répétée en local le 20 décembre 2026 (bas
 | Variable | Valeur |
 | --- | --- |
 | `APP_ENV` | `production` |
-| `TRUST_PROXY` | `true` (derrière le proxy de Scaleway). **Obligatoire** : absente, tous les habitants partagent l’adresse du proxy et donc la même limite de débit |
+| `TRUST_PROXY` | **nombre de proxys** devant le conteneur : démarrer avec `1`, ouvrir `https://<console>/sante/proxy`, recopier `sauts`, redémarrer ; `ip` doit alors être votre adresse publique. **Obligatoire** : absente, tous les habitants partagent une seule limite de débit ; `true` est **refusée**, le client choisirait son adresse (décision 0094) |
 | `PLATFORM_ADMIN_HOST` | hôte de la console, sans `https://` |
 | `DATABASE_MIGRATOR_URL`, `DATABASE_APP_PASSWORD` | ou `DATABASE_URL` si `tav_app` existe déjà. ⚠️ Connexion TLS à la base non répétée (pas de base Scaleway en local) : la vérifier au premier démarrage |
 | `SUPER_ADMIN_EMAIL` | premier super-admin |
@@ -123,7 +123,7 @@ Même image, `APP_ENV=production`. Répétée en local le 20 décembre 2026 (bas
 ### 4. Premier démarrage
 
 1. Journaux attendus : migrations, `environnement : production`, **aucun** amorçage fictif, règle CORS posée.
-2. `https://<console>/sante` → `ok` ; en-têtes `Strict-Transport-Security` et `Content-Security-Policy` présents (décision 0078).
+2. `https://<console>/sante` → `ok` ; `/sante/proxy` → `ip` = votre adresse publique (décision 0094) ; en-têtes `Strict-Transport-Security` et `Content-Security-Policy` présents (décision 0078).
 3. `https://<console>/connexion` avec `SUPER_ADMIN_EMAIL` : le code arrive par e-mail (vérifier qu’il n’est pas en indésirables : SPF/DKIM).
 4. Console du super-admin → ouvrir le territoire (SIREN), puis les communes.
 

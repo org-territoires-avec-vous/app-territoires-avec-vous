@@ -114,7 +114,7 @@ Estimation sur le code (19 décembre 2026), **pas un test de charge** : la recet
 
 ## Conséquences
 
-- **Variables de production** : `S3_ENDPOINT=https://s3.fr-par.scw.cloud`, `S3_REGION=fr-par`, `SMTP_URL` vers TEM, `TRUST_PROXY=true`, ainsi que `HEBERGEUR_NOM` et `HEBERGEUR_ADRESSE` pour les mentions légales. Aucun changement de code (image unique, décision 0004).
+- **Variables de production** : `S3_ENDPOINT=https://s3.fr-par.scw.cloud`, `S3_REGION=fr-par`, `SMTP_URL` vers TEM, `TRUST_PROXY` = nombre de proxys (décision 0094), ainsi que `HEBERGEUR_NOM` et `HEBERGEUR_ADRESSE` pour les mentions légales. Aucun changement de code (image unique, décision 0004).
 - **Domaines.** Chaque commune pointe son sous-domaine (CNAME) vers le conteneur. Si un enregistrement CAA existe, il doit autoriser Let’s Encrypt. ⚠️ Le **nombre maximal de domaines par conteneur** n’est pas publié : à confirmer auprès de Scaleway avant de dépasser quelques communes. En cas de plafond, on mettra un Load Balancer Scaleway devant (coût à chiffrer).
 - **Délivrabilité.** TEM impose SPF, DKIM et DMARC sur le domaine d’envoi (R3).
 - **Recette.** Elle reste sur Render (décision 0016), avec des données fictives.

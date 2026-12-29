@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.93",
+    "date": "2026-12-29",
+    "points": [
+      "Application plus solide : elle continue de répondre quand un service extérieur (météo, carte, API de l’État) est lent."
+    ]
+  },
+  {
     "version": "0.92",
     "date": "2026-12-27",
     "points": [

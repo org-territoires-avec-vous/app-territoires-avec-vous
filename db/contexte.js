@@ -17,12 +17,24 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INTERNE = Symbol('pool pg');
 
 export function envelopperPool(poolPg) {
+  // ⛔ Sans écouteur, une connexion au repos coupée par la base (redémarrage,
+  // maintenance) émet « error » sur le pool et ARRÊTE le processus (décision
+  // 0094). Le pool l’a déjà retirée : la suivante est neuve, rien d’autre à faire.
+  poolPg.on('error', (e) => console.error(`base : connexion au repos perdue (${e.message})`));
   return Object.freeze({ [INTERNE]: poolPg, fermer: () => poolPg.end() });
 }
 
+// Délais (décision 0094) : une base muette rend une erreur, jamais une attente
+// sans fin. 60 s par requête : les imports (horaires, annuaire) sont longs.
+export const DELAIS_POOL = {
+  connectionTimeoutMillis: 10_000,
+  statement_timeout: 60_000,
+  idle_in_transaction_session_timeout: 60_000,
+};
+
 export function creerPool(url = process.env.DATABASE_URL, options = {}) {
   if (!url) throw new Error('DATABASE_URL manquante : connexion du rôle applicatif tav_app.');
-  return envelopperPool(new pg.Pool({ connectionString: url, ...options }));
+  return envelopperPool(new pg.Pool({ connectionString: url, ...DELAIS_POOL, ...options }));
 }
 
 function uuidOuVide(nom, v) {
@@ -60,6 +72,9 @@ export async function withContext(pool, ctx, fn) {
   if (!poolPg) throw new TypeError('withContext : pool attendu (creerPool)');
   const client = await poolPg.connect();
   let casse = false;
+  // Connexion PRISE coupée par la base : le pool ne l’écoute plus, c’est à nous.
+  const perdue = () => { casse = true; };
+  client.on('error', perdue);
   try {
     await client.query('BEGIN');
     await client.query(
@@ -78,6 +93,7 @@ export async function withContext(pool, ctx, fn) {
     }
     throw e;
   } finally {
+    client.off('error', perdue);
     client.release(casse);
   }
 }
