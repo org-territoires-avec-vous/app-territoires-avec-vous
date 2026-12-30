@@ -69,6 +69,13 @@ services:
         value: https://tabular-api.data.gouv.fr/api/resources/d5f400de-ae3f-4966-8cb6-a85c70c6c24a/data/?Code%20de%20la%20commune__exact={insee}&page_size=200
       - key: HEBERGEUR_NOM
         value: Render (recette, données fictives)
+      # Contrat de sous-traitance (décision 0095) : cocontractant FICTIF, pour l’essai.
+      - key: EXPLOITANT_NOM
+        value: Exploitant fictif (recette)
+      - key: EXPLOITANT_ADRESSE
+        value: 1 rue de l’Essai, 00000 Essai
+      - key: EXPLOITANT_REPRESENTANT
+        value: Camille Essai
 
 databases:
   - name: tav-recette-base

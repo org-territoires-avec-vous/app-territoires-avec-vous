@@ -153,6 +153,14 @@ export const TABLES = [
     ligne: (k) => ({ id: id(1900, k), territoire_id: t(k), commune_id: c(k), faq_id: id(900, k), question: 'Essai ?', reponse: 'Essai.' }),
   },
   {
+    // Preuve d’acceptation du contrat (décision 0095) : ni modifiable, ni supprimable.
+    table: 'contrat_accepte', portee: 'commune',
+    ligne: (k) => ({
+      id: id(3100, k), territoire_id: t(k), commune_id: c(k), version: '0', projet: true, exploitant: 'Essai', texte: 'Essai',
+      empreinte: '6eadea55976ebb0dd97719e84e33252e47e0855568ff6cb93963d0a983b4de03', nom: 'Camille Essai', qualite: 'maire', email: 'essai@essai.invalid', utilisateur_id: ADMINS[k],
+    }),
+  },
+  {
     table: 'arrivee_etape', portee: 'commune',
     ligne: (k) => ({ commune_id: c(k), territoire_id: t(k), etape: 'documents' }),
   },

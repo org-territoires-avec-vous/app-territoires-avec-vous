@@ -25,6 +25,6 @@ test('QR code : SVG carré, accessible, libellé échappé', () => {
   assert.ok(!svg.includes('"1"'), 'guillemets échappés');
 });
 
-test('étapes : cinq obligatoires, dans l’ordre du formulaire', () => {
-  assert.deepEqual(ETAPES.filter((e) => e.obligatoire).map((e) => e.code), ['identite', 'adresse', 'admins', 'fiche', 'signalements']);
+test('étapes : six obligatoires, dans l’ordre du formulaire', () => {
+  assert.deepEqual(ETAPES.filter((e) => e.obligatoire).map((e) => e.code), ['contrat', 'identite', 'adresse', 'admins', 'fiche', 'signalements']);
 });

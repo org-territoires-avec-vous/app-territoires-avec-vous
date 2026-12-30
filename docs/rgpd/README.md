@@ -6,7 +6,7 @@ Ces documents conditionnent la mise en production (`docs/expression-de-besoin.md
 | --- | --- | --- |
 | [`registre-commune.md`](registre-commune.md) | chaque commune (une copie par commune) | le maire |
 | [`registre-intercommunalite.md`](registre-intercommunalite.md) | l’intercommunalité | le président |
-| [`contrat-sous-traitance.md`](contrat-sous-traitance.md) | l’exploitant, avec chaque collectivité | le maire (ou le président) et l’exploitant |
+| [`contrat-sous-traitance.md`](contrat-sous-traitance.md) | l’exploitant, avec chaque collectivité | **communes : accepté dans la console** par le maire ou une personne habilitée (décision 0095, texte : [`data/contrats/sous-traitance.md`](../../data/contrats/sous-traitance.md)) ; intercommunalité : le président, sur papier |
 
 ## 1. Qui est responsable de quoi (à trancher avec le DPO)
 
@@ -33,6 +33,7 @@ La page « Données personnelles » annonce des durées : une durée annoncée s
 | Sessions et liens de connexion des admins | jusqu’à expiration | ✅ |
 | Comptes des admins | durée du mandat ou de la fonction | ⚠️ retrait manuel par la commune, aucun rappel |
 | Journal des actions des admins | 1 an | ✅ |
+| Preuve d’acceptation du contrat (nom, qualité, e-mail, texte) | durée du contrat, puis 5 ans | ⚠️ manuelle : l’application ne peut pas la supprimer (décision 0095) |
 | Signalements d’anomalie des consoles (captures) | 1 an après l’envoi (aucune clôture n’existe) | ✅ capture comprise |
 
 Reste, une fois les durées validées par le DPO : retirer de la page la mention « en cours de validation » (`i18n/fr.json`, `donnees-personnelles.a_valider`), et fixer la durée des statistiques (compteurs sans identifiant). Changer une durée = une migration qui remplace `app.purger_rgpd()` **et** le texte de la page, dans la même PR.

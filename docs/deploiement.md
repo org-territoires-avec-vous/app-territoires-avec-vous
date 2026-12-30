@@ -114,6 +114,7 @@ Même image, `APP_ENV=production`. Répétée en local le 20 décembre 2026 (bas
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | `npx web-push generate-vapid-keys` **une seule fois** : changer de clés désabonne tous les habitants |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | `https://s3.fr-par.scw.cloud`, `fr-par`, … |
 | `HEBERGEUR_NOM`, `HEBERGEUR_ADRESSE` | mentions légales |
+| `EXPLOITANT_NOM`, `EXPLOITANT_ADRESSE`, `EXPLOITANT_REPRESENTANT` (et `EXPLOITANT_SIREN`) | cocontractant du contrat de sous-traitance (décision 0095). Le démarrage est aussi refusé tant que `data/contrats/sous-traitance.md` est au statut `projet` |
 | `SUPERVISION_EMAIL` | destinataire du mail quotidien et des alertes |
 | `MISTRAL_API_KEY`, `MISTRAL_BUDGET_MENSUEL_EUR`, `MISTRAL_PRIX_ENTREE_EUR`, `MISTRAL_PRIX_SORTIE_EUR` | sans clé, MEL répond par FAQ et arbre seulement |
 | `METEOFRANCE_VIGILANCE_URL`, `OPENAGENDA_API_KEY` | facultatifs (vigilance, agendas) |
