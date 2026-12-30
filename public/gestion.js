@@ -478,7 +478,7 @@ const ACTIONS = { 'objet.creer': 'Objet trouvé ajouté', 'objet.modifier': 'Obj
   'identite.modifier': 'Apparence modifiée', 'accueil.modifier': 'Accueil modifié', 'preferences.modifier': 'Réglages modifiés', 'mel.arbre': 'Arbre de MEL modifié',
   'mel.corriger': 'Réponse de MEL corrigée', 'mel.valider': 'Réponse de MEL validée', 'mel.supprimer': 'Question à MEL supprimée',
   'annuaire.masquer': 'Fiche de l’annuaire masquée', 'annuaire.afficher': 'Fiche de l’annuaire affichée de nouveau', 'annuaire.page': 'Page des associations modifiée',
-  'annuaire.lire': 'Annuaire relu', 'notifications.modifier': 'Notifications de la mairie modifiées', 'arrivee.faq': 'FAQ d’arrivée', 'arrivee.valider': 'Étape d’arrivée validée', 'arrivee.terminer': 'Arrivée terminée' };
+  'annuaire.lire': 'Annuaire relu', 'notifications.modifier': 'Notifications de la mairie modifiées', 'arrivee.faq': 'FAQ d’arrivée', 'arrivee.valider': 'Étape d’arrivée validée', 'arrivee.terminer': 'Arrivée terminée', 'contrat.accepter': 'Contrat de sous-traitance accepté' };
 const versOnglet = (id, texte) => bouton(texte, () => ouvrir(document.getElementById(`tab-${id}`), true), { class: 'secondaire' });
 const quiEstPrevenu = () => elt('p', { class: 'aide' }, 'Qui reçoit un e-mail, et quand ? ', versOnglet('notifications', 'Régler les notifications'));
 const bloc = (titre, ...contenu) => elt('section', { class: 'bloc' }, elt('h3', { texte: titre }), ...contenu);

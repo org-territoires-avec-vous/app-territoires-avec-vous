@@ -1,7 +1,10 @@
 // Contrôle de la configuration de production au démarrage (décision 0081).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { verifierConfigProduction } from '../lib/config-production.js';
+import { verifierConfigProduction as verifier } from '../lib/config-production.js';
+
+// Texte du contrat supposé validé : son statut a son propre test.
+const verifierConfigProduction = (env) => verifier(env, { projet: false });
 
 const COMPLETE = {
   APP_ENV: 'production', TRUST_PROXY: '1', DATABASE_URL: 'postgres://tav_app@base/tav',
@@ -9,6 +12,7 @@ const COMPLETE = {
   VAPID_PUBLIC_KEY: 'pub', VAPID_PRIVATE_KEY: 'priv', VAPID_SUBJECT: 'mailto:contact@exemple.test',
   S3_ENDPOINT: 'https://s3.exemple.test', S3_REGION: 'fr-par', S3_BUCKET: 'b', S3_ACCESS_KEY: 'a', S3_SECRET_KEY: 's',
   PLATFORM_ADMIN_HOST: 'plateforme.exemple.test', HEBERGEUR_NOM: 'Hébergeur', HEBERGEUR_ADRESSE: '1 rue, Paris',
+  EXPLOITANT_NOM: 'Exploitant', EXPLOITANT_ADRESSE: '1 rue, Paris', EXPLOITANT_REPRESENTANT: 'Camille Essai',
 };
 
 test('hors production : rien n’est exigé', () => {
@@ -20,7 +24,7 @@ test('production complète : aucune erreur', () => {
 });
 
 test('chaque variable obligatoire manquante est nommée, sans sa valeur', () => {
-  for (const nom of ['SMTP_URL', 'MAIL_FROM', 'VAPID_PRIVATE_KEY', 'S3_BUCKET', 'PLATFORM_ADMIN_HOST', 'HEBERGEUR_NOM', 'TRUST_PROXY']) {
+  for (const nom of ['SMTP_URL', 'MAIL_FROM', 'VAPID_PRIVATE_KEY', 'S3_BUCKET', 'PLATFORM_ADMIN_HOST', 'HEBERGEUR_NOM', 'EXPLOITANT_NOM', 'TRUST_PROXY']) {
     const { erreurs } = verifierConfigProduction({ ...COMPLETE, [nom]: '' });
     assert.equal(erreurs.length, 1, nom);
     assert.match(erreurs[0], new RegExp(`^${nom} `), nom);
@@ -51,4 +55,10 @@ test('fonctions annexes éteintes : avertissement, pas de refus', () => {
   assert.ok(avertissements.some((a) => a.startsWith('SUPERVISION_EMAIL')));
   const avecCle = verifierConfigProduction({ ...COMPLETE, MISTRAL_API_KEY: 'k' }).avertissements;
   assert.ok(avecCle.some((a) => /budget ou prix Mistral/.test(a)));
+});
+
+test('contrat encore au statut « projet » : la production refuse de démarrer (décision 0095)', () => {
+  const { erreurs } = verifier(COMPLETE, { projet: true });
+  assert.equal(erreurs.length, 1);
+  assert.match(erreurs[0], /statut « projet »/);
 });

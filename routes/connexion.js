@@ -16,20 +16,26 @@
 //   GET  /admin                 console (connecté) ou renvoi vers la connexion ;
 //                               ?console=commune|territoire choisit la console
 //                               sur l’adresse d’une commune (décision 0061) ;
+//                               ?contrat=lire ouvre le contrat de sous-traitance,
+//                               montré d’office tant que la mairie ne l’a pas
+//                               accepté (décision 0095) ;
 //                               le super-admin y entre en contrôle (décision 0071)
 import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import express, { Router } from 'express';
-import { avantContexte } from '../db/contexte.js';
+import { avantContexte, withContext } from '../db/contexte.js';
+import { contexteAdmin } from '../lib/acces.js';
+import { QUALITES, etatContrat, htmlContrat, preuve } from '../lib/contrat.js';
 import {
-  COOKIE, CONSOLES, cookieConsole, cookieSession, cookieEfface, empreinte, lireCookie, nouveauJeton,
+  COOKIE, COOKIE_CONTRAT, CONSOLES, cookieConsole, cookieContratPlusTard, cookieSession, cookieEfface, empreinte, lireCookie, nouveauJeton,
 } from '../lib/session.js';
 
 const RACINE = join(import.meta.dirname, '..');
 const PAGE = readFileSync(join(RACINE, 'gabarits', 'page.html'), 'utf8');
 const M = JSON.parse(readFileSync(join(RACINE, 'i18n', 'fr.json'), 'utf8')).connexion;
 const SCRIPT_CONSOLE = readFileSync(join(RACINE, 'public', 'console.js'));
+const SCRIPT_CONTRAT = readFileSync(join(RACINE, 'public', 'contrat.js'));
 const SCRIPT_GESTION = readFileSync(join(RACINE, 'public', 'gestion.js'));
 const ONGLETS = {
   // La Vue générale d’abord, puis le quotidien, puis le paramétrage — fait une
@@ -119,6 +125,48 @@ function consoles(req, rows, hotePlateforme) {
   if (liste.length < 2) return '';
   const items = liste.map((c) => `<li><a href="${echapper(c.href)}"${c.actuelle ? ' aria-current="page"' : ''}>${echapper(c.libelle)}</a></li>`).join('');
   return `<nav class="consoles" aria-label="${echapper(M.consoles_titre)}"><p>${echapper(M.consoles_titre)}</p><ul>${items}</ul></nav>`;
+}
+
+// Page du contrat de sous-traitance (décision 0095) : le texte, puis la preuve
+// s’il est accepté, sinon le formulaire. Le super-admin en contrôle lit seulement.
+function pageContrat(c, { base, nom, controle, message }) {
+  const C = M.contrat;
+  const pdf = `<a href="api/admin/contrat/pdf">${echapper(C.pdf)}</a>`;
+  const plusTard = `<a href="${echapper(base)}admin?contrat=plus-tard">${echapper(C.plus_tard)}</a>`;
+  const console_ = `<a href="${echapper(base)}admin">${echapper(C.ouvrir_console)}</a>`;
+  const projet = c.projet ? `<p class="controle" role="note">${echapper(C.projet)}</p>` : '';
+  const texte = `<div class="contrat-texte">${htmlContrat(c.texte)}</div>`;
+  let tete; let pied = '';
+  if (c.acceptation) {
+    tete = `${message ? `<p role="status" class="contrat-ok">${echapper(message)}</p>` : ''}
+<h2>${echapper(C.accepte_titre)}</h2>
+<dl class="contrat-preuve">${preuve(c.acceptation).map(([k, v]) => `<dt>${echapper(k)}</dt><dd>${echapper(v)}</dd>`).join('')}</dl>
+<p class="contrat-liens">${console_} ${pdf}</p>`;
+  } else if (controle) {
+    tete = `<p>${echapper(C.controle)}</p><p class="contrat-liens">${console_} ${pdf}</p>`;
+  } else {
+    tete = `<p>${echapper(C.pourquoi.replace('{commune}', c.commune))}</p>
+<p>${echapper(C.qui)}</p>
+<p class="contrat-liens"><a href="#contrat-accepter">${echapper(C.aller)}</a> ${pdf} ${plusTard}</p>`;
+    pied = `<form id="contrat-accepter" class="carte" data-version="${echapper(c.version)}" data-empreinte="${echapper(c.empreinte)}" aria-labelledby="contrat-form-titre">
+<h2 id="contrat-form-titre">${echapper(C.form_titre)}</h2>
+<label for="contrat-nom">${echapper(C.nom)}</label>
+<input id="contrat-nom" name="nom" type="text" autocomplete="name" minlength="2" maxlength="200" required value="${echapper(nom)}">
+<label for="contrat-qualite">${echapper(C.qualite)}</label>
+<select id="contrat-qualite" name="qualite" required><option value="">${echapper(C.choisir)}</option>${Object.entries(QUALITES).map(([k, v]) => `<option value="${k}">${echapper(v)}</option>`).join('')}</select>
+<div id="contrat-habilitation-bloc" hidden><label for="contrat-habilitation">${echapper(C.habilitation)}</label>
+<p class="aide" id="contrat-habilitation-aide">${echapper(C.habilitation_aide)}</p>
+<input id="contrat-habilitation" name="habilitation" type="text" minlength="3" maxlength="300" aria-describedby="contrat-habilitation-aide"></div>
+<label class="option" for="contrat-lu"><input id="contrat-lu" name="lu" type="checkbox" required><span>${echapper(C.lu.replace('{version}', c.version))}</span></label>
+<label class="option" for="contrat-habilite"><input id="contrat-habilite" name="habilite" type="checkbox" required><span>${echapper(C.habilite.replace('{commune}', c.commune))}</span></label>
+<p class="aide">${echapper(C.preuve)}</p>
+<button type="submit">${echapper(C.accepter)}</button>
+<p id="contrat-etat" role="status"></p>
+</form>
+<p class="contrat-liens">${plusTard}</p>
+<script type="module" src="contrat.js"></script>`;
+  }
+  return `<div class="console contrat">${projet}${tete}\n${texte}\n${pied}</div>`;
 }
 
 export function routesConnexion(obtenirPool, { envoyerMail, hotePlateforme = null, limites = { email: 5, ip: 30 } }) {
@@ -228,7 +276,22 @@ ${formulaireCode(a.base, demande)}`);
     if (!req.admin) return res.redirect(303, `${base}connexion`);
     const a = req.admin;
     let mesConsoles = '';
+    let rappelContrat = '';
     try {
+      // Contrat de sous-traitance (décision 0095) : d’abord lui, tant que la
+      // mairie ne l’a pas accepté ; « continuer sans accepter » vaut un jour.
+      if (a.role === 'admin_commune') {
+        const vue = String(req.query.contrat ?? '');
+        if (vue === 'plus-tard') return res.append('Set-Cookie', cookieContratPlusTard(base)).redirect(303, `${base}admin`);
+        const [c, u] = await withContext(obtenirPool(), contexteAdmin(a), async (q) => [
+          await etatContrat(q, a.commune_id), (await q.query('SELECT nom FROM utilisateur WHERE id = $1', [a.utilisateur_id])).rows[0]]);
+        const du = c && !c.acceptation;
+        if (c && (vue || (du && !a.controle && !lireCookie(req, COOKIE_CONTRAT)))) {
+          const message = vue === 'accepte' ? M.contrat.merci : vue === 'accepte-sans-mail' ? M.contrat.merci_sans_mail : '';
+          return page(res, 200, M.contrat.titre, pageContrat(c, { base, nom: u?.nom ?? '', controle: a.controle === true, message }));
+        }
+        if (du) rappelContrat = `<p class="controle" role="note">${echapper(M.contrat.rappel)} <a href="${echapper(base)}admin?contrat=lire">${echapper(M.contrat.lire)}</a></p>`;
+      }
       const jeton = lireCookie(req, COOKIE);
       const { rows } = await avantContexte(obtenirPool(), (q) => q.query(
         'SELECT role, territoire_id, commune_id, nom, hote, chemin FROM app.mes_consoles($1, $2)', [empreinte(jeton), req.adresse.cle]));
@@ -266,7 +329,7 @@ ${formulaireCode(a.base, demande)}`);
 <form method="post" action="${echapper(base)}connexion/fin"><button type="submit" class="secondaire">${echapper(M.deconnexion)}</button></form></div>
 ${a.controle ? `<p class="controle" role="note">${echapper(M.controle_aide)}</p>`
     : M.roles_aide[a.role] ? `<p class="aide">${echapper(M.roles_aide[a.role])}</p>` : ''}
-${mesConsoles}</div>
+${rappelContrat}${mesConsoles}</div>
 <div role="tablist" aria-label="${echapper(M.onglets.titre)}">${onglets}</div>${descriptions}
 ${panneaux}
 </div>
@@ -275,6 +338,9 @@ ${panneaux}
 
   router.get('/console.js', (_req, res) => {
     res.type('text/javascript; charset=utf-8').set('Cache-Control', 'no-cache').send(SCRIPT_CONSOLE);
+  });
+  router.get('/contrat.js', (_req, res) => {
+    res.type('text/javascript; charset=utf-8').set('Cache-Control', 'no-cache').send(SCRIPT_CONTRAT);
   });
   router.get('/gestion.js', (_req, res) => {
     res.type('text/javascript; charset=utf-8').set('Cache-Control', 'no-cache').send(SCRIPT_GESTION);

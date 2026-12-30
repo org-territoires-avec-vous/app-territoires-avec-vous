@@ -169,7 +169,7 @@ La base managée ajoute un coût mensuel à l’estimation précédente ; son ta
 | --- | --- |
 | Accessibilité | RGAA / WCAG niveau AA, Lighthouse 100, tailles de MAT (texte ≥ 12 px, cibles ≥ 24 px — décision 0045), mode simplifié pour les seniors |
 | Souveraineté | IA Mistral ; hébergement, base et fichiers en France ou dans l’UE |
-| RGPD | La comcom est responsable de traitement ; registre des traitements ; données personnelles des signalements réduites au minimum, avec une durée de conservation fixée |
+| RGPD | Chaque commune est responsable de traitement, l’intercommunalité (exploitante) sous-traitante ; registre des traitements ; données personnelles des signalements réduites au minimum, avec une durée de conservation fixée |
 | Performance | Moins de 3 s au premier affichage en 4G ; consultation hors ligne des dernières pages vues |
 | Disponibilité | 99,5 % ; sauvegardes quotidiennes |
 | Sécurité | Rôles cloisonnés ; journal des actions des admins ; connexion par lien envoyé par e-mail |

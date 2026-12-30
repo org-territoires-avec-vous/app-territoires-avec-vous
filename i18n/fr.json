@@ -44,6 +44,32 @@
       "super_admin": "Vous administrez la plateforme : anomalies remontées par les admins, supervision, territoires."
     },
     "onglets_groupes": { "quotidien": "Au quotidien", "parametrage": "Paramétrage et aide" },
+    "contrat": {
+      "titre": "Contrat de sous-traitance",
+      "projet": "Projet : ce texte n’est pas encore validé. L’accepter ici est un essai, sans valeur contractuelle.",
+      "pourquoi": "Avant d’utiliser l’application, la commune de {commune} accepte le contrat qui protège les données de ses habitants (RGPD, article 28).",
+      "qui": "Seul le maire, ou une personne habilitée à engager la commune, peut l’accepter. Si ce n’est pas vous, transmettez-lui le PDF : vous pouvez continuer à préparer l’application en attendant.",
+      "aller": "Aller à l’acceptation",
+      "pdf": "Télécharger le contrat (PDF)",
+      "plus_tard": "Continuer sans accepter",
+      "ouvrir_console": "Ouvrir la console",
+      "controle": "La mairie n’a pas encore accepté ce contrat. Elle seule peut le faire, depuis sa console.",
+      "accepte_titre": "Contrat accepté",
+      "merci": "Merci : le contrat est accepté. Une copie PDF vous est envoyée par e-mail, ainsi qu’à la mairie si son adresse figure dans sa fiche.",
+      "merci_sans_mail": "Merci : le contrat est accepté. L’e-mail n’a pas pu partir : téléchargez la copie PDF ci-dessous.",
+      "form_titre": "Accepter le contrat",
+      "nom": "Votre nom et votre prénom",
+      "qualite": "Votre qualité",
+      "choisir": "Choisir…",
+      "habilitation": "Ce qui vous habilite",
+      "habilitation_aide": "Référence et date de la délégation ou de la délibération.",
+      "lu": "J’ai lu le contrat, version {version}, et je l’accepte.",
+      "habilite": "Je suis habilité(e) à engager la commune de {commune}.",
+      "preuve": "Votre nom, votre qualité, votre adresse e-mail, la date et le texte accepté sont conservés comme preuve : pendant le contrat, puis 5 ans.",
+      "accepter": "Accepter le contrat",
+      "rappel": "Le contrat de sous-traitance n’est pas accepté : c’est une étape obligatoire avant la mise en service.",
+      "lire": "Lire le contrat"
+    },
     "onglets": {
       "titre": "Rubriques de la console",
       "tableau": "Vue générale", "territoire-tableau": "Vue générale", "plateforme-tableau": "Vue générale", "actualites": "Actualités", "signalements": "Signalements", "idees": "Idées", "objets-trouves": "Objets trouvés", "mairie": "Fiche mairie", "apparence": "Apparence", "notifications": "Notifications", "mel": "MEL",
@@ -183,7 +209,7 @@
     },
     "donnees-personnelles": {
       "titre": "Données personnelles",
-      "responsable": "Le responsable de traitement est {territoire}, pour le compte des communes qui utilisent la plateforme. La mairie de {commune} traite les demandes qui la concernent.",
+      "responsable": "La commune de {commune} est responsable du traitement de vos données. L’application est exploitée pour son compte par {territoire}, son sous-traitant, qui reste responsable de ses propres publications et des signalements que la mairie lui transmet.",
       "minimum": "L’application ne demande ni compte ni inscription aux habitants. Seules les données ci-dessous sont traitées, réduites au minimum nécessaire.",
       "tableau": "Données traitées, finalité et durée de conservation",
       "colonnes": [

@@ -78,6 +78,7 @@ Une seule base de code, une seule image Docker, déployable sur n’importe quel
 | `APP_ENV` | `recette` ou `production` |
 | `ANNUAIRE_API_URL`, `GPU_API_URL` | Facultatives : autre adresse de l’Annuaire de l’administration ou du Géoportail de l’Urbanisme (vide = adresse officielle) |
 | `RNE_API_URL` | Répertoire national des élus, gabarit avec `{insee}` ; vide = source « non configurée », nommée dans la console |
+| `EXPLOITANT_NOM`, `EXPLOITANT_ADRESSE`, `EXPLOITANT_REPRESENTANT`, `EXPLOITANT_SIREN` | Cocontractant du contrat de sous-traitance accepté par les mairies (décision 0095) ; les trois premières obligatoires en production, vides = aucun contrat proposé |
 | `HEBERGEUR_NOM`, `HEBERGEUR_ADRESSE` | Hébergeur affiché dans les mentions légales de chaque commune ; vides = « indisponible » |
 | `SUPERVISION_BASE_LIMITE_MO`, `SUPERVISION_EMAIL`, `SUPERVISION_DEPOT`, `GITHUB_TOKEN` | Supervision (T19) : limite de la base (alerte à 90 %), adresse de secours si la base est injoignable, dépôt dont on relève les tests ; vides = « non configuré » |
 | `OPEN_METEO_API_KEY` | Facultative : clé Open-Meteo (offre payante, adresse « customer-api ») ; sans elle, l’API gratuite, et MET Norway en repli |

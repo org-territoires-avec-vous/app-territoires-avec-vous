@@ -28,6 +28,7 @@ import { ROUTES_NOTIFICATIONS } from './notifications.js';
 import { ROUTES_MEL } from './mel.js';
 import { ROUTES_SUPERVISION } from './supervision.js';
 import { ROUTES_ARRIVEE } from './arrivee.js';
+import { ROUTES_CONTRAT } from './contrat.js';
 import { lireRegle } from '../lib/urbanisme.js';
 import { ICONES_LIENS, grille, grilleComplete, lireGrille, modulesParDefaut, remplacerGrille } from '../lib/accueil.js';
 import { P, RUBRIQUES } from '../lib/pages.js';
@@ -438,6 +439,7 @@ export const ROUTES_ADMIN = [
   ...ROUTES_MEL,
   ...ROUTES_SUPERVISION,
   ...ROUTES_ARRIVEE,
+  ...ROUTES_CONTRAT,
   ...ROUTES_TERRITOIRE,
   ...ROUTES_SERVICES,
   ...ROUTES_MARCHES,
@@ -452,7 +454,7 @@ export const ROUTES_ADMIN = [
 
 // Deux formes de route : traiter(q, req) s’exécute dans le contexte RLS de
 // l’admin ; executer(req, outils) gère ses propres transactions (import…) et
-// renvoie { statut, corps }.
+// renvoie { statut, corps }, ou { statut, fichier } pour un téléchargement.
 export function routesAdmin(obtenirPool, dependances) {
   const router = Router();
   for (const r of ROUTES_ADMIN) {
@@ -461,7 +463,11 @@ export function routesAdmin(obtenirPool, dependances) {
         if (req.params.id !== undefined && !UUID.test(req.params.id)) return res.status(404).json({ erreur: 'introuvable' });
         if (req.body === undefined) req.body = {};
         if (r.executer) {
-          const { statut, corps } = await r.executer(req, { pool: obtenirPool(), ...dependances });
+          const { statut, corps, fichier } = await r.executer(req, { pool: obtenirPool(), ...dependances });
+          if (fichier) {
+            return res.status(statut).type(fichier.type).set('Cache-Control', 'no-store')
+              .set('Content-Disposition', `attachment; filename="${fichier.nom}"`).send(fichier.contenu);
+          }
           return res.status(statut).json(corps);
         }
         const corps = await withContext(obtenirPool(), contexteAdmin(req.admin), (q) => r.traiter(q, req));

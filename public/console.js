@@ -56,6 +56,7 @@ const jour = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZo
 const jourCalendrier = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
 const STATUTS = { importee: 'importée', en_arrivee: 'en arrivée', active: 'active', suspendue: 'suspendue' };
 const OU = {
+  contrat: { page: 'admin?contrat=lire', libelle: 'Lire le contrat' },
   identite: { onglet: 'apparence', libelle: 'Apparence' },
   adresse: { texte: 'Fait par l’intercommunalité (adresse de l’application).' },
   admins: { texte: 'Les administrateurs sont invités par l’intercommunalité (onglet Communes de sa console).' },
@@ -90,8 +91,11 @@ async function arrivee(message = '') {
       const aller = elt('button', { type: 'button', class: 'secondaire', texte: `Ouvrir « ${ou.libelle} »` });
       aller.addEventListener('click', () => document.getElementById(`tab-${ou.onglet}`).click());
       li.append(aller, ' ');
+    } else if (ou?.page) {
+      li.append(elt('a', { href: ou.page, texte: ou.libelle }), ' ');
     } else if (ou?.texte) li.append(elt('p', { class: 'meta', texte: ou.texte }));
-    if (!x.faite_le || x.manque) {
+    // Le contrat s’accepte sur sa page, il ne se valide pas ici.
+    if ((!x.faite_le || x.manque) && !ou?.page) {
       const b = elt('button', { type: 'button', texte: 'Valider cette étape' });
       b.addEventListener('click', agir(async () => { await envoyer('api/admin/arrivee/valider', 'POST', { etape: x.code }); return 'Étape validée.'; }));
       li.append(b);

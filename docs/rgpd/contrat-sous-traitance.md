@@ -1,5 +1,7 @@
 # Contrat de sous-traitance de données personnelles (article 28 du RGPD)
 
+> Ce modèle papier ne sert plus que si l’exploitant est un **tiers** ; ici, l’intercommunalité exploite elle-même la plateforme. Les communes acceptent en ligne [`data/contrats/sous-traitance.md`](../../data/contrats/sous-traitance.md) (décision 0095) : toute correction de fond se reporte dans les deux.
+
 Modèle à relire par le DPO de la collectivité, puis à signer en deux exemplaires. Un contrat par collectivité (commune ou intercommunalité). Il complète la convention d’utilisation de la plateforme : en cas de contradiction sur les données personnelles, il prévaut.
 
 **Entre**

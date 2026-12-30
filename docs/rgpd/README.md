@@ -6,7 +6,7 @@ Ces documents conditionnent la mise en production (`docs/expression-de-besoin.md
 | --- | --- | --- |
 | [`registre-commune.md`](registre-commune.md) | chaque commune (une copie par commune) | le maire |
 | [`registre-intercommunalite.md`](registre-intercommunalite.md) | l’intercommunalité | le président |
-| [`contrat-sous-traitance.md`](contrat-sous-traitance.md) | l’exploitant, avec chaque collectivité | le maire (ou le président) et l’exploitant |
+| [`contrat-sous-traitance.md`](contrat-sous-traitance.md) | l’intercommunalité (exploitante), avec chaque commune | **communes : accepté dans la console** par le maire ou une personne habilitée (décision 0095, texte : [`data/contrats/sous-traitance.md`](../../data/contrats/sous-traitance.md)). Modèle papier : seulement si l’exploitant est un tiers |
 
 ## 1. Qui est responsable de quoi (à trancher avec le DPO)
 
@@ -14,9 +14,11 @@ Modèle retenu dans ces documents, conforme à `docs/architecture.md` et `docs/r
 
 - **chaque commune** est responsable des traitements des habitants qui s’adressent à elle (signalements, idées, questions à MEL, notifications de la commune, comptes de ses élus et agents) ;
 - **l’intercommunalité** est responsable de ses propres traitements (publications du territoire, signalements qui lui sont transmis, comptes de ses agents) ;
-- **l’exploitant** de la plateforme (`[Exploitant]` : à désigner — prestataire, association, ou l’intercommunalité elle-même pour le compte de ses communes) est **sous-traitant** de chacune.
+- **l’exploitant** de la plateforme est **l’intercommunalité** (porteur, 30 décembre 2026) : **sous-traitante** de chaque commune, et responsable de ses propres traitements.
 
-⚠️ **Contradiction à lever avant la mise en service** : la page « Données personnelles » affichée aux habitants (`i18n/fr.json`, clé `donnees-personnelles.responsable`) nomme **l’intercommunalité** responsable « pour le compte des communes ». Une fois le modèle validé, aligner ce texte (et `docs/expression-de-besoin.md`, qui dit les deux).
+La page « Données personnelles » affichée aux habitants (`i18n/fr.json`, clé `donnees-personnelles.responsable`) le dit ainsi depuis le 30 décembre 2026.
+
+⚠️ À régler par l’intercommunalité : l’autorisation de son président à signer (délibération), et la situation de **toute personne extérieure qui administre la plateforme** (accès super-admin, maintenance) : si elle n’est pas son agent, elle est un sous-traitant ultérieur, à ajouter à l’annexe 2 du contrat.
 
 ## 2. Durées de conservation : promises et appliquées
 
@@ -33,6 +35,7 @@ La page « Données personnelles » annonce des durées : une durée annoncée s
 | Sessions et liens de connexion des admins | jusqu’à expiration | ✅ |
 | Comptes des admins | durée du mandat ou de la fonction | ⚠️ retrait manuel par la commune, aucun rappel |
 | Journal des actions des admins | 1 an | ✅ |
+| Preuve d’acceptation du contrat (nom, qualité, e-mail, texte) | durée du contrat, puis 5 ans | ⚠️ manuelle : l’application ne peut pas la supprimer (décision 0095) |
 | Signalements d’anomalie des consoles (captures) | 1 an après l’envoi (aucune clôture n’existe) | ✅ capture comprise |
 
 Reste, une fois les durées validées par le DPO : retirer de la page la mention « en cours de validation » (`i18n/fr.json`, `donnees-personnelles.a_valider`), et fixer la durée des statistiques (compteurs sans identifiant). Changer une durée = une migration qui remplace `app.purger_rgpd()` **et** le texte de la page, dans la même PR.
