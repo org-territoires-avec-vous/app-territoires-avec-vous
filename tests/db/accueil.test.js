@@ -195,6 +195,9 @@ test('pages obligatoires : pied de page partout, rien d’inventé', opts, async
   const vignette = await appeler(port, { hote: HOTE, chemin: '/accueil-a/auteur.webp' });
   assert.equal(vignette.status, 200);
   assert.match(vignette.headers['content-type'], /image\/webp/);
+  // La commune est responsable, l’intercommunalité sous-traitante (décision 0095).
+  const rgpd = await (await habitant('/accueil-a/donnees-personnelles')).text();
+  assert.match(rgpd, /La commune de Accueil A est responsable du traitement[^<]*Territoire Accueil, son sous-traitant/);
   const plan = await (await habitant('/accueil-a/plan-du-site')).text();
   assert.match(plan, /Contacter la mairie/);
   assert.doesNotMatch(plan, />Agenda</, 'une tuile masquée ne figure pas au plan');

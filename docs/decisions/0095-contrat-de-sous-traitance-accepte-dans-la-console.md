@@ -11,8 +11,8 @@
   - **Un seul texte**, `data/contrats/sous-traitance.md`, pour l’écran, le PDF et la relecture. Nouvelle version ou nouvel exploitant : l’acceptation est redemandée, l’ancienne preuve reste.
   - **Statut `projet`** : tant que le texte n’est pas validé, l’écran et le PDF disent « sans valeur contractuelle », et la production **refuse de démarrer**. Sans `EXPLOITANT_*`, aucun contrat n’est proposé.
 - **Conséquences** :
-  - À faire avant la production : désigner l’exploitant, faire relire le texte par un DPO (délais de 30 jours, 8 jours et 48 heures proposés, à confirmer), passer le statut à `valide`.
+  - À faire avant la production : renseigner l’exploitant (`EXPLOITANT_*`) — **l’intercommunalité**, choix du porteur du 30 décembre 2026 —, faire relire le texte par un DPO (délais de 30 jours, 8 jours et 48 heures proposés, à confirmer), passer le statut à `valide`.
   - Rien ne vérifie l’identité réelle du signataire au-delà de sa boîte e-mail et de sa déclaration : ce n’est pas une signature électronique qualifiée.
   - L’application reste ouverte aux habitants d’une commune « en arrivée » : faire accepter le contrat avant de leur annoncer l’adresse.
-  - L’intercommunalité, responsable de ses propres traitements, signe encore sur papier.
+  - L’intercommunalité exploitant elle-même la plateforme, elle n’a pas de contrat à signer pour ses propres traitements ; la page « Données personnelles » nomme la commune responsable et l’intercommunalité sous-traitante.
   - L’effacement de la preuve, 5 ans après la fin du contrat, est manuel (propriétaire de la base).

@@ -4,7 +4,7 @@ Article 30 du RGPD. Ne reprend que ce dont l’intercommunalité est elle-même 
 
 - **Responsable de traitement** : [Nom de l’intercommunalité], [adresse], représentée par [nom], président(e).
 - **Délégué à la protection des données** : [nom ou organisme, adresse de contact].
-- **Sous-traitant** : [Exploitant] (contrat de sous-traitance du [date]).
+- **Sous-traitants** : Scaleway (hébergement, e-mails), Mistral AI (assistant MEL). L’intercommunalité exploite elle-même la plateforme ; elle tient aussi le registre des traitements faits **pour le compte des communes** (article 30, paragraphe 2 ; annexe 1 du contrat accepté par les mairies).
 - **Date de création** : [date] — **dernière mise à jour** : [date].
 
 ## Fiche 1 — Signalements transmis par les communes

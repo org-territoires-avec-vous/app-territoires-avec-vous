@@ -6,7 +6,7 @@
 | --- | --- |
 | Branche de conception | `conception` |
 | Communes pilotes | Mézières-lez-Cléry, Meung-sur-Loire (grande commune, site existant), Rozières-en-Beauce (la plus petite, sans site) |
-| RGPD | **Chaque commune** est responsable de traitement ; l’exploitant est sous-traitant |
+| RGPD | **Chaque commune** est responsable de traitement ; l’exploitant, sous-traitant, est **l’intercommunalité** (30 décembre 2026) |
 | Desktop (BF-40) | **Complet au pilote** (ticket T23), pour que Rozières-en-Beauce ait un vrai site |
 | Adresses | La plupart des communes gardent leur site et créent un **sous-domaine** (`app.commune.fr`) ; **Rozières-en-Beauce réserve son nom de domaine**. Domaine commun de la plateforme : reporté (`avecvous.fr` est pris). D’ici là, adresses provisoires, commune reconnue par le chemin (décision 0015) |
 | Recette | Render gratuit, région Francfort, **données fictives uniquement** (décision 0016) |

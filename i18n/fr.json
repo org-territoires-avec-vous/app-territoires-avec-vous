@@ -209,7 +209,7 @@
     },
     "donnees-personnelles": {
       "titre": "Données personnelles",
-      "responsable": "Le responsable de traitement est {territoire}, pour le compte des communes qui utilisent la plateforme. La mairie de {commune} traite les demandes qui la concernent.",
+      "responsable": "La commune de {commune} est responsable du traitement de vos données. L’application est exploitée pour son compte par {territoire}, son sous-traitant, qui reste responsable de ses propres publications et des signalements que la mairie lui transmet.",
       "minimum": "L’application ne demande ni compte ni inscription aux habitants. Seules les données ci-dessous sont traitées, réduites au minimum nécessaire.",
       "tableau": "Données traitées, finalité et durée de conservation",
       "colonnes": [
